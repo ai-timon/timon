@@ -71,8 +71,10 @@ export type CatalogMediaDeps = {
 };
 
 export class CatalogMediaCache {
+  /** By address and cap: a download under one cap does not answer for another. */
   private readonly inFlight = new Map<string, Promise<Media>>();
-  private readonly refused = new Map<string, { until: number; error: CatalogError }>();
+  /** By address. `max` is the largest cap the refusal holds for: its own for `too_large`, any for the rest. */
+  private readonly refused = new Map<string, { until: number; max: number; error: CatalogError }>();
 
   constructor(private readonly deps: CatalogMediaDeps) {}
 
@@ -137,19 +139,34 @@ export class CatalogMediaCache {
     }
   }
 
+  /** The refusal of `url` still standing for a request capped at `max`. */
+  private refusal(url: string, max: number): CatalogError | null {
+    const refusal = this.refused.get(url);
+    return refusal && refusal.until > this.now() && max <= refusal.max ? refusal.error : null;
+  }
+
+  private refuse(url: string, max: number, error: CatalogError): void {
+    const holdsUpTo = error.code === 'too_large' ? max : Infinity;
+    // A smaller cap refused meanwhile does not narrow a refusal that covers more.
+    if (this.refusal(url, holdsUpTo)) return;
+    this.refused.set(url, { until: this.now() + REFUSAL_TTL_MS, max: holdsUpTo, error });
+  }
+
   /** The image at `url`, at most `max` bytes. Rejects with a `CatalogError`. */
   get(url: string, max: number): Promise<Media> {
     const key = createHash('sha256').update(url).digest('hex');
     const kept = this.read(key, max);
     if (kept && (!this.deps.online() || this.now() - kept.at < MEDIA_TTL_MS)) return Promise.resolve({ bytes: kept.bytes, type: kept.type });
     if (!this.deps.online()) return Promise.reject(new CatalogError('offline', 'the plugin catalog is off'));
-    const refusal = this.refused.get(url);
-    if (refusal && refusal.until > this.now()) return Promise.reject(refusal.error);
-    const running = this.inFlight.get(url);
+    const refusal = this.refusal(url, max);
+    if (refusal) return Promise.reject(refusal);
+    const flight = `${max} ${url}`;
+    const running = this.inFlight.get(flight);
     if (running) return running;
     const request = this.deps.download(url, max).then((downloaded) => {
       const media = { bytes: downloaded.body, type: checkedType(downloaded) };
-      this.refused.delete(url);
+      // The image is still too large for a cap below its size: that refusal stands.
+      if (media.bytes.length <= (this.refused.get(url)?.max ?? Infinity)) this.refused.delete(url);
       this.write(key, media);
       return media;
     }).catch((error: unknown) => {
@@ -159,11 +176,12 @@ export class CatalogMediaCache {
         if (kept) return { bytes: kept.bytes, type: kept.type };
         throw failure;
       }
-      if (kept) this.remove(kept.file);
-      if (failure.code !== 'offline') this.refused.set(url, { until: this.now() + REFUSAL_TTL_MS, error: failure });
+      // Unless a request under a larger cap has renewed the copy meanwhile.
+      if (kept && this.read(key, max)?.at === kept.at) this.remove(kept.file);
+      if (failure.code !== 'offline') this.refuse(url, max, failure);
       throw failure;
-    }).finally(() => { this.inFlight.delete(url); });
-    this.inFlight.set(url, request);
+    }).finally(() => { this.inFlight.delete(flight); });
+    this.inFlight.set(flight, request);
     return request;
   }
 }

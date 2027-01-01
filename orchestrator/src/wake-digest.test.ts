@@ -134,6 +134,26 @@ test('non-regression: a non-JSON payload renders the raw text', () => {
   assert.equal(out, '── Message 1 (from `p.coder`) ──\ncoucou, peux-tu relire ma branche ?');
 });
 
+test('a JSON object without a text body keeps its content', () => {
+  for (const payload of ['{"status":"ok","count":3}', '{"body":{"count":3}}', '{"body":null,"count":3}']) {
+    assert.equal(formatInboxDigest([msg(payload, 'p.coder')]), `\u2500\u2500 Message 1 (from \`p.coder\`) \u2500\u2500\n${payload}`);
+  }
+  // The header shows the title or the kind: the other fields must still be read.
+  const alert = '{"kind":"alert","detail":"disk full"}';
+  assert.equal(formatInboxDigest([msg(alert, 'p.coder')]), `\u2500\u2500 Message 1 (from \`p.coder\`) \u2014 alert \u2500\u2500\n${alert}`);
+});
+
+test('a JSON array or primitive keeps its content', () => {
+  for (const payload of ['[1,2,3]', '"plain"', '42', 'false', 'null']) {
+    assert.equal(formatInboxDigest([msg(payload, 'p.coder')]), `\u2500\u2500 Message 1 (from \`p.coder\`) \u2500\u2500\n${payload}`);
+  }
+});
+
+test('an explicitly empty body stays empty', () => {
+  const out = formatInboxDigest([msg({ kind: 'wake_recap', title: 'Done', body: '' }, 'p.coder')]);
+  assert.equal(out, '\u2500\u2500 Message 1 (from `p.coder`) \u2014 Done \u2500\u2500');
+});
+
 test('returnPayloadOf only recognises work returns', () => {
   assert.ok(returnPayloadOf(msg(REVIEW_RETURN)));
   assert.ok(returnPayloadOf(msg({ ...REVIEW_RETURN, kind: 'task_closed' })));

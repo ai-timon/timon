@@ -3,6 +3,7 @@
  * command line it is handed (the program must receive what a direct spawn
  * would give it), and the one-time check that it runs here.
  */
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -245,6 +246,71 @@ test('a holder killed from outside is replaced by a new job at the next turn', a
   assert.equal(holders.length, 2);
   releaseMissionJob('mission-z');
   await exited(holders[1]!);
+});
+
+/** A holder whose events the test emits itself, to order them to the microtask. */
+const emittedHolder = () => {
+  const stdout = new EventEmitter();
+  const proc = Object.assign(new EventEmitter(), {
+    stdout, stderr: new EventEmitter(), stdin: null,
+    exitCode: null as number | null, signalCode: null, kill: () => true,
+  });
+  return {
+    proc,
+    child: proc as unknown as ChildProcess,
+    ready: () => { stdout.emit('data', 'ready\n'); },
+    exit: () => { proc.exitCode = 1; proc.emit('exit', 1, null); },
+  };
+};
+
+test('a holder that exits right after it said ready is not kept: the next turn starts a new one', async (t) => {
+  t.after(forgetMissionJobsForTest);
+  const holders: Array<ReturnType<typeof emittedHolder>> = [];
+  const start = () => { const holder = emittedHolder(); holders.push(holder); return holder.child; };
+  const hold = (name: string) => holdMissionJob('C:\\T\\timon-job-run.exe', 'mission-early', { start, name });
+
+  const first = hold('job-1');
+  // Same tick: the exit comes before any `.then()` of the attempt has run.
+  holders[0]!.ready();
+  holders[0]!.exit();
+  await first;
+
+  const second = hold('job-2');
+  assert.equal(holders.length, 2, 'the dead holder was reused');
+  holders[1]!.ready();
+  assert.equal(await second, 'job-2');
+
+  // A live holder is reused, without one more listener per turn.
+  const listeners = holders[1]!.proc.listenerCount('exit');
+  assert.equal(await hold('job-3'), 'job-2');
+  assert.equal(holders.length, 2);
+  assert.equal(holders[1]!.proc.listenerCount('exit'), listeners);
+
+  // An exit long after ready evicts it too, and leaves no listener behind.
+  holders[1]!.exit();
+  assert.equal(holders[1]!.proc.listenerCount('exit'), 0);
+  const third = hold('job-3');
+  assert.equal(holders.length, 3);
+  holders[2]!.ready();
+  assert.equal(await third, 'job-3');
+});
+
+test('the late exit of a released holder does not evict the job that replaced it', async (t) => {
+  t.after(forgetMissionJobsForTest);
+  const holders: Array<ReturnType<typeof emittedHolder>> = [];
+  const start = () => { const holder = emittedHolder(); holders.push(holder); return holder.child; };
+  const hold = (name: string) => holdMissionJob('C:\\T\\timon-job-run.exe', 'mission-swap', { start, name });
+
+  const first = hold('job-1');
+  holders[0]!.ready();
+  await first;
+  releaseMissionJob('mission-swap');
+  const second = hold('job-2');
+  holders[1]!.ready();
+  await second;
+  holders[0]!.exit();
+  assert.equal(await hold('job-3'), 'job-2');
+  assert.equal(holders.length, 2);
 });
 
 test('only a one-process-per-turn mission joins the mission\'s job, and its end releases it', () => {

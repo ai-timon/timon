@@ -326,6 +326,10 @@ var SUBAGENT_TOOL = "hermes_subagent";
 function str(value) {
   return typeof value === "string" ? value : null;
 }
+function nonBlank(value) {
+  const text = str(value);
+  return text?.trim() ? text : null;
+}
 function num(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -341,7 +345,7 @@ function parseEvent(data) {
   }
 }
 function approvalFields(payload) {
-  const id = str(payload.request_id) ?? str(payload.prompt_id);
+  const id = nonBlank(payload.request_id) ?? nonBlank(payload.prompt_id);
   if (!id) return null;
   const generation = payload.execution_generation;
   const choices = Array.isArray(payload.choices) ? payload.choices.filter((c) => typeof c === "string") : null;
@@ -355,7 +359,7 @@ function approvalFields(payload) {
   };
 }
 function approvalId(ev) {
-  return str(ev.request_id) ?? str(ev.prompt_id);
+  return nonBlank(ev.request_id) ?? nonBlank(ev.prompt_id);
 }
 function readApprovalEvent(ev) {
   return approvalFields(ev);
@@ -433,11 +437,11 @@ var TurnMapper = class {
         return [...this.flush(), ...this.text(text)];
       }
       case "reasoning.available": {
-        this.fallbackText = str(ev.text) ?? this.fallbackText;
+        this.fallbackText = nonBlank(ev.text) ?? this.fallbackText;
         return [];
       }
       case "tool.started": {
-        const tool = str(ev.tool) ?? "tool";
+        const tool = nonBlank(ev.tool) ?? "tool";
         const id = `${this.idPrefix}-tool-${++this.toolCount}`;
         const queue = this.openTools.get(tool) ?? [];
         queue.push(id);
@@ -447,7 +451,7 @@ var TurnMapper = class {
         return [...this.flush(), assistant([{ type: "tool_use", id, name: tool, input: preview ? { preview } : {} }])];
       }
       case "tool.completed": {
-        const tool = str(ev.tool) ?? "tool";
+        const tool = nonBlank(ev.tool) ?? "tool";
         const queue = this.openTools.get(tool);
         let id = queue?.shift();
         const out = this.flush();
@@ -459,8 +463,8 @@ var TurnMapper = class {
         return out;
       }
       case "subagent.start": {
-        const id = str(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
-        const goal = str(ev.goal) ?? str(ev.preview) ?? "";
+        const id = nonBlank(ev.subagent_id) ?? `${this.idPrefix}-subagent-${++this.toolCount}`;
+        const goal = nonBlank(ev.goal) ?? nonBlank(ev.preview) ?? "";
         const input = { description: goal };
         for (const key of ["preview", "model", "task_index", "task_count", "depth"]) {
           if (ev[key] !== void 0 && ev[key] !== null) input[key] = ev[key];
@@ -468,10 +472,10 @@ var TurnMapper = class {
         return [...this.flush(), assistant([{ type: "tool_use", id, name: SUBAGENT_TOOL, input, ...goal ? { title: goal } : {} }])];
       }
       case "subagent.complete": {
-        const id = str(ev.subagent_id);
+        const id = nonBlank(ev.subagent_id);
         if (!id) return [];
-        const status = str(ev.status) ?? "completed";
-        const summary = str(ev.summary) ?? status;
+        const status = nonBlank(ev.status) ?? "completed";
+        const summary = nonBlank(ev.summary) ?? status;
         return [...this.flush(), toolResult(id, summary, status !== "completed")];
       }
       default:
@@ -484,10 +488,10 @@ var TurnMapper = class {
     this.ended = true;
     const out = [];
     if (end.kind === "completed") {
-      const final = (end.output ?? "") || this.buffer || (this.lastText ? "" : this.fallbackText);
+      const final = nonBlank(end.output) ?? nonBlank(this.buffer) ?? (this.lastText ? "" : this.fallbackText);
       this.buffer = "";
       out.push(...this.text(final));
-    } else if (end.kind === "interrupted" && !this.buffer && !this.lastText && end.partial) {
+    } else if (end.kind === "interrupted" && !this.buffer.trim() && !this.lastText && end.partial) {
       out.push(...this.text(end.partial));
     } else {
       out.push(...this.flush());
@@ -512,7 +516,7 @@ var TurnMapper = class {
   /** The buffered answer as one persisted message. `replace` is what the agent
    *  said it streamed, when the buffer missed it (a resumed stream). */
   flush(replace) {
-    const text = this.buffer || replace || "";
+    const text = nonBlank(this.buffer) ?? replace ?? "";
     this.buffer = "";
     return this.text(text);
   }

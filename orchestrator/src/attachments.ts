@@ -235,7 +235,8 @@ function fileType(name: string): { ext: string; type: FileType } | null {
   const dot = name.lastIndexOf('.');
   if (dot <= 0) return null;
   const ext = name.slice(dot + 1).toLowerCase();
-  const type = FILE_TYPES[ext];
+  // Own keys only: `a.constructor` would otherwise find `Object.prototype`'s member.
+  const type = Object.hasOwn(FILE_TYPES, ext) ? FILE_TYPES[ext] : undefined;
   return type ? { ext, type } : null;
 }
 

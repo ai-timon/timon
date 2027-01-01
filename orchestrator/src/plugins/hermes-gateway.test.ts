@@ -764,3 +764,108 @@ test('a known session is reopened; images are announced as not sent', () => with
   assert.equal((await unknown.driver.start()).resumed, false);
   unknown.driver.close();
 }));
+
+type Rewrite = (ev: Record<string, unknown>) => Array<Record<string, unknown>>;
+
+/** A fetch that rewrites the gateway's event frames on their way to the driver:
+ *  `rewrite` gets each payload and returns what the stream carries instead. */
+function rewritingFetch(rewrite: Rewrite): typeof globalThis.fetch {
+  return async (input, init) => {
+    const response = await globalThis.fetch(input, init);
+    if (!response.body || !response.headers.get('content-type')?.startsWith('text/event-stream')) return response;
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let pending = '';
+    const body = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const frames = (pending + decoder.decode(chunk, { stream: true })).split('\n\n');
+        pending = frames.pop() ?? '';
+        for (const frame of frames) {
+          const data = frame.split('\n').find((line) => line.startsWith('data: '));
+          const out = data
+            ? rewrite(JSON.parse(data.slice('data: '.length)) as Record<string, unknown>).map((ev) => `data: ${JSON.stringify(ev)}`)
+            : [frame];
+          for (const text of out) controller.enqueue(encoder.encode(`${text}\n\n`));
+        }
+      },
+    }));
+    return new Response(body, { status: response.status, headers: response.headers });
+  };
+}
+
+/** A started session over rewritten frames, closed even when an assertion
+ *  fails: an open driver would keep the test file from ending. */
+function withRewritten(
+  version: string, answers: Answer[], rewrite: Rewrite,
+  fn: (session: ReturnType<typeof open>, gw: FakeGateway) => Promise<void>,
+): Promise<void> {
+  return withGateway({ version }, async (gw) => {
+    const session = open(gw, { answers, fetch: rewritingFetch(rewrite) });
+    try {
+      await session.driver.start();
+      await fn(session, gw);
+    } finally {
+      session.driver.close();
+    }
+  });
+}
+
+for (const blank of ['', '   ']) {
+  const shown = JSON.stringify(blank);
+
+  test(`approval: a request_id of ${shown} falls back to prompt_id`, () => withRewritten('1.0.3', [true], (ev) => [
+    ev.event === 'approval.request' ? { ...ev, request_id: blank } : ev,
+  ], async ({ driver, asked }, gw) => {
+    const turn = driver.prompt('approve this cleanup');
+    turn.catch(() => undefined);
+    await until(() => asked.length === 1, 'the card');
+    assert.equal(asked[0]!.toolCallId, 'pr-7c1e0a52');
+    assert.equal((await turn).stopReason, 'end_turn');
+    assert.deepEqual(gw.lastRun()!.approvals, [{ choice: 'once', request_id: 'pr-7c1e0a52', execution_generation: 3 }]);
+  }));
+
+  // Answered elsewhere first, then the request; the delta tells both were read.
+  test(`approval.responded: a request_id of ${shown} falls back to prompt_id, the answered card is not raised`, () => withRewritten('1.0.3', [], (ev) => (
+    ev.event === 'approval.request' ? [
+      { event: 'approval.responded', request_id: blank, prompt_id: ev.prompt_id, choice: 'once' },
+      ev,
+      { event: 'message.delta', delta: 'marker' },
+    ] : [ev]
+  ), async ({ driver, asked, emitted }) => {
+    const turn = driver.prompt('approve this cleanup');
+    turn.catch(() => undefined);
+    await until(() => emitted.some((e) => e.type === 'assistant_delta'), 'the marker');
+    assert.equal(asked.length, 0);
+    await driver.cancel();
+    await turn;
+  }));
+
+  test(`a final output of ${shown} keeps the streamed answer`, () => withRewritten('0.21.6', [], (ev) => {
+    if (ev.event === 'reasoning.available') return [];
+    return [ev.event === 'run.completed' ? { ...ev, output: blank } : ev];
+  }, async ({ driver, emitted }) => {
+    await driver.prompt('hello there');
+    assert.deepEqual(texts(emitted), ['Hello from the fake model.']);
+    assert.equal(results(emitted)[0]?.result, 'Hello from the fake model.');
+  }));
+
+  test(`a final output of ${shown} after a stream of ${shown} takes the reasoning.available text`, () => withRewritten('0.21.6', [], (ev) => {
+    if (ev.event === 'message.delta') return [{ ...ev, delta: blank }];
+    return [ev.event === 'run.completed' ? { ...ev, output: blank } : ev];
+  }, async ({ driver, emitted }) => {
+    await driver.prompt('hello there');
+    assert.deepEqual(texts(emitted), ['Hello from the fake model.']);
+    assert.equal(results(emitted)[0]?.result, 'Hello from the fake model.');
+  }));
+
+  test(`a sub-agent whose goal, status and summary are ${shown} uses their fallbacks`, () => withRewritten('0.21.6', [], (ev) => {
+    if (ev.event === 'subagent.start') return [{ ...ev, goal: blank, preview: 'Say hello' }];
+    return [ev.event === 'subagent.complete' ? { ...ev, status: blank, summary: blank } : ev];
+  }, async ({ driver, emitted }) => {
+    await driver.prompt('delegate to a subagent');
+    assert.equal((blocks(emitted, 'tool_use')[0]!.input as { description: string }).description, 'Say hello');
+    const [done] = blocks(emitted, 'tool_result');
+    assert.equal(done!.content, 'completed');
+    assert.equal(done!.is_error, false);
+  }));
+}

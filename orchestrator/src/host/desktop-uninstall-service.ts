@@ -13,6 +13,14 @@ function sameHome(actual: string, expected: string): void {
   }
 }
 
+/** TIMON_HOME in the `Environment` value `systemctl show` prints, '' when it holds none.
+ * Each `\xNN` is one byte of UTF-8, not one character: a run of them is decoded together. */
+export function homeOfSystemdEnvironment(environment: string): string {
+  const match = environment.match(/(?:^|\s)(?:"TIMON_HOME=((?:\\.|[^"\\])*)"|TIMON_HOME=((?:\\\S|[^\s"\\])*))(?=\s|$)/);
+  return (match?.[1] ?? match?.[2] ?? '').replace(/((?:\\x[0-9a-fA-F]{2})+)|\\([\\"])/g,
+    (_, bytes: string | undefined, escaped: string) => bytes ? Buffer.from(bytes.replaceAll('\\x', ''), 'hex').toString('utf8') : escaped);
+}
+
 export function removeDesktopService(opts: ServiceOpts): void {
   const checked = (name: string, args: string[]) => {
     const result = opts.exec(name, args);
@@ -58,10 +66,7 @@ export function removeDesktopService(opts: ServiceOpts): void {
       throw new Error('The systemd service belongs to another data directory.');
     }
     const environment = status.stdout.match(/^Environment=(.*)$/m)?.[1] ?? '';
-    const match = environment.match(/(?:^|\s)(?:"TIMON_HOME=((?:\\.|[^"\\])*)"|TIMON_HOME=([^\s"\\]*))(?=\s|$)/);
-    const liveHome = (match?.[1] ?? match?.[2] ?? '').replace(/\\(x[0-9a-fA-F]{2}|[\\"])/g,
-      (_, escape: string) => escape.startsWith('x') ? String.fromCharCode(parseInt(escape.slice(1), 16)) : escape);
-    sameHome(liveHome, opts.timonHome);
+    sameHome(homeOfSystemdEnvironment(environment), opts.timonHome);
     if (!/^NeedDaemonReload=no$/m.test(status.stdout)) throw new Error('The systemd unit has pending changes. Reload it before uninstalling.');
     // The browser host the daemon serves goes first, and throws when it does not stop: the
     // daemon is then untouched, and the next removal finds it and tries the host again.

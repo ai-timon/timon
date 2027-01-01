@@ -136,7 +136,7 @@ function createLocalDictationEngine(store, settings = voiceSettings) {
             if (!stopRequested && !failed) out.push({ type: "error", code: "busy", message: "", fatal: true });
             out.push({ type: "stopped" });
             ended = true;
-            unsubscribe();
+            release();
             break;
         }
         for (const item of out) onEvent(item);
@@ -163,17 +163,21 @@ function createLocalDictationEngine(store, settings = voiceSettings) {
         });
         throw new LocalStartError("aborted");
       }
-      sessionId = id;
-      for (const event of pending.splice(0)) forward(event);
       const cancel = () => {
         if (ended) return;
         stopRequested = true;
         ended = true;
-        unsubscribe();
+        release();
         void store.bridge.cancelDictation(id).catch(() => {
         });
       };
-      signal.addEventListener("abort", cancel, { once: true });
+      const release = () => {
+        unsubscribe();
+        signal.removeEventListener("abort", cancel);
+      };
+      sessionId = id;
+      for (const event of pending.splice(0)) forward(event);
+      if (!ended) signal.addEventListener("abort", cancel, { once: true });
       return {
         feed(pcm) {
           if (!ended && !stopRequested) store.bridge.feed(id, pcm);

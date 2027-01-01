@@ -13,7 +13,7 @@
  */
 import { accessSync, constants, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, join, win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 export type ChromeFlavour = 'chrome' | 'edge' | 'chromium';
 
@@ -84,23 +84,24 @@ function candidates(
     ];
   }
   if (platform === 'darwin') {
-    const apps = ['/Applications', ...(home ? [join(home, 'Applications')] : [])];
+    const apps = ['/Applications', ...(home ? [posix.join(home, 'Applications')] : [])];
     const bundle = (flavour: ChromeFlavour, app: string, executable: string): Candidate[] =>
-      apps.map((dir) => ({ flavour, file: join(dir, `${app}.app`, 'Contents', 'MacOS', executable) }));
+      apps.map((dir) => ({ flavour, file: posix.join(dir, `${app}.app`, 'Contents', 'MacOS', executable) }));
     return [
       ...bundle('chrome', 'Google Chrome', 'Google Chrome'),
       ...bundle('edge', 'Microsoft Edge', 'Microsoft Edge'),
       ...bundle('chromium', 'Chromium', 'Chromium'),
     ];
   }
-  const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+  const path = (env.PATH ?? '').split(posix.delimiter).filter(Boolean);
+  // Folder first, as a shell resolves PATH: the order of the names only decides within one folder.
   const named = (flavour: ChromeFlavour, names: string[]): Candidate[] =>
-    names.flatMap((name) => path.map((dir) => ({ flavour, file: join(dir, name) })));
+    path.flatMap((dir) => names.map((name) => ({ flavour, file: posix.join(dir, name) })));
   return [
     ...named('chrome', ['google-chrome-stable', 'google-chrome']),
-    { flavour: 'chrome', file: join('/opt', 'google', 'chrome', 'chrome') },
+    { flavour: 'chrome', file: posix.join('/opt', 'google', 'chrome', 'chrome') },
     ...named('edge', ['microsoft-edge-stable', 'microsoft-edge']),
-    { flavour: 'edge', file: join('/opt', 'microsoft', 'msedge', 'msedge') },
+    { flavour: 'edge', file: posix.join('/opt', 'microsoft', 'msedge', 'msedge') },
     ...named('chromium', ['chromium', 'chromium-browser']),
   ];
 }
@@ -136,7 +137,11 @@ export function detectChromeBinary(options: ChromeSearchOptions = {}): ChromeDet
   return { found: false, reason: confined ? 'confined' : 'none' };
 }
 
+/** Read from the executable's name: a folder above it (`C:\knowledge`) says nothing about the browser. */
 function flavourOfPath(file: string): ChromeFlavour {
   const lower = file.toLowerCase();
-  return lower.includes('edge') ? 'edge' : lower.includes('chromium') ? 'chromium' : 'chrome';
+  // The one install whose executable does not name it: Chromium on Windows ships as chrome.exe.
+  if (/[\\/]chromium[\\/]application[\\/]chrome\.exe$/.test(lower)) return 'chromium';
+  const name = lower.split(/[\\/]/).pop() ?? lower;
+  return name.includes('edge') ? 'edge' : name.includes('chromium') ? 'chromium' : 'chrome';
 }

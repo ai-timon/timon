@@ -11,6 +11,46 @@ test('the tail keeps the last lines, across chunks, oldest first', () => {
   assert.deepEqual(tail.lines(), ['three', 'fou']);
 });
 
+test('a tail of no lines stays empty, even with an unfinished line (#1142)', () => {
+  for (const max of [0, -1, 0.5, Number.NaN]) {
+    for (const chunk of ['a', 'a\nb\n', 'a\nb']) {
+      const tail = lineTail(max);
+      tail.push(chunk);
+      assert.deepEqual(tail.lines(), [], `max ${max}, chunk ${JSON.stringify(chunk)}`);
+    }
+  }
+});
+
+test('an unfinished line is cut like a finished one, once (#1142)', () => {
+  const cut = `${'x'.repeat(500)}\u2026`;
+  for (const chunks of [['x'.repeat(800)], Array<string>(8).fill('x'.repeat(100)), ['x'.repeat(501), 'x'.repeat(299)]]) {
+    const tail = lineTail(2);
+    for (const chunk of chunks) tail.push(chunk);
+    assert.deepEqual(tail.lines(), [cut]);
+    tail.push('\n');
+    assert.deepEqual(tail.lines(), [cut]);
+    tail.push('next\n');
+    assert.deepEqual(tail.lines(), [cut, 'next']);
+  }
+});
+
+test('the cut of an unfinished line keeps what decides its end (#1142)', () => {
+  const full = 'x'.repeat(500);
+  const exact = lineTail(2);
+  exact.push(full);
+  assert.deepEqual(exact.lines(), [full]);
+  // A CRLF split between two chunks: the held "\r" is not a 501st character.
+  exact.push('\r');
+  exact.push('\n');
+  assert.deepEqual(exact.lines(), [full]);
+
+  const blank = lineTail(2);
+  blank.push(' '.repeat(800));
+  assert.deepEqual(blank.lines(), []);
+  blank.push('text\n');
+  assert.deepEqual(blank.lines(), [`${' '.repeat(500)}\u2026`]);
+});
+
 test('a failed exit carries the last stderr lines of the child (Next code 1, TODO #343)', { timeout: 20_000 }, async () => {
   const warnings: string[] = [];
   const realWarn = console.warn;

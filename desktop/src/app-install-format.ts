@@ -66,7 +66,8 @@ export const STANDALONE_APP_NAME_MAX = 64;
 /** macOS refuses a file name over 255 bytes, and `<name>.app` is one. */
 export const STANDALONE_APP_NAME_MAX_BYTES = 240;
 
-const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+/** Windows drops the spaces before the extension: `CON .txt` is the device too. */
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\s*\..*)?$/i;
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;
 /** Control characters, direction marks, separators, the byte order mark, two noncharacters, half a surrogate pair. */
 const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff\ufffe\uffff]|\p{Cs}/u;

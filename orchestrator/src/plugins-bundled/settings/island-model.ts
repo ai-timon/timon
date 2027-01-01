@@ -437,11 +437,13 @@ function checkContent(
     warn(`${where}: ${content.type} declares no params; the user's browser may refuse the ones given`);
     return;
   }
+  // Own keys only: a param may be called `constructor` or `toString`, which a
+  // plain lookup would find on Object.prototype.
   for (const name of Object.keys(params)) {
-    if (!known.params[name]) fail('invalid_params', `${where}: ${content.type} has no param ${name}`);
+    if (!Object.hasOwn(known.params, name)) fail('invalid_params', `${where}: ${content.type} has no param ${name}`);
   }
   for (const [name, spec] of Object.entries(known.params)) {
-    const problem = paramProblem(name, params[name], spec);
+    const problem = paramProblem(name, Object.hasOwn(params, name) ? params[name] : undefined, spec);
     if (problem) fail('invalid_params', `${where}: ${problem}`);
   }
 }

@@ -1,0 +1,19 @@
+{
+  "kitSettings": {
+    "notANumber": "数値を入力してください",
+    "wholeNumber": "整数を入力してください",
+    "between": "{min}〜{max} の数値を入力してください",
+    "atLeast": "{min} 以上を入力してください",
+    "atMost": "{max} 以下を入力してください",
+    "custom": "カスタム",
+    "moreChoices": "その他の選択肢",
+    "decrease": "減らす",
+    "increase": "増やす",
+    "otherColor": "その他の色",
+    "seeMore": "もっと見る",
+    "seeLess": "折りたたむ",
+    "unsaved": "未保存の変更",
+    "changes": "{count, plural, other {# 件の変更}}",
+    "save": "保存"
+  }
+}

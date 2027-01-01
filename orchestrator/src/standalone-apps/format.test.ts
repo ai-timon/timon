@@ -70,6 +70,15 @@ test('a name says why it cannot be a file name', () => {
   assert.equal(standaloneAppNameProblem(accented.repeat(64)), null);
 });
 
+test('a Windows device name stays refused with spaces before its extension', () => {
+  for (const name of ['CON .txt', 'nul   .app', 'COM1 .lnk', 'conin$ .txt', 'CON . .txt']) {
+    assert.match(standaloneAppNameProblem(name) ?? '', /Windows reserves/, name);
+  }
+  for (const name of ['CON app', 'CON app.txt', 'Console.txt', 'Auxillary', 'Nulify.app', 'COM10 .txt']) {
+    assert.equal(standaloneAppNameProblem(name), null, name);
+  }
+});
+
 test('a name holds nothing invisible, and fits a macOS file name in bytes', () => {
   const cp = (...points: number[]) => String.fromCodePoint(...points);
   // Direction marks (Arabic letter mark included), separators, byte order mark, noncharacters.

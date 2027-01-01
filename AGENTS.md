@@ -69,7 +69,8 @@ precedence over this file.
    guard the daemon, `english-tree.test.ts` the whole public tree. French kept
    on purpose carries `french-ok: <reason>` on its line or one of the two above.
 7. **Interface.** No monospace font outside code (mark a legitimate one with
-   `code-font: <reason>`), no horizontal separator line, no vertical line
+   `code-font: <reason>`), no horizontal separator line (save the faint one
+   `SettingsSection` draws between the rows of a settings group), no vertical line
    between side-by-side areas: separate with spacing, grouping and surface
    contrast. A warning takes the theme's `--warning`, never a yellow of its own
    (`text-warning`, `bg-warning/10`, `border-warning/40`). A picto in a menu

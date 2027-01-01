@@ -2,6 +2,7 @@
  * What the Agents graph writes on a node: one caption under it, and at most
  * two letters inside it. The full name and the project stay in the tooltip.
  */
+import { graphemes } from './intl';
 
 export type LabelNode = {
   id: string;
@@ -17,9 +18,10 @@ export type LabelNode = {
 
 export const CAPTION_MAX = 18;
 
-/** Cut between code points: a display name may end on an emoji. */
+/** Cut between graphemes: a display name may end on an emoji or an accent. */
 export function truncate(s: string, max = CAPTION_MAX): string {
-  const chars = [...s];
+  if (max <= 0) return '';
+  const chars = graphemes(s);
   return chars.length > max ? chars.slice(0, max - 1).join('').trimEnd() + '…' : s;
 }
 
@@ -47,9 +49,11 @@ export function nodeName(d: LabelNode): string {
 /** Two letters for a node without a picture: `web-shop` → `WS`,
  *  `_main.perso` → `MP`, `timon` → `TI`. */
 export function initials(name: string): string {
-  // Letters and digits only, read by code point: a display name may hold
-  // punctuation and emoji (`Ada (v2) 🚀` → `AV`), and half an emoji is not a letter.
-  const words = name.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map((word) => [...word]);
+  // Letters and digits only, read by grapheme: a display name may hold
+  // punctuation and emoji (`Ada (v2) 🚀` → `AV`), and an accent typed as a
+  // separate mark belongs to its letter. NFC gives both spellings of a name
+  // the same initials.
+  const words = name.normalize('NFC').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map(graphemes);
   if (!words.length) return '?';
   if (words.length === 1) return words[0]!.slice(0, 2).join('').toUpperCase();
   return (words[0]![0]! + words[1]![0]!).toUpperCase();

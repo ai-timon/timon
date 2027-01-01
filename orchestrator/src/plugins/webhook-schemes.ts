@@ -353,9 +353,11 @@ function extractCandidates(signature: z.infer<typeof SignatureSchema>, value: st
         if (at <= 0) return null;
         const key = item.slice(0, at);
         const val = item.slice(at + 1);
-        if (!/^[a-z0-9]{1,8}$/.test(key) || !val || /[\s=,]/.test(val)) return null;
+        // `=` only as base64 padding: at most two, at the very end.
+        if (!/^[a-z0-9]{1,8}$/.test(key) || !/^[^\s=,]+={0,2}$/.test(val)) return null;
         if (key === signature.timestampKey) {
-          if (timestamp !== null) return null; // two `t=`: which one is signed?
+          // Two `t=`: which one is signed? And a timestamp is never padded.
+          if (timestamp !== null || val.endsWith('=')) return null;
           timestamp = val;
         } else if (key === signature.key) candidates.push(val);
       }
