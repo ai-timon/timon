@@ -24,14 +24,18 @@ function useConflictDialog() {
 }
 
 // src/conflict-model.ts
+var OURS_MARKER = /^<{7}(?: |\r?$)/;
+var BASE_MARKER = /^\|{7}(?: |\r?$)/;
+var SPLIT_MARKER = /^={7}\r?$/;
+var THEIRS_MARKER = /^>{7}(?: |\r?$)/;
 function conflictBlocks(merged) {
   if (!merged) return 0;
   let n = 0;
-  for (const line of merged.split("\n")) if (line.startsWith("<<<<<<<")) n++;
+  for (const line of merged.split("\n")) if (OURS_MARKER.test(line)) n++;
   return n;
 }
 function hasConflictMarkers(text) {
-  return /^(?:<{7}(?: |$)|>{7}(?: |$)|\|{7}(?: |$)|={7}\r?$)/m.test(text);
+  return /^(?:<{7}(?: |\r?$)|>{7}(?: |\r?$)|\|{7}(?: |\r?$)|={7}\r?$)/m.test(text);
 }
 var CONTEXT = 3;
 var MAX_SHOWN_LINES = 600;
@@ -59,22 +63,22 @@ function conflictHunks(merged) {
   const rows = [];
   let side = "same";
   for (const text of merged.split("\n")) {
-    if (text.startsWith("<<<<<<<")) {
+    if (OURS_MARKER.test(text)) {
       rows.push({ text, kind: "marker" });
       side = "ours";
       continue;
     }
-    if (side === "ours" && text.startsWith("|||||||")) {
+    if (side === "ours" && BASE_MARKER.test(text)) {
       rows.push({ text, kind: "marker" });
       side = "base";
       continue;
     }
-    if (side !== "same" && /^={7}\r?$/.test(text)) {
+    if (side !== "same" && SPLIT_MARKER.test(text)) {
       rows.push({ text, kind: "marker" });
       side = "theirs";
       continue;
     }
-    if (side !== "same" && text.startsWith(">>>>>>>")) {
+    if (side !== "same" && THEIRS_MARKER.test(text)) {
       rows.push({ text, kind: "marker" });
       side = "same";
       continue;

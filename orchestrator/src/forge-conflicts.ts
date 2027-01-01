@@ -79,7 +79,7 @@ const SUGGESTION_TIMEOUT_MS = 180_000;
 const CONTENT_CONFLICTS: ReadonlySet<string> = new Set(['Auto-merging', 'CONFLICT (contents)', 'CONFLICT (add/add)']);
 const PLAIN_FILE_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
 /** Lines git writes around a conflict (`merge.conflictStyle` merge or diff3). */
-const CONFLICT_MARKER = /^(?:<{7}(?: |$)|>{7}(?: |$)|\|{7}(?: |$)|={7}\r?$)/m;
+const CONFLICT_MARKER = /^(?:<{7}(?: |\r?$)|>{7}(?: |\r?$)|\|{7}(?: |\r?$)|={7}\r?$)/m;
 /**
  * Characters a path in conflict may not hold: controls, the comma that
  * `update-index --cacheinfo` splits on, the replacement character of an

@@ -16,7 +16,7 @@ import {
 import {
   ConflictDialogContext,
   ProductConflictDialog
-} from "/api/ui/plugin-bundles/kanban/client-chunk-QWHRBXMJ.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-YDVD6JPA.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-OTJREKYI.js";
 import {
   onIntegrationChanged
