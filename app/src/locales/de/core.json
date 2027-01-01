@@ -2794,7 +2794,6 @@
       "close": "Schließen",
       "loading": "Zustand der Diktat-Engine wird gelesen…",
       "unavailable": "Lokales Diktat ist auf diesem Computer nicht verfügbar.",
-      "progressLabel": "Download des Sprachmodells",
       "downloading": "Wird heruntergeladen… {received} von {total}",
       "paused": "Pausiert bei {received} von {total}",
       "verifying": "Heruntergeladene Dateien werden geprüft…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modelle",
-      "manage": "Verwalten",
       "description": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein Sprachmodell von {size}, einmalig heruntergeladen.",
       "descriptionNoSize": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein einmalig heruntergeladenes Sprachmodell.",
-      "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen.",
-      "delete": "Sprachmodell löschen"
+      "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen."
     },
     "voice": {
       "language": "Sprache",
@@ -2908,7 +2905,6 @@
     "hint": "Die Systemsprache folgt der Sprache deines Browsers oder Computers. Eine Änderung lädt die Seite neu."
   },
   "voiceSettings": {
-    "title": "Diktat",
     "pushToTalk": "Zum Sprechen eine Taste halten",
     "pushToTalkDescription": "Das Diktat öffnet sich, solange die Taste gedrückt ist, und schließt sich beim Loslassen. Ohne diese Option schaltet die Mikrofon-Schaltfläche es um.",
     "keyDescription": "Drücke die Taste, die du halten willst. Escape bricht ab. Tasten, die Text schreiben, werden abgelehnt — sie würden das Tippen einer Nachricht stören.",

@@ -2860,7 +2860,6 @@
       "close": "关闭",
       "loading": "正在读取语音输入引擎的状态…",
       "unavailable": "本机不支持本地语音输入。",
-      "progressLabel": "语音模型下载进度",
       "downloading": "正在下载… {received} / {total}",
       "paused": "已暂停：{received} / {total}",
       "verifying": "正在检查已下载的文件…",
@@ -2876,11 +2875,9 @@
     },
     "settings": {
       "models": "模型",
-      "manage": "管理",
       "description": "桌面应用在本机处理语音输入，语音数据不会离开本机。语音模型大小为 {size}，只需下载一次。",
       "descriptionNoSize": "桌面应用在本机处理语音输入，语音数据不会离开本机。所用的语音模型只需下载一次。",
-      "notDownloaded": "尚未下载语音模型。",
-      "delete": "删除语音模型"
+      "notDownloaded": "尚未下载语音模型。"
     },
     "voice": {
       "language": "语言",
@@ -2974,7 +2971,6 @@
     "hint": "跟随浏览器或电脑的语言设置。更改后会重新加载页面。"
   },
   "voiceSettings": {
-    "title": "听写",
     "pushToTalk": "按住按键说话",
     "pushToTalkDescription": "按住按键时开始听写，松开即停止。关闭此功能后，点击麦克风按钮即可开始或停止听写。",
     "keyDescription": "按下要用于听写的按键，按 Esc 可取消。不能使用会输入文字的按键，以免影响消息输入。",

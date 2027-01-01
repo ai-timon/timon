@@ -3309,7 +3309,8 @@
       "resetNotice": "{engine} is no longer installed: dictation went back to Automatic.",
       "chosenUnavailable": "Not available right now: dictation stays off until it is back, or until you choose another engine.",
       "dismiss": "OK",
-      "openSettings": "Voice settings"
+      "openSettings": "Voice settings",
+      "section": "Recognition"
     },
     "engines": {
       "inUse": "Used for dictation",
@@ -3317,7 +3318,8 @@
       "refused": "Not allowed: dictation with this engine stays off.",
       "notAsked": "Not allowed yet: Timon asks at the first dictation.",
       "withdraw": "Withdraw",
-      "undeclared": "Not used: its plugin does not say where your voice goes."
+      "undeclared": "Not used: its plugin does not say where your voice goes.",
+      "withdrawConfirm": "Withdraw the permission of {engine}?"
     },
     "errors": {
       "modelMissing": "Local dictation needs its speech model: download it in {settingsPath}.",
@@ -3342,7 +3344,6 @@
       "close": "Close",
       "loading": "Reading the dictation engine's state…",
       "unavailable": "Local dictation is not available on this computer.",
-      "progressLabel": "Speech model download",
       "downloading": "Downloading… {received} of {total}",
       "paused": "Paused at {received} of {total}",
       "verifying": "Checking the downloaded files…",
@@ -3358,11 +3359,12 @@
     },
     "settings": {
       "models": "Models",
-      "manage": "Manage",
       "description": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model of {size}, downloaded once.",
       "descriptionNoSize": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model, downloaded once.",
       "notDownloaded": "The speech model is not downloaded.",
-      "delete": "Delete the speech model"
+      "model": "Speech model",
+      "deleteConfirm": "Delete the speech model from this computer?",
+      "installed": "{count} installed · {size}"
     },
     "voice": {
       "language": "Language",
@@ -3376,14 +3378,16 @@
         "delayed": "Delayed",
         "finalOnly": "Final only"
       },
-      "interimHint": "Auto follows the model. A slower model never shows live text, whatever you choose.",
+      "interimHint": "Auto follows the model. A slower model never shows live text.",
       "lastSession": "Last dictation: {model}, {language}, provisional text {interim}.",
       "preciseTitle": "A more precise model for {language} ({size})",
       "preciseBody": "{model} recognises {language} without mistaking it for English. Once downloaded, it is used for {language} automatically.",
       "perLanguage": "Model per language",
       "perLanguageHint": "Automatic picks the installed model that knows the language best.",
       "automatic": "Automatic",
-      "automaticModel": "Automatic ({model})"
+      "automaticModel": "Automatic ({model})",
+      "section": "Language and text",
+      "model": "Dictation model"
     },
     "catalog": {
       "title": "Speech models",
@@ -3418,7 +3422,8 @@
       "download": "Download {size}",
       "confirmLarge": "{model} weighs {size}. It downloads once, and needs up to {memory} of memory while you dictate. Your voice stays on this computer.",
       "confirmLargeSize": "{model} weighs {size}. It downloads once. Your voice stays on this computer.",
-      "delete": "Delete"
+      "delete": "Delete",
+      "deleteConfirm": "Delete {model} from this computer?"
     },
     "import": {
       "button": "Add a local model…",
@@ -3447,7 +3452,8 @@
         "diskFull": "Not enough disk space to copy the model.",
         "loadFailed": "This folder is not a valid model for this kind of model.",
         "io": "The model could not be imported."
-      }
+      },
+      "title": "Model from a folder"
     }
   },
   "languageSettings": {
@@ -3456,13 +3462,14 @@
     "hint": "Changing it reloads the page"
   },
   "voiceSettings": {
-    "title": "Dictation",
     "pushToTalk": "Hold a key to talk",
-    "pushToTalkDescription": "Dictation opens while the key is held down and closes as soon as it is released. Without it, the mic button toggles it.",
-    "keyDescription": "Press the key you want to hold. Escape cancels. Keys that type text are refused — they would break typing a message.",
-    "changeKey": "Change key",
+    "pushToTalkDescription": "Dictation lasts as long as the key is held down. Without it, the mic button starts and stops it.",
+    "keyDescription": "Press the key to hold. Escape cancels. Keys that type text are refused.",
+    "changeKey": "Change",
     "capturing": "Press a key…",
-    "keyRefused": "{key} cannot be used: this key types or drives the page."
+    "keyRefused": "{key} cannot be used: this key types or drives the page.",
+    "shortcut": "Shortcut",
+    "key": "Key"
   },
   "backendsSettings": {
     "thinking": {

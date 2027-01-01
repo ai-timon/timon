@@ -2794,7 +2794,6 @@
       "close": "Chiudi",
       "loading": "Lettura dello stato del motore di dettatura…",
       "unavailable": "La dettatura locale non è disponibile su questo computer.",
-      "progressLabel": "Download del modello vocale",
       "downloading": "Download in corso… {received} di {total}",
       "paused": "In pausa a {received} di {total}",
       "verifying": "Verifica dei file scaricati…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modelli",
-      "manage": "Gestisci",
       "description": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale di {size}, scaricato una sola volta.",
       "descriptionNoSize": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale, scaricato una sola volta.",
-      "notDownloaded": "Il modello vocale non è stato scaricato.",
-      "delete": "Elimina il modello vocale"
+      "notDownloaded": "Il modello vocale non è stato scaricato."
     },
     "voice": {
       "language": "Lingua",
@@ -2908,7 +2905,6 @@
     "hint": "Lingua del sistema segue la lingua del tuo browser o del tuo computer. Cambiarla ricarica la pagina."
   },
   "voiceSettings": {
-    "title": "Dettatura",
     "pushToTalk": "Tieni premuto un tasto per parlare",
     "pushToTalkDescription": "La dettatura si apre finché il tasto è premuto e si chiude appena lo rilasci. Senza, il pulsante del microfono la attiva e la disattiva.",
     "keyDescription": "Premi il tasto da tenere premuto. Escape annulla. I tasti che scrivono testo sono rifiutati: renderebbero impossibile scrivere un messaggio.",

@@ -735,7 +735,7 @@ var Mic = createLucideIcon("Mic", [
 ]);
 
 // src/model-controls.tsx
-import { Button, getLocale, t } from "@timon/ui";
+import { getLocale, KitButton, KitProgress, t } from "@timon/ui";
 var noSubscription = () => () => {
 };
 var noState = () => null;
@@ -789,31 +789,27 @@ function ModelStatusLine({ view }) {
   const progress = { received: formatBytes(view.receivedBytes, locale), total: formatBytes(view.totalBytes, locale) };
   switch (view.phase) {
     case "loading":
-      return /* @__PURE__ */ createElement3("p", { className: "text-[12px] text-muted-foreground" }, t("dictation.model.loading"));
+      return /* @__PURE__ */ createElement3("p", { className: "text-kit-small text-kit-muted-foreground" }, t("dictation.model.loading"));
     case "unavailable":
-      return /* @__PURE__ */ createElement3("p", { className: "text-[12px] text-muted-foreground" }, t("dictation.model.unavailable"));
+      return /* @__PURE__ */ createElement3("p", { className: "text-kit-small text-kit-muted-foreground" }, t("dictation.model.unavailable"));
     case "consent":
       return null;
     case "downloading":
     case "paused":
-      return /* @__PURE__ */ createElement3("div", { className: "space-y-1.5" }, /* @__PURE__ */ createElement3(
-        "div",
+      return /* @__PURE__ */ createElement3(
+        KitProgress,
         {
-          role: "progressbar",
-          "aria-label": t("dictation.model.progressLabel"),
-          "aria-valuemin": 0,
-          "aria-valuemax": 100,
-          "aria-valuenow": view.percent,
-          className: "h-1.5 overflow-hidden rounded-full bg-muted"
-        },
-        /* @__PURE__ */ createElement3("div", { className: "h-full rounded-full bg-primary transition-[width]", style: { width: `${view.percent}%` } })
-      ), /* @__PURE__ */ createElement3("p", { className: "text-[12px] tabular-nums text-muted-foreground" }, t(view.phase === "paused" ? "dictation.model.paused" : "dictation.model.downloading", progress)));
+          className: "text-kit-small tabular-nums",
+          value: view.percent,
+          label: t(view.phase === "paused" ? "dictation.model.paused" : "dictation.model.downloading", progress)
+        }
+      );
     case "verifying":
-      return /* @__PURE__ */ createElement3("p", { className: "inline-flex items-center gap-1.5 text-[12px] text-muted-foreground" }, /* @__PURE__ */ createElement3(LoaderCircle, { className: "size-3.5 animate-spin" }), " ", t("dictation.model.verifying"));
+      return /* @__PURE__ */ createElement3("p", { className: "inline-flex items-center gap-1.5 text-kit-small text-kit-muted-foreground" }, /* @__PURE__ */ createElement3(LoaderCircle, { className: "size-3.5 animate-spin", "aria-hidden": true }), " ", t("dictation.model.verifying"));
     case "ready":
-      return /* @__PURE__ */ createElement3("p", { className: "text-[12px] text-muted-foreground" }, t("dictation.model.ready", { size: modelSize(view) }));
+      return /* @__PURE__ */ createElement3("p", { className: "text-kit-small text-kit-muted-foreground" }, t("dictation.model.ready", { size: modelSize(view) }));
     case "error":
-      return /* @__PURE__ */ createElement3("p", { role: "alert", className: "text-[12px] text-destructive" }, t(modelErrorKey(view.error ?? "io"), { size: modelSize(view) }));
+      return /* @__PURE__ */ createElement3("p", { role: "alert", className: "text-kit-small font-medium text-kit-destructive" }, t(modelErrorKey(view.error ?? "io"), { size: modelSize(view) }));
   }
 }
 function ModelActions({
@@ -835,26 +831,25 @@ function ModelActions({
   };
   switch (view.phase) {
     case "consent":
-      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", onClick: download }, downloadLabel ?? t("dictation.model.download")), onClose ? /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "ghost", onClick: onClose }, t("dictation.model.cancel")) : null);
+      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: onClose ? "primary" : "secondary", onClick: download }, downloadLabel ?? t("dictation.model.download")), onClose ? /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "ghost", onClick: onClose }, t("dictation.model.cancel")) : null);
     case "downloading":
-      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "secondary", onClick: () => {
+      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "secondary", onClick: () => {
         void engine.pause(modelId);
-      } }, t("dictation.model.pause")), /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
+      } }, t("dictation.model.pause")), /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
     case "paused":
-      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", onClick: download }, t("dictation.model.resume")), /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
+      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: onClose ? "primary" : "secondary", onClick: download }, t("dictation.model.resume")), /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
     case "error":
-      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(Button, { size: "sm", onClick: download }, t("dictation.model.retry")), /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
+      return /* @__PURE__ */ createElement3("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: onClose ? "primary" : "secondary", onClick: download }, t("dictation.model.retry")), /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "ghost", onClick: cancel }, t("dictation.model.cancel")));
     case "ready":
-      return onClose ? /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "secondary", onClick: onClose }, t("dictation.model.close")) : null;
+      return onClose ? /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "secondary", onClick: onClose }, t("dictation.model.close")) : null;
     case "loading":
     case "verifying":
     case "unavailable":
-      return onClose ? /* @__PURE__ */ createElement3(Button, { size: "sm", variant: "ghost", onClick: onClose }, t("dictation.model.close")) : null;
+      return onClose ? /* @__PURE__ */ createElement3(KitButton, { size: "sm", variant: "ghost", onClick: onClose }, t("dictation.model.close")) : null;
   }
 }
 
 export {
-  LoaderCircle,
   Mic,
   modelView,
   modelStateView,

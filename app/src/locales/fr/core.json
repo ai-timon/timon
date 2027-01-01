@@ -3309,7 +3309,8 @@
       "resetNotice": "{engine} n'est plus installé : la dictée est repassée en Automatique.",
       "chosenUnavailable": "Indisponible pour l'instant : la dictée reste coupée jusqu'à son retour, ou jusqu'au choix d'un autre moteur.",
       "dismiss": "OK",
-      "openSettings": "Réglages de la voix"
+      "openSettings": "Réglages de la voix",
+      "section": "Reconnaissance"
     },
     "engines": {
       "inUse": "Utilisé pour la dictée",
@@ -3317,7 +3318,8 @@
       "refused": "Non autorisé : la dictée avec ce moteur reste éteinte.",
       "notAsked": "Pas encore autorisé : Timon demande à la première dictée.",
       "withdraw": "Retirer",
-      "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix."
+      "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix.",
+      "withdrawConfirm": "Retirer l'autorisation de {engine} ?"
     },
     "errors": {
       "modelMissing": "La dictée locale a besoin de son modèle vocal : téléchargez-le dans {settingsPath}.",
@@ -3342,7 +3344,6 @@
       "close": "Fermer",
       "loading": "Lecture de l'état du moteur de dictée…",
       "unavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
-      "progressLabel": "Téléchargement du modèle vocal",
       "downloading": "Téléchargement… {received} sur {total}",
       "paused": "En pause à {received} sur {total}",
       "verifying": "Vérification des fichiers téléchargés…",
@@ -3358,11 +3359,12 @@
     },
     "settings": {
       "models": "Modèles",
-      "manage": "Gérer",
       "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
       "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
       "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
-      "delete": "Supprimer le modèle vocal"
+      "model": "Modèle vocal",
+      "deleteConfirm": "Supprimer le modèle vocal de cet ordinateur ?",
+      "installed": "{count, plural, one {# installé} other {# installés}} · {size}"
     },
     "voice": {
       "language": "Langue",
@@ -3376,14 +3378,16 @@
         "delayed": "Différé",
         "finalOnly": "Final seulement"
       },
-      "interimHint": "Auto suit le modèle. Un modèle plus lent n'affiche jamais de texte en direct, quel que soit votre choix.",
+      "interimHint": "Auto suit le modèle. Un modèle plus lent n'affiche jamais de texte en direct.",
       "lastSession": "Dernière dictée : {model}, {language}, texte provisoire {interim}.",
       "preciseTitle": "Un modèle plus précis en {language} ({size})",
       "preciseBody": "{model} reconnaît cette langue sans la confondre avec l'anglais. Une fois téléchargé, il sert automatiquement à la dictée en {language}.",
       "perLanguage": "Modèle par langue",
       "perLanguageHint": "Automatique prend le modèle installé qui connaît le mieux la langue.",
       "automatic": "Automatique",
-      "automaticModel": "Automatique ({model})"
+      "automaticModel": "Automatique ({model})",
+      "section": "Langue et texte",
+      "model": "Modèle de dictée"
     },
     "catalog": {
       "title": "Modèles vocaux",
@@ -3418,7 +3422,8 @@
       "download": "Télécharger {size}",
       "confirmLarge": "{model} pèse {size}. Il se télécharge une seule fois et demande jusqu'à {memory} de RAM pendant la dictée. Votre voix reste sur cet ordinateur.",
       "confirmLargeSize": "{model} pèse {size}. Il se télécharge une seule fois. Votre voix reste sur cet ordinateur.",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "deleteConfirm": "Supprimer {model} de cet ordinateur ?"
     },
     "import": {
       "button": "Ajouter un modèle local…",
@@ -3447,7 +3452,8 @@
         "diskFull": "Espace disque insuffisant pour copier le modèle.",
         "loadFailed": "Ce dossier n'est pas un modèle valide pour ce type de modèle.",
         "io": "Le modèle n'a pas pu être importé."
-      }
+      },
+      "title": "Modèle d'un dossier"
     }
   },
   "languageSettings": {
@@ -3456,13 +3462,14 @@
     "hint": "La changer recharge la page"
   },
   "voiceSettings": {
-    "title": "Dictée",
     "pushToTalk": "Maintenir une touche",
-    "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
-    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
-    "changeKey": "Changer la touche",
+    "pushToTalkDescription": "La dictée dure tant que la touche est enfoncée. Sans ce mode, le bouton micro la lance et l'arrête.",
+    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées.",
+    "changeKey": "Changer",
     "capturing": "Appuyez sur une touche…",
-    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page."
+    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page.",
+    "shortcut": "Raccourci",
+    "key": "Touche"
   },
   "backendsSettings": {
     "thinking": {

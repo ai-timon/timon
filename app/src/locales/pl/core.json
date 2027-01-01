@@ -2794,7 +2794,6 @@
       "close": "Zamknij",
       "loading": "Odczytywanie stanu silnika dyktowania…",
       "unavailable": "Lokalne dyktowanie nie jest dostępne na tym komputerze.",
-      "progressLabel": "Pobieranie modelu mowy",
       "downloading": "Pobieranie… {received} z {total}",
       "paused": "Wstrzymano na {received} z {total}",
       "verifying": "Sprawdzanie pobranych plików…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modele",
-      "manage": "Zarządzaj",
       "description": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy o rozmiarze {size}, pobieranego jednorazowo.",
       "descriptionNoSize": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy pobieranego jednorazowo.",
-      "notDownloaded": "Model mowy nie jest pobrany.",
-      "delete": "Usuń model mowy"
+      "notDownloaded": "Model mowy nie jest pobrany."
     },
     "voice": {
       "language": "Język",
@@ -2908,7 +2905,6 @@
     "hint": "Język systemu podąża za językiem przeglądarki lub komputera. Zmiana przeładowuje stronę."
   },
   "voiceSettings": {
-    "title": "Dyktowanie",
     "pushToTalk": "Przytrzymaj klawisz, aby mówić",
     "pushToTalkDescription": "Dyktowanie otwiera się, gdy klawisz jest wciśnięty, i zamyka po jego zwolnieniu. Bez tego przycisk mikrofonu je włącza i wyłącza.",
     "keyDescription": "Naciśnij klawisz, który chcesz przytrzymywać. Escape anuluje. Klawisze wpisujące tekst są odrzucane — zakłóciłyby pisanie wiadomości.",

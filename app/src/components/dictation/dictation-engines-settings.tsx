@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useReducer, useState, type ReactElement } from 'react';
-import { Mic } from 'lucide-react';
 
+import { Button } from '@/components/kit/actions/button';
+import { Select, type SelectOption } from '@/components/kit/actions/select';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { Breadcrumb } from '@/components/provider-page/provider-page';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { scopeLabel } from '@/components/settings/settings-parts';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import {
   dictationChoice, dictationChoiceResetFrom, dismissDictationChoiceReset, resetDictationChoice, setDictationChoice,
   subscribeDictationChoice, type DictationChoice,
@@ -57,19 +60,9 @@ export function DictationEnginesSettings({ navigation, overview }: {
   // A bookmarked page does not select its engine or grant it microphone access.
   const page = engines.find(({ engine }) => engine.id === navigation.requested);
   if (page?.engine.settingsPageTitle) {
-    const title = page.engine.settingsPageTitle;
     return (
-      <div className="max-w-2xl space-y-6 [overflow-wrap:anywhere]">
-        <Breadcrumb root={t('settingsDialog.category.voice')} name={title} onBack={navigation.back} />
-        <header className="flex items-center gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted">
-            <Mic className="size-7" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            <h3 className="m-0 break-words text-lg font-semibold">{title}</h3>
-            <p className="truncate text-xs text-muted-foreground">{page.engine.label}</p>
-          </div>
-        </header>
+      <div className="flex flex-col gap-5">
+        <Breadcrumb root={t('settingsDialog.tab.voice.dictation')} name={page.engine.settingsPageTitle} onBack={navigation.back} />
         <EnginePanel key={engineKey(page.pluginId, page.engine.id)} entry={page} navigation={navigation} isOpen />
       </div>
     );
@@ -95,61 +88,54 @@ export function DictationEnginesSettings({ navigation, overview }: {
     }
   };
 
+  const unavailable = route.startsWith('unavailable');
+  const automatic = choice.kind === 'auto' ? autoLabel : undefined;
+  const destination = active ? voiceDestinationLine(engineDestination(active.pluginId, active.engine.id), machine)
+    : route === 'web-speech' ? t('dictation.choice.webSpeechHint') : undefined;
+  const options: SelectOption[] = [
+    { value: 'auto', label: t('dictation.choice.auto') },
+    ...(web || choice.kind === 'web-speech' ? [{
+      value: 'web-speech',
+      label: web ? t('dictation.choice.webSpeech') : t('dictation.choice.unavailableOption', { engine: t('dictation.choice.webSpeech') }),
+      disabled: !web,
+    }] : []),
+    ...engines.map((entry) => {
+      const undeclared = engineConsent(entry.pluginId, entry.engine.id) === 'undeclared';
+      return {
+        value: engineKey(entry.pluginId, entry.engine.id), label: optionLabel(entry),
+        disabled: undeclared, hint: undeclared ? t('dictation.engines.undeclared') : undefined,
+      };
+    }),
+    ...(missing ? [{ value, label: t('dictation.choice.unavailableOption', { engine: choice.label }), disabled: true }] : []),
+  ];
+
   const controls = (
     <>
       {resetFrom ? (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning/10 p-3">
-          <span className="text-[12px] leading-snug">{t('dictation.choice.resetNotice', { engine: resetFrom })}</span>
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-kit-card bg-warning/10 py-2.5 pe-2.5 ps-4 text-kit-ui">
+          <span className="min-w-0 flex-1">{t('dictation.choice.resetNotice', { engine: resetFrom })}</span>
           <Button size="sm" variant="ghost" onClick={dismissDictationChoiceReset}>{t('dictation.choice.dismiss')}</Button>
         </div>
       ) : null}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <label htmlFor="dictation-engine-choice" className="text-[13px] font-medium">{t('dictation.choice.title')}</label>
-            {choice.kind === 'auto' && autoLabel ? <p title={autoLabel} className="truncate text-xs text-muted-foreground">{autoLabel}</p> : null}
-          </div>
-          <Select
-            value={value}
-            onValueChange={(next) => {
-              if (next === 'auto' || next === 'web-speech') return choose({ kind: next });
-              const entry = engines.find(({ pluginId, engine }) => engineKey(pluginId, engine.id) === next);
-              if (entry) choose({ kind: 'engine', pluginId: entry.pluginId, engineId: entry.engine.id, label: entry.engine.label });
-            }}
-          >
-            <SelectTrigger id="dictation-engine-choice" className="h-7 w-40 max-w-[60%] shrink-0 text-[12px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">{t('dictation.choice.auto')}</SelectItem>
-              {web || choice.kind === 'web-speech' ? (
-                <SelectItem value="web-speech" disabled={!web}>
-                  {web ? t('dictation.choice.webSpeech') : t('dictation.choice.unavailableOption', { engine: t('dictation.choice.webSpeech') })}
-                </SelectItem>
-              ) : null}
-              {engines.map((entry) => {
-                const { pluginId, engine } = entry;
-                const key = engineKey(pluginId, engine.id);
-                const undeclared = engineConsent(pluginId, engine.id) === 'undeclared';
-                return (
-                  <SelectItem key={key} value={key} disabled={undeclared} title={undeclared ? t('dictation.engines.undeclared') : undefined}>
-                    {optionLabel(entry)}
-                  </SelectItem>
-                );
-              })}
-              {missing ? <SelectItem value={value} disabled>{t('dictation.choice.unavailableOption', { engine: choice.label })}</SelectItem> : null}
-            </SelectContent>
-          </Select>
-        </div>
-        {active ? (
-          <EngineDetails entry={active} machine={machine} inUse={inUse === active.engine.id} />
-        ) : route === 'web-speech' ? (
-          <p className="text-xs text-muted-foreground">{t('dictation.choice.webSpeechHint')}</p>
-        ) : null}
-        {route.startsWith('unavailable') ? (
-          <p role="status" className="text-xs text-muted-foreground">{t('dictation.choice.chosenUnavailable')}</p>
-        ) : null}
-      </div>
+      <SettingsSection title={t('dictation.choice.section')} scope={scopeLabel('device')}>
+        <SettingsRow variant="select" title={t('dictation.choice.title')}
+          description={destination || unavailable ? (
+            <>
+              {destination && automatic ? t('dictation.destination.engineLine', { engine: automatic, line: destination }) : destination}
+              {unavailable ? <span role="status" className="block">{t('dictation.choice.chosenUnavailable')}</span> : null}
+            </>
+          ) : undefined}
+          control={(p) => (
+            <Select {...p} size="sm" className="max-w-64" value={value} options={options}
+              onValueChange={(next) => {
+                if (next === 'auto' || next === 'web-speech') return choose({ kind: next });
+                const entry = engines.find(({ pluginId, engine }) => engineKey(pluginId, engine.id) === next);
+                if (entry) choose({ kind: 'engine', pluginId: entry.pluginId, engineId: entry.engine.id, label: entry.engine.label });
+              }} />
+          )} />
+        {active && !isProductEngine(active.pluginId) ? <ConsentRow entry={active} machine={machine} inUse={inUse === active.engine.id} /> : null}
+      </SettingsSection>
+      {/* Outside the group: an engine's package draws its own, and an older one draws none. */}
       {active ? <EnginePanel key={engineKey(active.pluginId, active.engine.id)} entry={active} navigation={navigation} /> : null}
     </>
   );
@@ -164,27 +150,6 @@ function optionLabel({ pluginId, engine }: RegisteredEngine): string {
 
 function engineKey(pluginId: string, engineId: string): string {
   return `engine:${pluginId}:${engineId}`;
-}
-
-function EngineDetails({ entry: { pluginId, engine }, machine, inUse }: {
-  entry: RegisteredEngine;
-  machine: string;
-  inUse: boolean;
-}): ReactElement {
-  return (
-    <>
-      <p className="break-words text-xs text-muted-foreground">{voiceDestinationLine(engineDestination(pluginId, engine.id), machine)}</p>
-      {!isProductEngine(pluginId) ? (
-        <>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {inUse ? <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">{t('dictation.engines.inUse')}</span> : null}
-            {t('dictation.consent.from', { plugin: dictationPluginLabel(pluginId) })}
-          </div>
-          <ConsentLine pluginId={pluginId} engineId={engine.id} consent={engineConsent(pluginId, engine.id)} machine={machine} />
-        </>
-      ) : null}
-    </>
-  );
 }
 
 /**
@@ -211,36 +176,33 @@ function EnginePanel({ entry: { pluginId, engine, Panel }, navigation, isOpen = 
   );
 }
 
-function ConsentLine({ pluginId, engineId, consent, machine }: {
-  pluginId: string;
-  engineId: string;
-  consent: EngineConsent;
+const CONSENT_KEYS: Record<Exclude<EngineConsent, 'not-needed'>, string> = {
+  granted: 'granted', refused: 'refused', ask: 'notAsked', undeclared: 'undeclared',
+};
+
+/** Whether a plugin's engine may hear this device, and the way to change that. */
+function ConsentRow({ entry: { pluginId, engine }, machine, inUse }: {
+  entry: RegisteredEngine;
   machine: string;
+  inUse: boolean;
 }): ReactElement | null {
-  const allow = () => { decideEngineConsent(pluginId, engineId, 'granted'); };
-  switch (consent) {
-    case 'not-needed':
-      return null;
-    case 'undeclared':
-      return <p className="text-[12px] leading-snug text-muted-foreground">{t('dictation.engines.undeclared')}</p>;
-    case 'granted':
-      return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[12px] text-muted-foreground">{t('dictation.engines.granted', { machine })}</span>
-          <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => { forgetEngineConsent(pluginId, engineId); }}>
-            {t('dictation.engines.withdraw')}
-          </Button>
-        </div>
-      );
-    case 'refused':
-    case 'ask':
-      return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[12px] text-muted-foreground">
-            {t(consent === 'refused' ? 'dictation.engines.refused' : 'dictation.engines.notAsked')}
-          </span>
-          <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={allow}>{t('dictation.consent.allow')}</Button>
-        </div>
-      );
-  }
+  const { ask, question } = useInlineConfirm();
+  const consent = engineConsent(pluginId, engine.id);
+  if (consent === 'not-needed') return null;
+  const withdraw = async () => {
+    const yes = await ask({
+      title: t('dictation.engines.withdrawConfirm', { engine: engine.label }),
+      confirmLabel: t('dictation.engines.withdraw'),
+      destructive: true,
+    });
+    if (yes) forgetEngineConsent(pluginId, engine.id);
+  };
+  return (
+    <SettingsRow variant="action" title={t('dictation.consent.from', { plugin: dictationPluginLabel(pluginId) })}
+      description={[t(`dictation.engines.${CONSENT_KEYS[consent]}`, { machine }), inUse && t('dictation.engines.inUse')].filter(Boolean).join(' ')}
+      below={question()}
+      control={(p) => consent === 'undeclared' ? <></> : consent === 'granted'
+        ? <Button size="sm" aria-describedby={p['aria-describedby']} onClick={() => { void withdraw(); }}>{t('dictation.engines.withdraw')}</Button>
+        : <Button size="sm" aria-describedby={p['aria-describedby']} onClick={() => { decideEngineConsent(pluginId, engine.id, 'granted'); }}>{t('dictation.consent.allow')}</Button>} />
+  );
 }

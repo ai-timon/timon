@@ -2794,7 +2794,6 @@
       "close": "Cerrar",
       "loading": "Leyendo el estado del motor de dictado…",
       "unavailable": "El dictado local no está disponible en este equipo.",
-      "progressLabel": "Descarga del modelo de voz",
       "downloading": "Descargando… {received} de {total}",
       "paused": "En pausa en {received} de {total}",
       "verifying": "Comprobando los archivos descargados…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modelos",
-      "manage": "Gestionar",
       "description": "En la aplicación de escritorio, el dictado se ejecuta en este equipo: tu voz nunca sale de él. Usa un modelo de voz de {size}, descargado una sola vez.",
       "descriptionNoSize": "En la aplicación de escritorio, el dictado se ejecuta en este equipo: tu voz nunca sale de él. Usa un modelo de voz, descargado una sola vez.",
-      "notDownloaded": "El modelo de voz no está descargado.",
-      "delete": "Eliminar el modelo de voz"
+      "notDownloaded": "El modelo de voz no está descargado."
     },
     "voice": {
       "language": "Idioma",
@@ -2908,7 +2905,6 @@
     "hint": "El idioma del sistema sigue el de tu navegador o equipo. Cambiarlo recarga la página."
   },
   "voiceSettings": {
-    "title": "Dictado",
     "pushToTalk": "Mantener una tecla para hablar",
     "pushToTalkDescription": "El dictado se abre mientras la tecla está pulsada y se cierra en cuanto la sueltas. Sin esto, el botón del micrófono lo activa y desactiva.",
     "keyDescription": "Pulsa la tecla que quieres mantener. Escape cancela. Las teclas que escriben texto se rechazan: estropearían la escritura de un mensaje.",

@@ -2794,7 +2794,6 @@
       "close": "Sluiten",
       "loading": "Toestand van de dicteerengine lezen…",
       "unavailable": "Lokaal dicteren is niet beschikbaar op deze computer.",
-      "progressLabel": "Download van het spraakmodel",
       "downloading": "Downloaden… {received} van {total}",
       "paused": "Gepauzeerd bij {received} van {total}",
       "verifying": "Gedownloade bestanden controleren…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modellen",
-      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
-      "notDownloaded": "Het spraakmodel is niet gedownload.",
-      "delete": "Spraakmodel verwijderen"
+      "notDownloaded": "Het spraakmodel is niet gedownload."
     },
     "voice": {
       "language": "Taal",
@@ -2908,7 +2905,6 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",

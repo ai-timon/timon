@@ -36,7 +36,7 @@ export function isLocalDictationError(code: string): code is LocalFatalError {
 }
 
 function modelsPath(): string {
-  return [settingsPath('voice', 'dictation'), t('dictation.settings.models'), t('dictation.settings.manage')].join(' → ');
+  return [settingsPath('voice', 'dictation'), t('dictation.catalog.title')].join(' → ');
 }
 
 /** What to tell the user; null when the consent card already says it. */

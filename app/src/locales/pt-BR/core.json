@@ -2794,7 +2794,6 @@
       "close": "Fechar",
       "loading": "Lendo o estado do mecanismo de ditado…",
       "unavailable": "O ditado local não está disponível neste computador.",
-      "progressLabel": "Download do modelo de fala",
       "downloading": "Baixando… {received} de {total}",
       "paused": "Pausado em {received} de {total}",
       "verifying": "Verificando os arquivos baixados…",
@@ -2810,11 +2809,9 @@
     },
     "settings": {
       "models": "Modelos",
-      "manage": "Gerenciar",
       "description": "No aplicativo para desktop, o ditado roda neste computador: sua voz nunca sai dele. Ele usa um modelo de fala de {size}, baixado uma única vez.",
       "descriptionNoSize": "No aplicativo para desktop, o ditado roda neste computador: sua voz nunca sai dele. Ele usa um modelo de fala, baixado uma única vez.",
-      "notDownloaded": "O modelo de fala não foi baixado.",
-      "delete": "Excluir o modelo de fala"
+      "notDownloaded": "O modelo de fala não foi baixado."
     },
     "voice": {
       "language": "Idioma",
@@ -2908,7 +2905,6 @@
     "hint": "O idioma do sistema segue o idioma do seu navegador ou computador. Alterá-lo recarrega a página."
   },
   "voiceSettings": {
-    "title": "Ditado",
     "pushToTalk": "Segurar uma tecla para falar",
     "pushToTalkDescription": "O ditado abre enquanto a tecla é mantida pressionada e fecha assim que ela é solta. Sem isso, o botão do microfone o alterna.",
     "keyDescription": "Pressione a tecla que deseja segurar. Escape cancela. Teclas que digitam texto são recusadas: atrapalhariam a digitação de uma mensagem.",
