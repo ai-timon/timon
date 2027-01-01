@@ -391,6 +391,7 @@
     "series_not_found": "This series no longer exists.",
     "series_pilot_is_task": "This mission runs a task: a series is piloted by the mission that plans it.",
     "steer_self": "A mission cannot redirect its own turn: act on the instruction instead.",
+    "chat_command_failed": "/{command} did not answer: your message was not sent.",
     "invalid_reply_to": "The reply does not name a message correctly.",
     "reply_target_not_found": "The message replied to is not part of this conversation.",
     "invalid_event_id": "The message id is not valid.",

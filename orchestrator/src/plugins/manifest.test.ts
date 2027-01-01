@@ -686,6 +686,15 @@ test('a source of mission groups needs the contract that knows it', () => {
   assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('mission-groups:provide'), 'it reads nothing of Timon\'s');
 });
 
+test('a chat command and a question to a model need the contract that knows them', () => {
+  for (const permission of ['chat:commands:register', 'models:ask']) {
+    assert.match(refusal(pkg({ permissions: [permission], apiVersion: 44 })), /45/, permission);
+    assert.ok(readManifest(pkg({ permissions: [permission] })).ok, permission);
+  }
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('models:ask'), 'its approval is the one of a mission, asked when it is used');
+  assert.ok(!ORDINARY_PLUGIN_PERMISSIONS.includes('chat:commands:register'), 'it reads what a person types');
+});
+
 test('a call sphere style names its slot and its permission together, whatever the kind', () => {
   const style = { kind: 'behavior', client: { slots: ['call.sphere.style'] }, permissions: ['call:sphere'] };
   assert.match(refusal(pkg({ ...style, permissions: [] })), /call:sphere/);

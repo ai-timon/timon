@@ -1576,6 +1576,7 @@
     "workingHintQueue": "Enter で次のターンのキューに追加 · {mod}+Enter で誘導",
     "steerUnavailableQueued": "このエージェントは今は方向を変えられません — メッセージをターン終了時のキューに追加しました",
     "messageQueuedInline": "メッセージをキューに追加しました — 現在のターンの終了時に送信されます",
+    "commandDone": "/{name}：完了",
     "voiceDictationUnavailable": "このブラウザーでは音声入力を利用できません。",
     "voiceDictationDesktopUnavailable": "このデスクトップアプリでは音声入力を利用できません。Timon を更新してください。またはこのコンピューターは対応していません。Chrome または Edge で Timon を開くと動作します。",
     "dictationUnavailable": "音声入力を利用できません: {error}",

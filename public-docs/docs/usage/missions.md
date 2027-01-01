@@ -25,6 +25,8 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
+To keep the agent working turn after turn until a result is proven, see [Work until a goal is met](goal.md).
+
 Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are behind a button in the bottom corner: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
@@ -476,6 +478,8 @@ An agent can also show a table, a chart or a form as an interactive card, and wa
 Timon refuses SVG files, files in hidden folders, plain `http://` addresses, IP addresses, `localhost` and local network names, custom ports, and addresses that carry a login. The agent receives the reason and can correct its request.
 
 When you invoke a skill with `/skill` in a follow-up message to an agent on Codex, Grok or Copilot, the chat folds its procedure into a «Skill /name» line you can expand, instead of pasting the whole text in your bubble.
+
+A plugin can add its own commands to the same `/` menu, marked **plugin** and **cmd**. The plugin answers the command itself or hands the agent a message, whichever provider the agent runs on. When one of your skills has the same name, your skill keeps it and the menu offers the command as `/plugin:command`. Only a message you type runs a command: the same text written by an agent stays text.
 
 Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as a collapsed **Reasoning** block above the answer.
 

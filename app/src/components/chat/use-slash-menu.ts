@@ -44,12 +44,14 @@ export function useSlashMenu(
     // The project's own skills come first: they are what one reaches for
     // inside a project, and the shared ones are the fallback.
     const rank: Record<SkillSource, number> = { project: 0, timon: 1, 'claude-user': 2, plugin: 3 };
+    // A plugin's commands are few, and do something: before the shared skills, which would push them out of the list.
+    const weight = (s: SkillItem) => (s.format === 'plugin-cmd' ? 0.5 : rank[s.source]);
     const skills = allSkills
       .filter((s) => !s.shadowed
         && !(atHead && s.id.toLowerCase() === BTW_COMMAND)
         && (s.id.toLowerCase().includes(slashQuery)
           || (s.title || '').toLowerCase().includes(slashQuery)))
-      .sort((a, b) => (rank[a.source] - rank[b.source]) || a.id.localeCompare(b.id));
+      .sort((a, b) => (weight(a) - weight(b)) || a.id.localeCompare(b.id));
     return [...builtin, ...skills].slice(0, 8);
   }, [slashQuery, atHead, allSkills]);
   const slashOpen = slashQuery !== null && !slashDismissed && slashSuggestions.length > 0;

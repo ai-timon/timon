@@ -1576,6 +1576,7 @@
     "workingHintQueue": "Enter kolejkuje na następną turę · {mod}+Enter kieruje",
     "steerUnavailableQueued": "tego agenta nie można teraz przekierować — wiadomość zakolejkowana na koniec tury",
     "messageQueuedInline": "wiadomość zakolejkowana — wyjdzie na końcu bieżącej tury",
+    "commandDone": "/{name}: gotowe",
     "voiceDictationUnavailable": "Dyktowanie głosowe nie jest dostępne w tej przeglądarce.",
     "voiceDictationDesktopUnavailable": "Dyktowanie głosowe nie jest dostępne w tej aplikacji desktopowej: zaktualizuj Timon albo ten komputer nie jest obsługiwany. Działa, gdy Timon jest otwarty w Chrome lub Edge.",
     "dictationUnavailable": "Dyktowanie niedostępne: {error}",

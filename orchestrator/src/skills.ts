@@ -672,6 +672,7 @@ Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`ui-documents\`, \`questions-notifications\`, \`memory\`, \`projects-series-worktrees\`,
 \`forge\` (a project's GitHub repository), \`kanban-pipelines\` (pipelines, step kinds, approvals), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
 \`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`, \`data-sources\` (live figures in blank widgets), \`mission-groups\` (missions shown by goal),
+\`chat-commands\` (slash commands in the chat, questions to a model, going on when a quota runs out),
 \`connections\`, \`automations\`, \`administration\`, \`project-sharing\` (who may
 see and act on a project), \`components\` (which existing component answers
 which need: read it before you write any interface), \`ui-kit\` (translations),

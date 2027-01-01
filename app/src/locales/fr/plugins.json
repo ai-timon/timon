@@ -367,6 +367,16 @@
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
       },
+      "goal": {
+        "label": "But",
+        "description": "Fait travailler un agent dans une conversation jusqu'à ce que le but que vous avez fixé soit atteint et prouvé.",
+        "commands": {
+          "goal": {
+            "description": "Fait travailler l'agent jusqu'à ce qu'un but soit atteint et prouvé.",
+            "hint": "<but> | pause | resume | clear"
+          }
+        }
+      },
       "blank-widget": {
         "label": "Widget libre",
         "description": "Une carte vide pour votre cockpit, qu'un agent remplit et met à jour à votre demande."
@@ -863,6 +873,8 @@
         "callSphere": "Dessiner la sphère des appels vocaux",
         "dataSources": "Fournir des données en direct à vos widgets libres",
         "missionGroups": "Regrouper vos missions par objectif",
+        "chatCommands": "Répondre aux commandes que vous tapez dans le chat",
+        "models": "Poser des questions à des modèles d'IA, sur vos abonnements",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

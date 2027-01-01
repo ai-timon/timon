@@ -549,6 +549,19 @@ export type {
 export type {
   PluginMissionGroup, PluginMissionGroupAssignment, PluginMissionGroupHandle, PluginMissionGroupRequest, PluginMissionGroups, PluginMissionGroupSource, PluginMissionGroupWork,
 } from './contract/mission-groups.js';
+/** Slash commands a plugin answers in the chat (`ctx.chatCommands`), available from apiVersion 45. */
+export type {
+  PluginChatCommandCall, PluginChatCommandDefinition, PluginChatCommandHandle, PluginChatCommandResult, PluginChatCommands,
+} from './contract/chat-commands.js';
+
+/** One question to a model, without tools (`ctx.models`), available from apiVersion 45. */
+export type {
+  PluginModelAnswer, PluginModelErrorCode, PluginModelFailure, PluginModelQuestion, PluginModels,
+  PluginModelSchema, PluginSkippedBackend,
+} from './contract/models.js';
+
+/** Quota of a turn and the backend a message moves to (`ctx.missions.send`), available from apiVersion 45. */
+export type { PluginMissionSendOptions, PluginTurnQuota } from './contract/missions.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';

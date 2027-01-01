@@ -70,6 +70,7 @@
     "task_not_mergeable": "只有代码任务或合并任务才能标记为已合并。",
     "task_delete_failed": "无法删除任务。请重试。",
     "steer_self": "任务会话无法调整自身当前轮次的方向。请直接执行该指令。",
+    "chat_command_failed": "/{command} 没有响应：你的消息未发送。",
     "invalid_reply_to": "回复未正确指定目标消息。",
     "reply_target_not_found": "被回复的消息不属于此会话。",
     "invalid_event_id": "消息 ID 无效。",

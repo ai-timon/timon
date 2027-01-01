@@ -391,6 +391,15 @@
       "arity": 1,
       "since": 10
     },
+    "chatCommands": {
+      "type": "object",
+      "since": 45
+    },
+    "chatCommands.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
+    },
     "config": {
       "type": "object",
       "since": 1
@@ -1110,7 +1119,7 @@
     },
     "missions.send": {
       "type": "function",
-      "arity": 2,
+      "arity": 3,
       "since": 10
     },
     "missions.spawn": {
@@ -1127,6 +1136,15 @@
       "type": "function",
       "arity": 2,
       "since": 10
+    },
+    "models": {
+      "type": "object",
+      "since": 45
+    },
+    "models.ask": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
     },
     "modules": {
       "type": "object",

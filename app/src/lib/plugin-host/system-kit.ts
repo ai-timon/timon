@@ -109,6 +109,8 @@ export { SettingsSection } from '@/components/kit/settings/settings-section';
 export { Disclosure } from '@/components/kit/settings/disclosure';
 // "Are you sure?" on the row it is about: a confirmation never opens over Settings.
 export { useInlineConfirm } from '@/components/settings/use-inline-confirm';
+// A number at the end of a settings row.
+export { NumberField } from '@/components/kit/settings/number-field';
 export { pickLabel, type ModelPickerFilter } from '@/components/model-picker/picker-model';
 export { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';

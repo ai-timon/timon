@@ -1576,6 +1576,7 @@
     "workingHintQueue": "Enter pone en cola para el siguiente turno · {mod}+Enter redirige",
     "steerUnavailableQueued": "este agente no se puede redirigir ahora mismo — mensaje en cola para el final del turno",
     "messageQueuedInline": "mensaje en cola — saldrá al final del turno en curso",
+    "commandDone": "/{name}: hecho",
     "voiceDictationUnavailable": "El dictado por voz no está disponible en este navegador.",
     "voiceDictationDesktopUnavailable": "El dictado por voz no está disponible en esta aplicación de escritorio: actualiza Timon o este ordenador no es compatible. Funciona cuando Timon se abre en Chrome o Edge.",
     "dictationUnavailable": "Dictado no disponible: {error}",

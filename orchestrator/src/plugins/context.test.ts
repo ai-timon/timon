@@ -362,6 +362,8 @@ test('a mission a plugin spawns for a calling mission is placed under it, never 
   const person = { auth: { kind: 'session', user: null, isSuperadmin: true, permissions: ['*'] } } as unknown as express.Request;
   await runPluginRequest(identityFromRequest(person), () => plugin.missions.spawn(smuggled));
   assert.deepEqual(parents, [undefined, 'caller-mission', undefined]);
+  const asking = (language?: string) => identityFromRequest({ headers: { 'accept-language': language } } as unknown as express.Request).locale;
+  assert.deepEqual(['fr', 'pt-BR,en;q=0.5', '*', '../etc', undefined].map(asking), ['fr', 'pt-BR', undefined, undefined, undefined]);
   await root.fiber.dispose();
 });
 

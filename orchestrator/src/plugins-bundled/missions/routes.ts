@@ -40,6 +40,8 @@ import type { QuestionActor } from '../../question-bus.js';
 import { decideAccess } from '../../command-requests/terminal-access.js';
 import { resolve } from '../../settings.js';
 import { expandSlashCommand } from '../../slash.js';
+import { ChatCommandError, listChatCommands, runChatCommand, writtenByPerson, type ChatCommandOutcome } from '../../chat-commands.js';
+import { identityFromRequest, type PluginRequestIdentity } from '../../plugins/als.js';
 import {
   composeChatTurn,
   discardChatAttachments,
@@ -573,6 +575,8 @@ const SteerBodySchema = z.object({
   images: z.array(z.object({ media_type: z.string().max(100), data: z.string() })).max(20).optional(),
   /** The earlier message this instruction answers (`reply-to.ts`). */
   reply_to: z.unknown().optional(),
+  /** As in `MissionTurnBody`. */
+  commands: z.unknown().optional(),
 });
 
 /** A follow-up turn as the composer sends it (`POST /api/agents/:id/send`). */
@@ -589,6 +593,9 @@ export type MissionTurnBody = {
   /** `{ event_id }` of the earlier message of this mission the turn answers
    *  (`reply-to.ts`). */
   reply_to?: unknown;
+  /** `false`: the person's session sends a text someone else wrote (a page the
+   *  agent made). No plugin command runs on it (`chat-commands.ts`). */
+  commands?: unknown;
 };
 
 /**
@@ -612,10 +619,27 @@ export function sendMissionTurn(
   /** The person who wrote it, when one did: their message sets aside the form the
    *  agent waits on (`form-delivery.ts`). Left out, the form stays open. */
   writer?: QuestionActor,
+  /** Who made the request, for the plugin command the message may name. Left out, a command stays text. */
+  caller?: PluginRequestIdentity,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // From the request on: the sender's indicator is up, and expanding a command
   // or re-testing a quota comes before anything the turn state can show.
-  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer, writer));
+  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer, writer, caller));
+}
+
+/** Who a message's plugin command runs for; nobody when the text is not the person's own. */
+function commandCaller(req: Request, body: { commands?: unknown; voiceContext?: unknown }): PluginRequestIdentity | undefined {
+  return writtenByPerson(body) ? identityFromRequest(req) : undefined;
+}
+
+/** A plugin command broke: the message went nowhere, and the person still has it. */
+function chatCommandFailure(err: ChatCommandError): { status: number; body: Record<string, unknown> } {
+  return { status: 502, body: { ...apiError('chat_command_failed', err.message, { command: err.command }) } };
+}
+
+/** The agent's folder, where its project skills live; nothing for an agent whose config cannot be read. */
+function readableAgentCwd(agent: string): string | undefined {
+  try { return loadConfig(agent).cwd ?? undefined; } catch { return undefined; }
 }
 
 /** Who a person's message comes from, for the form it may set aside. */
@@ -634,6 +658,7 @@ const ContinueSessionSchema = z.object({
   attachments: z.unknown().optional(),
   pasted: z.unknown().optional(),
   voiceContext: z.unknown().optional(),
+  commands: z.unknown().optional(),
 });
 
 /**
@@ -657,7 +682,8 @@ async function spawnOrContinueSession(req: Request, res: Response): Promise<void
   const { images, attachments, pasted, voiceContext } = parsed.data;
   const input = parsed.data.mission ?? parsed.data.input ?? '';
   const origin = agentCallerOrigin(req);
-  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer, writerOf(req, origin));
+  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer, writerOf(req, origin),
+    commandCaller(req, parsed.data));
   if (outcome.status >= 300) {
     res.status(outcome.status).json(outcome.body);
     return;
@@ -674,6 +700,7 @@ async function deliverMissionTurn(
   shown: ShownTurn | undefined,
   viewer: DbViewer | null,
   writer: QuestionActor | undefined,
+  caller: PluginRequestIdentity | undefined,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // Resolved first, before a backend is even chosen: a reply to a message this
   // mission does not hold is refused, never sent without its quote.
@@ -687,10 +714,16 @@ async function deliverMissionTurn(
   if (attachmentRefusal) {
     return { status: 400, body: { ...apiError('attachments_unsupported', attachmentRefusal) } };
   }
-  const sendCwd = m.cwd_override
-    ?? (() => { try { return loadConfig(m.agent_name).cwd; } catch { return undefined; } })()
-    ?? undefined;
-  const slash = shown ? null : await expandSlashCommand(body.input, { cwd: sendCwd });
+  const sendCwd = m.cwd_override ?? readableAgentCwd(m.agent_name);
+  let command: ChatCommandOutcome | null = null;
+  try {
+    if (!shown) command = await runChatCommand(body.input, caller, { missionId: m.id, agent: m.agent_name, newConversation: false, cwd: sendCwd });
+  } catch (err) {
+    if (err instanceof ChatCommandError) return chatCommandFailure(err);
+    throw err;
+  }
+  if (command?.kind === 'done') return { status: 200, body: { ok: true, command: command.receipt } };
+  const slash = shown ? null : command?.slash ?? await expandSlashCommand(body.input, { cwd: sendCwd });
   if (slash?.skill) console.log(`[slash] send mission ${m.id.slice(0, 8)} with skill /${slash.skill}`);
   const skipped: SkippedAttachment[] = [];
   const persisted = shown ? [] : persistChatAttachments(m.id, body.attachments, skipped);
@@ -939,6 +972,17 @@ export function registerRoutes(
     }
     dbApi.userMissionTitleModelSet(userId, value === null ? null : serializeTitleModelChoice(value));
     res.json({ value: value === null ? null : parseTitleModelChoice(serializeTitleModelChoice(value)), effective: effectiveTitleModel(userId).choice });
+  });
+
+  /**
+   * The plugin commands the caller may type in the chat, for its `/` menu.
+   * Explicit authentication, and each account sees those of the plugins it may
+   * use. A caller with no account (the daemon token alone) runs none: empty.
+   */
+  app.get('/api/chat/commands', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ commands: auth.user ? listChatCommands(auth.user.id) : [] });
   });
 
   app.post('/api/missions', spawnOrContinueSession);
@@ -1645,7 +1689,7 @@ export function registerRoutes(
       return;
     }
     const origin = agentCallerOrigin(req);
-    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer, writerOf(req, origin));
+    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer, writerOf(req, origin), commandCaller(req, body));
     if (outcome.status < 300 && personWrote(req, origin)) dbApi.markMissionUserEngaged(m.id);
     res.status(outcome.status).json(outcome.body);
   });
@@ -1674,8 +1718,25 @@ export function registerRoutes(
         : apiError('reply_target_not_found', reply.error));
       return;
     }
-    const turn = reply.target
-      ? composeChatTurn({ expanded: parsed.data.input }, [], undefined, undefined, reply.target)
+    let command: ChatCommandOutcome | null = null;
+    try {
+      command = await runChatCommand(parsed.data.input, commandCaller(req, parsed.data), {
+        missionId: owned.id, agent: owned.agentName, newConversation: false,
+        cwd: dbApi.getMission(owned.id)?.cwd_override ?? readableAgentCwd(owned.agentName),
+      });
+    } catch (err) {
+      if (!(err instanceof ChatCommandError)) throw err;
+      const failure = chatCommandFailure(err);
+      res.status(failure.status).json(failure.body);
+      return;
+    }
+    if (command?.kind === 'done') {
+      dbApi.markMissionUserEngaged(owned.id);
+      res.json({ ok: true, command: command.receipt });
+      return;
+    }
+    const turn = reply.target || command
+      ? composeChatTurn(command?.slash ?? { expanded: parsed.data.input }, [], undefined, undefined, reply.target)
       : { text: parsed.data.input, presentation: undefined };
     try {
       const origin = agentCallerOrigin(req);

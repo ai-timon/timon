@@ -1576,6 +1576,7 @@
     "workingHintQueue": "Enter reiht für den nächsten Turn ein · {mod}+Enter lenkt um",
     "steerUnavailableQueued": "dieser Agent kann gerade nicht umgelenkt werden — Nachricht für das Ende des Turns eingereiht",
     "messageQueuedInline": "Nachricht eingereiht — sie geht am Ende des aktuellen Turns raus",
+    "commandDone": "/{name}: erledigt",
     "voiceDictationUnavailable": "Diktat ist in diesem Browser nicht verfügbar.",
     "voiceDictationDesktopUnavailable": "Diktat ist in dieser Desktop-App nicht verfügbar: Aktualisiere Timon, oder dieser Computer wird nicht unterstützt. Es funktioniert, wenn Timon in Chrome oder Edge geöffnet ist.",
     "dictationUnavailable": "Diktat nicht verfügbar: {error}",

@@ -750,3 +750,35 @@ test('plugin-data-source: joins the catalogue at API 44, fails in the open witho
   });
   assert.equal((await readDataSource(owner, id)).status, 'off');
 });
+
+test('plugin-chat-command: answers its command at API 45, judges the turn in the name of its owner, leaves with the plugin', async () => {
+  const { dbApi } = await import('../db.js');
+  const { bus } = await import('../bus.js');
+  const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+  const { listChatCommands, runChatCommand } = await import('../chat-commands.js');
+  const owner = createTestAccount(dbApi, { email: 'chat-command-example@example.test', name: 'Owner', passwordHash: 'x', isSuperadmin: true });
+  const mission = 'chat-command-example-mission';
+  dbApi.createMission(mission, 'timon.coder', 'work', undefined, owner.id);
+  const person = {
+    viewer: { id: owner.id, isSuperadmin: true, permissions: [] },
+    user: { id: owner.id, email: owner.email, name: owner.name, is_superadmin: true }, ownerUserId: owner.id, person: true as const,
+  };
+  const type = (args: string) => runChatCommand(`/until ${args}`, person, { missionId: mission, agent: 'timon.coder', newConversation: false });
+  const state = async () => {
+    const outcome = await type('');
+    return outcome?.kind === 'done' ? outcome.receipt.message : null;
+  };
+  await withExample('plugin-chat-command', '@timon-ai/plugin-chat-command', async () => {
+    assert.deepEqual(listChatCommands(owner.id).map(({ id }) => id), ['example-chat-command:until']);
+    const sent = await type('the tests pass');
+    assert.ok(sent?.kind === 'send' && sent.slash.expanded.endsWith('the tests pass'));
+    const quota = { backend: 'claude', model: null, kind: 'rate_limit' as const, resetsAt: null, continues: true };
+    bus.publish({ kind: 'turn_complete', missionId: mission, quota });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.match(await state() ?? '', /^Working/, 'Timon goes on by itself');
+    bus.publish({ kind: 'turn_stranded', missionId: mission, quota: { ...quota, continues: false } });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.match(await state() ?? '', /claude has no quota left/);
+  });
+  assert.equal(await type('the tests pass'), null);
+});
