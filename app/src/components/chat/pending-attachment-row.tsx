@@ -47,9 +47,11 @@ export function PendingAttachmentRow({
             </span>
           )}
           <div className="min-w-0">
-            <div className="truncate text-[11.5px] leading-tight text-foreground">{item.label}</div>
-            <div className="text-[10px] leading-tight tabular-nums text-muted-foreground">
-              {fmtAttachmentSize(item.size)}
+            <div className="truncate text-[12px] leading-tight text-foreground">{item.label}</div>
+            <div className="text-[12px] leading-tight tabular-nums text-muted-foreground">
+              {item.kind === 'image' && item.notes
+                ? i18n('chatMedia.annotate.count', { count: item.notes.count })
+                : fmtAttachmentSize(item.size)}
             </div>
           </div>
           <button
@@ -58,6 +60,8 @@ export function PendingAttachmentRow({
             className={cn(
               'absolute right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground',
               'opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
+              // No hover on a touch screen: always there, and its target wider than its picto.
+              "[@media(hover:none)]:opacity-100 kit-coarse:before:absolute kit-coarse:before:-inset-3 kit-coarse:before:content-['']",
             )}
             aria-label={i18n('chatPage.removeAttachment')}
           >
