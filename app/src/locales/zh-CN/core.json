@@ -2590,7 +2590,6 @@
     "emptyBody": "没有正在运行或等待的任务。"
   },
   "systemSettings": {
-    "description": "查看 Timon 在本机的运行方式。仅超级管理员可见此标签页。",
     "forbidden": "仅超级管理员可以查看安装信息。",
     "loadError": "无法读取安装信息。请检查守护进程是否正在运行。",
     "unknown": "未知",
@@ -2663,6 +2662,8 @@
     "dataTitle": "导出和导入",
     "exportWhy": "将数据打包为可移植的归档文件，并写入数据文件夹。归档绝不包含机密信息。",
     "export": "导出我的数据",
+    "exportAction": "导出",
+    "import": "导入归档文件",
     "exporting": "正在导出…",
     "exported": "归档已写入：{path}",
     "exportFailed": "导出失败。",
@@ -2675,14 +2676,12 @@
     "reportPreparing": "正在准备…",
     "saveReport": "保存报告",
     "showReport": "显示报告",
-    "hideReport": "隐藏报告",
     "openLogs": "打开日志文件夹",
     "openAbout": "关于 Timon 和第三方许可证",
     "reportCopied": "已复制诊断报告。请将其粘贴到你的支持请求中（Discord 或电子邮件）。",
     "reportCopyFailed": "无法复制到剪贴板。请选中下方的报告手动复制，或将其保存。",
     "reportSaved": "报告已下载为 {name}。",
     "reportFailed": "无法生成报告。",
-    "findingsTitle": "检测结果",
     "findingsNone": "未检测到已知问题。",
     "logsFolder": "日志文件夹",
     "logsFolderHint": "守护进程和应用每天各生成一个日志文件，默认保留 14 天（可在日志保留设置中调整）。每个文件末尾是最新的日志。"

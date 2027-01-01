@@ -2529,7 +2529,6 @@
     "emptyBody": "Geen taak bezig of in de wachtrij."
   },
   "systemSettings": {
-    "description": "Hoe Timon op deze machine draait. Alleen de superadmin ziet dit tabblad.",
     "forbidden": "Alleen de superadmin kan de installatie zien.",
     "loadError": "De installatie kon niet worden gelezen. Controleer of de daemon draait.",
     "unknown": "onbekend",
@@ -2602,6 +2601,8 @@
     "dataTitle": "Exporteren en importeren",
     "exportWhy": "Een draagbaar archief van je gegevens, geschreven in de gegevensmap. Geheimen worden nooit meegenomen.",
     "export": "Mijn gegevens exporteren",
+    "exportAction": "Exporteren",
+    "import": "Archief importeren",
     "exporting": "Exporteren…",
     "exported": "Archief geschreven: {path}",
     "exportFailed": "De export is mislukt.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "Voorbereiden…",
     "saveReport": "Rapport opslaan",
     "showReport": "Rapport tonen",
-    "hideReport": "Rapport verbergen",
     "openLogs": "Logmap openen",
     "openAbout": "Over Timon en licenties van derden",
     "reportCopied": "Diagnose gekopieerd: plak haar in je supportverzoek (Discord, e-mail).",
     "reportCopyFailed": "Het klembord weigerde het kopiëren: selecteer het rapport hieronder en kopieer het handmatig, of sla het op.",
     "reportSaved": "Rapport gedownload als {name}.",
     "reportFailed": "Het rapport kon niet worden voorbereid.",
-    "findingsTitle": "Gevonden",
     "findingsNone": "Geen bekend probleem gevonden.",
     "logsFolder": "Logmap",
     "logsFolderHint": "Eén bestand per dag voor de daemon en de app, standaard 14 dagen bewaard (de instelling Logbewaring). De nieuwste regels staan aan het eind van elk bestand."

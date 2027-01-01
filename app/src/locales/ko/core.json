@@ -2529,7 +2529,6 @@
     "emptyBody": "진행 중이거나 대기 중인 작업이 없습니다."
   },
   "systemSettings": {
-    "description": "이 컴퓨터에서 Timon이 실행되는 방식. 이 탭은 최고 관리자만 볼 수 있습니다.",
     "forbidden": "최고 관리자만 설치 정보를 볼 수 있습니다.",
     "loadError": "설치 정보를 읽을 수 없습니다. 데몬이 실행 중인지 확인하세요.",
     "unknown": "알 수 없음",
@@ -2602,6 +2601,8 @@
     "dataTitle": "내보내기 및 가져오기",
     "exportWhy": "데이터 폴더에 쓰는 데이터의 이동식 아카이브입니다. 시크릿은 포함되지 않습니다.",
     "export": "내 데이터 내보내기",
+    "exportAction": "내보내기",
+    "import": "아카이브 가져오기",
     "exporting": "내보내는 중…",
     "exported": "아카이브 기록됨: {path}",
     "exportFailed": "내보내기에 실패했습니다.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "준비하는 중…",
     "saveReport": "보고서 저장",
     "showReport": "보고서 표시",
-    "hideReport": "보고서 숨기기",
     "openLogs": "로그 폴더 열기",
     "openAbout": "Timon 정보 및 서드파티 라이선스",
     "reportCopied": "진단이 복사되었습니다: 지원 요청(Discord, 이메일)에 붙여넣으세요.",
     "reportCopyFailed": "클립보드가 복사를 거부했습니다: 아래 보고서를 선택해 직접 복사하거나 저장하세요.",
     "reportSaved": "보고서를 {name}(으)로 다운로드했습니다.",
     "reportFailed": "보고서를 준비할 수 없습니다.",
-    "findingsTitle": "감지됨",
     "findingsNone": "알려진 문제가 감지되지 않았습니다.",
     "logsFolder": "로그 폴더",
     "logsFolderHint": "데몬과 앱에 대해 하루에 파일 하나씩, 기본 14일 동안 보관됩니다 (로그 보존 설정). 최신 줄은 각 파일의 끝에 있습니다."

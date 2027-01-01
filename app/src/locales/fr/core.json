@@ -2860,7 +2860,6 @@
     "emptyBody": "Aucune tâche en cours ni en attente."
   },
   "systemSettings": {
-    "description": "Comment Timon tourne sur cette machine. Seul le superadmin voit cet onglet.",
     "forbidden": "Seul le superadmin peut voir l'installation.",
     "loadError": "Impossible de lire l'installation. Vérifiez que le daemon tourne.",
     "unknown": "inconnue",
@@ -2945,6 +2944,8 @@
     "dataTitle": "Export et import",
     "exportWhy": "Une archive portable de vos données, écrite dans le dossier de données. Les secrets n'y sont jamais inclus.",
     "export": "Exporter mes données",
+    "exportAction": "Exporter",
+    "import": "Importer une archive",
     "exporting": "Export en cours…",
     "exported": "Archive écrite : {path}",
     "exportFailed": "L'export a échoué.",
@@ -2957,14 +2958,12 @@
     "reportPreparing": "Préparation…",
     "saveReport": "Enregistrer le rapport",
     "showReport": "Afficher le rapport",
-    "hideReport": "Masquer le rapport",
     "openLogs": "Ouvrir le dossier des logs",
     "openAbout": "À propos de Timon et licences tierces",
     "reportCopied": "Diagnostic copié : collez-le dans votre demande d’aide (Discord, e-mail).",
     "reportCopyFailed": "Le presse-papiers a refusé la copie : sélectionnez le rapport ci-dessous et copiez-le à la main, ou enregistrez-le.",
     "reportSaved": "Rapport téléchargé sous le nom {name}.",
     "reportFailed": "Le rapport n’a pas pu être préparé.",
-    "findingsTitle": "Détecté",
     "findingsNone": "Aucun problème connu détecté.",
     "logsFolder": "Dossier des logs",
     "logsFolderHint": "Un fichier par jour pour le daemon et l’application, gardé 14 jours par défaut (réglage « Log retention »). Les lignes les plus récentes sont à la fin de chaque fichier."

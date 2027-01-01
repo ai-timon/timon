@@ -2529,7 +2529,6 @@
     "emptyBody": "Nessuna attività in corso o in attesa."
   },
   "systemSettings": {
-    "description": "Come Timon funziona su questa macchina. Solo il superadmin vede questa scheda.",
     "forbidden": "Solo il superadmin può vedere l’installazione.",
     "loadError": "Impossibile leggere l’installazione. Verifica che il daemon sia in esecuzione.",
     "unknown": "sconosciuto",
@@ -2602,6 +2601,8 @@
     "dataTitle": "Esportazione e importazione",
     "exportWhy": "Un archivio portatile dei tuoi dati, scritto nella cartella dei dati. I segreti non sono mai inclusi.",
     "export": "Esporta i miei dati",
+    "exportAction": "Esporta",
+    "import": "Importa un archivio",
     "exporting": "Esportazione…",
     "exported": "Archivio scritto: {path}",
     "exportFailed": "Esportazione non riuscita.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "Preparazione…",
     "saveReport": "Salva il report",
     "showReport": "Mostra il report",
-    "hideReport": "Nascondi il report",
     "openLogs": "Apri la cartella dei log",
     "openAbout": "Informazioni su Timon e licenze di terze parti",
     "reportCopied": "Diagnostica copiata: incollala nella tua richiesta di supporto (Discord, e-mail).",
     "reportCopyFailed": "Gli appunti hanno rifiutato la copia: seleziona il report qui sotto e copialo a mano, oppure salvalo.",
     "reportSaved": "Report scaricato come {name}.",
     "reportFailed": "Impossibile preparare il report.",
-    "findingsTitle": "Rilevato",
     "findingsNone": "Nessun problema noto rilevato.",
     "logsFolder": "Cartella dei log",
     "logsFolderHint": "Un file al giorno per il daemon e per l’app, conservato 14 giorni per impostazione predefinita (l’impostazione Conservazione dei log). Le righe più recenti sono alla fine di ogni file."

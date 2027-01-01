@@ -2529,7 +2529,6 @@
     "emptyBody": "Brak zadań w toku lub oczekujących."
   },
   "systemSettings": {
-    "description": "Jak Timon działa na tej maszynie. Tę kartę widzi tylko superadministrator.",
     "forbidden": "Tylko superadministrator może zobaczyć instalację.",
     "loadError": "Nie udało się odczytać instalacji. Sprawdź, czy demon działa.",
     "unknown": "nieznane",
@@ -2602,6 +2601,8 @@
     "dataTitle": "Eksport i import",
     "exportWhy": "Przenośne archiwum twoich danych, zapisane w folderze danych. Sekrety nigdy nie są dołączane.",
     "export": "Eksportuj moje dane",
+    "exportAction": "Eksportuj",
+    "import": "Importuj archiwum",
     "exporting": "Eksportowanie…",
     "exported": "Archiwum zapisane: {path}",
     "exportFailed": "Eksport nie powiódł się.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "Przygotowywanie…",
     "saveReport": "Zapisz raport",
     "showReport": "Pokaż raport",
-    "hideReport": "Ukryj raport",
     "openLogs": "Otwórz folder dzienników",
     "openAbout": "O Timon i licencjach stron trzecich",
     "reportCopied": "Diagnostyka skopiowana: wklej ją do zgłoszenia (Discord, e-mail).",
     "reportCopyFailed": "Schowek odrzucił kopiowanie: zaznacz raport poniżej i skopiuj go ręcznie albo zapisz go.",
     "reportSaved": "Raport pobrany jako {name}.",
     "reportFailed": "Nie udało się przygotować raportu.",
-    "findingsTitle": "Wykryto",
     "findingsNone": "Nie wykryto znanych problemów.",
     "logsFolder": "Folder dzienników",
     "logsFolderHint": "Jeden plik dziennie dla demona i aplikacji, domyślnie przechowywany 14 dni (ustawienie Retencja dzienników). Najnowsze wiersze są na końcu każdego pliku."

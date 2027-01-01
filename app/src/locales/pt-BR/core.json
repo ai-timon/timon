@@ -2529,7 +2529,6 @@
     "emptyBody": "Nenhuma tarefa em andamento ou na fila."
   },
   "systemSettings": {
-    "description": "Como o Timon roda neste computador. Só o superadmin vê esta aba.",
     "forbidden": "Só o superadmin pode ver a instalação.",
     "loadError": "Não foi possível ler a instalação. Verifique se o daemon está em execução.",
     "unknown": "desconhecido",
@@ -2602,6 +2601,8 @@
     "dataTitle": "Exportar e importar",
     "exportWhy": "Um arquivo portátil dos seus dados, gravado na pasta de dados. Os segredos nunca são incluídos.",
     "export": "Exportar meus dados",
+    "exportAction": "Exportar",
+    "import": "Importar um arquivo",
     "exporting": "Exportando…",
     "exported": "Arquivo gravado: {path}",
     "exportFailed": "A exportação falhou.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "Preparando…",
     "saveReport": "Salvar relatório",
     "showReport": "Mostrar relatório",
-    "hideReport": "Ocultar relatório",
     "openLogs": "Abrir pasta de logs",
     "openAbout": "Sobre o Timon e licenças de terceiros",
     "reportCopied": "Diagnóstico copiado: cole-o no seu pedido de suporte (Discord, e-mail).",
     "reportCopyFailed": "A área de transferência recusou a cópia: selecione o relatório abaixo e copie-o manualmente, ou salve-o.",
     "reportSaved": "Relatório baixado como {name}.",
     "reportFailed": "Não foi possível preparar o relatório.",
-    "findingsTitle": "Detectado",
     "findingsNone": "Nenhum problema conhecido detectado.",
     "logsFolder": "Pasta de logs",
     "logsFolderHint": "Um arquivo por dia para o daemon e para o aplicativo, mantidos por 14 dias por padrão (a configuração Retenção de logs). As linhas mais recentes ficam no fim de cada arquivo."

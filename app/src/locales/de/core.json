@@ -2529,7 +2529,6 @@
     "emptyBody": "Keine Aufgabe läuft oder wartet."
   },
   "systemSettings": {
-    "description": "Wie Timon auf diesem Rechner läuft. Nur der Superadmin sieht diesen Tab.",
     "forbidden": "Nur der Superadmin kann die Installation sehen.",
     "loadError": "Die Installation konnte nicht gelesen werden. Prüfe, ob der Daemon läuft.",
     "unknown": "unbekannt",
@@ -2602,6 +2601,8 @@
     "dataTitle": "Export und Import",
     "exportWhy": "Ein portables Archiv deiner Daten, in den Datenordner geschrieben. Geheimnisse sind nie enthalten.",
     "export": "Meine Daten exportieren",
+    "exportAction": "Exportieren",
+    "import": "Archiv importieren",
     "exporting": "Wird exportiert…",
     "exported": "Archiv geschrieben: {path}",
     "exportFailed": "Der Export ist fehlgeschlagen.",
@@ -2614,14 +2615,12 @@
     "reportPreparing": "Wird vorbereitet…",
     "saveReport": "Bericht speichern",
     "showReport": "Bericht anzeigen",
-    "hideReport": "Bericht ausblenden",
     "openLogs": "Log-Ordner öffnen",
     "openAbout": "Über Timon und Lizenzen Dritter",
     "reportCopied": "Diagnose kopiert: Füge sie in deine Supportanfrage ein (Discord, E-Mail).",
     "reportCopyFailed": "Die Zwischenablage hat das Kopieren abgelehnt: Markiere den Bericht unten und kopiere ihn von Hand, oder speichere ihn.",
     "reportSaved": "Bericht als {name} heruntergeladen.",
     "reportFailed": "Der Bericht konnte nicht vorbereitet werden.",
-    "findingsTitle": "Erkannt",
     "findingsNone": "Kein bekanntes Problem erkannt.",
     "logsFolder": "Log-Ordner",
     "logsFolderHint": "Eine Datei pro Tag für Daemon und App, standardmäßig 14 Tage aufbewahrt (Einstellung Log-Aufbewahrung). Die neuesten Zeilen stehen am Ende jeder Datei."
