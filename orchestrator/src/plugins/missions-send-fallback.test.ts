@@ -24,7 +24,9 @@ const { getHost } = await import('../host/index.js');
 const { spawnAgent, upsertAgent, getTurnState, killAgent } = await import('../agent.js');
 const { dbApi } = await import('../db.js');
 const { bus } = await import('../bus.js');
-const { clearBackendCooldown, noteBackendRateLimit } = await import('../backend-fallback.js');
+const { clearBackendCooldown, fallbackFor, noteBackendRateLimit } = await import('../backend-fallback.js');
+const { catalogBackend } = await import('../backends/index.js');
+const { purgeMissionRows } = await import('../mission-purge.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { setConfig, resetConfig } = await import('../config/load.js');
 const { resetPluginPolicyState } = await import('./policy.js');
@@ -128,15 +130,45 @@ test('`now` leaves a backend that still answers, and stays when there is nowhere
     err instanceof PluginMissionError && err.code === 'invalid');
 });
 
+/** The quota refuses the turn under way. */
+function refuse(launch: Launch, id: string): void {
+  emit(launch, { type: 'system', subtype: 'init', session_id: `session-${id}` });
+  emit(launch, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: REOPENS / 1000 } });
+  emit(launch, { type: 'result', subtype: 'success', is_error: true, result: 'You have hit your limit' });
+}
+
+test('a move announced that opens no turn is taken back, though nothing was thrown', async () => {
+  const meanwhile: Record<string, (id: string, model: string | null) => void> = {
+    'the mission is already there': (id, model) => dbApi.setMissionLlmOverrides(id, 'codex', model),
+    'the mission is gone': (id) => { purgeMissionRows(id); },
+  };
+  for (const [label, change] of Object.entries(meanwhile)) {
+    clearBackendCooldown('claude');
+    const { id, launch } = await chat({ ended: false });
+    const { model } = fallbackFor('claude', { seriesId: dbApi.seriesIdForMission(id) ?? id, scope: 'orchestrator', quiet: true }) ?? { model: null };
+    const heard: BusEvent[] = [];
+    const listen = (ev: BusEvent): void => {
+      if (!('missionId' in ev) || ev.missionId !== id) return;
+      if (ev.kind === 'turn_complete' && ev.quota?.continues) change(id, model ?? catalogBackend('codex')?.defaultModel ?? null);
+      if (ev.kind === 'turn_complete' || ev.kind === 'turn_stranded') heard.push(ev);
+    };
+    bus.on('event', listen);
+    try {
+      const count = launches.length;
+      refuse(launch, id);
+      await until(() => heard.some((ev) => ev.kind === 'turn_stranded'), label);
+      assert.deepEqual(heard.map((ev) => ev.kind), ['turn_complete', 'turn_stranded'], label);
+      const [announced, taken] = heard as Array<Extract<BusEvent, { kind: 'turn_stranded' }>>;
+      assert.deepEqual(taken!.quota, { ...announced!.quota, continues: false }, label);
+      assert.equal(launches.length, count, label);
+    } finally { bus.off('event', listen); }
+  }
+});
+
 test('a turn the quota stopped is announced with it, going on elsewhere or not', async () => {
   const heard: Array<Extract<BusEvent, { kind: 'turn_complete' }>> = [];
   const listen = (ev: BusEvent): void => { if (ev.kind === 'turn_complete') heard.push(ev); };
   bus.on('event', listen);
-  const refuse = (launch: Launch, id: string): void => {
-    emit(launch, { type: 'system', subtype: 'init', session_id: `session-${id}` });
-    emit(launch, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: REOPENS / 1000 } });
-    emit(launch, { type: 'result', subtype: 'success', is_error: true, result: 'You have hit your limit' });
-  };
   try {
     const moving = await chat({ ended: false });
     refuse(moving.launch, moving.id);

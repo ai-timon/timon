@@ -8338,9 +8338,12 @@ function turnQuota(agent: RunningAgent, continues: boolean): TurnQuota {
   };
 }
 
+/** `quota` is read with the target: a listener of `turn_complete` may change the mission's model. */
+type RejectedChat = { target: FallbackTarget; quota: TurnQuota };
+
 /** Called on `result` only: changing backend while the provider is still producing
  *  output would cut a live turn and lose the final events of its transcript. */
-function fallbackRejectedChat(agent: RunningAgent, target: FallbackTarget): void {
+function fallbackRejectedChat(agent: RunningAgent, { target, quota }: RejectedChat): void {
   void switchMissionBackend(agent.missionId, {
     backend: target.backend,
     model: target.model,
@@ -8348,10 +8351,15 @@ function fallbackRejectedChat(agent: RunningAgent, target: FallbackTarget): void
     causeDetail: `${agent.backend.name} ${agent.interruptedBy ?? 'rate_limit'}`,
     message: 'Your previous backend rejected the last turn because its quota is exhausted. '
       + 'Continue this same conversation and answer the latest user request in the context above.',
-  }).catch((err: unknown) => {
-    console.warn(`[fallback] chat ${agent.missionId.slice(0, 8)} could not switch: ${(err as Error).message}`);
+  }).then(
+    // A mission gone, or moved there meanwhile, opens no turn and throws nothing.
+    (out) => (out?.turnStarted ? null : out?.reason ?? 'mission not found'),
+    (err: unknown) => (err as Error).message,
+  ).then((why) => {
+    if (why === null) return;
+    console.warn(`[fallback] chat ${agent.missionId.slice(0, 8)} could not switch: ${why}`);
     // The turn was announced as going on elsewhere: whoever waits for that must hear that it does not.
-    bus.publish({ kind: 'turn_stranded', missionId: agent.missionId, quota: turnQuota(agent, false) });
+    bus.publish({ kind: 'turn_stranded', missionId: agent.missionId, quota });
   });
 }
 
@@ -8555,7 +8563,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   /** This `result` is the one that ends a turn stopped by the usage limit. */
   let quotaEnded = false;
   /** Where the conversation goes once this rejected turn is stored. */
-  let rejectedTo: FallbackTarget | null = null;
+  let rejectedTo: RejectedChat | null = null;
   if (type === 'result') {
     if (transient) {
       const judged = judgeTransientTurn(agent, payload, unattended, !overloaded);
@@ -8701,7 +8709,8 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
     // Chosen before the turn is announced, so the announcement says whether the conversation goes on.
-    rejectedTo = rejectedChatTarget(agent);
+    const target = rejectedChatTarget(agent);
+    if (target) rejectedTo = { target, quota: turnQuota(agent, false) };
     if (steered) {
       if (!agent.switching) agent.steerCancelled = false;
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId, outcome: 'cancelled' });
