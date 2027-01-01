@@ -1,0 +1,32 @@
+{
+  "settingsPages": {
+    "more": "More actions",
+    "scope": {
+      "device": "On this device",
+      "you": "For you",
+      "everyone": "For everyone"
+    },
+    "general": {
+      "display": "Display",
+      "typing": "Typing",
+      "enterHint": "Ctrl+Enter does the other",
+      "enterMode": {
+        "steer": "Steer the turn",
+        "queue": "Queue the message"
+      },
+      "handHint": "Side of the floating buttons"
+    },
+    "appearance": {
+      "mode": "Mode",
+      "dark": "Dark",
+      "light": "Light",
+      "noPattern": "Plain color",
+      "backgroundType": "Type",
+      "surfaces": "Surfaces",
+      "borderless": "Widgets without borders",
+      "transparent": "Widgets with a transparent background",
+      "glassBubbles": "Frosted glass on chat bubbles",
+      "mascots": "Mascots and icon"
+    }
+  }
+}

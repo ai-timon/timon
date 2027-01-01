@@ -1,0 +1,32 @@
+{
+  "settingsPages": {
+    "more": "Autres actions",
+    "scope": {
+      "device": "Sur cet appareil",
+      "you": "Pour vous",
+      "everyone": "Pour tout le monde"
+    },
+    "general": {
+      "display": "Affichage",
+      "typing": "Saisie",
+      "enterHint": "Ctrl+Entrée fait l'inverse",
+      "enterMode": {
+        "steer": "Réorienter le tour",
+        "queue": "Mettre en file"
+      },
+      "handHint": "Côté des boutons flottants"
+    },
+    "appearance": {
+      "mode": "Mode",
+      "dark": "Sombre",
+      "light": "Clair",
+      "noPattern": "Couleur unie",
+      "backgroundType": "Type",
+      "surfaces": "Surfaces",
+      "borderless": "Widgets sans bordure",
+      "transparent": "Widgets à fond transparent",
+      "glassBubbles": "Verre dépoli sur les bulles",
+      "mascots": "Mascottes et icône"
+    }
+  }
+}

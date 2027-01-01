@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { Stepper } from '@/components/kit/settings/stepper';
+import { ResetButton } from '@/components/settings/settings-parts';
 import { t } from '@/lib/i18n';
 import { DEFAULT_UI_ZOOM, formatUiZoom, readUiZoom, stepUiZoom, subscribeUiZoom, type UiZoomDirection, type UiZoomState } from '@/lib/ui-zoom';
 
@@ -15,7 +14,7 @@ import { DEFAULT_UI_ZOOM, formatUiZoom, readUiZoom, stepUiZoom, subscribeUiZoom,
  * the web and an older desktop never see it. The keys and Ctrl+wheel change
  * the same size: the control follows them while Settings is open.
  */
-export function InterfaceSizeSetting(): ReactElement | null {
+export function InterfaceSizeRow(): ReactElement | null {
   const [zoom, setZoom] = useState<UiZoomState | null>(null);
   const [saving, setSaving] = useState(false);
   // Settings can close while the shell is still answering: no state is set on an unmounted control.
@@ -29,45 +28,29 @@ export function InterfaceSizeSetting(): ReactElement | null {
   if (zoom === null) return null;
 
   const { factor, steps } = zoom;
-  const apply = async (change: () => Promise<number | null>): Promise<void> => {
+  const step = async (direction: UiZoomDirection): Promise<void> => {
     setSaving(true);
-    const next = await change();
+    const next = await stepUiZoom(direction);
     if (!aliveRef.current) return;
     setSaving(false);
     if (next === null) { toast.error(t('appearance.zoomError')); return; }
     setZoom((old) => (old ? { ...old, factor: next } : old));
   };
-  const step = (direction: UiZoomDirection) => { void apply(() => stepUiZoom(direction)); };
-  const smallest = steps[0] ?? factor;
-  const largest = steps[steps.length - 1] ?? factor;
-  const control = (name: UiZoomDirection, label: string, glyph: ReactElement, disabled: boolean) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={label} disabled={saving || disabled} onClick={() => step(name)} data-interface-size={name}>
-          {glyph}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
 
   return (
-    <div data-interface-size-setting="">
-      <ProviderSection title={t('appearance.zoomTitle')}>
-        <ProviderSettingRow
-          title={t('appearance.zoomRow')}
-          status={<span className="tabular-nums" data-interface-size="value">{formatUiZoom(factor)}</span>}
-          action={(
-            <TooltipProvider delayDuration={300}>
-              <div className="flex items-center gap-0.5">
-                {control('out', t('appearance.zoomOut'), <Minus aria-hidden="true" />, factor <= smallest)}
-                {control('in', t('appearance.zoomIn'), <Plus aria-hidden="true" />, factor >= largest)}
-                {control('reset', t('appearance.zoomReset'), <RotateCcw aria-hidden="true" />, factor === DEFAULT_UI_ZOOM)}
-              </div>
-            </TooltipProvider>
-          )}
-        />
-      </ProviderSection>
-    </div>
+    <SettingsRow
+      data-interface-size-setting=""
+      variant="field"
+      title={t('appearance.zoomTitle')}
+      description={t('appearance.zoomRow')}
+      aside={factor === DEFAULT_UI_ZOOM ? undefined : (
+        <ResetButton label={t('appearance.zoomReset')} disabled={saving} onClick={() => { void step('reset'); }} data-interface-size="reset" />
+      )}
+      control={({ disabled, ...p }) => (
+        // The shell owns the notches, which are not evenly spaced: the control only says which way.
+        <Stepper {...p} disabled={disabled || saving} value={factor} min={steps[0] ?? factor} max={steps.at(-1) ?? factor} step={0.01}
+          formatValue={formatUiZoom} onValueChange={(next) => { void step(next > factor ? 'in' : 'out'); }} />
+      )}
+    />
   );
 }

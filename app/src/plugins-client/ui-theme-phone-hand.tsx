@@ -1,10 +1,11 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { t } from '@/lib/i18n';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { SegmentedChoice } from '@/components/settings/row-controls';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { useMobile } from '@/hooks/use-mobile';
+import { t } from '@/lib/i18n';
 import { PHONE_HANDS, setPhoneHand, usePhoneHand, type PhoneHand } from '@/lib/phone-hand';
 
 const HAND_LABELS: Record<PhoneHand, string> = {
@@ -21,21 +22,17 @@ export function PhoneHandSetting(): ReactElement | null {
   const hand = usePhoneHand();
   if (!mobile) return null;
   return (
-    <div data-phone-hand-setting="">
-      <ProviderSection title={t('appearance.phoneTitle')}>
-        <ProviderSettingRow
-          title={t('appearance.hand')}
-          action={(
-            <SegmentedChoice
-              name="phone-hand"
-              label={t('appearance.hand')}
-              options={PHONE_HANDS.map((id) => ({ id, label: t(HAND_LABELS[id]) }))}
-              value={hand}
-              onChoose={setPhoneHand}
-            />
-          )}
-        />
-      </ProviderSection>
-    </div>
+    <SettingsSection title={t('appearance.phoneTitle')} data-phone-hand-setting="">
+      <SettingsRow
+        variant="segmented"
+        title={t('appearance.hand')}
+        description={t('settingsPages.general.handHint')}
+        control={({ disabled, ...p }) => (
+          <PillTabs {...p} aria-label={t('appearance.hand')} aria-disabled={disabled || undefined} size="xs" data-choice="phone-hand"
+            options={PHONE_HANDS.map((id) => ({ value: id, label: t(HAND_LABELS[id]) }))}
+            value={hand} onValueChange={(id) => setPhoneHand(id as PhoneHand)} />
+        )}
+      />
+    </SettingsSection>
   );
 }

@@ -14,7 +14,7 @@ import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
 import { ComputerTimonAccessSettings } from '@/components/settings/computer-timon-access-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
-import { LanguageSettings } from '@/components/settings/language-settings';
+import { GeneralPage } from '@/components/settings/pages/general-page';
 import { CallSphereStyleSettings } from '@/components/call/sphere-style-settings';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
@@ -74,7 +74,7 @@ export function TabContent({
     const grafts = tab.grafts.map((group) => <NativeCategoryGraft key={group} group={group} />);
     switch (tab.pane) {
       case 'general':
-        return <><LanguageSettings />{grafts}</>;
+        return <><GeneralPage />{grafts}</>;
       case 'dictation':
         return (
           <DictationEnginesSettings
