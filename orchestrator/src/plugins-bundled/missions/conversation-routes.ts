@@ -69,9 +69,12 @@ function liveMissions(): LiveMissions {
   }
   return {
     turnActive: missionTurnActive,
-    cards: new Map([...pendingPermissionSummaries()].map(([mission, { kind, since }]) => [
-      mission, { kind, since, action_id: actions.get(mission)?.id ?? null },
-    ])),
+    cards: new Map([...pendingPermissionSummaries()].map(([mission, { kind, since }]) => {
+      // The summary counts MCP elicitations, which `listPending` leaves out: an
+      // older one is what `kind` and `since` describe, not this card.
+      const action = actions.get(mission);
+      return [mission, { kind, since, action_id: action?.at === since ? action.id : null }];
+    })),
   };
 }
 

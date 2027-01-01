@@ -30,6 +30,8 @@ const { registerRoutes: registerMissionRoutes } = await import('./routes.js');
 const { db, dbApi } = await import('../../db.js');
 const { upsertAgent } = await import('../../agent.js');
 const { expirePendingForMission, requestPermission } = await import('../../permissions.js');
+const { cancelMissionElicitations, openElicitation } = await import('../../elicitations.js');
+const { HOST_REQUEST } = await import('../../backends/types.js');
 const { missionsByActivitySql } = await import('../../mission-conversations.js');
 // Installs what tells the project of a mission from its agent.
 await import('../../users/agent-access.js');
@@ -391,6 +393,28 @@ test('a chain of wakes twenty deep, and a cycle, each make one conversation', as
   await whileAsking([parent], async () => {
     assert.equal((await list('?limit=2')).conversations[1]!.conversation.waiting[0]!.mission_id, parent);
   });
+});
+
+test('the card to open is the one the wait describes, none when an MCP server asked first', async () => {
+  const head = mission({ agent: 'blog.main', at: 42_000, channel: 'agent' });
+  const asked = openElicitation({
+    missionId: head, agent: 'blog.main', unattended: false, answer: () => {},
+    request: {
+      type: HOST_REQUEST, kind: 'elicitation', requestId: 'r1', serverName: 'files', message: 'Which folder?', mode: 'form',
+      requestedSchema: { type: 'object', properties: { folder: { type: 'string' } } },
+    },
+  });
+  assert.equal(asked.status, 'pending');
+  // The two cards are told apart by the time they were raised.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  try {
+    await whileAsking([head], async () => {
+      const [wait] = (await list()).conversations.find((c) => c.id === head)!.conversation.waiting;
+      assert.deepEqual([wait!.kind, wait!.action_id], ['question', null]);
+    });
+  } finally {
+    cancelMissionElicitations(head, 'mission_end');
+  }
 });
 
 test('the walk is led by the activity index, never by a sort of every mission', () => {
