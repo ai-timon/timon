@@ -111,8 +111,16 @@ function installFetch(calls: Call[], override: Override = () => undefined): void
   });
 }
 
+/** What a button is called: its label, the row it opens, or its words. */
+function nameOf(button: HTMLButtonElement): string {
+  const by = button.getAttribute('aria-labelledby');
+  return button.getAttribute('aria-label') ?? (by ? document.getElementById(by)?.textContent : button.textContent) ?? '';
+}
+
+const named = (label: string): HTMLButtonElement[] => Array.from(document.querySelectorAll('button')).filter((b) => nameOf(b) === label);
+
 function button(label: string): HTMLButtonElement {
-  const found = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === label);
+  const [found] = named(label);
   assert.ok(found, `button ${label}`);
   return found;
 }
@@ -152,19 +160,23 @@ test('revoking asks first, and a revoked device offers no action', async () => {
       const { DevicesSettings } = await import('./devices-settings');
       await render(React.createElement(DevicesSettings));
       await settle(React);
-      // Only the live device carries actions: one Revoke button, not two.
-      assert.equal(Array.from(document.querySelectorAll('button')).filter((b) => b.textContent === 'Revoke').length, 1);
-      await React.act(async () => { button('Revoke').click(); });
+      // Only the live device carries actions: one menu, not two.
+      assert.equal(named('More actions').length, 1);
+      const askToRevoke = async () => {
+        await React.act(async () => { button('More actions').click(); });
+        await React.act(async () => { document.querySelector<HTMLElement>('[role="menuitem"][data-label="Revoke access"]')!.click(); });
+      };
+      await askToRevoke();
       assert.equal(calls.filter((c) => c.method === 'DELETE').length, 0, 'nothing revoked before confirmation');
       assert.ok(document.querySelector('[role="alertdialog"]'));
       await React.act(async () => { button('Cancel').click(); });
       assert.equal(document.querySelectorAll('[role="alertdialog"]').length, 0);
-      await React.act(async () => { button('Revoke').click(); });
+      await askToRevoke();
       await React.act(async () => { button('Revoke access').click(); });
       await settle(React);
       const deletes = calls.filter((c) => c.method === 'DELETE');
       assert.deepEqual(deletes.map((c) => c.url), ['/api/ui/devices/laptop']);
-      assert.equal(Array.from(document.querySelectorAll('button')).filter((b) => b.textContent === 'Revoke').length, 0);
+      assert.equal(named('More actions').length, 0);
     });
   } finally {
     Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true });
@@ -468,7 +480,7 @@ test('a failed publication says why and gives the command for this machine', asy
       assert.match(alert?.textContent ?? '', /not allowed to/);
       assert.match(alert?.textContent ?? '', /PowerShell opened as administrator/);
       assert.equal(alert?.querySelector('code')?.textContent, command);
-      assert.ok(button('Copy the command'));
+      assert.ok(alert?.querySelector('button[aria-label="Copy"]'), 'the command can be copied');
       assert.ok(button('Try again'));
     });
   });
