@@ -16,7 +16,7 @@
  */
 import { codeOf, createJudge, type Verdict } from './judge.js';
 import { MAX_DRY, MAX_MS, readJudge, readLimits } from './limits.js';
-import { nextTurnOf, openingOf, resumingOf, takeOverOf } from './messages.js';
+import { nextTurnOf, openingOf, resumedOf, resumingOf, takeOverOf, type Message } from './messages.js';
 import { elapsed, type Goal, type GoalReason, type GoalState, type Store } from './store.js';
 import type { Context } from './timon.js';
 import { joined, newTurn, note, userText, type Turn } from './turn.js';
@@ -183,7 +183,7 @@ export function createEngine(ctx: Context, store: Store) {
   }
 
   /** Sends the agent back to work. `fresh` turns false when another end of turn, or a person, took over. */
-  async function send(goal: Goal, live: Live, text: string, fresh: () => boolean, { leaving = true } = {}): Promise<void> {
+  async function send(goal: Goal, live: Live, { text, instructions }: Message, fresh: () => boolean, { leaving = true } = {}): Promise<void> {
     const { missionId } = goal;
     const leave = leaving ? await departure(goal) : null;
     // The turn somebody else opened ends here too: it is checked then.
@@ -200,7 +200,7 @@ export function createEngine(ctx: Context, store: Store) {
     let failure: unknown;
     try {
       try {
-        const { switched } = await ctx.missions.send(missionId, text, { fallback: leave ? 'now' : 'exhausted' });
+        const { switched } = await ctx.missions.send(missionId, text, { instructions, fallback: leave ? 'now' : 'exhausted' });
         if (switched) settleDeparture();
       } catch (error) {
         // Nothing forced this move: the provider at work still has some quota, so the
@@ -208,7 +208,7 @@ export function createEngine(ctx: Context, store: Store) {
         const refused = ['failed', 'backend_exhausted'].includes(codeOf(error) ?? '');
         if (!leave || !refused || !fresh() || missions.turnActive(missionId)) throw error;
         settleDeparture();
-        await ctx.missions.send(missionId, text, { fallback: 'exhausted' });
+        await ctx.missions.send(missionId, text, { instructions, fallback: 'exhausted' });
       }
     } catch (error) {
       failure = error;
@@ -355,7 +355,7 @@ export function createEngine(ctx: Context, store: Store) {
       const goal = store.resume(missionId);
       if (goal?.state !== 'active') return;
       const live = begin(goal, null);
-      await send(goal, live, resumingOf(goal), () => lives.get(missionId) === live, { leaving: false });
+      await send(goal, live, resumedOf(goal), () => lives.get(missionId) === live, { leaving: false });
     },
 
     /** The turn under way goes on, and nothing follows it. */

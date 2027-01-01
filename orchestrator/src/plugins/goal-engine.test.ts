@@ -47,7 +47,7 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
     hold: null as Promise<void> | null,
     judge: ((): Said => ({ verdict: 'not_met', missing: 'more to do', progress: true })) as (ask: Ask) => Said | Promise<Said>,
   };
-  const sent: Array<{ text: string; fallback: string | undefined }> = [];
+  const sent: Array<{ text: string; instructions: string; fallback: string | undefined }> = [];
   const asked: Ask[] = [];
   const stopped: string[] = [];
   const told: string[] = [];
@@ -79,8 +79,8 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
         ask: async (ask: Ask) => { asked.push(ask); return { data: ask.schema.parse({ progress: true, ...(await world.judge(ask)) }) }; },
       },
       missions: {
-        async send(_id: string, text: string, { fallback }: { fallback?: string } = {}) {
-          sent.push({ text, fallback });
+        async send(_id: string, text: string, { fallback, instructions = '' }: { fallback?: string; instructions?: string } = {}) {
+          sent.push({ text, instructions, fallback });
           if (world.hold) await world.hold;
           if (world.turn) throw coded('turn_in_progress');
           if (fallback === 'now' && world.moveRefusal) {
@@ -342,7 +342,7 @@ test('a quota sends the goal to the next provider, without asking the judge', as
   d.is('active');
   assert.equal(d.asked.length, 0);
   assert.deepEqual(d.sent.map(({ fallback }) => fallback), ['exhausted']);
-  assert.match(d.sent[0]!.text, /Take the work up where it stopped/);
+  assert.match(d.sent[0]!.instructions, /Take the work up where it stopped/);
   assert.equal(d.goal()?.turns, 0, 'the turn was cut short, not done');
   // The daemon moves the conversation itself: nothing to send.
   await app.turn({ outcome: 'failed', quota: { continues: true } });
