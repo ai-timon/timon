@@ -1,14 +1,14 @@
 /**
- * Settings › Interface › Voice: which engine carries the calls, on which account,
+ * Settings › Voice › Calls: which engine carries the calls, on which account,
  * what the person allowed it, and the engine's own settings, which its package
  * paints.
  */
-import { createElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { createElement, Fragment, useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import {
   callEngines, chooseAccount, chooseEngine, chosenAccount, chosenEngine, consentRequest, currentAccount, onAccountChange,
-  subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
+  SettingsSection, subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
 } from '@timon/system';
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from '@timon/ui';
+import { KitButton, KitSelect, KitSettingsRow, SlotKeyed } from '@timon/ui';
 import { firstReopening, planAccounts, whenText } from './accounts.js';
 import { CHANGED } from './engine.js';
 import { t } from './strings.js';
@@ -17,15 +17,6 @@ const AUTO = 'auto';
 /** Before an account's id, which an engine could have named `auto`. */
 const PICKED = 'account:';
 const idOf = (ref: { pluginId: string; engineId: string }): string => `${ref.pluginId}/${ref.engineId}`;
-
-function RowLabel({ label, status }: { label: string; status?: string }): ReactElement {
-  return (
-    <div className="min-w-0">
-      <p className="text-[13px] font-medium leading-snug">{label}</p>
-      {status && <p role="status" className="mt-0.5 break-words text-[12px] leading-snug text-muted-foreground">{status}</p>}
-    </div>
-  );
-}
 
 function accountInfo(accounts: readonly VoiceAccount[], choice: AccountChoice | null, chosen: VoiceAccount | undefined): { status?: string; hint: string } {
   if (!choice) {
@@ -46,7 +37,12 @@ function accountInfo(accounts: readonly VoiceAccount[], choice: AccountChoice | 
 }
 
 /** Which of the person's accounts an engine runs on. Nothing for an engine that offers no choice. */
-function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof callEngines>[number] }): ReactElement | null {
+function AccountRow({ user, engine, several }: {
+  user: string;
+  engine: ReturnType<typeof callEngines>[number];
+  /** Other engines are listed beside it: the row says which one it is about. */
+  several: boolean;
+}): ReactElement | null {
   const hintId = useId();
   const [accounts, setAccounts] = useState<readonly VoiceAccount[]>([]);
   const [, repaint] = useState(0);
@@ -70,7 +66,8 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
 
   const choice = chosenAccount(user, engine);
   const chosen = accounts.find((account) => account.id === choice?.id);
-  const label = engine.accountProvider ? t('accountForCalls', { provider: engine.accountProvider }) : t('account');
+  const named = engine.accountProvider ? t('accountForCalls', { provider: engine.accountProvider }) : t('account');
+  const label = several && !engine.accountProvider ? `${named} · ${engine.label}` : named;
   const { status, hint } = accountInfo(accounts, choice, chosen);
   const choose = (value: string) => {
     const picked = accounts.find((account) => PICKED + account.id === value);
@@ -79,24 +76,18 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
     repaint((n) => n + 1);
   };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <RowLabel label={label} status={status} />
-      <span id={hintId} hidden>{hint}</span>
-      <Select value={choice ? PICKED + choice.id : AUTO} onValueChange={choose}>
-        <SelectTrigger className="h-7 w-40 max-w-full shrink-0 text-[12px]" aria-label={label} aria-describedby={hintId} title={hint}>
-          <SelectValue>{chosen?.label ?? choice?.label ?? t('engineAuto')}</SelectValue>
-        </SelectTrigger>
-        <SelectContent className="max-w-[calc(100vw-2rem)]">
-          <SelectItem value={AUTO}>{t('engineAuto')}</SelectItem>
-          {accounts.map((account) => (
-            <SelectItem key={account.id} value={PICKED + account.id} className="break-all">
-              {account.label}{account.detail && account.detail !== account.label && <span className="opacity-75"> · {account.detail}</span>}
-            </SelectItem>
-          ))}
-          {choice && !chosen && <SelectItem value={PICKED + choice.id} disabled>{choice.label}</SelectItem>}
-        </SelectContent>
-      </Select>
-    </div>
+    <KitSettingsRow variant="select" title={label} description={<>{status ?? hint}<span id={hintId} hidden>{hint}</span></>}
+      control={(p) => (
+        <KitSelect {...p} size="sm" className="max-w-64" aria-describedby={hintId} title={hint} value={choice ? PICKED + choice.id : AUTO} onValueChange={choose}
+          options={[
+            { value: AUTO, label: t('engineAuto') },
+            ...accounts.map((account) => ({
+              value: PICKED + account.id,
+              label: account.detail && account.detail !== account.label ? `${account.label} · ${account.detail}` : account.label,
+            })),
+            ...(choice && !chosen ? [{ value: PICKED + choice.id, label: choice.label, disabled: true }] : []),
+          ]} />
+      )} />
   );
 }
 
@@ -124,48 +115,40 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
     };
 
     return (
-      <section className="max-w-2xl">
-        <h3 className="text-[13px] font-semibold tracking-[-0.01em]">{t('settingsTitle')}</h3>
-        <div className="mt-2 space-y-4 rounded-xl bg-panel p-4">
-          {engines.length === 0 && !gone && <p role="status" className="text-[13px] leading-snug text-muted-foreground">{t('noEngine')}</p>}
+      <>
+        <SettingsSection title={t('settingsTitle')} scope={t('forYou')}>
+          {engines.length === 0 && !gone && <p role="status" className="px-4 py-3 text-kit-ui text-kit-muted-foreground">{t('noEngine')}</p>}
           {(engines.length > 1 || gone) && (
-            <div className="flex items-center justify-between gap-3">
-              <RowLabel label={t('engine')} status={gone ? t('engineGone', { engine: gone.label }) : undefined} />
-              <Select value={choice ? idOf(choice) : AUTO} onValueChange={choose}>
-                <SelectTrigger className="h-7 w-40 max-w-[60%] shrink-0 text-[12px]" aria-label={t('engine')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={AUTO}>{t('engineAuto')}</SelectItem>
-                  {engines.map((engine) => <SelectItem key={idOf(engine)} value={idOf(engine)}>{engine.label}</SelectItem>)}
-                  {gone && <SelectItem value={idOf(gone)} disabled>{gone.label}</SelectItem>}
-                </SelectContent>
-              </Select>
-            </div>
+            <KitSettingsRow variant="select" title={t('engine')} description={gone ? t('engineGone', { engine: gone.label }) : undefined}
+              control={(p) => (
+                <KitSelect {...p} size="sm" className="max-w-64" value={choice ? idOf(choice) : AUTO} onValueChange={choose}
+                  options={[
+                    { value: AUTO, label: t('engineAuto') },
+                    ...engines.map((engine) => ({ value: idOf(engine), label: engine.label })),
+                    ...(gone ? [{ value: idOf(gone), label: gone.label, disabled: true }] : []),
+                  ]} />
+              )} />
           )}
-          {engines.map((engine) => {
-            const consent = consentRequest(user, 'voice', engine);
-            return (
-              <div key={idOf(engine)} className="space-y-4">
-                {engines.length > 1 && <h4 className="text-[12px] font-medium text-muted-foreground">{engine.label}</h4>}
-                <SlotKeyed name="voice.engine" entryKey={engine.engineId} />
-                <AccountRow key={user} user={user} engine={engine} />
-                {consent && consent.decision !== 'ask' && (
-                  <div className="flex items-center justify-between gap-3">
-                    <RowLabel
-                      label={t('consent')}
-                      status={t(consent.decision === 'refused' ? 'consentRefused' : 'consentGranted', { engine: engine.label })}
-                    />
-                    <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-[12px]" onClick={() => { consent.decide(null); }}>
-                      {t('consentAgain')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+          {engines.map((engine) => <AccountRow key={`${user}/${idOf(engine)}`} user={user} engine={engine} several={engines.length > 1} />)}
+          {engines.map((engine) => <ConsentRow key={idOf(engine)} user={user} engine={engine} />)}
+        </SettingsSection>
+        {engines.map((engine) => (
+          <SettingsSection key={idOf(engine)} title={engine.label}>
+            <SlotKeyed name="voice.engine" entryKey={engine.engineId} />
+          </SettingsSection>
+        ))}
+      </>
     );
   };
+}
+
+/** What the person answered when a call first asked, and the way to be asked again. */
+function ConsentRow({ user, engine }: { user: string; engine: ReturnType<typeof callEngines>[number] }): ReactElement | null {
+  const consent = consentRequest(user, 'voice', engine);
+  if (!consent || consent.decision === 'ask') return null;
+  return (
+    <KitSettingsRow variant="action" title={t('consent')}
+      description={<span role="status">{t(consent.decision === 'refused' ? 'consentRefused' : 'consentGranted', { engine: engine.label })}</span>}
+      control={(p) => <KitButton size="sm" aria-describedby={p['aria-describedby']} onClick={() => { consent.decide(null); }}>{t('consentAgain')}</KitButton>} />
+  );
 }

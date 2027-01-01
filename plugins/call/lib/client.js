@@ -2,7 +2,7 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .w-40, :where([data-timon-in-call]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-\\[60\\%\\], :where([data-timon-in-call]).max-w-\\[60\\%\\] {\nmax-width: 60%\n}\n:where([data-timon-in-call]) .max-w-\\[calc\\(100vw-2rem\\)\\], :where([data-timon-in-call]).max-w-\\[calc\\(100vw-2rem\\)\\] {\nmax-width: calc(100vw - 2rem)\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .break-words, :where([data-timon-in-call]).break-words {\noverflow-wrap: break-word\n}\n:where([data-timon-in-call]) .break-all, :where([data-timon-in-call]).break-all {\nword-break: break-all\n}\n:where([data-timon-in-call]) .rounded-xl, :where([data-timon-in-call]).rounded-xl {\nborder-radius: min(16px, calc(var(--radius) * 1.2))\n}\n:where([data-timon-in-call]) .bg-panel, :where([data-timon-in-call]).bg-panel {\n--tw-bg-opacity: 1;\nbackground-color: hsl(var(--panel, var(--muted)) / var(--panel-alpha, var(--tw-bg-opacity, 1)))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .opacity-75, :where([data-timon-in-call]).opacity-75 {\nopacity: 0.75\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .running, :where([data-timon-in-call]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .max-w-64, :where([data-timon-in-call]).max-w-64 {\nmax-width: 16rem\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .px-4, :where([data-timon-in-call]).px-4 {\npadding-left: 1rem;\npadding-right: 1rem\n}\n:where([data-timon-in-call]) .py-3, :where([data-timon-in-call]).py-3 {\npadding-top: 0.75rem;\npadding-bottom: 0.75rem\n}\n:where([data-timon-in-call]) .text-kit-ui, :where([data-timon-in-call]).text-kit-ui {\nfont-size: 13px;\nline-height: 18px;\nletter-spacing: 0em;\nfont-weight: 500\n}\n:where([data-timon-in-call]) .text-kit-muted-foreground, :where([data-timon-in-call]).text-kit-muted-foreground {\n--tw-text-opacity: 1;\ncolor: color-mix(in srgb, var(--kit-muted-foreground) calc(var(--tw-text-opacity, 1) * 100%), transparent)\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .running, :where([data-timon-in-call]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/bubble.tsx
 import { createElement } from "react";
@@ -1581,7 +1581,7 @@ import { createTranslator } from "@timon/ui";
 
 // locales/de.json
 var de_default = {
-  settingsTitle: "Sprachanrufe",
+  settingsTitle: "Engine und Konto",
   engine: "Sprach-Engine",
   engineAuto: "Automatisch",
   engineGone: "{engine} (nicht mehr installiert)",
@@ -1701,12 +1701,13 @@ var de_default = {
     last: "letzte|letzten|letzter|letztes",
     recommended: "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
     risky: "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*|leer|leere|leeren|leert|geleert|zu leeren|produktion|produktiv*|live schalt*|live geh*|live geschaltet|erzwing*|erzwung*|teilen|teilt|geteilt|teile ich|ich teile|freigeb*|freizugeb*|freigegeb*|widerruf*|gemergt|gemerged|zusammenführ*|zusammenzuführ*|zusammengeführ*"
-  }
+  },
+  forYou: "Für dich"
 };
 
 // locales/en.json
 var en_default = {
-  settingsTitle: "Voice calls",
+  settingsTitle: "Engine and account",
   engine: "Voice engine",
   engineAuto: "Automatic",
   engineGone: "{engine} (no longer installed)",
@@ -1826,12 +1827,13 @@ var en_default = {
     last: "last|last one",
     recommended: "recommended|recommend|you recommend|recommendation",
     risky: "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*|empty*|emptie*|clear|clears|cleared|clearing|production|prod|go live|goes live|going live|went live|live on|force*|forcing|email*|e-mail*|mail*|share*|sharing|revok*|revoc*|pull request*|pr|merg*"
-  }
+  },
+  forYou: "For you"
 };
 
 // locales/es.json
 var es_default = {
-  settingsTitle: "Llamadas de voz",
+  settingsTitle: "Motor y cuenta",
   engine: "Motor de voz",
   engineAuto: "Automático",
   engineGone: "{engine} (ya no está instalado)",
@@ -1951,12 +1953,13 @@ var es_default = {
     last: "última|último",
     recommended: "recomendada|recomendado|recomiendas|recomendación",
     risky: "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api|vacía|vacías|vacío|vacíe|vacíes|vaciamos|vaciemos|vaciado|vaciada|limpiar*|limpia|limpio|limpie|producción|forzar*|fuerza|fuerzo|fuerce|forzamos|forzado|correo*|compart*|revoqu*|fusion*"
-  }
+  },
+  forYou: "Para ti"
 };
 
 // locales/fr.json
 var fr_default = {
-  settingsTitle: "Appels vocaux",
+  settingsTitle: "Moteur et compte",
   engine: "Moteur vocal",
   engineAuto: "Automatique",
   engineGone: "{engine} (n’est plus installé)",
@@ -2076,12 +2079,13 @@ var fr_default = {
     last: "dernier|dernière",
     recommended: "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
     risky: "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api|vide|vides|vidé|vidée|vidés|vidées|vidage|en prod|en production|forçons|forçage|courriel*|partage*|révoqu*|révoc*|fusion*|demande de fusion"
-  }
+  },
+  forYou: "Pour vous"
 };
 
 // locales/it.json
 var it_default = {
-  settingsTitle: "Chiamate vocali",
+  settingsTitle: "Motore e account",
   engine: "Motore vocale",
   engineAuto: "Automatico",
   engineGone: "{engine} (non più installato)",
@@ -2201,12 +2205,13 @@ var it_default = {
     last: "ultima|ultimo",
     recommended: "consigliata|consigliato|raccomandata|raccomandato|consigli",
     risky: "push*|cancellare*|cancella|cancelli|cancello|cancelliamo|cancellato|cancellata|cancellati|cancellate|cancellazione*|elimin*|rimuov*|rimoss*|rimoz*|togliere*|togli|tolgo|togliamo|scartare|scarta|scarto|svuot*|distrugg*|distrutt*|sovrascri*|azzer*|reimposta*|pubblic*|distribui*|rilasci*|invia*|invio|invii|mandare*|manda|mandi|mando|mandiamo|mandato|spedire|spedisc*|spedit*|caricare*|acquist*|comprare|compra|compro|pagare|paga|pago|pagamento*|permess*|permettere|permetti|autorizz*|comando|comandi|terminale|password|segret*|chiave api|pulire|pulisc*|pulito|pulita|puliamo|produzione|forzare*|forza|forzo|forzi|forziamo|forzat*|condivid*|condivis*|fondere|fondiamo|unire|unisco|unisci|unisce|unisca|uniamo"
-  }
+  },
+  forYou: "Per te"
 };
 
 // locales/ja.json
 var ja_default = {
-  settingsTitle: "音声通話",
+  settingsTitle: "エンジンとアカウント",
   engine: "音声エンジン",
   engineAuto: "自動",
   consent: "許可",
@@ -2326,12 +2331,13 @@ var ja_default = {
     last: "最後",
     recommended: "おすすめ|お勧め|推奨",
     risky: "プッシュ|push*|削除|消去|消して|消す|消し|抹消|除去|取り除|破棄|捨て|上書き|初期化|リセット|公開|公表|リリース|配信|デプロイ|送信|送付|送って|送り|送る|投稿|アップロード|購入|買って|買い|買う|支払|権限|許可|コマンド|ターミナル|パスワード|シークレット|秘密|api キー|空にし|空にす|空に|クリア|本番|強制|force*|メール|共有|取り消|取消|失効|無効化|プルリク|マージ"
-  }
+  },
+  forYou: "あなた用"
 };
 
 // locales/ko.json
 var ko_default = {
-  settingsTitle: "음성 통화",
+  settingsTitle: "엔진 및 계정",
   engine: "음성 엔진",
   engineAuto: "자동",
   consent: "권한",
@@ -2451,12 +2457,13 @@ var ko_default = {
     last: "마지막",
     recommended: "추천|권장",
     risky: "푸시|push*|삭제|지우|지울|지워|지웁|제거|없애|없앨|폐기|버리|버릴|덮어쓰|덮어쓸|초기화|게시|발행|공개|출시|릴리스|배포|전송|발송|보내|보낼|보냅|업로드|올리|올릴|올려|구매|결제|권한|허용|허락|명령|터미널|비밀번호|암호|비밀|api 키|비우|비울|비워|비웁|비운|클리어|프로덕션|운영 서버|운영 환경|강제|메일|공유|철회|회수|풀 리퀘스트|병합|합치|합칠|합쳐|머지할|머지해|머지하"
-  }
+  },
+  forYou: "나에게만"
 };
 
 // locales/nl.json
 var nl_default = {
-  settingsTitle: "Spraakoproepen",
+  settingsTitle: "Engine en account",
   engine: "Spraakengine",
   engineAuto: "Automatisch",
   consent: "Toestemming",
@@ -2576,12 +2583,13 @@ var nl_default = {
     last: "laatste",
     recommended: "aanbevolen|aangeraden|aanrader|aanbeveling",
     risky: "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*|leeg|leegt|leegmaak*|leegmaken|leeggemaakt|leeghalen|legen|productie|live zetten|live gaan|live gaat|live gezet|forceer*|forceren|geforceerd|gemaild|delen|deelt|gedeeld|deel ik|ik deel|intrek*|in te trekken|ingetrokken|herroep*|samenvoeg*|samen te voegen|samengevoeg*|gemerged"
-  }
+  },
+  forYou: "Voor jou"
 };
 
 // locales/pl.json
 var pl_default = {
-  settingsTitle: "Rozmowy głosowe",
+  settingsTitle: "Silnik i konto",
   engine: "Silnik głosowy",
   engineAuto: "Automatycznie",
   consent: "Zgoda",
@@ -2701,12 +2709,13 @@ var pl_default = {
     last: "ostatnia|ostatnią|ostatni|ostatnie",
     recommended: "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
     risky: "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api|opróżni*|opróżnia*|czyść*|czyszcz*|produkcj*|produkcyjn*|wymuś|wymusi*|wymusz*|udostępni*|unieważni*|odwoła*|odwołuj*|cofnij|cofnąć|scal|scalić|scalam|scalać|scalamy|scalaj|scalenie|scalone|zmerg*"
-  }
+  },
+  forYou: "Dla Ciebie"
 };
 
 // locales/pt-BR.json
 var pt_BR_default = {
-  settingsTitle: "Chamadas de voz",
+  settingsTitle: "Motor e conta",
   engine: "Motor de voz",
   engineAuto: "Automático",
   consent: "Permissão",
@@ -2826,12 +2835,13 @@ var pt_BR_default = {
     last: "última|último",
     recommended: "recomendada|recomendado|recomenda|recomendação",
     risky: "push*|apaga*|apago|apague*|exclui*|excluo|exclua*|exclusão|delet*|remov*|remoção|descart*|jogar fora|joga fora|jogo fora|destru*|destrói|sobrescrev*|redefinir|limpar|publica*|publico|publique*|implant*|envia*|envio*|envie*|mandar*|manda|mando|mande|postar|posto|subir*|subo|suba|sobe|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiss*|permitir*|autoriz*|comando*|terminal*|senha*|segredo*|chave api|chave de api|esvazi*|limpa|limpo|limpe|limpamos|produção|forçar*|força|forço|forçamos|forçado|compartilh*|partilh*|revog*|mescl*|fundir|fusão"
-  }
+  },
+  forYou: "Para você"
 };
 
 // locales/zh-CN.json
 var zh_CN_default = {
-  settingsTitle: "语音通话",
+  settingsTitle: "引擎和账号",
   engine: "语音引擎",
   engineAuto: "自动",
   consent: "授权",
@@ -2951,7 +2961,8 @@ var zh_CN_default = {
     last: "最后一个|最后",
     recommended: "推荐|建议",
     risky: "推送|推到|推上|push*|删|清除|清空|移除|去掉|抹掉|销毁|丢弃|扔掉|覆盖|重置|发布|上线|部署|发送|发给|发到|发出|寄给|寄出|上传|购买|付款|支付|权限|授权|允许|命令|终端|密码|密钥|机密|清掉|清理|生产环境|上生产|投产|强制|强推|邮件|邮箱|分享|共享|撤销|吊销|合并|合入|拉取请求"
-  }
+  },
+  forYou: "仅对你"
 };
 
 // src/client/strings.ts
@@ -4019,7 +4030,7 @@ function createCallControl(realtime) {
     if (user && consentRequest(user, "voice", chosen)?.decision === "refused") {
       toast.error(t("refused", { engine: chosen.label }), {
         action: { label: t("openSettings"), onClick: () => {
-          openSettingsFromAnywhere({ category: "interface", tab: "voice" });
+          openSettingsFromAnywhere({ category: "voice", tab: "calls" });
         } }
       });
       return;
@@ -4134,7 +4145,7 @@ function followCallsElsewhere(realtime, begin = beginCallQuiet, liveForMs = LIVE
 }
 
 // src/client/settings.tsx
-import { createElement as createElement2, useEffect, useId, useRef, useState } from "react";
+import { createElement as createElement2, Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   callEngines as callEngines3,
   chooseAccount as chooseAccount2,
@@ -4144,16 +4155,14 @@ import {
   consentRequest as consentRequest2,
   currentAccount as currentAccount4,
   onAccountChange as onAccountChange2,
+  SettingsSection,
   subscribeCallConsent,
   subscribeCallEngines as subscribeCallEngines2
 } from "@timon/system";
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
+import { KitButton, KitSelect, KitSettingsRow, SlotKeyed } from "@timon/ui";
 var AUTO = "auto";
 var PICKED = "account:";
 var idOf = (ref) => `${ref.pluginId}/${ref.engineId}`;
-function RowLabel({ label, status }) {
-  return /* @__PURE__ */ createElement2("div", { className: "min-w-0" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, label), status && /* @__PURE__ */ createElement2("p", { role: "status", className: "mt-0.5 break-words text-[12px] leading-snug text-muted-foreground" }, status));
-}
 function accountInfo(accounts, choice, chosen) {
   if (!choice) {
     if (!accounts.some((account) => account.usable)) {
@@ -4170,7 +4179,7 @@ function accountInfo(accounts, choice, chosen) {
   const when = whenText(chosen.reopensAt);
   return { status: t("accountLimited", { when }), hint: t("accountUntil", { when }) };
 }
-function AccountRow({ user, engine }) {
+function AccountRow({ user, engine, several }) {
   const hintId = useId();
   const [accounts, setAccounts] = useState([]);
   const [, repaint] = useState(0);
@@ -4195,7 +4204,8 @@ function AccountRow({ user, engine }) {
   if (accounts.length < 2) return null;
   const choice = chosenAccount2(user, engine);
   const chosen = accounts.find((account) => account.id === choice?.id);
-  const label = engine.accountProvider ? t("accountForCalls", { provider: engine.accountProvider }) : t("account");
+  const named = engine.accountProvider ? t("accountForCalls", { provider: engine.accountProvider }) : t("account");
+  const label = several && !engine.accountProvider ? `${named} · ${engine.label}` : named;
   const { status, hint } = accountInfo(accounts, choice, chosen);
   const choose = (value) => {
     const picked = accounts.find((account) => PICKED + account.id === value);
@@ -4203,7 +4213,34 @@ function AccountRow({ user, engine }) {
     chooseAccount2(user, engine, picked ? { id: picked.id, label: picked.label } : null);
     repaint((n) => n + 1);
   };
-  return /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(RowLabel, { label, status }), /* @__PURE__ */ createElement2("span", { id: hintId, hidden: true }, hint), /* @__PURE__ */ createElement2(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-40 max-w-full shrink-0 text-[12px]", "aria-label": label, "aria-describedby": hintId, title: hint }, /* @__PURE__ */ createElement2(SelectValue, null, chosen?.label ?? choice?.label ?? t("engineAuto"))), /* @__PURE__ */ createElement2(SelectContent, { className: "max-w-[calc(100vw-2rem)]" }, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement2(SelectItem, { key: account.id, value: PICKED + account.id, className: "break-all" }, account.label, account.detail && account.detail !== account.label && /* @__PURE__ */ createElement2("span", { className: "opacity-75" }, " · ", account.detail))), choice && !chosen && /* @__PURE__ */ createElement2(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
+  return /* @__PURE__ */ createElement2(
+    KitSettingsRow,
+    {
+      variant: "select",
+      title: label,
+      description: /* @__PURE__ */ createElement2(Fragment, null, status ?? hint, /* @__PURE__ */ createElement2("span", { id: hintId, hidden: true }, hint)),
+      control: (p) => /* @__PURE__ */ createElement2(
+        KitSelect,
+        {
+          ...p,
+          size: "sm",
+          className: "max-w-64",
+          "aria-describedby": hintId,
+          title: hint,
+          value: choice ? PICKED + choice.id : AUTO,
+          onValueChange: choose,
+          options: [
+            { value: AUTO, label: t("engineAuto") },
+            ...accounts.map((account) => ({
+              value: PICKED + account.id,
+              label: account.detail && account.detail !== account.label ? `${account.label} · ${account.detail}` : account.label
+            })),
+            ...choice && !chosen ? [{ value: PICKED + choice.id, label: choice.label, disabled: true }] : []
+          ]
+        }
+      )
+    }
+  );
 }
 function settingsOf(choiceChanged) {
   return function CallSettings() {
@@ -4227,19 +4264,45 @@ function settingsOf(choiceChanged) {
       repaint((n) => n + 1);
       choiceChanged();
     };
-    return /* @__PURE__ */ createElement2("section", { className: "max-w-2xl" }, /* @__PURE__ */ createElement2("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement2("div", { className: "mt-2 space-y-4 rounded-xl bg-panel p-4" }, engines.length === 0 && !gone && /* @__PURE__ */ createElement2("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || gone) && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(RowLabel, { label: t("engine"), status: gone ? t("engineGone", { engine: gone.label }) : void 0 }), /* @__PURE__ */ createElement2(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-40 max-w-[60%] shrink-0 text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement2(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement2(SelectItem, { value: idOf(gone), disabled: true }, gone.label)))), engines.map((engine) => {
-      const consent = consentRequest2(user, "voice", engine);
-      return /* @__PURE__ */ createElement2("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement2("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement2(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(
-        RowLabel,
-        {
-          label: t("consent"),
-          status: t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })
-        }
-      ), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
-        consent.decide(null);
-      } }, t("consentAgain"))));
-    })));
+    return /* @__PURE__ */ createElement2(Fragment, null, /* @__PURE__ */ createElement2(SettingsSection, { title: t("settingsTitle"), scope: t("forYou") }, engines.length === 0 && !gone && /* @__PURE__ */ createElement2("p", { role: "status", className: "px-4 py-3 text-kit-ui text-kit-muted-foreground" }, t("noEngine")), (engines.length > 1 || gone) && /* @__PURE__ */ createElement2(
+      KitSettingsRow,
+      {
+        variant: "select",
+        title: t("engine"),
+        description: gone ? t("engineGone", { engine: gone.label }) : void 0,
+        control: (p) => /* @__PURE__ */ createElement2(
+          KitSelect,
+          {
+            ...p,
+            size: "sm",
+            className: "max-w-64",
+            value: choice ? idOf(choice) : AUTO,
+            onValueChange: choose,
+            options: [
+              { value: AUTO, label: t("engineAuto") },
+              ...engines.map((engine) => ({ value: idOf(engine), label: engine.label })),
+              ...gone ? [{ value: idOf(gone), label: gone.label, disabled: true }] : []
+            ]
+          }
+        )
+      }
+    ), engines.map((engine) => /* @__PURE__ */ createElement2(AccountRow, { key: `${user}/${idOf(engine)}`, user, engine, several: engines.length > 1 })), engines.map((engine) => /* @__PURE__ */ createElement2(ConsentRow, { key: idOf(engine), user, engine }))), engines.map((engine) => /* @__PURE__ */ createElement2(SettingsSection, { key: idOf(engine), title: engine.label }, /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }))));
   };
+}
+function ConsentRow({ user, engine }) {
+  const consent = consentRequest2(user, "voice", engine);
+  if (!consent || consent.decision === "ask") return null;
+  return /* @__PURE__ */ createElement2(
+    KitSettingsRow,
+    {
+      variant: "action",
+      title: t("consent"),
+      description: /* @__PURE__ */ createElement2("span", { role: "status" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })),
+      control: (p) => /* @__PURE__ */ createElement2(KitButton, { size: "sm", "aria-describedby": p["aria-describedby"], onClick: () => {
+        consent.decide(null);
+      } }, t("consentAgain"))
+    }
+  );
 }
 
 // src/client.tsx
