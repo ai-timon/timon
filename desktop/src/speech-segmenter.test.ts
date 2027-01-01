@@ -88,6 +88,18 @@ test('no partial is decoded before the minimum utterance length', () => {
   assert.ok(partials[0]!.audio.length >= RATE * 2, `first partial ${partials[0]!.audio.length}`);
 });
 
+test('after a cut at the length limit, a pause does not count toward the minimum utterance length', () => {
+  const s = new SpeechSegmenter({ sampleRate: RATE, maxUtteranceMs: 3000, interim: { mode: 'live', minUtteranceMs: 1200 } });
+  assert.equal(feed(s, tone(3000)).flat().filter((e) => e.type === 'final').length, 1);
+  // 780 ms is just under the pause that ends an utterance: the one opened by the cut goes on.
+  // With 600 ms of speech it lasts 1380 ms, over the minimum only if the pause is counted.
+  assert.equal(feed(s, join(hush(780), tone(600))).flat().length, 0);
+  assert.equal(feed(s, tone(570)).flat().length, 0, 'one frame short of the minimum');
+  const events = feed(s, tone(30)).flat();
+  assert.deepEqual(events.map((e) => e.type), ['partial']);
+  assert.deepEqual(events[0]!.stats, { voicedMs: 1200, totalMs: 1980 });
+});
+
 test('delayed partials wait 3 s and come no more than every 3 s', () => {
   assert.equal(partialsOf({ mode: 'delayed', minUtteranceMs: 3000 }, tone(2800)).length, 0);
   const partials = partialsOf({ mode: 'delayed', minUtteranceMs: 3000 }, tone(10_000));

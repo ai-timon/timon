@@ -118,9 +118,9 @@ export class SpeechSegmenter {
   private voicedFrames = 0;
   private silenceRun = 0;
   private lastPartialFrames = 0;
-  /** Indexes, in `utterance`, of the first and the latest voiced frame. */
-  private speechStart = 0;
-  private lastVoiced = 0;
+  /** Indexes, in `utterance`, of the first and the latest voiced frame; -1 while it has none. */
+  private speechStart = -1;
+  private lastVoiced = -1;
   private noiseFloor: number;
 
   constructor(options: SegmenterOptions) {
@@ -184,8 +184,8 @@ export class SpeechSegmenter {
     this.voicedFrames = 0;
     this.silenceRun = 0;
     this.lastPartialFrames = 0;
-    this.speechStart = 0;
-    this.lastVoiced = 0;
+    this.speechStart = -1;
+    this.lastVoiced = -1;
   }
 
   /**
@@ -196,6 +196,7 @@ export class SpeechSegmenter {
    */
   private dueForPartial(): boolean {
     if (this.interim.mode === 'final-only') return false;
+    if (this.speechStart < 0 || this.lastVoiced < this.speechStart) return false;
     if ((this.lastVoiced - this.speechStart + 1) * this.frameMs < this.interim.minUtteranceMs) return false;
     const length = this.utterance.length * this.frameMs;
     const every = this.interim.mode === 'delayed' ? Math.max(this.partialEveryMs, DELAYED_INTERIM_MS) : this.partialEveryMs;
@@ -243,6 +244,8 @@ export class SpeechSegmenter {
       this.voicedFrames += 1;
       this.silenceRun = 0;
       this.lastVoiced = this.utterance.length - 1;
+      // Unset after a cut at `maxFrames`: the new utterance may open on a pause.
+      if (this.speechStart < 0) this.speechStart = this.utterance.length - 1;
     } else {
       this.silenceRun += 1;
     }
@@ -258,7 +261,7 @@ export class SpeechSegmenter {
       this.voicedFrames = 0;
       this.silenceRun = 0;
       this.lastPartialFrames = 0;
-      this.speechStart = 0;
+      this.speechStart = -1;
       this.lastVoiced = -1;
       return segment;
     }
