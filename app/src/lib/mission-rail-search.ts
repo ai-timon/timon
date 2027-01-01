@@ -84,6 +84,11 @@ export function resultMoment(result: MissionSearchResult): number {
   return result.match === 'text' ? result.ts : result.active_at ?? result.ts;
 }
 
+/** The results in the order the list shows them, by day: the daemon gives words by relevance. */
+export function shownResults(answer: MissionSearchAnswer | null): MissionSearchResult[] {
+  return [...answer?.results ?? []].sort((a, b) => resultMoment(b) - resultMoment(a));
+}
+
 const day = (date: Date): string => dayOf(date.getTime());
 
 /** The periods people ask for, without opening a month. */

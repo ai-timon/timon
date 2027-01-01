@@ -17,7 +17,7 @@ import { t } from '@/lib/i18n';
 import { formatDate, formatDateTime, formatTime, systemTimeZone } from '@/lib/intl';
 import { byDay, dayOf } from '@/lib/mission-list';
 import {
-  MISSION_SEARCH_DEBOUNCE_MS, fetchMissionSearch, isSearching, periodShortcuts, resultMoment,
+  MISSION_SEARCH_DEBOUNCE_MS, fetchMissionSearch, isSearching, periodShortcuts, resultMoment, shownResults,
   type MissionSearch, type MissionSearchAnswer, type MissionSearchResult,
 } from '@/lib/mission-rail-search';
 import { missionDisplayTitle } from '@/lib/mission-title';
@@ -159,7 +159,7 @@ export function MissionSearchResults({ search, state, host, onChange, onMenu, ar
   /** Archives and restores made since the answer was read. */
   archivedNow: Readonly<Record<string, boolean>>;
 }): ReactElement {
-  const results = [...state.answer?.results ?? []].sort((a, b) => resultMoment(b) - resultMoment(a));
+  const results = shownResults(state.answer);
   return (
     <div data-mission-search-results="" aria-busy={state.phase === 'loading'}>
       <div className="flex flex-wrap items-center gap-2 px-2 pb-2 pt-1 text-kit-small text-kit-muted-foreground">

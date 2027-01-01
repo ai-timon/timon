@@ -28,6 +28,19 @@ test('typing searches, a result opens its mission, clearing gives the list back'
   } finally { await ui.close(); }
 });
 
+test('Enter opens the first line on screen, not the daemon\'s best match', async () => {
+  const ui = await openRail(daemon({ ...list, found: [found('m-best', 'Best match', { ts: NOW - 5 * DAY }), found('m-late', 'Latest')] }));
+  try {
+    await ui.type('code');
+    await ui.until(() => ui.all('[data-mission-search-row]').length === 2, 'the results');
+    assert.equal(ui.all('[data-mission-search-row]')[0]!.dataset.missionSearchRow, 'm-late');
+    await ui.React.act(async () => {
+      ui.host.querySelector('input[type="search"]')!.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    assert.deepEqual(ui.picked.map((pick) => pick.id), ['m-late']);
+  } finally { await ui.close(); }
+});
+
 test('a day picked in the field\'s calendar searches without a word, and its tag takes it off', async () => {
   const ui = await openRail(daemon({ ...list, found: [found('m-7', 'Coupons', { match: 'period', excerpt: [], active_at: NOW })] }));
   try {

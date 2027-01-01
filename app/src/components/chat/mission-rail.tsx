@@ -14,7 +14,7 @@ import { t } from '@/lib/i18n';
 import { archivedMissionsQuery } from '@/lib/mission-archive';
 import { buildMissionList, groupsOf } from '@/lib/mission-list';
 import { MISSION_RAIL_DISPLAY_SCOPE, missionRailDisplayChanged, readMissionRailDisplay, writeMissionRailDisplay, type MissionRailDisplay } from '@/lib/mission-rail-display';
-import { NO_SEARCH, isSearching, missionSearchUrl, type MissionSearch, type MissionSearchResult } from '@/lib/mission-rail-search';
+import { NO_SEARCH, isSearching, missionSearchUrl, shownResults, type MissionSearch, type MissionSearchResult } from '@/lib/mission-rail-search';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import type { MissionSummary } from './chat-types';
 import { MissionRow, MissionRowHostProvider, type ListedMission, type MissionRowHost } from './mission-row';
@@ -173,7 +173,7 @@ export const MissionRail = memo(function MissionRail({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-mission-list="">
       <div className="flex shrink-0 items-center gap-1 px-2 pb-2 pt-1">
         <MissionSearchField search={search} onChange={setSearch} onSubmit={() => {
-          const first = found.phase === 'done' ? found.answer?.results[0] : undefined;
+          const first = found.phase === 'done' ? shownResults(found.answer)[0] : undefined;
           if (first) onPick(first.mission_id);
         }} />
         <Dropdown.Root>
