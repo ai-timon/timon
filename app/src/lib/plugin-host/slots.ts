@@ -196,6 +196,13 @@ export type IslandContentOptions = {
    * Absent = about half the workspace. Product-internal: not published in the SDK.
    */
   popupSize?: { width: number; height: number };
+  /**
+   * CSS colour of its island while its tab is in front, so its header and its
+   * content read as one surface; the glass replaces it. `width` is the
+   * island's, in px: a content laid out otherwise when narrow may change it.
+   * Absent = the island's usual colour. Product-internal: not published in the SDK.
+   */
+  fill?: (width: number) => string;
   /** px, default 280. */
   minWidth?: number;
   /** px, default 160. */
