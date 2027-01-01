@@ -155,6 +155,41 @@ test('a tail read that starts mid-file drops the cut line', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a tail read that starts at or before a blank line keeps the first whole line', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'old-line-1234567890\n\nonly-valid-line\n');
+    assert.deepEqual(tailLines(file, 5, 17), ['only-valid-line']);
+    writeFileSync(file, 'abcdef\n\nvalid-1\nvalid-2\n');
+    assert.deepEqual(tailLines(file, 5, 'def\n\nvalid-1\nvalid-2\n'.length), ['valid-1', 'valid-2']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a tail read of a CRLF file keeps the first whole line, even when it starts between CR and LF', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'old-line-1234567890\r\n\r\nonly-valid-line\r\n');
+    const valid = 'only-valid-line\r\n';
+    for (const before of ['\n', '\r\n', '\n\r\n', '\r\n\r\n', '890\r\n\r\n']) {
+      assert.deepEqual(tailLines(file, 5, before.length + valid.length), ['only-valid-line'], JSON.stringify(before));
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a tail without a line break is only a fragment, a file read whole loses nothing', () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, 'daemon.log');
+    writeFileSync(file, 'one-long-line-without-end');
+    assert.deepEqual(tailLines(file, 5, 8), []);
+    assert.deepEqual(tailLines(file, 5), ['one-long-line-without-end']);
+    writeFileSync(file, '\nfirst\n\nsecond\n');
+    assert.deepEqual(tailLines(file, 5, statSync(file).size), ['first', 'second']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the supervisor log is cut in place past its ceiling, its tail kept aside, never on Windows', () => {
   const dir = scratch();
   try {
