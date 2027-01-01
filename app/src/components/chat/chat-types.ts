@@ -131,6 +131,9 @@ export type SkillItem = {
   shadowed?: boolean;
 };
 
+/** One line of the composer's slash menu: a skill, or a command of the chat itself. */
+export type SlashItem = Omit<SkillItem, 'source'> & { source: SkillSource | 'builtin' };
+
 export type McpItem = {
   id: string;
   name?: string;
