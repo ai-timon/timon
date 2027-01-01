@@ -52,6 +52,31 @@ test('a signed-out page reports nothing', () => {
   }
 });
 
+test('a UI error on a signed-out page reports nothing, and does not silence the next one once signed in', () => {
+  for (const path of ['/login', '/invite', '/invite/abc', '/confirm-email', '/verify-email']) {
+    const h = fakeHost(path);
+    let fire: (() => void) | null = null;
+    h.host.now = () => 0;
+    h.host.onError = (fn) => { fire = fn; return () => { fire = null; }; };
+    const stop = startUsageReporting(h.host, 'web', h.report);
+    fire!();
+    assert.deepEqual(h.sent, [], path);
+    h.host.location.pathname = '/chat';
+    fire!();
+    stop();
+    assert.deepEqual(h.sent, [{ name: 'ui_error', surface: 'web', path: '/chat' }], path);
+  }
+});
+
+test('a load time that is not a finite positive duration is left out of the opening', () => {
+  for (const loadMs of [Infinity, NaN, -1]) {
+    const h = fakeHost('/chat');
+    h.host.loadMs = () => loadMs;
+    startUsageReporting(h.host, 'web', h.report)();
+    assert.deepEqual(h.sent[0], { name: 'app_opened', surface: 'web', setupCompleted: true }, String(loadMs));
+  }
+});
+
 test('the load time rides on the opening; UI errors are counted per section, without their text, at most once a minute', () => {
   const h = fakeHost('/agents/acme');
   let fire: (() => void) | null = null;
