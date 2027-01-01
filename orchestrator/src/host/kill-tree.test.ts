@@ -9,6 +9,8 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -587,3 +589,37 @@ test('Windows: a program the launcher could not start is the answer, not a reaso
   assert.match(result.stderr, /CreateProcess failed/);
   assert.deepEqual(launchers, [LAUNCHER]);
 });
+
+/**
+ * A program stopped for printing too much can take a while to die (`taskkill` that is slow to answer). The
+ * limits it would have run into meanwhile are not why it was stopped. Fake program and fake clock: the
+ * same on every system.
+ */
+for (const { limit, opts, dyingMs } of [
+  { limit: 'stall limit', opts: { stallTimeout: 300 }, dyingMs: 1_000 },
+  { limit: 'overall limit', opts: {}, dyingMs: 4_500 },
+]) {
+  test(`too much output is no timeout, even when the program outlives the ${limit} while it is ended`, async (t) => {
+    const host = getHost();
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+    const program = Object.assign(new EventEmitter(), child(() => {}, 4242), { stdout, stderr });
+    t.mock.property(host, 'platform', 'win32');
+    t.mock.method(host, 'spawn', () => program);
+    const taskkill = t.mock.method(host, 'execAsync', () => new Promise<ExecResult>(() => {}));
+    t.mock.method(console, 'warn', () => {});
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+
+    const answer = execTree(process.execPath, [], { timeout: 5_000, maxBuffer: 8, ...opts });
+    await settled();
+    stdout.emit('data', 'far too much');
+    assert.equal(taskkill.mock.callCount(), 1, 'stopped at once');
+    stderr.emit('data', 'more');
+    t.mock.timers.tick(dyingMs);
+    program.emit('exit', null);
+    program.emit('close');
+
+    assert.deepEqual(await answer, { code: 1, stdout: 'far too ', stderr: 'more' });
+    assert.equal(taskkill.mock.callCount(), 1);
+  });
+}
