@@ -384,6 +384,8 @@ An enlarged image fills the window. Opened from a pack, it gives access to all i
 - **Move around a zoomed image** by dragging it, or with the arrow keys.
 - **Download** it from the top right corner, and close it with the cross or `Escape`.
 
+While an agent on Claude works, its last bubble also shows the images of the turn in two small piles: those it **viewed** (a photo it read, a screenshot of a page) and those it **created** (an image file made or changed during the turn, then opened by the agent). Click a pile to browse its images in the same window, with the name of each one and where it comes from. When the turn is over, the images it viewed fold under its tool calls, where you find them by opening the call; those it created stay in the bubble. An image the agent also shows you with `chat_show_media` is not repeated among those it created.
+
 The agent can show:
 
 - **a file of the mission**, by its absolute path inside the mission's working folder, outside any hidden folder (a name starting with `.`, such as `.git`). Images: PNG, JPEG, GIF, WebP, AVIF. Videos: MP4, WebM, MOV, Ogg. A refused path tells the agent why (`path_outside_roots`, `path_hidden_segment` or `not_found`), so it can move the file. A symlink that leads outside the working folder or into a hidden folder answers `not_found`, like a missing file;

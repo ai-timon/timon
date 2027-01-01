@@ -112,6 +112,15 @@ export function useGoogleContentState(mark: GoogleContentMark): { state: GoogleC
   return { state, email: accounts ? accountOfMark(mark, accounts)?.email ?? null : null };
 }
 
+const noSubscription = () => () => {};
+
+/** The items that may still be shown, those of no account included. The accounts are only read when one names some. */
+export function useLiveGoogleItems<T extends { google?: GoogleContentMark }>(items: readonly T[]): readonly T[] {
+  const marked = items.some((item) => item.google);
+  const accounts = useSyncExternalStore(marked ? subscribe : noSubscription, () => store.names, () => null);
+  return marked ? items.filter(({ google }) => !google || googleContentState(google, Date.now(), accounts).kind === 'live') : items;
+}
+
 const SERVICE_ICON: Readonly<Record<GoogleContentService, LucideIcon>> = { gmail: Mail, calendar: CalendarDays, drive: HardDrive };
 
 function serviceName(service: GoogleContentService | null): string {

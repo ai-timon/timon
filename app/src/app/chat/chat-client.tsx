@@ -205,6 +205,8 @@ import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
 import { packShownMedia, packStart } from '@/lib/media-pack';
+import { ToolImageLine, ToolImagePile, ToolImageViewer } from '@/components/chat/tool-images';
+import { NO_THREAD_IMAGES, readToolImages, threadImages, type ToolImage, type TurnImages } from '@/lib/tool-images';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
 import {
@@ -439,6 +441,8 @@ type ToolUse = {
     text: string;
     isError: boolean;
   };
+  /** The images of the result: where the daemon keeps them, never their bytes. */
+  images?: ToolImage[];
   /** The turn that made this call ended before its result came: killed,
    *  cut, restarted. Client-side only, set where a turn ends
    *  (`interruptUnfinishedTools`); a result that arrives later wins. */
@@ -1199,7 +1203,8 @@ const toolView = createObjectHtmlCache((tool: ToolUse) => ({
   ...tool,
   headHtml: renderToolUse({ name: tool.name ?? '', input: tool.input }),
   result: tool.result && {
-    html: renderToolResult(tool.result.text, tool.result.isError, { name: tool.name, filePath: tool.filePath }),
+    // Its images are drawn under the call: "(empty)" would deny them.
+    html: tool.images && !tool.result.text ? '' : renderToolResult(tool.result.text, tool.result.isError, { name: tool.name, filePath: tool.filePath }),
     isError: tool.result.isError,
   },
 }));
@@ -1534,6 +1539,12 @@ export function ChatClient({
     if (on) lastStreamAt.current = Date.now();
     setThinkingState(on);
   }, []);
+  /** The images the agent opened, by turn. The setup conversation shows no call, so none of their images. */
+  const imagesBefore = useRef(NO_THREAD_IMAGES);
+  const toolImages = useMemo(
+    () => (imagesBefore.current = setup ? NO_THREAD_IMAGES : threadImages(thread, thinking, imagesBefore.current)),
+    [thread, thinking, setup],
+  );
   /** Interrupt request in flight — avoids a double click, which would
    *  send a second SIGTERM to a process already dying. */
   const [stopping, setStopping] = useState(false);
@@ -4765,7 +4776,7 @@ export function ChatClient({
         return;
       }
       let html = '';
-      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null }> = [];
+      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null; block: number; raw: Record<string, unknown> }> = [];
       // Browser annotations posted from the bubble: their thumbnails belong to the card.
       const attachment = readAnnotationAttachment(payload.origin);
       const annotations = attachment ? annotationCardView(attachment, userEventImages(raw)) : undefined;
@@ -4776,7 +4787,7 @@ export function ChatClient({
       if (typeof raw === 'string') {
         if (raw) html = renderPromptText(raw, payload.origin);
       } else if (Array.isArray(raw)) {
-        for (const b of raw) {
+        for (const [block, b] of raw.entries()) {
           if (b?.type === 'text' && typeof b.text === 'string' && b.text) {
             html += renderPromptText(b.text, payload.origin);
           } else if (b?.type === 'image' && b.source?.type === 'base64' && b.source.data && !annotations) {
@@ -4787,6 +4798,8 @@ export function ChatClient({
               content: b.content,
               isError: b.is_error === true,
               google: readGoogleContentMark(b[GOOGLE_CONTENT_FIELD]),
+              block,
+              raw: b,
             });
           }
         }
@@ -4803,10 +4816,12 @@ export function ChatClient({
               // Google content past its date is not even kept: the block
               // shows the expiry marker, whatever the daemon still stored.
               const gone = googleContentGone(tr.google, Date.now());
+              const images = gone ? undefined : readToolImages(tr.raw, { eventId: meta.id, block: tr.block }, t, tr.google);
               return {
                 ...t,
                 result: { text: gone ? '' : toolResultText(tr.content), isError: tr.isError },
                 ...(tr.google ? { google: tr.google } : {}),
+                ...(images ? { images } : {}),
               };
             });
             return touched ? { ...msg, tools } : msg;
@@ -6693,6 +6708,7 @@ export function ChatClient({
           )}>
             <BlockResizeContext.Provider value={blockResize}>
             <ChatDocumentHostProvider value={documentHost}>
+            <ToolImageViewer>
             <div className={cn(
               "flex w-full min-w-0 flex-col gap-4",
               dense ? "px-1" : !larg && "mx-auto max-w-[var(--chat-col,780px)]",
@@ -6761,6 +6777,8 @@ export function ChatClient({
                   compact={dense || etroit}
                   wide={larg}
                   live={inlineRunning && m.id === liveBubbleId}
+                  images={toolImages.lines.get(m.id)}
+                  imagesOnLine={toolImages.working.has(m.id)}
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
@@ -6798,6 +6816,7 @@ export function ChatClient({
                 />
               )}
             </div>
+            </ToolImageViewer>
             </ChatDocumentHostProvider>
             </BlockResizeContext.Provider>
           </div>
@@ -7507,12 +7526,18 @@ function MessageBody({
   compact = false,
   wide = false,
   live = false,
+  images,
+  imagesOnLine = false,
   terminalScope = null,
   hideToolNoise = false,
   owner = null,
   onRetryTurn,
 }: {
   msg: Msg;
+  /** The images of its turn this bubble carries, as its last one. */
+  images?: TurnImages;
+  /** Its turn is in progress: what its calls viewed is on the line of the turn. */
+  imagesOnLine?: boolean;
   proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
@@ -7577,8 +7602,13 @@ function MessageBody({
   const computerJournal = useMissionComputerJournal(missionId ?? null, computerCalls,
     msg.tools?.filter((tool) => tool.result).length ?? 0,
     live && msg.tools?.some((tool) => !tool.result && !tool.interrupted) ? 2_000 : 0);
+  // The viewer browses everything the bubble viewed, from the call that is unfolded.
+  const viewedOf = (tool: Pick<ToolUse, 'images'>): ToolImage[] => tool.images?.filter((image) => !image.created) ?? [];
+  const picturesOf = (tool: Pick<ToolUse, 'images'>) => (!missionId || imagesOnLine || !tool.images ? undefined : (
+    <ToolImagePile images={viewedOf(tool)} among={msg.tools!.flatMap(viewedOf)} agent={agentShown} missionId={missionId} className="mt-1" />
+  ));
   const drawTool = (tool: NonNullable<typeof tools>[number]) => (
-    <ToolCall key={tool.id} {...tool} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
+    <ToolCall key={tool.id} {...tool} pictures={picturesOf(tool)} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
   );
   // The calls of THIS bubble still in flight — only ever non-empty on the
   // live bubble of a live turn, which the page tells us (`live`). Same
@@ -7916,7 +7946,7 @@ function MessageBody({
                   <ToolCallStack
                     key={`stack-${segment.tools[0]!.id}`}
                     tools={stackTools.map((tool) => ({
-                      ...tool, icon: toolIconFor(tool.name, tool.detail), body: () => toolView(tool, highlighter),
+                      ...tool, icon: toolIconFor(tool.name, tool.detail), body: () => ({ ...toolView(tool, highlighter), pictures: picturesOf(tool) }),
                     }))}
                     running={runningInline.filter((r) => ids.has(r.id))}
                     live={live && index === all.length - 1}
@@ -7931,6 +7961,7 @@ function MessageBody({
                 : (tools ?? []).map(drawTool))
             )
           ) : null}
+          {images && missionId && <ToolImageLine images={images} agent={agentShown} missionId={missionId} />}
         </div>
         {!sender && html && (
           <MessageActionBar

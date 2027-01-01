@@ -1,7 +1,8 @@
 /**
  * Images an agent shows one call at a time, in the real chat: each call lands
  * in the thread between two images and must not cut the pack, live or after a
- * reload, in the three displays of the tool calls.
+ * reload, in the three displays of the tool calls. Then the images it opened
+ * while it worked: the line of its turn, and the calls they fold under.
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,9 +41,10 @@ class FakeStream {
   }
 }
 
-type Options = { toolCalls?: ToolCallsMode; plugin?: boolean };
+/** `older`: the page before the one the chat opens on. `idle`: no turn is open. */
+type Options = { toolCalls?: ToolCallsMode; plugin?: boolean; older?: Row[]; idle?: boolean };
 
-async function openChat(events: Row[], { toolCalls, plugin }: Options = {}) {
+async function openChat(events: Row[], { toolCalls, plugin, older, idle }: Options = {}) {
   FakeStream.last = null;
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat?mission=m1', pretendToBeVisual: true });
@@ -66,7 +68,10 @@ async function openChat(events: Row[], { toolCalls, plugin }: Options = {}) {
     (ms === 5_000 ? 0 : realSetInterval(run, ms));
   install('fetch', async (url: string) => {
     if (url.startsWith('/api/ui/missions?')) return Response.json({ missions: [{ id: 'm1', agent: 'a', started_at: 1, last_event_at: 2, running: true }] });
-    if (url.startsWith('/api/ui/missions/m1?')) return Response.json({ running: true, turn_active: true, agent_name: 'indigo', events });
+    if (older && url.startsWith('/api/ui/missions/m1?') && url.includes('before=')) return Response.json({ events: older, has_more: false, oldest_event_id: older[0]!.id });
+    if (url.startsWith('/api/ui/missions/m1?')) {
+      return Response.json({ running: true, turn_active: !idle, agent_name: 'indigo', events, ...(older ? { has_more: true, oldest_event_id: events[0]!.id } : {}) });
+    }
     if (url.startsWith('/api/ui/layout?scope=w.appearance')) return Response.json({ layout: toolCalls ? { toolCalls } : null, updatedAt: 1 });
     return Response.json({ modules: [], ui: { hidden: [] }, agents: [], missions: [], items: [] });
   });
@@ -118,6 +123,14 @@ async function openChat(events: Row[], { toolCalls, plugin }: Options = {}) {
     /** How many calls drawn one by one each bubble of the agent that made some holds. */
     calls: () => Array.from(document.querySelectorAll('.chat-bubble'), (el) => el.querySelectorAll('details.tool-block').length).slice(1, 3),
     bubbles: () => document.querySelectorAll('.chat-bubble').length,
+    /** The lines of images, each as the index of its bubble and its piles. */
+    lines: () => Array.from(document.querySelectorAll('.chat-bubble'), (el, i) => {
+      const piles = Array.from(el.querySelectorAll('[role="group"] [data-image-pile]'), (pile) => pile.textContent);
+      return piles.length ? [i, ...piles] : [];
+    }).filter((line) => line.length),
+    /** The piles under the calls that are unfolded. */
+    folded: () => Array.from(document.querySelectorAll('.tool-block-body [data-image-pile]'), (pile) => pile.textContent),
+    click: (el: Element) => React.act(async () => { (el as HTMLElement).click(); }),
     text: () => document.querySelector('[data-chat-thread]')?.textContent ?? '',
     async live(more: Row[]) {
       assert.ok(FakeStream.last, 'a stream is open');
@@ -236,4 +249,116 @@ test('a plugin that holds the slot keeps the thread as it was, one block after t
     assert.deepEqual(chat.shown(), [], how);
     assert.equal(chat.bubbles(), 9, `${how}: the question, then a bubble per call and per image`);
   }, { plugin: true });
+});
+
+/* ── The images opened while it works ───────────────────────────────── */
+
+const picture = (data: string) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data } });
+type Opened = { created?: boolean; data?: string; name?: string; extra?: Record<string, unknown> };
+/** One call that opens an image, as it is stored: the text before the image counts in its position. */
+const opens = (id: string, path: string | null, { created, data = `data-${id}`, name = 'Read', extra }: Opened = {}): Step[] => [
+  step('assistant', { message: { content: [{ type: 'tool_use', id, name, input: path ? { file_path: path } : {} }] } }),
+  step('user', { message: { content: [{
+    type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: '' }, picture(data)],
+    ...(created ? { timon_produced: true } : {}), ...extra,
+  }] } }),
+];
+const ends = step('result', { subtype: 'success', result: 'ok' });
+const WORK = [
+  ASK, says('I look at the photos.'),
+  ...opens('bowls', '/shop/bowls.webp'), ...opens('cups', '/shop/cups.webp'),
+  says('I draw the home page.'),
+  ...opens('home', '/shop/home.png', { created: true }),
+  ...opens('site', null, { name: 'mcp__timon-browser__take_screenshot' }),
+];
+
+for (const toolCalls of TOOL_CALLS_MODES) {
+  test(`while the agent works, its last bubble carries the images of the turn; then those it viewed fold under their calls (${toolCalls})`, async () => {
+    await bothWays(WORK, (chat, how) => {
+      assert.deepEqual(chat.lines(), [[2, '3 viewed', '1 created']], how);
+      assert.deepEqual(chat.folded(), [], `${how}: not said twice`);
+    }, { toolCalls });
+    await bothWays([...WORK, ends], (chat, how) => {
+      assert.deepEqual(chat.lines(), [[2, '1 created']], how);
+      assert.deepEqual(chat.folded(), toolCalls === 'stacked' ? [] : ['1 viewed', '1 viewed', '1 viewed'], how);
+    }, { toolCalls, idle: true });
+  });
+}
+
+test('a folded chip gives its images back once opened, without calling the result empty', async () => {
+  const chat = await openChat(rows([...WORK, ends]), { idle: true });
+  try {
+    await chat.click(document.querySelector('.tool-chip')!);
+    assert.deepEqual(chat.folded(), ['1 viewed']);
+    assert.equal(document.querySelector('.tool-result-empty'), null);
+  } finally { await chat.close(); }
+});
+
+test('a pile asks the daemon for three images at most, and its viewer says what each one is', async () => {
+  const chat = await openChat(rows([ASK, ...[1, 2, 3, 4].flatMap((n) => opens(`p${n}`, `C:\\shop\\photo-${n}.webp`)), ...opens('site', null, { name: 'mcp__timon-browser__take_screenshot' })]));
+  try {
+    const pile = document.querySelector('[data-image-pile]')!;
+    // Events 3, 5, 7, 9 and 11 hold the images, each after a text.
+    assert.deepEqual(Array.from(pile.querySelectorAll('img'), (img) => img.getAttribute('src')),
+      [11, 9, 7].map((id) => `/api/ui/missions/m1/tool-images/${id}/0/1`));
+    await chat.click(pile);
+    const dialog = () => document.querySelector('dialog')!;
+    assert.match(dialog().textContent!, /Browser screenshot.*Viewed by indigo/i);
+    assert.match(dialog().textContent!, /5 of 5/);
+    assert.equal(dialog().querySelector('a[download]')!.getAttribute('href'), '/api/ui/missions/m1/tool-images/11/0/1?download=1');
+    await chat.click(dialog().querySelector('button[aria-label="Previous"]')!);
+    assert.equal(dialog().querySelector('h2')!.textContent, 'photo-4.webp');
+    // The turn goes on, then ends, under the viewer: it stays on its image.
+    await chat.live(rows([says('Next.'), ends], 12));
+    assert.deepEqual(chat.lines(), []);
+    assert.equal(dialog().querySelector('h2')!.textContent, 'photo-4.webp');
+  } finally { await chat.close(); }
+});
+
+test('an interrupted turn folds what it viewed, and the next one starts from nothing', async () => {
+  const chat = await openChat(rows(WORK));
+  try {
+    await chat.live(rows([step('result', { subtype: 'error_during_execution', is_error: true })], 50));
+    assert.deepEqual(chat.lines(), [[2, '1 created']]);
+    await chat.live(rows([user('Go on'), says('Right.'), ...opens('lamp', '/shop/lamp.webp')], 60));
+    assert.deepEqual(chat.lines().map((line) => line.slice(1)), [['1 created'], ['1 viewed']]);
+  } finally { await chat.close(); }
+});
+
+test('an image is counted once: read again, shown by the agent, or on the card of the computer', async () => {
+  const shownHome = [step('assistant', { message: { content: [{ type: 'tool_use', id: 'show-1', name: 'mcp__timon__chat_show_media', input: { src: 'c:/shop/home.png' } }] } }), media(1), answers('show-1')];
+  await bothWays([ASK,
+    ...opens('a', '/shop/bowls.webp', { data: 'same' }), ...opens('b', '/shop/bowls.webp', { data: 'same' }), ...opens('c', '/shop/bowls.webp', { data: 'other' }),
+    ...opens('d', 'C:\\shop\\home.png', { created: true }), ...opens('e', 'C:\\shop\\cart.png', { created: true }),
+    ...opens('f', null, { name: 'mcp__timon-computer__computer_screenshot' }),
+    ...shownHome], (chat, how) => {
+    assert.deepEqual(chat.lines().map((line) => line.slice(1)), [['2 viewed', '1 created']], how);
+  });
+});
+
+test('expired Google content leaves no image and no number', async () => {
+  const mark = (expires_at: number) => ({ extra: { timon_google: { source: 'google', account: '0123456789abcdef', service: 'drive', expires_at } } });
+  const drive = (id: string, expires: number) => opens(id, null, { name: 'mcp__google__drive_read', ...mark(expires) });
+  await bothWays([ASK, ...drive('old', 1)], (chat, how) => assert.deepEqual(chat.lines(), [], how));
+  await bothWays([ASK, ...drive('new', Date.now() + 86_400_000)], (chat, how) => assert.deepEqual(chat.lines(), [[1, '1 viewed']], how));
+});
+
+test('a turn cut between two pages of the history is one again once the older page is there', async () => {
+  const all = rows([user('Hello'), says('Hi.'), ends, ...WORK, ends]);
+  const cut = all.findIndex((row) => JSON.stringify(row.payload).includes('I draw the home page'));
+  // An image created before the cut too.
+  const before = [...all.slice(0, cut - 2), ...rows(opens('draft', '/shop/draft.png', { created: true }), cut - 1)];
+  const chat = await openChat(all.slice(cut), { older: before, idle: true });
+  try {
+    assert.deepEqual(chat.lines().map((line) => line.slice(1)), [['1 created']]);
+    await chat.click(Array.from(document.querySelectorAll('button')).find((b) => /older messages/i.test(b.textContent ?? ''))!);
+    await chat.live([]);
+    assert.match(chat.text(), /I look at the photos/);
+    assert.deepEqual(chat.lines().map((line) => line.slice(1)), [['2 created']]);
+  } finally { await chat.close(); }
+});
+
+test('the images of a sub-agent stay out, as its calls do', async () => {
+  const hidden = opens('sub', '/shop/bowls.webp').map((s) => ({ ...s, payload: { ...s.payload, parent_tool_use_id: 'task-1' } }));
+  await bothWays([ASK, says('I delegate.'), ...hidden], (chat, how) => assert.deepEqual(chat.lines(), [], how));
 });

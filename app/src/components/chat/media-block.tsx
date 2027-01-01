@@ -54,7 +54,7 @@ const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLef
  * had it before, as when an image is clicked. What the person last used
  * decides instead: no ring after a pointer, and it is back at the first key.
  */
-function useFocusClass(): string | undefined {
+export function useFocusClass(): string | undefined {
   const [pointer, setPointer] = useState(false);
   useEffect(() => {
     const onPointer = () => setPointer(true);
