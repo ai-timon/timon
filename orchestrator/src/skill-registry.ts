@@ -99,7 +99,12 @@ export function parseFrontmatter(content: string): { fm: ParsedFrontmatter; body
   // CRLF too: `$` in the key pattern below does not match before a `\r`.
   const lines = block.split('\n').map((line) => line.replace(/\r$/, ''));
 
-  const unquote = (s: string) => s.trim().replace(/^["']|["']$/g, '').trim();
+  // Only a matching pair wraps the value: a lone quote belongs to the text (`Runs "npm test"`).
+  const unquote = (s: string): string => {
+    const t = s.trim();
+    const quoted = t.length >= 2 && (t[0] === '"' || t[0] === "'") && t[t.length - 1] === t[0];
+    return quoted ? t.slice(1, -1).trim() : t;
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -139,8 +144,9 @@ function deriveTitle(body: string, fm: ParsedFrontmatter, fallback: string): str
 
 const DESCRIPTION_MAX = 500;
 
-/** A YAML block scalar (`description: >`) is read as its marker only: not a description. */
-const BLOCK_SCALAR_MARKER = /^[>|][+-]?$/;
+/** A YAML block scalar (`description: >`) is read as its marker only: not a description.
+ *  The marker may carry a chomping and an indentation indicator, in either order (`>2`, `|2-`, `>-2`). */
+const BLOCK_SCALAR_MARKER = /^[>|](?:[+-][1-9]?|[1-9][+-]?)?$/;
 
 /**
  * The frontmatter description, else the first paragraph of the body, whole: a
