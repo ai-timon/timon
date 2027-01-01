@@ -30,8 +30,8 @@ export const OUTBOX_MAX_ATTEMPTS = 10;
 /** A payload bigger than this is refused at enqueue: the receiver is not a file store. */
 export const OUTBOX_BODY_LIMIT = 256 * 1024;
 const TIMEOUT_MS = 10_000;
-/** Delivered rows kept this long, for inspection, then purged. */
-const KEEP_DELIVERED_MS = 7 * 24 * 3600_000;
+/** Delivered and given-up rows kept this long, for inspection, then purged. */
+const KEEP_SETTLED_MS = 7 * 24 * 3600_000;
 const BATCH = 20;
 
 const backoffMs = (attempts: number) => Math.min(6 * 3600_000, 60_000 * 2 ** (attempts - 1));
@@ -86,69 +86,88 @@ export function enqueueWebhook(trigger: Trigger, url: string, body: string, now:
 }
 
 let running = false;
+/** Set by a call that found a run in progress: what it came for may not be in that run's batch. */
+let rerun = false;
 
 /**
- * Sends the due calls. One run at a time: an overlapping tick returns at
- * once, so a call is never sent twice in parallel.
+ * Sends the due calls. One run at a time, so a call is never sent twice in
+ * parallel: an overlapping call returns 0 at once, and the run in progress
+ * makes another pass before it ends. Returns what all its passes delivered.
  */
 export async function deliverDueWebhooks(now: () => number = Date.now): Promise<number> {
-  if (running) return 0;
+  if (running) {
+    rerun = true;
+    return 0;
+  }
   running = true;
   let delivered = 0;
   try {
-    db.prepare(`DELETE FROM trigger_outbox WHERE delivered_at IS NOT NULL AND delivered_at < ?`).run(now() - KEEP_DELIVERED_MS);
-    const due = db.prepare(
-      `SELECT id, trigger_id, url, body, attempts FROM trigger_outbox
-        WHERE delivered_at IS NULL AND failed_at IS NULL AND next_at <= ? ORDER BY created_at LIMIT ?`,
-    ).all(now(), BATCH) as OutboxRow[];
-    for (const row of due) {
-      // Re-read: the trigger may have been disabled, or its secret rotated.
-      const trigger = getTrigger(row.trigger_id);
-      if (!trigger || !trigger.enabled || !trigger.outboundSecret) {
-        db.prepare(`UPDATE trigger_outbox SET failed_at = ?, last_error = ? WHERE id = ?`)
-          .run(now(), trigger ? 'trigger disabled' : 'trigger deleted', row.id);
-        continue;
-      }
-      const timestamp = Math.floor(now() / 1000);
-      let error: string | null = null;
-      try {
-        const res = await outboxTransport.fetch(row.url, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'webhook-id': row.id,
-            'webhook-timestamp': String(timestamp),
-            'webhook-signature': signStandard(trigger.outboundSecret, row.id, timestamp, row.body),
-          },
-          body: row.body,
-          // A redirect would carry the signed call somewhere the owner never named.
-          redirect: 'error',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-        if (!res.ok) error = `HTTP ${res.status}`;
-        await res.body?.cancel().catch(() => undefined);
-      } catch (err) {
-        // The guard's message names the refused address, never a secret: the owner needs it to fix the URL.
-        error = err instanceof DestinationRefusedError ? `refused: ${err.message}` : (err as Error).name || 'network error';
-      }
-      const attempts = row.attempts + 1;
-      if (!error) {
-        db.prepare(`UPDATE trigger_outbox SET delivered_at = ?, attempts = ?, last_error = NULL WHERE id = ?`).run(now(), attempts, row.id);
-        delivered += 1;
-        continue;
-      }
-      const failed = attempts >= OUTBOX_MAX_ATTEMPTS;
-      db.prepare(`UPDATE trigger_outbox SET attempts = ?, next_at = ?, last_error = ?, failed_at = ? WHERE id = ?`)
-        .run(attempts, now() + backoffMs(attempts), error, failed ? now() : null, row.id);
-      if (failed) {
-        recordDelivery({
-          triggerId: trigger.id, status: 'error', deliveryKey: row.id,
-          reason: `webhook: gave up after ${attempts} attempts (${error})`,
-        });
-      }
-    }
+    do {
+      rerun = false;
+      delivered += await deliverPass(now);
+    } while (rerun);
   } finally {
     running = false;
+  }
+  return delivered;
+}
+
+/** One pass: purges the expired rows, then sends one batch of due calls. */
+async function deliverPass(now: () => number): Promise<number> {
+  let delivered = 0;
+  const cutoff = now() - KEEP_SETTLED_MS;
+  db.prepare(
+    `DELETE FROM trigger_outbox WHERE (delivered_at IS NOT NULL AND delivered_at < ?) OR (failed_at IS NOT NULL AND failed_at < ?)`,
+  ).run(cutoff, cutoff);
+  const due = db.prepare(
+    `SELECT id, trigger_id, url, body, attempts FROM trigger_outbox
+      WHERE delivered_at IS NULL AND failed_at IS NULL AND next_at <= ? ORDER BY created_at LIMIT ?`,
+  ).all(now(), BATCH) as OutboxRow[];
+  for (const row of due) {
+    // Re-read: the trigger may have been disabled, or its secret rotated.
+    const trigger = getTrigger(row.trigger_id);
+    if (!trigger || !trigger.enabled || !trigger.outboundSecret) {
+      db.prepare(`UPDATE trigger_outbox SET failed_at = ?, last_error = ? WHERE id = ?`)
+        .run(now(), trigger ? 'trigger disabled' : 'trigger deleted', row.id);
+      continue;
+    }
+    const timestamp = Math.floor(now() / 1000);
+    let error: string | null = null;
+    try {
+      const res = await outboxTransport.fetch(row.url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'webhook-id': row.id,
+          'webhook-timestamp': String(timestamp),
+          'webhook-signature': signStandard(trigger.outboundSecret, row.id, timestamp, row.body),
+        },
+        body: row.body,
+        // A redirect would carry the signed call somewhere the owner never named.
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!res.ok) error = `HTTP ${res.status}`;
+      await res.body?.cancel().catch(() => undefined);
+    } catch (err) {
+      // The guard's message names the refused address, never a secret: the owner needs it to fix the URL.
+      error = err instanceof DestinationRefusedError ? `refused: ${err.message}` : (err as Error).name || 'network error';
+    }
+    const attempts = row.attempts + 1;
+    if (!error) {
+      db.prepare(`UPDATE trigger_outbox SET delivered_at = ?, attempts = ?, last_error = NULL WHERE id = ?`).run(now(), attempts, row.id);
+      delivered += 1;
+      continue;
+    }
+    const failed = attempts >= OUTBOX_MAX_ATTEMPTS;
+    db.prepare(`UPDATE trigger_outbox SET attempts = ?, next_at = ?, last_error = ?, failed_at = ? WHERE id = ?`)
+      .run(attempts, now() + backoffMs(attempts), error, failed ? now() : null, row.id);
+    if (failed) {
+      recordDelivery({
+        triggerId: trigger.id, status: 'error', deliveryKey: row.id,
+        reason: `webhook: gave up after ${attempts} attempts (${error})`,
+      });
+    }
   }
   return delivered;
 }
