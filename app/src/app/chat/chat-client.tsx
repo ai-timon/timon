@@ -473,6 +473,14 @@ function interruptUnfinishedTools(messages: Msg[]): Msg[] {
   return changed ? next : messages;
 }
 
+/** `messages` when the agent's turn is really over, not replayed nor steered:
+ *  the last one says so, which a message sent meanwhile never does. */
+function endTurn(messages: Msg[]): Msg[] {
+  const next = interruptUnfinishedTools(messages);
+  const last = next[next.length - 1];
+  return !last || last.endsTurn ? next : [...next.slice(0, -1), { ...last, endsTurn: true }];
+}
+
 /** Who pushed a `user` event when it was not the human — daemon field
  *  `payload.origin` (orchestrator/src/user-origin.ts). Absent = typed in
  *  the composer. */
@@ -600,6 +608,9 @@ type Msg = {
    *  boundary the conversation knows nothing about. A turn no longer maps to
    *  ONE bubble: see `step`. */
   turn?: number;
+  /** The agent's turn ended after this message, whoever wrote it (`endTurn`).
+   *  `turn` cannot say it: a message sent while the agent works moves it too. */
+  endsTurn?: boolean;
   /** Rank of this bubble inside its turn, 1-based. A long turn (a whole
    *  feature coded in one go) used to pile its 150 tool calls into a single
    *  bubble, with the narration that separates the steps buried underneath.
@@ -1203,7 +1214,8 @@ const toolView = createObjectHtmlCache((tool: ToolUse) => ({
   ...tool,
   headHtml: renderToolUse({ name: tool.name ?? '', input: tool.input }),
   result: tool.result && {
-    // Its images are drawn under the call: "(empty)" would deny them.
+    // It returned images, so "(empty)" would be wrong, even where they are not under the
+    // call: those created, and all of them while the turn runs, are on the line of the turn.
     html: tool.images && !tool.result.text ? '' : renderToolResult(tool.result.text, tool.result.isError, { name: tool.name, filePath: tool.filePath }),
     isError: tool.result.isError,
   },
@@ -3301,7 +3313,7 @@ export function ChatClient({
         setThinking(Boolean(detail.turn_active) || preparing);
         // No turn running, even one being prepared: nothing the replay left
         // unanswered is in flight. Queued after the replay's own updates.
-        if (!detail.turn_active) setMessages(interruptUnfinishedTools);
+        if (!detail.turn_active) setMessages(endTurn);
         if (!detail.running && !preparing) setBackgroundCommands(endBackgroundCommands);
         activeMissionId.current = missionId;
         restoreQueue(missionId);
@@ -4071,7 +4083,7 @@ export function ChatClient({
     if (meta.type === 'turn_retry_abandoned' || payload.type === 'turn_retry_abandoned') {
       showRetryLine(lineOnAbandoned(retryLineRef.current?.line ?? null, payload, providerNameRef.current), meta.timestamp);
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4091,10 +4103,13 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      // Steered included: the calls in flight were cut with the turn.
-      setMessages(interruptUnfinishedTools);
-      // A steered turn is cut to go on at once: the agent is still at work.
-      if ((payload as TurnInterruptedPayload).reason === 'steered') return;
+      // A steered turn is cut to go on at once: the agent is still at work, only
+      // the calls in flight are over.
+      if ((payload as TurnInterruptedPayload).reason === 'steered') {
+        setMessages(interruptUnfinishedTools);
+        return;
+      }
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4137,7 +4152,7 @@ export function ChatClient({
       });
       if (fenceRefusalEndsTurn(refusal)) {
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
       }
@@ -4171,6 +4186,7 @@ export function ChatClient({
         },
       ]);
       turnSeq.current += 1;
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4997,8 +5013,8 @@ export function ChatClient({
       // The turn is over: it closes the bubble it was filling, and the calls
       // it left unanswered.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
       // A turn Timon replays is not over: the agent will speak again.
+      setMessages(replaying ? interruptUnfinishedTools : endTurn);
       setThinking(replaying);
       setThinkingHint(null);
       const errText = payload.transient_failure ? null : resultErrorText(payload);
@@ -5345,7 +5361,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       setBackgroundCommands(endBackgroundCommands);
@@ -5388,7 +5404,7 @@ export function ChatClient({
         replayHistory(events);
         lastEventId.current = newestEventId(events) ?? lastEventId.current;
         setThinking(detail.turn_active === true || detail.turn_preparing === true);
-        if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+        if (detail.turn_active !== true) setMessages(endTurn);
       }
     } catch {
       // The stream's own replay catches up with what it can.
@@ -5473,7 +5489,7 @@ export function ChatClient({
         // behind this indicator must not wait for a `turn_complete` to come. On a
         // mission gone it fails and says so, and the next send starts a new one.
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
         void flushQueuedTurn();
@@ -5519,7 +5535,7 @@ export function ChatClient({
         // A turn that ends here closes its bubble just like `result` does:
         // without the bump, the next one would keep writing into it.
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
       }
@@ -5530,7 +5546,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
     } finally {

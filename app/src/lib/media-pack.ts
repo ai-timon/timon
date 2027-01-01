@@ -22,6 +22,7 @@ type Bubble = {
   tools?: readonly { name?: string }[];
   media?: readonly ChatMediaBlock[];
   turn?: number;
+  endsTurn?: boolean;
 };
 
 /** Every form a backend writes the call in: `mcp__timon__chat_show_media`, `timon/chat_show_media`, `timon_chat_show_media`. */
@@ -64,6 +65,7 @@ export function packShownMedia<M extends Bubble>(messages: readonly M[], from = 
         ...pack,
         media: [...(pack.media ?? []), ...m.media],
         ...(tools.length ? { tools } : {}),
+        ...(m.endsTurn ? { endsTurn: true } : {}),
         thinking: calls.reduce((all, call) => mergeThinking(all, call.thinking ?? ''), pack.thinking),
       };
       continue;

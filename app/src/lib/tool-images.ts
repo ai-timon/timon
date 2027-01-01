@@ -90,6 +90,7 @@ type Bubble = {
   id: string;
   role: string;
   turn?: number;
+  endsTurn?: boolean;
   tools?: readonly { name?: string; input?: Record<string, unknown>; result?: { isError: boolean }; images?: readonly ToolImage[] }[];
 };
 
@@ -132,9 +133,10 @@ function turnImages(bubbles: readonly Bubble[], working: boolean): TurnImages | 
 const same = (a: readonly ToolImage[], b: readonly ToolImage[]) => a.length === b.length && a.every((image, i) => image === b[i]);
 
 /**
- * The images of every turn of `messages`. `working`: the agent's turn is open,
- * and is the last one unless the person wrote since. A line equal to the one in
- * `before` is that one, so its bubble is not drawn again.
+ * The images of every turn of `messages`. A turn goes on until the message that
+ * ends it, past those the person sent while the agent worked and past the cut
+ * between two pages of the history. `working`: the last turn is still open. A
+ * line equal to the one in `before` is that one, so its bubble is not drawn again.
  */
 export function threadImages(messages: readonly Bubble[], working: boolean, before: ThreadImages = NO_THREAD_IMAGES): ThreadImages {
   if (!messages.some((m) => m.tools?.some((tool) => tool.images))) return NO_THREAD_IMAGES;
@@ -148,17 +150,10 @@ export function threadImages(messages: readonly Bubble[], working: boolean, befo
     lines.set(last.id, known && same(known.viewed, line.viewed) && same(known.created, line.created) ? known : line);
   };
   for (const m of messages) {
-    if (m.role === 'user') {
+    if (m.role === 'agent' && m.turn !== undefined) turn.push(m);
+    if (m.endsTurn) {
       close(false);
       turn = [];
-    } else if (m.role === 'agent' && m.turn !== undefined) {
-      const last = turn[turn.length - 1];
-      // Each page of the history counts its turns from 0: that one goes on with the turn the page before left open.
-      if (last && m.turn !== last.turn && m.turn !== 0) {
-        close(false);
-        turn = [];
-      }
-      turn.push(m);
     }
   }
   close(working);
