@@ -10,7 +10,10 @@ export class ChannelQueueFull extends Error {
 }
 
 export type Receipt = { id: string; channel: string; payload: string; agent: string; mission_id: string | null; attempts: number; lease: string | null };
-export type Reply = { mission_id: string; channel: string; context: string; text: string | null; part: number; after_event: number; attempts: number; lease: string | null };
+export type Reply = {
+  mission_id: string; channel: string; context: string; text: string | null; part: number;
+  after_event: number; attempts: number; lease: string | null; delivered: number; return_watch: string | null;
+};
 const retryDelay = (attempts: number) => Math.min(300_000, 1000 * 2 ** Math.min(attempts, 8));
 
 /** A separate WAL database shared by app and workers, opened only at runtime. */
@@ -46,10 +49,13 @@ export class ChannelStore {
       CREATE INDEX IF NOT EXISTS inbox_due ON inbox(next_at) WHERE mission_id IS NULL;
       CREATE INDEX IF NOT EXISTS replies_due ON replies(next_at) WHERE delivered=0;
     `);
-    // Databases created before a mission could carry several turns.
-    if (!(this.db.prepare('PRAGMA table_info(replies)').all() as { name: string }[]).some(c => c.name === 'after_event')) {
-      this.db.exec('ALTER TABLE replies ADD COLUMN after_event INTEGER NOT NULL DEFAULT 0');
-    }
+    this.db.transaction(() => {
+      const columns = this.db.pragma('table_info(replies)') as { name: string }[];
+      // Previously delivered replies have no return cursor. Never replay their history on upgrade.
+      if (!columns.some(c => c.name === 'after_event')) this.db.exec('ALTER TABLE replies ADD COLUMN after_event INTEGER NOT NULL DEFAULT 0');
+      if (!columns.some(c => c.name === 'return_watch')) this.db.exec('ALTER TABLE replies ADD COLUMN return_watch TEXT');
+      this.db.exec('CREATE INDEX IF NOT EXISTS returns_due ON replies(next_at) WHERE delivered=1 AND return_watch IS NOT NULL');
+    }).immediate();
     if (legacyPath && existsSync(legacyPath)) this.db.transaction(() => {
       if (this.db.prepare("SELECT 1 FROM metadata WHERE key='legacy-imported'").get()) return;
       const entries = JSON.parse(readFileSync(legacyPath, 'utf8')) as Record<string, { channel: string; replyContext: unknown }>;
@@ -118,7 +124,7 @@ export class ChannelStore {
       const pending = this.db.prepare('SELECT 1 FROM replies WHERE mission_id=? AND delivered=0').get(missionId);
       if (pending) return;
       this.db.prepare(`INSERT INTO replies(mission_id,channel,context,after_event) VALUES (?,?,?,?)
-        ON CONFLICT(mission_id) DO UPDATE SET delivered=0,text=NULL,part=0,attempts=0,next_at=0,lease=NULL,lease_until=0,context=excluded.context,after_event=excluded.after_event`)
+        ON CONFLICT(mission_id) DO UPDATE SET delivered=0,text=NULL,part=0,attempts=0,next_at=0,lease=NULL,lease_until=0,return_watch=NULL,context=excluded.context,after_event=excluded.after_event`)
         .run(missionId, channel, JSON.stringify(context), afterEvent);
     }).immediate();
   }
@@ -133,15 +139,19 @@ export class ChannelStore {
   }
   claimReply(now = Date.now()): Reply | undefined {
     return this.db.transaction(() => {
-      const row = this.db.prepare('SELECT * FROM replies WHERE delivered=0 AND next_at<=? AND lease_until<=? ORDER BY next_at, rowid LIMIT 1').get(now, now) as Reply | undefined;
+      // Newly received messages take priority over waiting for a delegated task.
+      const row = (this.db.prepare('SELECT * FROM replies WHERE delivered=0 AND next_at<=? AND lease_until<=? ORDER BY next_at, rowid LIMIT 1').get(now, now)
+        ?? this.db.prepare('SELECT * FROM replies WHERE delivered=1 AND return_watch IS NOT NULL AND next_at<=? AND lease_until<=? ORDER BY next_at, rowid LIMIT 1').get(now, now)) as Reply | undefined;
       if (!row) return;
       const lease = randomUUID();
       this.db.prepare('UPDATE replies SET lease=?,lease_until=? WHERE mission_id=?').run(lease, now + 120_000, row.mission_id);
       return { ...row, lease };
     }).immediate();
   }
-  saveReplyText(row: Reply, text: string): void {
-    this.db.prepare('UPDATE replies SET text=? WHERE mission_id=? AND lease=?').run(text, row.mission_id, row.lease);
+  saveReplyText(row: Reply, text: string, watch: string | null): boolean {
+    // A new inbound turn may have taken the conversation while the daemon was answering.
+    return this.db.prepare('UPDATE replies SET text=?,return_watch=? WHERE mission_id=? AND lease=?')
+      .run(text, watch, row.mission_id, row.lease).changes === 1;
   }
   saveReplyPart(row: Reply, part: number): void {
     this.db.prepare('UPDATE replies SET part=?,lease_until=? WHERE mission_id=? AND lease=?').run(part, Date.now() + 120_000, row.mission_id, row.lease);
@@ -150,9 +160,10 @@ export class ChannelStore {
     this.db.prepare('UPDATE replies SET attempts=attempts+?,next_at=?,lease=NULL,lease_until=0 WHERE mission_id=? AND lease=?')
       .run(failed ? 1 : 0, now + (failed ? retryDelay(row.attempts) : 5000), row.mission_id, row.lease);
   }
-  completeReply(missionId: string, lease?: string | null): void {
-    if (lease) this.db.prepare('UPDATE replies SET delivered=1,lease=NULL,lease_until=0 WHERE mission_id=? AND lease=?').run(missionId, lease);
-    else this.db.prepare('UPDATE replies SET delivered=1 WHERE mission_id=?').run(missionId);
+  completeReply(missionId: string, lease?: string | null, watch: string | null = null): void {
+    if (lease) this.db.prepare(`UPDATE replies SET delivered=1,lease=NULL,lease_until=0,text=NULL,part=0,
+      attempts=0,next_at=0,return_watch=? WHERE mission_id=? AND lease=?`).run(watch, missionId, lease);
+    else this.db.prepare('UPDATE replies SET delivered=1,return_watch=NULL,lease=NULL,lease_until=0 WHERE mission_id=?').run(missionId);
   }
   cursor(channel: string): number {
     return (this.db.prepare('SELECT offset FROM cursors WHERE channel=?').get(channel) as { offset: number } | undefined)?.offset ?? 0;

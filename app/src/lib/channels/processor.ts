@@ -3,6 +3,7 @@ import { spawnMission, getMission, sendMissionTurn, type MissionDetails } from '
 import { decideTurn } from './conversation';
 import { getBotUsername, sendMessage } from './telegram-api';
 import { dispatchReply } from './replyDispatcher';
+import { returnedTurn, watchChildren, type ReturnWatch } from './returned-replies';
 import { channelStore, type ChannelStore } from './store';
 import type { InboundMessage } from './types';
 
@@ -91,7 +92,7 @@ export async function processInbox(store: ChannelStore = channelStore(), spawn =
 }
 
 /** Use the first finished turn; a conversation need not exit to answer its sender. */
-export function completedReply(full: MissionDetails, afterEvent = 0): string | undefined {
+export function completedReply(full: MissionDetails, afterEvent = 0, reportEmpty = true): string | undefined {
   // A conversation mission answers several messages: only the events after the one just sent count.
   const mission = afterEvent > 0 ? { ...full, events: full.events.filter(event => event.id > afterEvent) } : full;
   // Right after a follow-up, the status may still show the previous end: wait for the new turn's first event.
@@ -111,29 +112,59 @@ export function completedReply(full: MissionDetails, afterEvent = 0): string | u
       : typeof content === 'string' ? content : typeof payload?.text === 'string' ? payload.text : '';
     if (text.trim()) return text.trim();
   }
+  if (!reportEmpty) return;
   return result?.is_error || ['failed', 'terminated', 'cancelled'].includes(mission.status)
     ? '(mission failed or stopped — no text output)' : '(turn completed — no text output)';
 }
 
 /** Poll durable mission state, including results emitted while the worker was offline. */
-const getForChannel = (id: string, channel: string) => getMission(id, channelToken(channel));
+const getForChannel = async (id: string, channel: string, after?: number) => {
+  const token = channelToken(channel);
+  const mission = await getMission(id, token, after);
+  // A large delta asks the reader to rebuild from the journal.
+  return mission?.reset ? getMission(id, token) : mission;
+};
 
 export async function processReply(store: ChannelStore = channelStore(), get = getForChannel, send = dispatchReply): Promise<boolean> {
   const row = store.claimReply();
   if (!row) return false;
   try {
+    const context = JSON.parse(row.context);
+    const current = () => typeof context?.chat_id === 'number'
+      && store.conversation(row.channel, context.chat_id)?.mission_id === row.mission_id;
+    const stop = () => { store.completeReply(row.mission_id, row.lease); return true; };
+    let watch: ReturnWatch | null = row.return_watch ? JSON.parse(row.return_watch) : null;
+    if (row.delivered && !current()) return stop();
     let text = row.text;
     if (text === null) {
-      const mission = await get(row.mission_id, row.channel);
+      const mission = await get(row.mission_id, row.channel, watch?.after);
+      if (row.delivered && (!mission || !current())) return stop();
       if (!mission) throw new Error('mission unavailable');
-      const output = completedReply(mission, row.after_event);
-      if (output === undefined) { store.deferReply(row, false); return true; }
+      const sameChannel = mission.id === row.mission_id && mission.source_channel === row.channel;
+      let after = row.after_event;
+      if (row.delivered) {
+        if (!watch || !sameChannel) return stop();
+        const turn = returnedTurn(mission, watch);
+        if (turn === 'stop') return stop();
+        if (turn === 'wait') { store.deferReply(row, false); return true; }
+        after = turn.input;
+        watch = turn.next;
+      } else if (current() && sameChannel) {
+        watch = watchChildren(mission, after);
+      }
+      const output = completedReply(mission, after, !row.delivered);
+      if (output === undefined) {
+        // A return here already has a result. If it had no text, there is nothing left to wait for.
+        if (row.delivered) return stop();
+        store.deferReply(row, false);
+        return true;
+      }
       text = output;
-      store.saveReplyText(row, text);
+      if (!store.saveReplyText(row, text, watch && JSON.stringify(watch))) return true;
     }
-    await send({ channelName: row.channel, replyContext: JSON.parse(row.context), text, missionId: row.mission_id,
+    await send({ channelName: row.channel, replyContext: context, text, missionId: row.mission_id,
       startPart: row.part, onPart: next => store.saveReplyPart(row, next) });
-    store.completeReply(row.mission_id, row.lease);
+    store.completeReply(row.mission_id, row.lease, watch?.children.length ? JSON.stringify(watch) : null);
   } catch {
     store.deferReply(row, true);
     console.error(`[channels] reply ${row.mission_id} failed; retry scheduled`);
