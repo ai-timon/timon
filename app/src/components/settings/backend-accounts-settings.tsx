@@ -33,7 +33,7 @@ import { t } from '@/lib/i18n';
 import { formatTime } from '@/lib/intl';
 import { useSignInFlow } from '@/lib/use-sign-in-flow';
 import { cn } from '@/lib/utils';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useInlineConfirm } from './use-inline-confirm';
 
 const POLL_MS = 1500;
 const field = 'h-7 w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
@@ -455,6 +455,7 @@ export function BackendAccountsList({ backends, onChanged }: {
   const [users, setUsers] = useState<UserOption[]>([]);
   const [adding, setAdding] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const confirm = useInlineConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -491,7 +492,7 @@ export function BackendAccountsList({ backends, onChanged }: {
   }, [load]);
 
   const remove = async (account: BackendAccount) => {
-    if (!(await confirmAction({ title: t('backendAccounts.deleteConfirm', { name: account.name }), confirmLabel: t('confirmDialog.delete'), destructive: true }))) return;
+    if (!(await confirm.ask({ title: t('backendAccounts.deleteConfirm', { name: account.name }), confirmLabel: t('confirmDialog.delete'), destructive: true }, account.id))) return;
     try {
       await deleteAccount(account.id);
       toast.success(t('backendAccounts.deleted'));
@@ -540,7 +541,7 @@ export function BackendAccountsList({ backends, onChanged }: {
             {open === 'login' ? <LoginPanel account={account} onFinished={finished} />
               : open === 'rename' ? <RenamePanel account={account} onDone={finished} onCancel={() => setPanel(null)} />
               : open === 'grants' ? <GrantsPanel account={account} users={users} onDone={finished} onCancel={() => setPanel(null)} />
-              : null}
+              : confirm.question(account.id)}
           </AccountRow>
         );
       })}

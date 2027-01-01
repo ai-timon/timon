@@ -27,6 +27,7 @@ import { KEY_POOL, ModelPoolSettings } from '@/components/model-pool-settings';
 import { AccountStateBadge } from '@/components/account-state-badge';
 import { backendLabel, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { NativeSettingsContext } from '@/lib/plugin-host/settings-graft';
+import { setSettingsDraft, settingsDrafts, useSettingsDrafts } from '@/lib/settings-drafts';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/lib/api-error';
@@ -39,9 +40,10 @@ const KEY_COOLDOWN = 'TIMON_FALLBACK_COOLDOWN_MS';
 const KEY_EXHAUSTED = 'TIMON_BACKEND_EXHAUSTED_COOLDOWN_MS';
 
 export function FallbackSettings(): ReactElement {
-  const { includeAdvanced } = useContext(NativeSettingsContext) ?? {};
+  const { includeAdvanced, revision, refresh, highlighted } = useContext(NativeSettingsContext) ?? {};
   const [settings, setSettings] = useState<Setting[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Shared with the window, whose save bar keeps what is typed here too.
+  const { drafts } = useSettingsDrafts();
   const [saving, setSaving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -49,14 +51,14 @@ export function FallbackSettings(): ReactElement {
     if (!r.ok) return false;
     const data = (await r.json()) as { settings?: Setting[] };
     setSettings(data.settings ?? []);
-    setDrafts({});
     return true;
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, revision]);
 
   const byKey = useMemo(() => new Map(settings.map((s) => [s.key, s])), [settings]);
 
   const save = useCallback(async (key: string, value: string | null) => {
+    const sent = settingsDrafts()[key];
     setSaving(key);
     const r = await fetch('/api/ui/settings', {
       method: 'PUT',
@@ -70,12 +72,14 @@ export function FallbackSettings(): ReactElement {
       return;
     }
     toast.success(value === null ? t('settingsPage.resetToDefault') : t('settingsPage.saved'));
-    await load();
-  }, [load]);
+    // The window holds the same rows: its save bar and its search read them there.
+    await Promise.all([load(), refresh?.()]);
+    if (settingsDrafts()[key] === sent) setSettingsDraft(key, null);
+  }, [load, refresh]);
 
   const onDraft = useCallback((key: string, value: string) => {
-    setDrafts((d) => ({ ...d, [key]: value }));
-  }, []);
+    setSettingsDraft(key, value === String(byKey.get(key)?.value) ? null : value);
+  }, [byKey]);
 
   const preferred = byKey.get(KEY_PREFERRED);
   const enabled = byKey.get(KEY_ENABLED);
@@ -139,6 +143,7 @@ export function FallbackSettings(): ReactElement {
             setting={enabled}
             draft={drafts[enabled.key]}
             saving={saving === enabled.key}
+            highlighted={highlighted === enabled.key}
             onDraft={onDraft}
             onSave={save}
           />
@@ -164,24 +169,17 @@ export function FallbackSettings(): ReactElement {
           />
         </div>}
 
-        {includeAdvanced && cooldown && (
+        {includeAdvanced && [cooldown, exhausted].map((row) => row && (
           <SettingsRow
-            setting={cooldown}
-            draft={drafts[cooldown.key]}
-            saving={saving === cooldown.key}
+            key={row.key}
+            setting={row}
+            draft={drafts[row.key]}
+            saving={saving === row.key}
+            highlighted={highlighted === row.key}
             onDraft={onDraft}
             onSave={save}
           />
-        )}
-        {includeAdvanced && exhausted && (
-          <SettingsRow
-            setting={exhausted}
-            draft={drafts[exhausted.key]}
-            saving={saving === exhausted.key}
-            onDraft={onDraft}
-            onSave={save}
-          />
-        )}
+        ))}
       </div>
 
     </div>

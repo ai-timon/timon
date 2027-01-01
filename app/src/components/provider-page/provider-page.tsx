@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
+import { useSettingsSubpage } from '@/components/settings/settings-subpage';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { useSlotEntries } from '@/lib/plugin-host/render';
 import { fetchProvidersOverview, resolveProviderId, type ProvidersOverview } from '@/lib/provider-overview';
@@ -85,8 +86,12 @@ export function ProviderPage({ requested, onBack, onCanonical, HeaderAction, sec
   );
 }
 
-/** Settings detail pages share the same way back to their parent tab. */
-export function Breadcrumb({ root = t('providerPage.root'), name, onBack }: { root?: string; name: string | null; onBack: () => void }): ReactElement {
+/**
+ * Settings detail pages share the same way back to their parent tab. In the
+ * Settings window the header says it, and this paints nothing.
+ */
+export function Breadcrumb({ root = t('providerPage.root'), name, onBack }: { root?: string; name: string | null; onBack: () => void }): ReactElement | null {
+  if (useSettingsSubpage({ title: name, parent: root, onBack })) return null;
   return (
     <nav aria-label={t('providerPage.breadcrumb')} className="flex min-w-0 items-center gap-1 text-[13px]">
       <button type="button" onClick={onBack}

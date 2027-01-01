@@ -13,7 +13,7 @@ import {
 } from '@/lib/plugin-connections';
 import { ConnectionFormProvider, type ConnectionFormContext } from './connection-form-slot';
 import { IntegrationReceiptsSettings } from './integration-receipts';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useInlineConfirm } from './use-inline-confirm';
 
 const FORM_SLOT = 'settings.connection.form';
 const input = 'h-7 w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
@@ -152,10 +152,17 @@ function ConnectionRow({ connection, onChanged, onEdit }: { connection: UserConn
     if (response.ok && body.ok) toast.success(body.message ?? t('pluginConnections.testOk'));
     else toast.error(body.message ?? t('pluginConnections.testFailed'));
   };
+  const confirm = useInlineConfirm();
+  const remove = async () => {
+    if (await confirm.ask({ title: t('pluginConnections.deleteConfirm', { label: connection.label }), confirmLabel: t('confirmDialog.delete'), destructive: true })) {
+      await run(() => deleteConnection(connection.id), 'pluginConnections.deleted');
+    }
+  };
   const usable = connection.enabled && connection.approval === 'approved';
+  const question = confirm.question();
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
+    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="min-w-0 sm:max-w-full">
         <div className="flex items-center gap-2">
           <span className="truncate text-[13px] font-medium">{connection.label}</span>
           <StatusChip connection={connection} />
@@ -180,10 +187,11 @@ function ConnectionRow({ connection, onChanged, onEdit }: { connection: UserConn
           {connection.enabled ? t('pluginConnections.disable') : t('pluginConnections.enable')}
         </Button>
         <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px] text-destructive" disabled={busy}
-          onClick={() => { void confirmAction({ title: t('pluginConnections.deleteConfirm', { label: connection.label }), confirmLabel: t('confirmDialog.delete'), destructive: true }).then((yes) => { if (yes) void run(() => deleteConnection(connection.id), 'pluginConnections.deleted'); }); }}>
+          onClick={() => void remove()}>
           {t('pluginConnections.delete')}
         </Button>
       </div>
+      {question && <div className="w-full">{question}</div>}
     </div>
   );
 }

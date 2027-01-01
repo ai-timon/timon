@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { InlineConfirm } from '@/components/kit/settings/inline-confirm';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
@@ -340,19 +341,13 @@ function DeviceRow({ device, ownerId, onChanged }: {
         )}
       </div>
       {mode === 'confirm' && (
-        <div role="alertdialog" aria-label={t('devicesSettings.revoke')} className="space-y-2 rounded-md bg-destructive/10 px-3 py-2">
-          <p className="text-[12px] leading-snug">
-            {t(device.current ? 'devicesSettings.revokeConfirmCurrent' : 'devicesSettings.revokeConfirm', { name: device.name })}
-          </p>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant="destructive" className="h-7 text-[12px]" disabled={busy} onClick={() => void revoke()}>
-              {t('devicesSettings.revokeAction')}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" disabled={busy} onClick={() => setMode('view')}>
-              {t('devicesSettings.cancel')}
-            </Button>
-          </div>
-        </div>
+        <InlineConfirm
+          message={t(device.current ? 'devicesSettings.revokeConfirmCurrent' : 'devicesSettings.revokeConfirm', { name: device.name })}
+          confirmLabel={t('devicesSettings.revokeAction')}
+          busy={busy}
+          onConfirm={() => void revoke()}
+          onCancel={() => setMode('view')}
+        />
       )}
     </li>
   );

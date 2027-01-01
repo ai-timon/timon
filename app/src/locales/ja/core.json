@@ -849,7 +849,8 @@
     "outOfRange": "{min}〜{max}",
     "belowMin": "{min} 以上",
     "aboveMax": "{max} 以下",
-    "secretConfigured": "シークレット設定済み"
+    "secretConfigured": "シークレット設定済み",
+    "restoreDefault": "既定値に戻す"
   },
   "devicesSettings": {
     "description": "別の Timon インターフェースから、あなたのアカウントの権限でこのマシンを開けるデバイス。ワンタイムコードで承認し、いつでも取り消せます。",
@@ -1090,7 +1091,9 @@
   "settingsDialog": {
     "backToSettings": "設定に戻る",
     "navGroup": {
+      "personal": "個人",
       "agents": "エージェント",
+      "connections": "接続",
       "machine": "このコンピューター"
     },
     "close": "閉じる",
@@ -1239,7 +1242,9 @@
       "TIMON_GPT_LIVE_ENABLED": "音声 会話 openai リアルタイム voice realtime",
       "TIMON_GPT_LIVE_PACE": "音声 会話 話す速さ 速度 ゆっくり 速い",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "フォーム 質問 期限 有効期限 タイムアウト カウントダウン 自律 timeout form"
-    }
+    },
+    "results": "検索結果",
+    "tryAnother": "別の言葉で試してください。"
   },
   "fallbackSettings": {
     "preferred": "優先プロバイダー",

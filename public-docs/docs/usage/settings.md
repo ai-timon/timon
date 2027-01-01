@@ -3,11 +3,19 @@ title: Settings
 sidebar_position: 8
 ---
 
-Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a dialog over the page you are on. Close it with the **×** at the top right, with Escape, with the Back button, or by clicking the dimmed page outside it. If a field holds a value you typed and did not save, a click outside leaves the dialog open and says so; the **×** and Escape still close it and drop that value. A chat, a terminal or any other content open as a popup stays above the dialog, where you can move it, type in it or fold it, so you can follow an agent's instructions while you change a setting. The left column groups the categories: **Interface** first; under **Agents**, AI models, Instructions, Memory, Missions and Resources; under **This computer**, Access & network, Secrets, Security and System; then **Plugins**. Each category splits into tabs across the top; on a phone, the column becomes a drop-down list at the top of the dialog and your account comes at the end of the page. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled. Each registry setting shows where its effective value comes from.
+Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a window over the page you are on, and the page stays usable. Move the window by its title bar, hold **Shift** while you drag to dock it beside the page, and use the menu at the top right to dock it, keep it on every page, or fold it. Close it with the **×** or the Back button. On a phone, and on a page that has no room for such a window, Settings covers the page instead; Escape closes it there too.
+
+The left column starts with your account, then groups the categories: **Interface** under **Personal**; AI models, Instructions, Memory, Missions and Resources under **Agents**; Access & network, Secrets and Plugins under **Connections**; Security and System under **This computer**. **License** is at the foot, for the superadmin. Made narrow, the column keeps only its icons; on a phone, the categories are the first page and the arrow beside a title goes back to them.
+
+A category is one page: the links across its top jump to its parts and follow you as you scroll. A provider or a plugin opens a page of its own, with an arrow to go back. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled.
+
+## Save a change
+
+A switch or a choice applies at once. A value you type waits: a bar at the foot of the window counts the changes, **Save** keeps them all and **Cancel** drops them. Enter in a field saves that one. Closing the window with changes waiting asks first. A change that weighs more, such as signing a device out, asks for confirmation on its own row.
 
 ## Search
 
-The search field under the title looks through every setting at once: names, descriptions, setting keys and a few hidden keywords (searching `dark` finds Appearance, `concurrency` finds the live missions limit). Accents and case do not matter, and every word you type has to match. Results come in two groups: **Sections**, which open the tab that holds the setting (a setting painted by a special pane, such as the fallback cooldowns, leads to that pane), and **Settings**, which you can edit right in the list, with the category and tab above each one. Clear the field with its **×**, or pick a category, to go back to the tabs.
+The search field at the top of the left column looks through every setting at once: names, descriptions, setting keys and a few hidden keywords (searching `dark` finds Appearance, `concurrency` finds the live missions limit). Accents and case do not matter, and every word you type has to match. Results are grouped by the place that holds them. Pick one: its page opens on it, and the setting is lit for a moment. Clear the field with its **×**, press Escape, or pick a category to leave the search.
 
 In Simplified Chinese, built-in setting names and descriptions can be searched in Chinese or in English. Setting keys such as `TIMON_MAX_LIVE_MISSIONS` and plugin IDs are unchanged.
 
@@ -15,7 +23,7 @@ Every setting is always listed: nothing hides behind a "show advanced" button, a
 
 **Environment → configuration file → saved UI value → default** is the precedence order. If an environment or file value controls a setting, changing the saved value does not override it. See [Configuration](../installation/configuration.md).
 
-An on/off setting is a switch. A setting whose value is not its default shows the default underneath; a value you set in Settings also gets a **Default** button that restores it. On a computer, hover over a setting's name to see its key, such as `TIMON_MAX_LIVE_MISSIONS`, the name to use in the configuration file or the environment; on any device, the search finds a setting by its key.
+A value you set in Settings gets a round arrow that restores the default; hover over it to see what the default is. A value set by the environment or the configuration file says so, and cannot be changed here. On a computer, hover over a setting's name to see its key, such as `TIMON_MAX_LIVE_MISSIONS`, the name to use in the configuration file or the environment; on any device, the search finds a setting by its key.
 
 ## Global instructions
 

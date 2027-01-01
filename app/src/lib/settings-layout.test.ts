@@ -359,13 +359,19 @@ test('every category with tabs sits in exactly one nav group', () => {
   assert.deepEqual(new Set(grouped), new Set(Object.keys(STATIC_TABS)));
 });
 
-test('the categories read workspace, agents, this computer, plugins', () => {
-  assert.deepEqual([...SETTINGS_CATEGORY_IDS], [
+test('the categories read personal, agents, connections, this computer', () => {
+  const order = [
     'interface',
     'models', 'instructions', 'memory', 'missions', 'resources',
-    'network', 'secrets', 'security', 'system',
-    'plugins',
-  ]);
+    'network', 'secrets', 'plugins',
+    'security', 'system',
+  ];
+  assert.deepEqual([...SETTINGS_CATEGORY_IDS], order);
+  const layout = buildSettingsLayout(input({
+    superadmin: true, signedIn: true, plugins: [{ id: 'acme', origin: 'occupant', label: 'Acme' }],
+  })).map((category) => category.id);
+  assert.deepEqual(layout, order.filter((id) => (layout as string[]).includes(id)), 'and the layout keeps that order');
+  assert.ok(layout.indexOf('plugins') < layout.indexOf('system'));
 });
 
 test('a link to the tab of a module that became a package still opens it', () => {

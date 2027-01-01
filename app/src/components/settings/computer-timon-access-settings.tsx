@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
@@ -27,6 +27,7 @@ export function ComputerTimonAccessSettings(): ReactElement {
   const [level, setLevel] = useState<Level | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [saving, setSaving] = useState(false);
+  const confirm = useInlineConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -42,7 +43,7 @@ export function ComputerTimonAccessSettings(): ReactElement {
 
   const choose = async (next: Level): Promise<void> => {
     if (next === level) return;
-    if (next === 'full' && !(await confirmAction({
+    if (next === 'full' && !(await confirm.ask({
       title: t('computerTimonAccess.confirmFull.title'),
       description: t('computerTimonAccess.confirmFull.description'),
       confirmLabel: t('computerTimonAccess.confirmFull.confirm'),
@@ -92,6 +93,7 @@ export function ComputerTimonAccessSettings(): ReactElement {
             </SelectContent>
           </Select>
         </div>
+        {confirm.question()}
       </div>
     </section>
   );

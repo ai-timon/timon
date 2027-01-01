@@ -139,7 +139,8 @@ function NoLicense({ license }: { license: PublicLicense }): ReactElement {
   );
 }
 
-export function LicenseClient(): ReactElement {
+/** `embedded`: inside Settings, which has its own title, margins and scroll. */
+export function LicenseClient({ embedded = false }: { embedded?: boolean }): ReactElement {
   const [license, setLicense] = useState<PublicLicense | null>(null);
   const [token, setToken] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -220,14 +221,16 @@ export function LicenseClient(): ReactElement {
   const licensed = license?.status === 'valid';
 
   return (
-    <div className="relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8">
-      <div>
-        <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          {t('licensePage.eyebrow')}
-        </h1>
-        <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('licensePage.title')}</div>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('licensePage.description')}</p>
-      </div>
+    <div className={embedded ? 'min-w-0' : 'relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8'}>
+      {!embedded && (
+        <div>
+          <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            {t('licensePage.eyebrow')}
+          </h1>
+          <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('licensePage.title')}</div>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('licensePage.description')}</p>
+        </div>
+      )}
 
       <div className="grid max-w-3xl gap-4">
         {license === null

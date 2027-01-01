@@ -132,7 +132,11 @@ import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } f
 import { onAccountSwitch } from '@/lib/account-change';
 import { useStandaloneApp } from '@/components/standalone/standalone-app-context';
 
-/** A floating card can step aside while Settings owns the screen. */
+/**
+ * A floating card can step aside while the Settings dialog covers the page. Its
+ * island does not count: the page stays in use beside it, and a card asked for
+ * from there has to show.
+ */
 export function useSettingsOpen(): boolean {
   return useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
 }

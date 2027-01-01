@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -47,6 +47,7 @@ export function MissionIsolationSettings(): ReactElement {
   const [details, setDetails] = useState(false);
   const [accountDetails, setAccountDetails] = useState(false);
   const [editing, setEditing] = useState(false);
+  const confirm = useInlineConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -74,22 +75,22 @@ export function MissionIsolationSettings(): ReactElement {
   };
 
   const setMode = async (mode: IsolationMode): Promise<void> => {
-    if (mode === 'off' && !(await confirmAction({
+    if (mode === 'off' && !(await confirm.ask({
       title: t('missionIsolation.confirmOff.title'),
       description: t('missionIsolation.confirmOff.description'),
       confirmLabel: t('missionIsolation.confirmOff.confirm'),
       destructive: true,
-    }))) return;
+    }, 'mode'))) return;
     await save({ filesystem: mode }, 'missionIsolation.saved');
   };
 
   const setSockets = async (allow: boolean): Promise<void> => {
-    if (allow && !(await confirmAction({
+    if (allow && !(await confirm.ask({
       title: t('missionIsolation.confirmSockets.title'),
       description: t('missionIsolation.confirmSockets.description'),
       confirmLabel: t('missionIsolation.confirmSockets.confirm'),
       destructive: true,
-    }))) return;
+    }, 'sockets'))) return;
     await save({ unixSockets: allow ? 'allow' : 'deny' }, 'missionIsolation.saved');
   };
 
@@ -187,7 +188,9 @@ export function MissionIsolationSettings(): ReactElement {
               </SelectContent>
             </Select>
           }
-        />
+        >
+          {confirm.question('mode')}
+        </Row>
 
         <Row
           title={<label htmlFor="mission-isolation-sockets">{t('missionIsolation.sockets.title')}</label>}
@@ -202,7 +205,9 @@ export function MissionIsolationSettings(): ReactElement {
               onCheckedChange={(checked) => { void setSockets(checked); }}
             />
           }
-        />
+        >
+          {confirm.question('sockets')}
+        </Row>
 
         <Row
           title={t('missionIsolation.exceptions.title')}
