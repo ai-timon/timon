@@ -580,7 +580,6 @@
     "hand": "惯用手",
     "handRight": "右手",
     "handLeft": "左手",
-    "themeLayoutTitle": "主题和布局",
     "tintNative": "原生灰色",
     "tintLightTitle": "浅色模式色调",
     "tintDarkTitle": "深色模式色调",
@@ -588,11 +587,7 @@
     "primaryTitle": "强调色",
     "styleRow": "风格",
     "zoomRow": "文字和控件",
-    "done": "完成",
-    "change": "更改",
     "zoomTitle": "界面大小",
-    "zoomIn": "放大",
-    "zoomOut": "缩小",
     "zoomReset": "重置",
     "zoomError": "无法更改界面大小。",
     "theme": "主题",
@@ -601,14 +596,12 @@
     "emptyLayouts": "此账号没有可用的布局。",
     "saveError": "无法保存外观设置",
     "styleTitle": "样式与配色",
-    "primaryColor": "自定义强调色",
     "primaryShades": "深色和浅色模式下的强调色",
     "primaryReset": "使用样式配色",
     "tintLevels": "由此颜色生成的各层背景色",
     "tintReset": "使用原生灰色",
     "glassTitle": "磨砂玻璃",
     "glassChrome": "小组件、顶部栏和导航",
-    "glassBubbles": "聊天气泡",
     "glassBlur": "模糊度",
     "glassTransparency": "透明度",
     "glassTint": "玻璃颜色",
@@ -656,10 +649,6 @@
     "glassScopeIsland": "整个面板",
     "glassScopeWidgets": "小组件",
     "glassScopeBoth": "面板和小组件",
-    "widgetsTitle": "小组件样式",
-    "widgetsBorderless": "无边框",
-    "widgetsTransparent": "透明背景",
-    "mascotsTitle": "吉祥物",
     "mascotsAnimate": "启用吉祥物动画",
     "mascotsStyle": "吉祥物样式",
     "mascotsStyle3d": "3D",
@@ -709,7 +698,6 @@
       "color": "背景颜色",
       "themeColor": "主题颜色",
       "preview": "预览",
-      "previewHint": "不透明面板上的内容仍清晰可读。",
       "patterns": {
         "hexagons": "六边形",
         "grid": "网格",
@@ -842,17 +830,7 @@
     "deletedToast": "已将 {name} 移至回收站"
   },
   "resourceMemory": {
-    "title": "运行内存预设",
-    "detected": "检测到的运行内存：{ram} GB · 自动选择的默认档位：{tier} GB（允许 10% 的内存预留偏差）。",
-    "class": "运行内存档位",
-    "mission": "每个任务会话",
-    "day": "所有任务会话（日间）",
-    "night": "所有任务会话（夜间）",
-    "apply": "应用 {ram} GB 运行内存预设",
-    "saving": "正在保存…",
-    "gb": "{value} GB",
     "help": "选择运行内存档位以保存这三项限制，之后仍可逐项修改。环境变量和配置文件中的值优先。限制会在下次资源检查时更新；降低限制可能会终止已超出新限制的进程。",
-    "saved": "已保存预设。上方字段显示当前生效的值。",
     "error": "无法应用或重新加载预设。请检查设置后重试。"
   },
   "settingsPage": {
@@ -860,7 +838,6 @@
     "saveError": "无法保存",
     "resetToDefault": "恢复默认值",
     "saved": "已保存",
-    "notificationsDescription": "仅适用于此设备。订阅保存在此浏览器中，不属于全局设置。",
     "categories": "类别",
     "selectCategory": "类别",
     "modified": "已修改",
@@ -1123,29 +1100,24 @@
     "close": "关闭",
     "unsavedKept": "上次更改尚未保存。请保存，或点击 × 或按 Esc 关闭并放弃更改。",
     "category": {
-      "instructions": "指令",
       "interface": "界面",
       "models": "AI 模型",
       "missions": "任务会话",
-      "resources": "资源",
       "memory": "记忆",
       "network": "设备与网络",
       "integrations": "集成",
       "tools": "工具",
       "system": "系统",
       "security": "安全与数据",
-      "plugins": "插件"
+      "plugins": "插件",
+      "notifications": "通知",
+      "voice": "语音",
+      "agents": "智能体"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon 前置指令",
-        "global": "全局指令"
-      },
       "interface": {
         "appearance": "外观",
-        "language": "语言",
-        "notifications": "通知",
-        "voice": "语音"
+        "general": "通用"
       },
       "models": {
         "backends": "提供商",
@@ -1156,20 +1128,15 @@
       "missions": {
         "execution": "执行",
         "permissions": "权限",
-        "cleanup": "清理"
-      },
-      "resources": {
-        "confinement": "资源限制",
-        "schedule": "日间与夜间"
+        "cleanup": "清理",
+        "capacity": "容量"
       },
       "memory": {
         "injection": "注入",
         "capture": "提取",
-        "synthesis": "综合整理",
         "promotion": "提升与衰减",
-        "dreaming": "梦境",
-        "scoring": "评分",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "夜间工作"
       },
       "network": {
         "devices": "设备",
@@ -1183,6 +1150,16 @@
         "installation": "安装",
         "desktop": "桌面应用",
         "diagnostics": "日志与保留"
+      },
+      "notifications": {
+        "alerts": "通知"
+      },
+      "voice": {
+        "dictation": "听写",
+        "calls": "通话"
+      },
+      "agents": {
+        "instructions": "指令"
       },
       "integrations": {
         "connections": "连接"
@@ -1209,9 +1186,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "主题 深色 浅色 模式 颜色 调色板 外观 皮肤",
-        "language": "语言 区域 法语 英语 français 简体中文 翻译",
-        "notifications": "推送 提醒 浏览器 声音 角标",
-        "voice": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话"
+        "general": "语言 区域 法语 英语 français 简体中文 翻译 大小 缩放 回车 手"
       },
       "models": {
         "backends": "claude codex 提供商 llm api 模型 默认 顺序 订阅 账号 登录 连接 重连 多账号 chatgpt 套餐 设备代码 add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1219,27 +1194,18 @@
         "breaker": "熔断 无效轮次 暂停使用",
         "quotas": "用量 限额 点数 订阅 套餐 重置"
       },
-      "instructions": {
-        "preamble": "系统提示词 规则 智能体 前置指令",
-        "global": "系统提示词 规则 语言 提交风格 所有智能体 claude.md agents.md"
-      },
       "missions": {
         "execution": "并发 并行 活跃 任务会话 上限 唤醒 扫描",
         "permissions": "批准 审批 自动模式 允许 拒绝 工具 提示 超时",
-        "cleanup": "清理 工作树 git 删除 空闲 过期 超时 挂起 卡住 无响应 轮次 预算"
-      },
-      "resources": {
-        "confinement": "ram 内存 cpu 保护 限制 cgroup systemd 预设",
-        "schedule": "白天 夜间 时段 nice cpu 配额"
+        "cleanup": "清理 工作树 git 删除 空闲 过期 超时 挂起 卡住 无响应 轮次 预算",
+        "capacity": "ram 内存 cpu 保护 限制 cgroup systemd 预设 白天 夜间 时段 nice cpu 配额"
       },
       "memory": {
         "obsidian": "知识库 笔记 第二大脑 文件夹 路径",
         "injection": "检索 注入 上下文 摘要 提示词",
         "capture": "事实 经验 提取",
-        "synthesis": "综合整理 规则 每晚",
         "promotion": "提升 衰减 遗忘 半衰期 阈值",
-        "dreaming": "梦境 夜间 点子 机会",
-        "scoring": "评分 排序 相关性"
+        "night": "综合整理 规则 每晚 评分 排序 相关性 梦境 夜间 点子 机会"
       },
       "network": {
         "devices": "设备 配对 配对码 授权 撤销 已连接 计算机 远程 手机 平板 会话",
@@ -1252,6 +1218,16 @@
         "installation": "版本 关于 安装 服务 守护进程 任务 launchagent systemd 路径 数据 文件夹 日志 端口 导出 导入 备份 更新",
         "desktop": "卸载 移除 删除 electron 应用",
         "diagnostics": "诊断 日志 调试 杂项 基础设施 故障排查"
+      },
+      "notifications": {
+        "alerts": "推送 提醒 浏览器 声音 角标 vapid"
+      },
+      "voice": {
+        "dictation": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话",
+        "calls": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话 tts"
+      },
+      "agents": {
+        "instructions": "系统提示词 规则 语言 提交风格 所有智能体 claude.md agents.md 系统提示词 规则 智能体 前置指令"
       },
       "integrations": {
         "connections": "插件 连接 服务 网关 url api 密钥 审批 网络"
@@ -1868,10 +1844,6 @@
   },
   "globalInstructions": {
     "title": "全局指令",
-    "description": "适用于所有智能体的要求，例如使用的语言、提交信息的写法和测试方式。每次启动时紧接在 Timon 前置指令之后发送。项目规则应写在项目的 AGENTS.md 中，智能体专属规则应写在其身份文档中。",
-    "path": "文件：{path}",
-    "limit": "{tokens} · 最多 {max} 个字符",
-    "empty": "尚无全局指令。智能体启动时不会收到你的全局指令。",
     "loading": "正在读取指令…",
     "error": "无法读取指令：{message}"
   },
@@ -2894,7 +2866,6 @@
       "close": "关闭",
       "loading": "正在读取语音输入引擎的状态…",
       "unavailable": "本机不支持本地语音输入。",
-      "progressLabel": "语音模型下载进度",
       "downloading": "正在下载… {received} / {total}",
       "paused": "已暂停：{received} / {total}",
       "verifying": "正在检查已下载的文件…",
@@ -2910,11 +2881,9 @@
     },
     "settings": {
       "models": "模型",
-      "manage": "管理",
       "description": "桌面应用在本机处理语音输入，语音数据不会离开本机。语音模型大小为 {size}，只需下载一次。",
       "descriptionNoSize": "桌面应用在本机处理语音输入，语音数据不会离开本机。所用的语音模型只需下载一次。",
-      "notDownloaded": "尚未下载语音模型。",
-      "delete": "删除语音模型"
+      "notDownloaded": "尚未下载语音模型。"
     },
     "voice": {
       "language": "语言",
@@ -3008,7 +2977,6 @@
     "hint": "跟随浏览器或电脑的语言设置。更改后会重新加载页面。"
   },
   "voiceSettings": {
-    "title": "听写",
     "pushToTalk": "按住按键说话",
     "pushToTalkDescription": "按住按键时开始听写，松开即停止。关闭此功能后，点击麦克风按钮即可开始或停止听写。",
     "keyDescription": "按下要用于听写的按键，按 Esc 可取消。不能使用会输入文字的按键，以免影响消息输入。",

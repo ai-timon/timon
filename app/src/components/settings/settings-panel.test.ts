@@ -5,7 +5,7 @@ import { DIAGNOSTICS, mountSettings, type FakeRow } from './settings-test-dom';
 
 const ROWS: readonly FakeRow[] = [
   ...DIAGNOSTICS,
-  { key: 'TIMON_CONFINE', type: 'bool', value: true, group: 'Resources' },
+  { key: 'TIMON_RESOURCE_GUARD_ENABLED', type: 'bool', value: true, group: 'Resources' },
 ];
 
 const nav = (doc: Document) => doc.querySelector('nav[aria-label="Categories"]');
@@ -14,12 +14,12 @@ test('a category is a page, and what says where it sits follows', async (t) => {
   const w = await mountSettings(t, { param: 'system/diagnostics', rows: ROWS, width: 1000 });
   assert.equal(w.title(), 'System');
   assert.equal(w.link('System')?.getAttribute('aria-current'), 'page');
-  await w.click(w.link('Resources'));
-  assert.equal(w.title(), 'Resources');
-  assert.equal(w.at(), 'resources');
-  assert.equal(w.link('Resources')?.getAttribute('aria-current'), 'page');
+  await w.click(w.link('Missions'));
+  assert.equal(w.title(), 'Missions');
+  assert.equal(w.at(), 'missions');
+  assert.equal(w.link('Missions')?.getAttribute('aria-current'), 'page');
   assert.ok(!w.link('System')?.hasAttribute('aria-current'));
-  assert.ok(w.doc.querySelector('[data-setting="TIMON_CONFINE"]'));
+  assert.ok(w.doc.querySelector('[data-setting="TIMON_RESOURCE_GUARD_ENABLED"]'));
 });
 
 test('a search leads to the row it found, lit, in its own page', async (t) => {
@@ -37,17 +37,17 @@ test('a search leads to the row it found, lit, in its own page', async (t) => {
 test('in a narrow island the categories fold to icons, and the search opens over the page', async (t) => {
   const w = await mountSettings(t, { param: 'resources', rows: ROWS, width: 700 });
   assert.ok(nav(w.doc), 'still beside the page');
-  assert.equal(w.link('Resources')?.textContent, '', 'an icon, named for who cannot see it');
+  assert.equal(w.link('Missions')?.textContent, '', 'an icon, named for who cannot see it');
   assert.ok(!w.search());
   await w.click(w.button('Search settings'));
   assert.ok(w.search());
   await w.escape(w.search()!);
-  assert.equal(w.title(), 'Resources', 'the page it was opened over');
+  assert.equal(w.title(), 'Missions', 'the page it was opened over');
 });
 
 test('at the width of a phone the categories are a page, and a link opens the one it names', async (t) => {
   const w = await mountSettings(t, { param: 'resources', rows: ROWS, width: 360 });
-  assert.equal(w.title(), 'Resources');
+  assert.equal(w.title(), 'Missions');
   assert.ok(!nav(w.doc));
   await w.click(w.button('Back'));
   assert.ok(nav(w.doc));
@@ -107,7 +107,7 @@ test('a floating card steps aside for the dialog, not for the island it can be o
         return React.createElement(IslandContentContext.Provider, { value }, React.createElement(SettingsIsland), await probe(React));
       },
     });
-    assert.equal(w.title(), 'Resources', 'Settings is on screen');
+    assert.equal(w.title(), 'Missions', 'Settings is on screen');
     assert.equal(shown(w.doc), 'false');
   });
   await t.test('dialog', async (s) => {
@@ -115,7 +115,7 @@ test('a floating card steps aside for the dialog, not for the island it can be o
       param: 'resources', rows: ROWS, width: 1000,
       element: async (React) => React.createElement('div', null, React.createElement((await import('./settings-dialog')).SettingsDialog), await probe(React)),
     });
-    assert.equal(w.title(), 'Resources');
+    assert.equal(w.title(), 'Missions');
     assert.equal(shown(w.doc), 'true');
   });
 });

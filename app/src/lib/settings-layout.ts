@@ -19,11 +19,12 @@ import type { ProviderAccess } from './provider-access';
 import { ENGINE_ID_RE } from './audio/declaration';
 
 export type SettingsCategoryId =
-  | 'instructions'
   | 'interface'
+  | 'notifications'
+  | 'voice'
+  | 'agents'
   | 'models'
   | 'missions'
-  | 'resources'
   | 'memory'
   | 'network'
   | 'integrations'
@@ -40,8 +41,8 @@ export type SettingsNavGroupId = 'personal' | 'agents' | 'connections' | 'machin
  * a URL names the category, never its group.
  */
 export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; categories: readonly SettingsCategoryId[] }[] = [
-  { id: 'personal', categories: ['interface'] },
-  { id: 'agents', categories: ['models', 'instructions', 'memory', 'missions', 'resources'] },
+  { id: 'personal', categories: ['interface', 'notifications', 'voice'] },
+  { id: 'agents', categories: ['agents', 'models', 'memory', 'missions'] },
   { id: 'connections', categories: ['network', 'integrations', 'tools', 'plugins'] },
   { id: 'machine', categories: ['security', 'system'] },
 ];
@@ -49,7 +50,13 @@ export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; categories:
 export const SETTINGS_CATEGORY_IDS: readonly SettingsCategoryId[] = SETTINGS_NAV_GROUPS.flatMap((group) => group.categories);
 
 /** Device-local panes: no row in the settings table. */
-export type NativePaneId = 'language' | 'push' | 'voice' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'preamble' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'computerTimonAccess' | 'privacy';
+export type NativePaneId = 'general' | 'dictation' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'computerTimonAccess' | 'privacy';
+
+/**
+ * Pages that lay their rows out themselves (sections, pairs, sub-pages). They
+ * stay `rows` tabs: the search still leads to each row, not to the page alone.
+ */
+export type RowsViewId = 'notifications' | 'calls' | 'capacity' | 'night';
 
 type Placement = { category: SettingsCategoryId; tab: string };
 
@@ -63,24 +70,27 @@ const MOBILE_APP_PLUGIN = 'timon-remote-phone';
 const MACHINES_PLUGIN = 'machines';
 
 type StaticTab =
-  | { id: string; kind: 'rows' }
+  /** `always`: the page has more to show than the rows of the daemon. */
+  | { id: string; kind: 'rows'; view?: RowsViewId; always?: boolean }
   /** `hosts`: a plugin whose pane the native one paints below its own rows. */
   | { id: string; kind: 'native'; pane: NativePaneId; hosts?: string }
   | { id: string; kind: 'plugin'; pluginId: string };
 
 /** Static tabs, in display order. Plugin-owned tabs are appended at runtime. */
 export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab[]>> = {
-  // The instructions a person writes first; the preamble Timon writes is
-  // there to be read, not edited.
-  instructions: [
-    { id: 'global', kind: 'native', pane: 'instructions' },
-    { id: 'preamble', kind: 'native', pane: 'preamble' },
-  ],
   interface: [
+    { id: 'general', kind: 'native', pane: 'general' },
     { id: 'appearance', kind: 'plugin', pluginId: '@timon/ui-theme' },
-    { id: 'language', kind: 'native', pane: 'language' },
-    { id: 'notifications', kind: 'native', pane: 'push' },
-    { id: 'voice', kind: 'native', pane: 'voice' },
+  ],
+  notifications: [
+    { id: 'alerts', kind: 'rows', view: 'notifications', always: true },
+  ],
+  voice: [
+    { id: 'dictation', kind: 'native', pane: 'dictation' },
+    { id: 'calls', kind: 'rows', view: 'calls', always: true },
+  ],
+  agents: [
+    { id: 'instructions', kind: 'native', pane: 'instructions' },
   ],
   models: [
     // Providers: every account's subscription accounts live on each provider's page,
@@ -94,23 +104,18 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
   ],
   missions: [
     { id: 'execution', kind: 'rows' },
+    { id: 'capacity', kind: 'rows', view: 'capacity' },
     { id: 'permissions', kind: 'rows' },
     { id: 'cleanup', kind: 'rows' },
   ],
-  resources: [
-    { id: 'confinement', kind: 'rows' },
-    { id: 'schedule', kind: 'rows' },
-  ],
   // In the order memory lives: what reaches a prompt (and the switch for all
-  // of it), what is captured, how it is digested, kept, scored and dreamt;
+  // of it), what is captured, how it is kept, what works on it at night;
   // the notes vault, a place more than a behaviour, comes last.
   memory: [
     { id: 'injection', kind: 'rows' },
     { id: 'capture', kind: 'rows' },
-    { id: 'synthesis', kind: 'rows' },
     { id: 'promotion', kind: 'rows' },
-    { id: 'scoring', kind: 'rows' },
-    { id: 'dreaming', kind: 'rows' },
+    { id: 'night', kind: 'rows', view: 'night' },
     { id: 'obsidian', kind: 'rows' },
   ],
   // What reaches this computer, and what it reaches: devices, phones, other
@@ -173,14 +178,14 @@ const GROUP_PLACEMENT: Readonly<Record<string, Placement>> = {
   Worktrees: { category: 'missions', tab: 'cleanup' },
   'LLM fallback': { category: 'models', tab: 'fallback' },
   'Local LLM': { category: 'models', tab: 'local-llm' },
-  Resources: { category: 'resources', tab: 'schedule' },
+  Resources: { category: 'missions', tab: 'capacity' },
   'Memory — injection': { category: 'memory', tab: 'injection' },
   'Global digest': { category: 'memory', tab: 'injection' },
   'Memory — capture': { category: 'memory', tab: 'capture' },
-  'Memory — synthesis': { category: 'memory', tab: 'synthesis' },
+  'Memory — synthesis': { category: 'memory', tab: 'night' },
   'Memory — promotion': { category: 'memory', tab: 'promotion' },
-  Dreaming: { category: 'memory', tab: 'dreaming' },
-  Scoring: { category: 'memory', tab: 'scoring' },
+  Dreaming: { category: 'memory', tab: 'night' },
+  Scoring: { category: 'memory', tab: 'night' },
   Terminal: { category: 'tools', tab: 'terminal' },
   Misc: { category: 'system', tab: 'diagnostics' },
   Infra: { category: 'system', tab: 'diagnostics' },
@@ -200,19 +205,26 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_MCP_STDIO_BRIDGE: { category: 'missions', tab: 'permissions' },
   // `Misc` and `Infra` strays that have a home: Diagnostics keeps logs and retention.
   TIMON_CHROME_PATH: { category: 'tools', tab: 'browser' },
-  DISPATCHER_INTERVAL_MS: { category: 'missions', tab: 'execution' },
-  TIMON_RESOURCE_GUARD_ENABLED: { category: 'resources', tab: 'confinement' },
-  TIMON_MISSION_MEM_MAX_GB: { category: 'resources', tab: 'confinement' },
-  TIMON_RESOURCE_WATCH_MS: { category: 'resources', tab: 'confinement' },
+  // How much runs at once, whatever group the daemon keeps it in.
+  TIMON_MAX_LIVE_MISSIONS: { category: 'missions', tab: 'capacity' },
+  TIMON_HARD_MAX_LIVE_MISSIONS: { category: 'missions', tab: 'capacity' },
+  TIMON_MAX_PARALLEL: { category: 'missions', tab: 'capacity' },
+  TIMON_LOAD_THRESHOLD: { category: 'missions', tab: 'capacity' },
+  TIMON_DISK_MIN_FREE_MB: { category: 'missions', tab: 'capacity' },
+  TIMON_PRIORITY_WAIT_ALERT_MS: { category: 'missions', tab: 'capacity' },
+  DISPATCHER_INTERVAL_MS: { category: 'missions', tab: 'capacity' },
+  // Filed with the resources by the daemon, read as a log.
+  TIMON_AGENT_LOG_MAX_MB: { category: 'system', tab: 'diagnostics' },
   TIMON_ORCH_URL: { category: 'network', tab: 'urls' },
   // Turned on from its card in the MCP connectors, which says what it opens.
   TIMON_REMOTE_MCP: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_API_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_APP_URL: { category: 'network', tab: 'urls' },
   TIMON_ALLOW_HTTP: { category: 'network', tab: 'urls' },
-  // Painted with the voice calls, in the Voice pane.
-  TIMON_GPT_LIVE_ENABLED: { category: 'interface', tab: 'voice' },
-  TIMON_GPT_LIVE_PACE: { category: 'interface', tab: 'voice' },
+  // Painted with the voice calls.
+  TIMON_GPT_LIVE_ENABLED: { category: 'voice', tab: 'calls' },
+  TIMON_GPT_LIVE_PACE: { category: 'voice', tab: 'calls' },
+  TIMON_TTS_URL: { category: 'voice', tab: 'calls' },
   // Owned by routines / agents (hidden with them) but filed with the safety
   // net rather than under Plugins, where an owner would send them.
   TIMON_BACKUP_KEEP: { category: 'security', tab: 'backup' },
@@ -222,9 +234,10 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   // Painted as rows of the Privacy pane, with their own copy.
   TIMON_EVENTS_RETENTION_DAYS: { category: 'security', tab: 'privacy' },
   TIMON_LEARNINGS_RETENTION_DAYS: { category: 'security', tab: 'privacy' },
+  // A reader looks for the announcements with the notifications; the menu of the Updates pane keeps its own switch.
+  TIMON_NOTICES_CHECK: { category: 'notifications', tab: 'alerts' },
   // Switched from the "…" menu of the Updates pane, not as rows of their own under Plugins.
   TIMON_UPDATES_CHECK: { category: 'system', tab: 'updates' },
-  TIMON_NOTICES_CHECK: { category: 'system', tab: 'updates' },
   // The Updates pane's own "Update channel" row.
   TIMON_UPDATE_CHANNEL: { category: 'system', tab: 'updates' },
 };
@@ -234,20 +247,19 @@ const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
   'browser-embedded': { category: 'tools', tab: 'browser' },
   'browser-recording': { category: 'tools', tab: 'browser' },
   'browser-annotations': { category: 'tools', tab: 'browser' },
-  'web-push': { category: 'network', tab: 'urls' },
+  'web-push': { category: 'notifications', tab: 'alerts' },
   'terminal-native': { category: 'tools', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Tools › Terminal.
   'terminal-web': { category: 'tools', tab: 'terminal' },
-  dreams: { category: 'memory', tab: 'dreaming' },
+  dreams: { category: 'memory', tab: 'night' },
 };
 
 /** Graft slot of each native group → the tab that paints it. */
 const GRAFT_PLACEMENT: Readonly<Record<string, Placement>> = {
   ...GROUP_PLACEMENT,
-  Resources: { category: 'resources', tab: 'confinement' },
-  Push: { category: 'interface', tab: 'notifications' },
+  Push: { category: 'notifications', tab: 'alerts' },
   // `settings.voice` was declared without a tab to paint it: a graft there never showed.
-  Voice: { category: 'interface', tab: 'voice' },
+  Voice: { category: 'voice', tab: 'calls' },
   Browser: { category: 'tools', tab: 'browser' },
 };
 
@@ -276,7 +288,7 @@ export function placeSetting(row: SettingsRowLike): Placement {
 }
 
 export type SettingsTab =
-  | { id: string; kind: 'rows'; keys: string[]; grafts: string[]; ownerLabel?: string }
+  | { id: string; kind: 'rows'; view?: RowsViewId; keys: string[]; grafts: string[]; ownerLabel?: string }
   | {
     id: string; kind: 'native'; pane: NativePaneId; grafts: string[];
     /** The rows filed in the tab that the pane paints itself (Privacy). */
@@ -371,8 +383,8 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
         const keys = rowsByTab.get(tabKey) ?? [];
         // A graft alone can keep a tab alive: a plugin may extend a native
         // group whose own rows are all advanced.
-        if (keys.length === 0 && !grafts.some((g) => input.graftedGroups.has(g))) continue;
-        tabs.push({ id: tab.id, kind: 'rows', keys, grafts });
+        if (!tab.always && keys.length === 0 && !grafts.some((g) => input.graftedGroups.has(g))) continue;
+        tabs.push({ id: tab.id, kind: 'rows', ...(tab.view ? { view: tab.view } : {}), keys, grafts });
       } else if (tab.kind === 'native') {
         if (tab.pane === 'desktop' && !input.desktop) continue;
         if (tab.pane === 'secrets' && !input.secrets) continue;
@@ -450,6 +462,20 @@ const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
   'interface/terminal': { category: 'tools', tab: 'terminal' },
   [`plugins/${MACHINES_PLUGIN}`]: { category: 'network', tab: 'machines' },
   [`plugins/@timon/${MACHINES_PLUGIN}`]: { category: 'network', tab: 'machines' },
+  // The window of 01/2027: notifications and voice left Interface, the capacity
+  // joined the missions, the three jobs of the night share a page.
+  'interface/language': { category: 'interface', tab: 'general' },
+  'interface/notifications': { category: 'notifications', tab: null },
+  'interface/voice': { category: 'voice', tab: 'dictation' },
+  instructions: { category: 'agents', tab: 'instructions' },
+  'instructions/global': { category: 'agents', tab: 'instructions' },
+  'instructions/preamble': { category: 'agents', tab: 'instructions' },
+  resources: { category: 'missions', tab: 'capacity' },
+  'resources/confinement': { category: 'missions', tab: 'capacity' },
+  'resources/schedule': { category: 'missions', tab: 'capacity' },
+  'memory/synthesis': { category: 'memory', tab: 'night' },
+  'memory/scoring': { category: 'memory', tab: 'night' },
+  'memory/dreaming': { category: 'memory', tab: 'night' },
   // Before the tab, a community plugin of the same id had its pane under Plugins.
   [`plugins/${MOBILE_APP_PLUGIN}`]: { category: 'network', tab: 'mobile-app' },
   // The one name an agent can propose: `ui_navigate` takes no `/` in a section.
@@ -458,7 +484,8 @@ const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
 
 /**
  * `?settings=<category>[/<tab>]`. A plugin tab id carries its own `/`
- * (`@scope/name`), so only Voice interprets a third segment as an engine page.
+ * (`@scope/name`), so only Dictation interprets a third segment as an engine page,
+ * at its former address too (`interface/voice/<engine>`).
  */
 export function parseSettingsParam(raw: string | null): SettingsTarget | null {
   if (raw === null) return null;
@@ -468,9 +495,9 @@ export function parseSettingsParam(raw: string | null): SettingsTarget | null {
   const category = cut === -1 ? raw : raw.slice(0, cut);
   const tab = cut === -1 ? null : raw.slice(cut + 1) || null;
   if (!isCategory(category)) return { category: 'interface', tab: null };
-  if (category === 'interface' && tab?.startsWith('voice/')) {
-    const id = tab.slice('voice/'.length);
-    return ENGINE_ID_RE.test(id) ? { category, tab: 'voice', dictationEngine: id } : { category, tab: 'voice' };
+  const engine = /^(?:voice\/dictation|interface\/voice)\/(.*)$/.exec(raw)?.[1];
+  if (engine !== undefined) {
+    return { category: 'voice', tab: 'dictation', ...(ENGINE_ID_RE.test(engine) ? { dictationEngine: engine } : {}) };
   }
   return { category, tab };
 }
@@ -489,8 +516,8 @@ export function parseSettingsAccountView(raw: string | null): SettingsAccountVie
 }
 
 export function formatSettingsParam(target: SettingsTarget): string {
-  if (target.category === 'interface' && target.tab === 'voice' && target.dictationEngine && ENGINE_ID_RE.test(target.dictationEngine)) {
-    return `interface/voice/${target.dictationEngine}`;
+  if (target.category === 'voice' && target.tab === 'dictation' && target.dictationEngine && ENGINE_ID_RE.test(target.dictationEngine)) {
+    return `voice/dictation/${target.dictationEngine}`;
   }
   return target.tab ? `${target.category}/${target.tab}` : target.category;
 }
@@ -512,8 +539,8 @@ export function resolveSettingsTarget(
 
 /** Legacy `/settings?group=<slug>` slugs (graft slot suffixes, panes, plugin ids). */
 const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
-  notifications: { category: 'interface', tab: 'notifications' },
-  voice: { category: 'interface', tab: 'voice' },
+  notifications: { category: 'notifications', tab: null },
+  voice: { category: 'voice', tab: 'dictation' },
   webui: { category: 'network', tab: 'webui' },
   browser: { category: 'tools', tab: 'browser' },
   devices: { category: 'network', tab: 'devices' },
@@ -527,14 +554,14 @@ const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
   llmfallback: { category: 'models', tab: 'fallback' },
   // The former Subscription accounts tab: the accounts are on the providers' pages now.
   accounts: { category: 'models', tab: 'backends' },
-  resources: { category: 'resources', tab: 'confinement' },
+  resources: { category: 'missions', tab: 'capacity' },
   memoryinjection: { category: 'memory', tab: 'injection' },
   digest: { category: 'memory', tab: 'injection' },
   memorycapture: { category: 'memory', tab: 'capture' },
-  memorysynthesis: { category: 'memory', tab: 'synthesis' },
+  memorysynthesis: { category: 'memory', tab: 'night' },
   memorypromotion: { category: 'memory', tab: 'promotion' },
-  dreaming: { category: 'memory', tab: 'dreaming' },
-  scoring: { category: 'memory', tab: 'scoring' },
+  dreaming: { category: 'memory', tab: 'night' },
+  scoring: { category: 'memory', tab: 'night' },
   terminal: { category: 'tools', tab: 'terminal' },
   misc: { category: 'memory', tab: 'obsidian' },
   infra: { category: 'system', tab: 'diagnostics' },

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { reportDirectoryPick, useDirectoryPicker } from '@/components/directory-browser';
 import { Button } from '@/components/kit/actions/button';
@@ -62,6 +62,8 @@ export function SettingsRow({
   draft,
   saving,
   highlighted,
+  title,
+  description,
   onDraft,
   onSave,
 }: {
@@ -70,13 +72,15 @@ export function SettingsRow({
   saving: boolean;
   /** The row a search led to. */
   highlighted?: boolean;
+  /** Instead of the setting's own copy, for a page that names it in its own words. */
+  title?: string;
+  description?: ReactNode;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
 }): ReactElement {
-  const label = settingCopy(setting.key, 'label', setting.label);
-  const copy = settingCopy(setting.key, 'description', setting.description);
+  const label = title ?? settingCopy(setting.key, 'label', setting.label);
   const unit = settingCopy(setting.key, 'unit', setting.unit);
-  const locked = setting.source === 'env' || setting.source === 'config';
+  const locked = isSettingLocked(setting);
   const choices = setting.options?.map((id) => ({ value: id, label: settingCopy(setting.key, `options.${id}`, id) }));
   const current = draft ?? String(setting.value);
   const dirty = draft !== undefined && draft !== String(setting.value);
@@ -91,25 +95,7 @@ export function SettingsRow({
     else reportDirectoryPick(picked);
   };
 
-  const common = {
-    title: label,
-    // The setting's key, one hover away; the search finds it too.
-    hint: setting.key,
-    description: copy || locked ? <>
-      {copy}
-      {locked && <span className="block">{t(setting.source === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv')}</span>}
-    </> : undefined,
-    disabled: locked,
-    highlighted,
-    'data-setting': setting.key,
-    aside: setting.overridden && !locked ? (
-      // What a switch goes back to is the side it is not on.
-      <Tooltip label={setting.type === 'bool' ? t('settingsPage.restoreDefault') : t('settingsPage.defaultValue', { value: defaultText(setting, unit, choices) })}>
-        <IconButton size="sm" icon={<RotateCcw />} title="" aria-label={t('settingsPage.restoreDefault')} disabled={saving}
-          className="text-kit-muted-foreground" onClick={() => void onSave(setting.key, null)} />
-      </Tooltip>
-    ) : undefined,
-  };
+  const common = settingRowProps(setting, { saving, highlighted, onSave, unit, choices, title, description });
 
   if (choices?.length) {
     const value = String(setting.value);
@@ -152,6 +138,51 @@ export function SettingsRow({
         </div>
       )} />
   );
+}
+
+/** A value the environment or the configuration file decides is read here, not changed. */
+export function isSettingLocked(setting: Setting): boolean {
+  return setting.source === 'env' || setting.source === 'config';
+}
+
+export function settingLockedBy(setting: Setting): string {
+  return t(setting.source === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv');
+}
+
+/** What the row of a setting says and offers around its control, whatever the control. */
+export function settingRowProps(setting: Setting, { saving, highlighted, onSave, unit = null, choices, title, description, defaultLabel }: {
+  saving: boolean;
+  highlighted?: boolean;
+  onSave: (key: string, value: string | null) => void;
+  unit?: string | null;
+  choices?: readonly { value: string; label: string }[];
+  /** Instead of the setting's own copy, for a page that names it in its own words. */
+  title?: string;
+  description?: ReactNode;
+  /** The default as the control writes it. */
+  defaultLabel?: string;
+}) {
+  const locked = isSettingLocked(setting);
+  const copy = description ?? settingCopy(setting.key, 'description', setting.description);
+  return {
+    title: title ?? settingCopy(setting.key, 'label', setting.label),
+    // The setting's key, one hover away; the search finds it too.
+    hint: setting.key,
+    description: copy || locked ? <>
+      {copy}
+      {locked && <span className="block">{settingLockedBy(setting)}</span>}
+    </> : undefined,
+    disabled: locked,
+    highlighted,
+    'data-setting': setting.key,
+    aside: setting.overridden && !locked ? (
+      // What a switch goes back to is the side it is not on.
+      <Tooltip label={setting.type === 'bool' ? t('settingsPage.restoreDefault') : t('settingsPage.defaultValue', { value: defaultLabel ?? defaultText(setting, unit, choices) })}>
+        <IconButton size="sm" icon={<RotateCcw />} title="" aria-label={t('settingsPage.restoreDefault')} disabled={saving}
+          className="text-kit-muted-foreground" onClick={() => void onSave(setting.key, null)} />
+      </Tooltip>
+    ) : undefined,
+  };
 }
 
 function defaultText(setting: Setting, unit: string | null, choices: readonly { value: string; label: string }[] | undefined): string {

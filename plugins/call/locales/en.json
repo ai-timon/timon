@@ -1,5 +1,5 @@
 {
-  "settingsTitle": "Voice calls",
+  "settingsTitle": "Engine and account",
   "engine": "Voice engine",
   "engineAuto": "Automatic",
   "engineGone": "{engine} (no longer installed)",
@@ -119,5 +119,6 @@
     "last": "last|last one",
     "recommended": "recommended|recommend|you recommend|recommendation",
     "risky": "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*|empty*|emptie*|clear|clears|cleared|clearing|production|prod|go live|goes live|going live|went live|live on|force*|forcing|email*|e-mail*|mail*|share*|sharing|revok*|revoc*|pull request*|pr|merg*"
-  }
+  },
+  "forYou": "For you"
 }

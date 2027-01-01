@@ -1,6 +1,6 @@
 /**
  * Where something lives in the Settings dialog, as the user reads it there:
- * `Settings → AI models → Providers`.
+ * `Settings → Voice → Dictation`.
  *
  * Messages interpolate it (`{settingsPath}`) instead of copying the labels:
  * a copied path went stale every time a tab was renamed or moved (TODO #447:

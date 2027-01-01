@@ -552,7 +552,6 @@
     "hand": "Mano",
     "handRight": "Destra",
     "handLeft": "Sinistra",
-    "themeLayoutTitle": "Tema e layout",
     "tintNative": "Grigi nativi",
     "tintLightTitle": "Tinta della modalità chiara",
     "tintDarkTitle": "Tinta della modalità scura",
@@ -560,11 +559,7 @@
     "primaryTitle": "Colore di accento",
     "styleRow": "Stile",
     "zoomRow": "Testo e controlli",
-    "done": "Fatto",
-    "change": "Modifica",
     "zoomTitle": "Dimensione dell'interfaccia",
-    "zoomIn": "Più grande",
-    "zoomOut": "Più piccola",
     "zoomReset": "Ripristina",
     "zoomError": "Impossibile cambiare la dimensione dell'interfaccia.",
     "theme": "Tema",
@@ -573,14 +568,12 @@
     "emptyLayouts": "Nessun layout disponibile su questo account.",
     "saveError": "Impossibile salvare l’aspetto",
     "styleTitle": "Stile e colore",
-    "primaryColor": "Colore d’accento personalizzato",
     "primaryShades": "Accento usato in modalità scura e chiara",
     "primaryReset": "Usa il colore dello stile",
     "tintLevels": "Livelli di sfondo derivati da questo colore",
     "tintReset": "Usa i grigi nativi",
     "glassTitle": "Vetro smerigliato",
     "glassChrome": "Widget, barra superiore e navigazione",
-    "glassBubbles": "Bolle della chat",
     "glassBlur": "Sfocatura",
     "glassTransparency": "Trasparenza",
     "glassTint": "Colore del vetro",
@@ -628,10 +621,6 @@
     "glassScopeIsland": "Isola intera",
     "glassScopeWidgets": "Widget",
     "glassScopeBoth": "Entrambi",
-    "widgetsTitle": "Stile dei widget",
-    "widgetsBorderless": "Senza bordi",
-    "widgetsTransparent": "Sfondo trasparente",
-    "mascotsTitle": "Mascotte",
     "mascotsAnimate": "Anima le mascotte",
     "mascotsStyle": "Stile delle mascotte",
     "mascotsStyle3d": "3D",
@@ -681,7 +670,6 @@
       "color": "Colore di sfondo",
       "themeColor": "Colore del tema",
       "preview": "Anteprima",
-      "previewHint": "I pannelli opachi restano leggibili.",
       "patterns": {
         "hexagons": "Esagoni",
         "grid": "Griglia",
@@ -814,17 +802,7 @@
     "deletedToast": "{name} spostato nel cestino"
   },
   "resourceMemory": {
-    "title": "Preset di memoria",
-    "detected": "RAM rilevata: {ram} GB · Predefinito automatico: classe {tier} GB (tolleranza del 10% per la RAM riservata).",
-    "class": "Classe di RAM",
-    "mission": "Per missione",
-    "day": "Tutte le missioni, giorno",
-    "night": "Tutte le missioni, notte",
-    "apply": "Applica il preset di memoria da {ram} GB",
-    "saving": "Salvataggio…",
-    "gb": "{value} GB",
     "help": "Scegli una classe di RAM per salvare questi tre limiti. Puoi modificare ogni campo in seguito. I valori di ambiente e configurazione mantengono la priorità. I limiti si aggiornano al prossimo ciclo di controllo; abbassarli può fermare un processo già oltre il limite.",
-    "saved": "Preset salvato. I valori effettivi sono mostrati nei campi qui sopra.",
     "error": "Impossibile applicare o ricaricare il preset. Controlla le impostazioni e riprova."
   },
   "settingsPage": {
@@ -832,7 +810,6 @@
     "saveError": "Impossibile salvare",
     "resetToDefault": "Ripristina il predefinito",
     "saved": "Salvato",
-    "notificationsDescription": "Questo dispositivo. L’iscrizione risiede in questo browser, non come impostazione globale.",
     "categories": "Categorie",
     "selectCategory": "Categoria",
     "modified": "modificata",
@@ -1095,29 +1072,24 @@
     "close": "Chiudi",
     "unsavedKept": "L’ultima modifica non è ancora salvata. Salvala, oppure chiudi con × o Esc per scartarla.",
     "category": {
-      "instructions": "Istruzioni",
       "interface": "Interfaccia",
       "models": "Modelli IA",
       "missions": "Missioni",
-      "resources": "Risorse",
       "memory": "Memoria",
       "network": "Dispositivi e rete",
       "integrations": "Integrazioni",
       "tools": "Strumenti",
       "system": "Sistema",
       "security": "Sicurezza e dati",
-      "plugins": "Plugin"
+      "plugins": "Plugin",
+      "notifications": "Notifiche",
+      "voice": "Voce",
+      "agents": "Agenti"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preambolo di Timon",
-        "global": "Istruzioni globali"
-      },
       "interface": {
         "appearance": "Aspetto",
-        "language": "Lingua",
-        "notifications": "Notifiche",
-        "voice": "Voce"
+        "general": "Generale"
       },
       "models": {
         "backends": "Provider",
@@ -1128,20 +1100,15 @@
       "missions": {
         "execution": "Esecuzione",
         "permissions": "Permessi",
-        "cleanup": "Pulizia"
-      },
-      "resources": {
-        "confinement": "Confinamento",
-        "schedule": "Giorno / notte"
+        "cleanup": "Pulizia",
+        "capacity": "Capacità"
       },
       "memory": {
         "injection": "Iniezione",
         "capture": "Cattura",
-        "synthesis": "Sintesi",
         "promotion": "Promozione e decadimento",
-        "dreaming": "Sogni",
-        "scoring": "Punteggio",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Lavoro notturno"
       },
       "network": {
         "devices": "Dispositivi",
@@ -1155,6 +1122,16 @@
         "installation": "Installazione",
         "desktop": "App desktop",
         "diagnostics": "Log e conservazione"
+      },
+      "notifications": {
+        "alerts": "Notifiche"
+      },
+      "voice": {
+        "dictation": "Dettatura",
+        "calls": "Chiamate"
+      },
+      "agents": {
+        "instructions": "Istruzioni"
       },
       "integrations": {
         "connections": "Connessioni"
@@ -1181,9 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "tema scuro chiaro modalità colori palette aspetto skin dark light theme",
-        "language": "lingua locale francese inglese italiano traduzione language french english français translation",
-        "notifications": "push avvisi browser suono badge notifiche alerts sound",
-        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate"
+        "general": "lingua locale francese inglese italiano traduzione language french english français translation dimensione zoom invio mano"
       },
       "models": {
         "backends": "claude codex provider llm api modello predefinito ordine model default order abbonamento account accesso login connetti riconnetti più chatgpt piano codice dispositivo subscription sign in plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1191,27 +1166,18 @@
         "breaker": "circuit breaker turni sterili escludi sterile turns sideline",
         "quotas": "limiti di utilizzo crediti abbonamento piano reset usage limits credits subscription plan"
       },
-      "instructions": {
-        "preamble": "prompt di sistema regole agenti preambolo system prompt rules agents preamble",
-        "global": "prompt di sistema regole lingua stile commit ogni agente system prompt rules language commit style every agent claude.md agents.md"
-      },
       "missions": {
         "execution": "concorrenza parallelo missioni attive limite risveglio concurrency parallel live missions limit wake sweep",
         "permissions": "approva approvazione modalità automatica consenti nega strumenti prompt timeout approve approval auto mode allow deny tools",
-        "cleanup": "reaper worktree git elimina inattivo vecchio timeout bloccato silenzioso turno budget delete idle old hung stuck silent turn"
-      },
-      "resources": {
-        "confinement": "ram memoria cpu guardia limite cgroup systemd preset memory guard limit",
-        "schedule": "giorno notte ore nice cpu quota day night hours"
+        "cleanup": "reaper worktree git elimina inattivo vecchio timeout bloccato silenzioso turno budget delete idle old hung stuck silent turn",
+        "capacity": "ram memoria cpu guardia limite cgroup systemd preset memory guard limit giorno notte ore nice cpu quota day night hours"
       },
       "memory": {
         "obsidian": "vault note secondo cervello cartella percorso notes second brain folder path",
         "injection": "richiamo iniezione contesto digest prompt recall inject context",
         "capture": "fatti apprendimenti estrazione facts learnings extract",
-        "synthesis": "sintesi sintetizza regole notturno synthesize rules nightly",
         "promotion": "promozione decadimento dimentica emivita soglia promote decay forget half-life threshold",
-        "dreaming": "sogni notte idee opportunità dreams night ideas opportunities",
-        "scoring": "punteggio classifica rilevanza score rank relevance"
+        "night": "sintesi sintetizza regole notturno synthesize rules nightly punteggio classifica rilevanza score rank relevance sogni notte idee opportunità dreams night ideas opportunities"
       },
       "network": {
         "devices": "dispositivo dispositivi abbinato abbinamento codice autorizza revoca connesso macchina remoto telefono tablet sessione device devices paired pairing code authorize revoke connected machine remote phone session",
@@ -1224,6 +1190,16 @@
         "installation": "versione informazioni installazione servizio daemon attività launchagent systemd percorso cartella dati log porta esporta importa backup aggiornamento version about installation service task path data folder port export import update",
         "desktop": "disinstalla rimuovi elimina electron app uninstall remove delete",
         "diagnostics": "diagnostica log debug varie infrastruttura risoluzione problemi logs misc infra troubleshooting"
+      },
+      "notifications": {
+        "alerts": "push avvisi browser suono badge notifiche alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate",
+        "calls": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate tts"
+      },
+      "agents": {
+        "instructions": "prompt di sistema regole lingua stile commit ogni agente system prompt rules language commit style every agent claude.md agents.md prompt di sistema regole agenti preambolo system prompt rules agents preamble"
       },
       "integrations": {
         "connections": "connessioni plugin servizi gateway url chiave api approvazione rete plugin connections services key approval network"
@@ -1840,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "Istruzioni globali",
-    "description": "Ciò che vuoi da ogni agente, inviato a ogni avvio subito dopo il preambolo di Timon: la tua lingua, come vuoi scritti i commit, come testi. Le regole del progetto vanno nell’AGENTS.md del progetto, quelle di un agente nei suoi documenti di identità.",
-    "path": "File: {path}",
-    "limit": "{tokens} · al massimo {max} caratteri",
-    "empty": "Ancora niente. Ogni agente parte senza istruzioni tue.",
     "loading": "Lettura delle istruzioni…",
     "error": "Impossibile leggere le istruzioni: {message}"
   },
@@ -2829,7 +2801,6 @@
       "close": "Chiudi",
       "loading": "Lettura dello stato del motore di dettatura…",
       "unavailable": "La dettatura locale non è disponibile su questo computer.",
-      "progressLabel": "Download del modello vocale",
       "downloading": "Download in corso… {received} di {total}",
       "paused": "In pausa a {received} di {total}",
       "verifying": "Verifica dei file scaricati…",
@@ -2845,11 +2816,9 @@
     },
     "settings": {
       "models": "Modelli",
-      "manage": "Gestisci",
       "description": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale di {size}, scaricato una sola volta.",
       "descriptionNoSize": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale, scaricato una sola volta.",
-      "notDownloaded": "Il modello vocale non è stato scaricato.",
-      "delete": "Elimina il modello vocale"
+      "notDownloaded": "Il modello vocale non è stato scaricato."
     },
     "voice": {
       "language": "Lingua",
@@ -2943,7 +2912,6 @@
     "hint": "Lingua del sistema segue la lingua del tuo browser o del tuo computer. Cambiarla ricarica la pagina."
   },
   "voiceSettings": {
-    "title": "Dettatura",
     "pushToTalk": "Tieni premuto un tasto per parlare",
     "pushToTalkDescription": "La dettatura si apre finché il tasto è premuto e si chiude appena lo rilasci. Senza, il pulsante del microfono la attiva e la disattiva.",
     "keyDescription": "Premi il tasto da tenere premuto. Escape annulla. I tasti che scrivono testo sono rifiutati: renderebbero impossibile scrivere un messaggio.",

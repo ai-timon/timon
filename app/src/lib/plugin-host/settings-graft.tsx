@@ -27,5 +27,5 @@ export const NativeSettingsContext = createContext<{
  * own rows. Weightless while empty: no frame, no reserved gap, no heading.
  */
 export function NativeCategoryGraft({ group }: { group: string }): ReactElement | null {
-  return <SlotRegion name={settingsSlotForGroup(group)} />;
+  return <SlotRegion name={settingsSlotForGroup(group)} className="flex min-w-0 flex-col gap-5" />;
 }

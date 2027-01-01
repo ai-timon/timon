@@ -26,17 +26,16 @@
     },
     "sounds": {
       "title": "Töne",
-      "hint": "Ein Ton, wenn etwas passiert, für dieses Konto. Ein geöffneter Tab oder ein Fenster spielt ihn ab, sobald du hineingeklickt hast.",
+      "hint": "Ein geöffneter Tab oder ein Fenster spielt sie ab, sobald du hineingeklickt hast",
       "volume": "Lautstärke",
       "muted": "Stumm",
       "sound": "Ton",
       "listen": "{sound} anhören",
-      "enable": "Ton für „{event}“",
       "event": {
         "taskStarted": {
           "label": "Aufgabe gestartet",
           "description": "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
-          "toast": "Auch eine Benachrichtigung zeigen",
+          "toast": "Benachrichtigung beim Start einer Aufgabe",
           "toastDescription": "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
         },
         "taskDone": {
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Aufstieg",
         "fall": "Abstieg"
-      }
+      },
+      "scope": "Für dich",
+      "more": "Weitere Aktionen für „{event}“"
     },
     "bell": {
       "open": "Benachrichtigungen",

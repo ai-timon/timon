@@ -598,7 +598,6 @@
     "hand": "Main",
     "handRight": "Droite",
     "handLeft": "Gauche",
-    "themeLayoutTitle": "Thème et disposition",
     "tintNative": "Gris natifs",
     "tintLightTitle": "Teinte du mode clair",
     "tintDarkTitle": "Teinte du mode sombre",
@@ -606,11 +605,7 @@
     "primaryTitle": "Couleur d'accent",
     "styleRow": "Style",
     "zoomRow": "Texte et commandes",
-    "done": "Terminé",
-    "change": "Modifier",
     "zoomTitle": "Taille de l'interface",
-    "zoomIn": "Plus grand",
-    "zoomOut": "Plus petit",
     "zoomReset": "Réinitialiser",
     "zoomError": "La taille de l'interface n'a pas pu être modifiée.",
     "theme": "Thème",
@@ -619,14 +614,12 @@
     "emptyLayouts": "Aucune disposition disponible pour ce compte.",
     "saveError": "Enregistrement de l'apparence impossible",
     "styleTitle": "Style et couleur",
-    "primaryColor": "Couleur d’accent personnalisée",
     "primaryShades": "Accent utilisé en mode sombre et en mode clair",
     "primaryReset": "Reprendre la couleur du style",
     "tintLevels": "Niveaux de fond dérivés de cette couleur",
     "tintReset": "Revenir aux gris natifs",
     "glassTitle": "Verre dépoli",
     "glassChrome": "Widgets, barre du haut et navigation",
-    "glassBubbles": "Bulles de conversation",
     "glassBlur": "Flou",
     "glassTransparency": "Transparence",
     "glassTint": "Couleur du verre",
@@ -674,10 +667,6 @@
     "glassScopeIsland": "Îlot entier",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Les deux",
-    "widgetsTitle": "Style des widgets",
-    "widgetsBorderless": "Sans bordure",
-    "widgetsTransparent": "Fond transparent",
-    "mascotsTitle": "Mascottes",
     "mascotsAnimate": "Animer les mascottes",
     "mascotsStyle": "Style des mascottes",
     "mascotsStyle3d": "3D",
@@ -727,7 +716,6 @@
       "color": "Couleur de fond",
       "themeColor": "Couleur du thème",
       "preview": "Aperçu",
-      "previewHint": "Les panneaux opaques conservent leur lisibilité.",
       "patterns": {
         "hexagons": "Hexagones",
         "grid": "Quadrillage",
@@ -860,17 +848,7 @@
     "deletedToast": "{name} placé dans la corbeille"
   },
   "resourceMemory": {
-    "title": "Pré-réglages mémoire",
-    "detected": "RAM détectée : {ram} Go · Défaut automatique : classe {tier} Go (tolérance de 10 % pour la RAM réservée).",
-    "class": "Classe de RAM",
-    "mission": "Par mission",
-    "day": "Toutes les missions, jour",
-    "night": "Toutes les missions, nuit",
-    "apply": "Appliquer le pré-réglage mémoire {ram} Go",
-    "saving": "Enregistrement…",
-    "gb": "{value} Go",
     "help": "Choisissez une classe de RAM pour enregistrer ces trois plafonds. Chaque champ reste modifiable ensuite. Les valeurs d’environnement et de configuration restent prioritaires. Les limites changent au prochain passage du garde-fou ; les abaisser peut arrêter un processus qui les dépasse déjà.",
-    "saved": "Pré-réglage enregistré. Les valeurs effectives figurent dans les champs ci-dessus.",
     "error": "Impossible d’appliquer ou de recharger le pré-réglage. Vérifiez les réglages puis réessayez."
   },
   "settingsPage": {
@@ -878,7 +856,6 @@
     "saveError": "Enregistrement impossible",
     "resetToDefault": "Valeur par défaut rétablie",
     "saved": "Enregistré",
-    "notificationsDescription": "Cet appareil. L'abonnement vit dans ce navigateur, pas comme un réglage global.",
     "categories": "Catégories",
     "selectCategory": "Catégorie",
     "modified": "modifié",
@@ -1143,32 +1120,27 @@
     "close": "Fermer",
     "unsavedKept": "Votre dernière modification n'est pas enregistrée. Enregistrez-la, ou fermez avec × ou Échap pour l'abandonner.",
     "category": {
-      "instructions": "Instructions",
       "interface": "Interface",
       "models": "Modèles IA",
       "missions": "Missions",
-      "resources": "Ressources",
       "memory": "Mémoire",
       "network": "Appareils et réseau",
       "integrations": "Intégrations",
       "tools": "Outils",
       "system": "Système",
       "security": "Sécurité et données",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "notifications": "Notifications",
+      "voice": "Voix",
+      "agents": "Agents"
     },
     "tab": {
       "plugins": {
         "developer": "Mode développeur"
       },
-      "instructions": {
-        "preamble": "Préambule Timon",
-        "global": "Instructions globales"
-      },
       "interface": {
         "appearance": "Apparence",
-        "language": "Langue",
-        "notifications": "Notifications",
-        "voice": "Voix"
+        "general": "Général"
       },
       "models": {
         "backends": "Fournisseurs",
@@ -1180,20 +1152,15 @@
       "missions": {
         "execution": "Exécution",
         "permissions": "Permissions",
-        "cleanup": "Nettoyage"
-      },
-      "resources": {
-        "confinement": "Confinement",
-        "schedule": "Jour / nuit"
+        "cleanup": "Nettoyage",
+        "capacity": "Capacité"
       },
       "memory": {
         "injection": "Injection",
         "capture": "Capture",
-        "synthesis": "Synthèse",
         "promotion": "Promotion & oubli",
-        "dreaming": "Rêves",
-        "scoring": "Scoring",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Travail de nuit"
       },
       "network": {
         "devices": "Appareils",
@@ -1214,6 +1181,16 @@
         "vault": "Coffre",
         "privacy": "Confidentialité",
         "backup": "Sauvegardes et corbeille"
+      },
+      "notifications": {
+        "alerts": "Notifications"
+      },
+      "voice": {
+        "dictation": "Dictée",
+        "calls": "Appels"
+      },
+      "agents": {
+        "instructions": "Instructions"
       },
       "integrations": {
         "connections": "Connexions"
@@ -1238,9 +1215,7 @@
       },
       "interface": {
         "appearance": "thème sombre clair mode couleurs palette apparence",
-        "language": "langue locale français anglais english traduction",
-        "notifications": "push alertes navigateur son badge",
-        "voice": "microphone micro voix dictée parole whisper gpt-live conversation appel appels"
+        "general": "langue locale français anglais english traduction taille zoom entrée file main"
       },
       "models": {
         "backends": "claude codex fournisseur llm api modèle défaut ordre abonnement compte connexion connecter reconnecter plusieurs chatgpt forfait code appareil ajouter catalogue registre acp endpoint compatible openai anthropic url clé secret coffre programme binaire cli chemin version mise à jour installer autoriser autorisation sécurité jeton activer désactiver réflexion fenêtre de contexte",
@@ -1249,27 +1224,18 @@
         "local-llm": "llm local petit modèle qwen ollama pi prompt outils mémoire profil contexte allégé",
         "quotas": "usage limites crédits abonnement forfait réinitialisation"
       },
-      "instructions": {
-        "preamble": "prompt système règles agents préambule",
-        "global": "prompt système règles langue style commit tous les agents claude.md agents.md consignes"
-      },
       "missions": {
         "execution": "simultanées parallèle missions vivantes limite réveil",
         "permissions": "autoriser approbation mode auto refuser outils délai",
-        "cleanup": "nettoyage worktree git supprimer inactif ancien délai bloqué silencieux budget tour"
-      },
-      "resources": {
-        "confinement": "ram mémoire cpu garde limite cgroup systemd préréglage",
-        "schedule": "jour nuit horaires nice quota cpu"
+        "cleanup": "nettoyage worktree git supprimer inactif ancien délai bloqué silencieux budget tour",
+        "capacity": "ram mémoire cpu garde limite cgroup systemd préréglage jour nuit horaires nice quota cpu simultanées parallèle plafond"
       },
       "memory": {
         "obsidian": "coffre notes second cerveau dossier chemin",
         "injection": "rappel injecter contexte digest prompt",
         "capture": "faits apprentissages extraire",
-        "synthesis": "synthèse règles nocturne",
         "promotion": "promouvoir oubli décroissance seuil demi-vie",
-        "dreaming": "rêves nuit idées opportunités",
-        "scoring": "score classement pertinence"
+        "night": "synthèse règles nocturne score classement pertinence rêves nuit idées opportunités"
       },
       "network": {
         "devices": "appareil appareils appairage appairer code autoriser révoquer connectés machine distant téléphone tablette session",
@@ -1290,6 +1256,16 @@
         "vault": "clés api jetons tokens mots de passe identifiants coffre variables environnement",
         "privacy": "confidentialité télémétrie statistiques usage anonyme suivi désactiver conservation rétention historique effacer garder données mémoire faits jours",
         "backup": "sauvegarde sauvegardes archive nuit restaurer garder rétention jours corbeille agent supprimé récupérer annuler purger backup trash"
+      },
+      "notifications": {
+        "alerts": "push alertes navigateur son badge annonces volume vapid"
+      },
+      "voice": {
+        "dictation": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
+        "calls": "microphone micro voix dictée parole whisper gpt-live conversation appel appels sphère débit synthèse vocale tts"
+      },
+      "agents": {
+        "instructions": "prompt système règles langue style commit tous les agents claude.md agents.md consignes prompt système règles agents préambule"
       },
       "integrations": {
         "connections": "connexions plugins services passerelle url clé api approbation réseau"
@@ -1992,10 +1968,6 @@
   },
   "globalInstructions": {
     "title": "Instructions globales",
-    "description": "Ce que tu attends de chaque agent, envoyé à chaque lancement juste après le préambule Timon : ta langue, la façon d'écrire les commits, ta manière de tester. Les règles d'un projet vont dans son AGENTS.md, celles d'un agent dans ses docs d'identité.",
-    "path": "Fichier : {path}",
-    "limit": "{tokens} · {max} caractères au plus",
-    "empty": "Rien pour l'instant. Chaque agent démarre sans instruction de ta part.",
     "loading": "Lecture des instructions…",
     "error": "Impossible de lire les instructions : {message}"
   },
@@ -3335,7 +3307,8 @@
       "resetNotice": "{engine} n'est plus installé : la dictée est repassée en Automatique.",
       "chosenUnavailable": "Indisponible pour l'instant : la dictée reste coupée jusqu'à son retour, ou jusqu'au choix d'un autre moteur.",
       "dismiss": "OK",
-      "openSettings": "Réglages de la voix"
+      "openSettings": "Réglages de la voix",
+      "section": "Reconnaissance"
     },
     "engines": {
       "inUse": "Utilisé pour la dictée",
@@ -3343,7 +3316,8 @@
       "refused": "Non autorisé : la dictée avec ce moteur reste éteinte.",
       "notAsked": "Pas encore autorisé : Timon demande à la première dictée.",
       "withdraw": "Retirer",
-      "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix."
+      "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix.",
+      "withdrawConfirm": "Retirer l'autorisation de {engine} ?"
     },
     "errors": {
       "modelMissing": "La dictée locale a besoin de son modèle vocal : téléchargez-le dans {settingsPath}.",
@@ -3368,7 +3342,6 @@
       "close": "Fermer",
       "loading": "Lecture de l'état du moteur de dictée…",
       "unavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
-      "progressLabel": "Téléchargement du modèle vocal",
       "downloading": "Téléchargement… {received} sur {total}",
       "paused": "En pause à {received} sur {total}",
       "verifying": "Vérification des fichiers téléchargés…",
@@ -3384,11 +3357,12 @@
     },
     "settings": {
       "models": "Modèles",
-      "manage": "Gérer",
       "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
       "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
       "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
-      "delete": "Supprimer le modèle vocal"
+      "model": "Modèle vocal",
+      "deleteConfirm": "Supprimer le modèle vocal de cet ordinateur ?",
+      "installed": "{count, plural, one {# installé} other {# installés}} · {size}"
     },
     "voice": {
       "language": "Langue",
@@ -3402,14 +3376,16 @@
         "delayed": "Différé",
         "finalOnly": "Final seulement"
       },
-      "interimHint": "Auto suit le modèle. Un modèle plus lent n'affiche jamais de texte en direct, quel que soit votre choix.",
+      "interimHint": "Auto suit le modèle. Un modèle plus lent n'affiche jamais de texte en direct.",
       "lastSession": "Dernière dictée : {model}, {language}, texte provisoire {interim}.",
       "preciseTitle": "Un modèle plus précis en {language} ({size})",
       "preciseBody": "{model} reconnaît cette langue sans la confondre avec l'anglais. Une fois téléchargé, il sert automatiquement à la dictée en {language}.",
       "perLanguage": "Modèle par langue",
       "perLanguageHint": "Automatique prend le modèle installé qui connaît le mieux la langue.",
       "automatic": "Automatique",
-      "automaticModel": "Automatique ({model})"
+      "automaticModel": "Automatique ({model})",
+      "section": "Langue et texte",
+      "model": "Modèle de dictée"
     },
     "catalog": {
       "title": "Modèles vocaux",
@@ -3444,7 +3420,8 @@
       "download": "Télécharger {size}",
       "confirmLarge": "{model} pèse {size}. Il se télécharge une seule fois et demande jusqu'à {memory} de RAM pendant la dictée. Votre voix reste sur cet ordinateur.",
       "confirmLargeSize": "{model} pèse {size}. Il se télécharge une seule fois. Votre voix reste sur cet ordinateur.",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "deleteConfirm": "Supprimer {model} de cet ordinateur ?"
     },
     "import": {
       "button": "Ajouter un modèle local…",
@@ -3473,22 +3450,24 @@
         "diskFull": "Espace disque insuffisant pour copier le modèle.",
         "loadFailed": "Ce dossier n'est pas un modèle valide pour ce type de modèle.",
         "io": "Le modèle n'a pas pu être importé."
-      }
+      },
+      "title": "Modèle d'un dossier"
     }
   },
   "languageSettings": {
     "label": "Langue de l'interface",
     "auto": "Langue du système — {language}",
-    "hint": "La langue du système suit celle de votre navigateur ou de votre ordinateur. La changer recharge la page."
+    "hint": "La changer recharge la page"
   },
   "voiceSettings": {
-    "title": "Dictée",
     "pushToTalk": "Maintenir une touche",
-    "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
-    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
-    "changeKey": "Changer la touche",
+    "pushToTalkDescription": "La dictée dure tant que la touche est enfoncée. Sans ce mode, le bouton micro la lance et l'arrête.",
+    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées.",
+    "changeKey": "Changer",
     "capturing": "Appuyez sur une touche…",
-    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page."
+    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page.",
+    "shortcut": "Raccourci",
+    "key": "Touche"
   },
   "backendsSettings": {
     "thinking": {

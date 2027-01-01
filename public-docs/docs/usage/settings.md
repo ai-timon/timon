@@ -5,7 +5,7 @@ sidebar_position: 8
 
 Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a window over the page you are on, and the page stays usable. Move the window by its title bar, hold **Shift** while you drag to dock it beside the page, and use the menu at the top right to dock it, keep it on every page, or fold it. Close it with the **×** or the Back button. On a phone, and on a page that has no room for such a window, Settings covers the page instead; Escape closes it there too.
 
-The left column starts with your account, then groups the categories: **Interface** under **Personal**; AI models, Instructions, Memory, Missions and Resources under **Agents**; Access & network, Secrets and Plugins under **Connections**; Security and System under **This computer**. **License** is at the foot, for the superadmin. Made narrow, the column keeps only its icons; on a phone, the categories are the first page and the arrow beside a title goes back to them.
+The left column starts with your account, then groups the categories: **Interface**, **Notifications** and **Voice** under **Personal**; Agents, AI models, Memory and Missions under **Agents**; Access & network, Secrets and Plugins under **Connections**; Security and System under **This computer**. **License** is at the foot, for the superadmin. Made narrow, the column keeps only its icons; on a phone, the categories are the first page and the arrow beside a title goes back to them.
 
 A category is one page: the links across its top jump to its parts and follow you as you scroll. A provider or a plugin opens a page of its own, with an arrow to go back. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled.
 
@@ -27,9 +27,11 @@ A value you set in Settings gets a round arrow that restores the default; hover 
 
 ## Global instructions
 
-**Settings → Instructions** opens on this tab, **Global instructions**, and holds what you want from **every** agent: the language to answer in, your commit style, how you test. It is one Markdown file, `global-instructions.md` in the Timon folder (the table in [Where Timon keeps its files](../installation/configuration.md) gives its place on your OS).
+**Settings → Agents**, under **For every agent**, holds what you want from **every** agent: the language to answer in, your commit style, how you test. Write in the field and save. It is one Markdown file, `global-instructions.md` in the Timon folder (the table in [Where Timon keeps its files](../installation/configuration.md) gives its place on your OS, and the menu beside the title shows its path and copies it).
 
 Timon sends it to every agent each time one starts, right after the Timon preamble. A change applies from the next mission, not to one already running. In an agent's **Injections** tab it appears under its own origin, marked as yours. Keep it short: it is added to every prompt.
+
+**Written by Timon**, below, opens the preamble Timon sends before your text: read-only, as your agents receive it.
 
 ## Connections
 
@@ -49,10 +51,13 @@ This field holds your first vault; leave it empty and nothing is read, since Tim
 
 **Let agents write in the vault**, on the same tab, is on by default: every agent may write in the vault folder as in its own project, so a mission in Accept edits mode, or a Claude Code mission in Auto mode, notes a decision there without a card, and the sandbox lets it through. Turn it off to make a write in the vault ask first, or be refused on a mission nobody watches. A vault you gave an agent or a project as a read-only extra folder stays read-only for it.
 
-## Memory presets
+## Capacity
 
-In **Settings → Resources → Confinement**, Timon shows detected RAM and the automatic RAM
-class. Choose **8, 16, 32 or 64 GB** to save three memory limits together:
+**Settings → Missions → Capacity** sets how much of the computer missions may take. **Daytime** says when the day starts and ends; the rest is the night. Under **Ceilings**, each row has a value for the day and one for the night: live missions, Kanban tasks in parallel, processor, total memory and processor priority. **Safeguards** holds the limits that apply at any hour: confining each mission, the memory of one mission, the free disk space below which tasks wait. The rest, such as the disk priority or how often Timon looks for work, is folded under **Technical settings**.
+
+### Memory presets
+
+**Memory (GB)**, at the top, shows the detected RAM. Choose **8, 16, 32 or 64** to save three memory limits together:
 
 | RAM class | Per mission | All missions, day | All missions, night |
 | --- | --- | --- | --- |
@@ -428,7 +433,7 @@ The main window of the desktop app has no title bar of its own: Timon's top bar 
 
 ## Interface language
 
-Timon is available in English, French, German, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Japanese, Korean and Simplified Chinese. By default it follows the language of your browser, or of your computer in the desktop app: a regional variant reads the closest language available (French for `fr-CA`, Brazilian Portuguese for `pt-PT`), and any other language falls back to English. Simplified Chinese is selected automatically for Simplified Chinese locales, not for Traditional Chinese locales. **Settings → Interface → Language** lists **System language** first, which shows the language it detected, then every language Timon ships, each in its own name; choose **简体中文** to pin Simplified Chinese. A text not yet translated in that language shows in English. Dates, times, numbers, sizes and relative times (« 3 min ago ») follow the chosen language too, in the time zone of your computer. Changing the language reloads the page. The choice is kept by this browser (or by the desktop app), not by your account, so the sign-in screen already uses it.
+Timon is available in English, French, German, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Japanese, Korean and Simplified Chinese. By default it follows the language of your browser, or of your computer in the desktop app: a regional variant reads the closest language available (French for `fr-CA`, Brazilian Portuguese for `pt-PT`), and any other language falls back to English. Simplified Chinese is selected automatically for Simplified Chinese locales, not for Traditional Chinese locales. **Settings → Interface → Language** (under **General**) lists **System language** first, which shows the language it detected, then every language Timon ships, each in its own name; choose **简体中文** to pin Simplified Chinese. A text not yet translated in that language shows in English. Dates, times, numbers, sizes and relative times (« 3 min ago ») follow the chosen language too, in the time zone of your computer. Changing the language reloads the page. The choice is kept by this browser (or by the desktop app), not by your account, so the sign-in screen already uses it.
 
 In the desktop app, the application's own menus, the tray icon menu, the Dock menu on macOS, the taskbar jump list on Windows, the startup and update windows and Timon's dialogs follow the same choice. Menus switch as soon as you pick a language; a window already open keeps its words until it is opened again.
 
@@ -438,14 +443,14 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. It comes from two plugins of Timon, both installed: **GPT-Live voice**, the voice itself, and **Voice calls**, which keeps the conversation and follows the agent's answers. Remove or turn off either one in **Plugins** and voice conversations stop; bring it back from there.
+**Settings → Voice → Calls** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. It comes from two plugins of Timon, both installed: **GPT-Live voice**, the voice itself, and **Voice calls**, which keeps the conversation and follows the agent's answers. Remove or turn off either one in **Plugins** and voice conversations stop; bring it back from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
-2. Under **Voice calls**, turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
+2. Under **GPT-Live**, turn on **GPT-Live conversation**. The line below says whether Codex is ready, or what it lacks.
 
-The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Voice calls**. Another plugin can bring another voice: **Voice engine** then appears there to choose which one carries your calls.
+The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Engine and account**. Another plugin can bring another voice: **Voice engine** then lets you choose which one carries your calls.
 
-With several ChatGPT accounts signed in to Codex, open **ChatGPT account for calls** under **Voice calls**. **Codex on this computer** is the computer’s own sign-in. Other accounts use the names you see in **Providers**. The menu also shows the email address when you can see it there.
+With several ChatGPT accounts signed in to Codex, open **ChatGPT account for calls** under **Engine and account**. **Codex on this computer** is the computer’s own sign-in. Other accounts use the names you see in **Providers**. The menu also shows the email address when you can see it there.
 
 **Automatic** shows which account Timon would try first. It prefers your usual Codex account and switches to the next available one if the limit is reached. You can also pick an account to try first. If it reaches its limit during a call, the voice pauses for a few seconds, then the same call goes on with the next account that can answer, and Timon tells you which one. To see the account in use, point at the microphone on the edge of the sun. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
 
@@ -490,9 +495,7 @@ The conversation goes on when you open another page of Timon or another mission,
 
 While your microphone is muted, a small crossed-out microphone stays on the edge of the sun. Nothing is shown there while it is on.
 
-You can swap the sun for another look. **Settings → Interface → Voice → Call sphere** shows four styles, yours among them; **See more** shows the others and **See less** folds them back. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
-
-![The Call sphere setting on a phone: four styles, the chosen one in the last place, and See more](/img/call-sphere/first-four.webp)
+You can swap the sun for another look. **Settings → Voice → Calls → Call sphere** shows six styles, yours among them; **See more** shows the others. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
 
 The orbs are drawn by your device's graphics chip. Where it cannot draw them (WebGL turned off, for instance), you get the sun, as you do when a plugin's style breaks or its plugin is removed. When your system asks for less motion, the orbs keep still: their look changes when the agent starts working or talking, and their light follows the voices. The orbs are adapted from [OrbKit](https://github.com/zzzzshawn/orbkit) by zzzzshawn, under the MIT licence.
 

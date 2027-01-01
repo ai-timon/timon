@@ -1,5 +1,5 @@
 {
-  "settingsTitle": "Spraakoproepen",
+  "settingsTitle": "Engine en account",
   "engine": "Spraakengine",
   "engineAuto": "Automatisch",
   "consent": "Toestemming",
@@ -119,5 +119,6 @@
     "last": "laatste",
     "recommended": "aanbevolen|aangeraden|aanrader|aanbeveling",
     "risky": "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*|leeg|leegt|leegmaak*|leegmaken|leeggemaakt|leeghalen|legen|productie|live zetten|live gaan|live gaat|live gezet|forceer*|forceren|geforceerd|gemaild|delen|deelt|gedeeld|deel ik|ik deel|intrek*|in te trekken|ingetrokken|herroep*|samenvoeg*|samen te voegen|samengevoeg*|gemerged"
-  }
+  },
+  "forYou": "Voor jou"
 }

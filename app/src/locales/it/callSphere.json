@@ -1,8 +1,6 @@
 {
   "callSphere": {
     "title": "Sfera di chiamata",
-    "more": "Mostra altro",
-    "less": "Mostra meno",
     "choose": "Scegli uno stile per la sfera di chiamata",
     "from": "Da {plugin}",
     "unavailable": "Lo stile scelto non è disponibile al momento. Viene usato quello predefinito.",

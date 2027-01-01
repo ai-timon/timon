@@ -1,5 +1,5 @@
 /**
- * "Interface size" in Settings › Appearance: offered only where the desktop
+ * "Interface size" in Settings › General: offered only where the desktop
  * shell answers, every change reaches the shell, and a size changed elsewhere
  * (the keys, the wheel, another window) shows while Settings is open.
  */
@@ -52,7 +52,7 @@ async function mount(ctx: TestContext, zoom: Zoom | undefined) {
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { resetUiZoomForTests } = await import('@/lib/ui-zoom');
-  const { InterfaceSizeSetting } = await import('./ui-theme-zoom');
+  const { InterfaceSizeRow } = await import('./ui-theme-zoom');
   const root = createRoot(dom.window.document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   let mounted = true;
@@ -68,11 +68,12 @@ async function mount(ctx: TestContext, zoom: Zoom | undefined) {
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   const flush = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
-  await act(() => { root.render(React.createElement(InterfaceSizeSetting)); });
+  await act(() => { root.render(React.createElement(InterfaceSizeRow)); });
   await flush();
   const doc = dom.window.document;
-  const control = (name: string) => doc.querySelector<HTMLButtonElement>(`[data-interface-size="${name}"]`);
-  const shown = () => control('value')?.textContent ?? null;
+  const NAMES: Record<string, string> = { in: 'Increase', out: 'Decrease', reset: 'Reset' };
+  const control = (name: string) => doc.querySelector<HTMLButtonElement>(`[aria-label="${NAMES[name]}"]`);
+  const shown = () => doc.querySelector('output')?.textContent ?? null;
   const press = async (name: string) => {
     await act(() => { control(name)?.click(); });
     await flush();
@@ -89,11 +90,9 @@ test('the current size shows as a percentage, with each control held at its end'
   const view = await mount(ctx, shell(1).zoom);
   assert.ok(view.doc.querySelector('[data-interface-size-setting]'));
   assert.equal(view.shown(), '100%');
-  assert.equal(view.control('reset')?.disabled, true, 'already at 100 %');
+  assert.equal(view.control('reset'), null, 'already at 100 %: nothing to go back to');
   assert.equal(view.control('in')?.disabled, false);
   assert.equal(view.control('out')?.disabled, false);
-  assert.equal(view.control('in')?.getAttribute('aria-label'), 'Larger');
-  assert.equal(view.control('out')?.getAttribute('aria-label'), 'Smaller');
 });
 
 test('at the largest and smallest stops, the way further is closed', async (ctx) => {
@@ -142,13 +141,11 @@ test('a size the shell refuses leaves the current one and says so', async (ctx) 
   assert.equal(view.control('in')?.disabled, false, 'the controls come back');
 });
 
-test('the icon-only controls carry a tooltip trigger and hide their glyph from screen readers', async (ctx) => {
+test('the notches are named after the row, and hide their glyph from screen readers', async (ctx) => {
   const view = await mount(ctx, shell(1).zoom);
-  for (const name of ['in', 'out']) {
-    const button = view.control(name);
-    assert.ok(button?.hasAttribute('data-state'), `${name}: wrapped by the kit\'s Tooltip`);
-    assert.equal(button?.querySelector('svg')?.getAttribute('aria-hidden'), 'true');
-  }
+  const group = view.doc.querySelector('[role=group]');
+  assert.equal(view.doc.getElementById(group?.getAttribute('aria-labelledby') ?? '')?.textContent, 'Interface size');
+  for (const name of ['in', 'out']) assert.ok(view.control(name)?.querySelector('svg')?.closest('[aria-hidden="true"]'), name);
 });
 
 test('Settings closed while the shell is answering: the late answer is dropped without a word', async (ctx) => {

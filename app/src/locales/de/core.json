@@ -552,7 +552,6 @@
     "hand": "Hand",
     "handRight": "Rechts",
     "handLeft": "Links",
-    "themeLayoutTitle": "Design und Layout",
     "tintNative": "Native Grautöne",
     "tintLightTitle": "Tönung im hellen Modus",
     "tintDarkTitle": "Tönung im dunklen Modus",
@@ -560,11 +559,7 @@
     "primaryTitle": "Akzentfarbe",
     "styleRow": "Stil",
     "zoomRow": "Text und Bedienelemente",
-    "done": "Fertig",
-    "change": "Ändern",
     "zoomTitle": "Oberflächengröße",
-    "zoomIn": "Größer",
-    "zoomOut": "Kleiner",
     "zoomReset": "Zurücksetzen",
     "zoomError": "Die Oberflächengröße konnte nicht geändert werden.",
     "theme": "Design",
@@ -573,14 +568,12 @@
     "emptyLayouts": "Kein Layout für dieses Konto verfügbar.",
     "saveError": "Darstellung konnte nicht gespeichert werden",
     "styleTitle": "Stil und Farbe",
-    "primaryColor": "Eigene Akzentfarbe",
     "primaryShades": "Akzent im dunklen und hellen Modus",
     "primaryReset": "Farbe des Stils verwenden",
     "tintLevels": "Aus dieser Farbe abgeleitete Hintergrundebenen",
     "tintReset": "Native Grautöne verwenden",
     "glassTitle": "Milchglas",
     "glassChrome": "Widgets, obere Leiste und Navigation",
-    "glassBubbles": "Chatblasen",
     "glassBlur": "Unschärfe",
     "glassTransparency": "Transparenz",
     "glassTint": "Glasfarbe",
@@ -628,10 +621,6 @@
     "glassScopeIsland": "Ganze Insel",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Beides",
-    "widgetsTitle": "Widget-Stil",
-    "widgetsBorderless": "Ohne Rahmen",
-    "widgetsTransparent": "Transparenter Hintergrund",
-    "mascotsTitle": "Maskottchen",
     "mascotsAnimate": "Maskottchen animieren",
     "mascotsStyle": "Maskottchen-Stil",
     "mascotsStyle3d": "3D",
@@ -681,7 +670,6 @@
       "color": "Hintergrundfarbe",
       "themeColor": "Farbe des Designs",
       "preview": "Vorschau",
-      "previewHint": "Deckende Bereiche bleiben lesbar.",
       "patterns": {
         "hexagons": "Sechsecke",
         "grid": "Raster",
@@ -814,17 +802,7 @@
     "deletedToast": "{name} in den Papierkorb verschoben"
   },
   "resourceMemory": {
-    "title": "Speichervorgaben",
-    "detected": "Erkannter RAM: {ram} GB · Automatischer Standard: Klasse {tier} GB (10 % Toleranz für reservierten RAM).",
-    "class": "RAM-Klasse",
-    "mission": "Pro Mission",
-    "day": "Alle Missionen, Tag",
-    "night": "Alle Missionen, Nacht",
-    "apply": "Speichervorgabe für {ram} GB anwenden",
-    "saving": "Wird gespeichert…",
-    "gb": "{value} GB",
     "help": "Wähle eine RAM-Klasse, um diese drei Grenzen zu speichern. Jedes Feld lässt sich danach anpassen. Werte aus Umgebung und Konfiguration haben Vorrang. Die Grenzen gelten ab dem nächsten Takt des Wächters; sie zu senken kann einen Prozess stoppen, der schon darüber liegt.",
-    "saved": "Vorgabe gespeichert. Die wirksamen Werte stehen in den Feldern oben.",
     "error": "Die Vorgabe konnte nicht angewendet oder neu geladen werden. Prüfe die Einstellungen und versuche es erneut."
   },
   "settingsPage": {
@@ -832,7 +810,6 @@
     "saveError": "Speichern fehlgeschlagen",
     "resetToDefault": "Auf Standard zurücksetzen",
     "saved": "Gespeichert",
-    "notificationsDescription": "Dieses Gerät. Das Abonnement lebt in diesem Browser, nicht als globale Einstellung.",
     "categories": "Kategorien",
     "selectCategory": "Kategorie",
     "modified": "geändert",
@@ -1095,29 +1072,24 @@
     "close": "Schließen",
     "unsavedKept": "Deine letzte Änderung ist noch nicht gespeichert. Speichere sie oder schließe mit × oder Escape, um sie zu verwerfen.",
     "category": {
-      "instructions": "Anweisungen",
       "interface": "Oberfläche",
       "models": "KI-Modelle",
       "missions": "Missionen",
-      "resources": "Ressourcen",
       "memory": "Gedächtnis",
       "network": "Geräte & Netzwerk",
       "integrations": "Integrationen",
       "tools": "Werkzeuge",
       "system": "System",
       "security": "Sicherheit & Daten",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "notifications": "Benachrichtigungen",
+      "voice": "Sprache und Anrufe",
+      "agents": "Agenten"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon-Präambel",
-        "global": "Globale Anweisungen"
-      },
       "interface": {
         "appearance": "Darstellung",
-        "language": "Sprache",
-        "notifications": "Benachrichtigungen",
-        "voice": "Sprache"
+        "general": "Allgemein"
       },
       "models": {
         "backends": "Anbieter",
@@ -1128,20 +1100,15 @@
       "missions": {
         "execution": "Ausführung",
         "permissions": "Berechtigungen",
-        "cleanup": "Aufräumen"
-      },
-      "resources": {
-        "confinement": "Begrenzung",
-        "schedule": "Tag / Nacht"
+        "cleanup": "Aufräumen",
+        "capacity": "Kapazität"
       },
       "memory": {
         "injection": "Injektion",
         "capture": "Erfassung",
-        "synthesis": "Synthese",
         "promotion": "Aufstieg & Verfall",
-        "dreaming": "Träume",
-        "scoring": "Bewertung",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Nachtarbeit"
       },
       "network": {
         "devices": "Geräte",
@@ -1155,6 +1122,16 @@
         "installation": "Installation",
         "desktop": "Desktop-App",
         "diagnostics": "Protokolle & Aufbewahrung"
+      },
+      "notifications": {
+        "alerts": "Benachrichtigungen"
+      },
+      "voice": {
+        "dictation": "Diktat",
+        "calls": "Anrufe"
+      },
+      "agents": {
+        "instructions": "Anweisungen"
       },
       "integrations": {
         "connections": "Verbindungen"
@@ -1181,9 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
-        "language": "sprache gebietsschema deutsch englisch übersetzung language locale",
-        "notifications": "push warnungen browser ton badge benachrichtigung",
-        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe"
+        "general": "sprache gebietsschema deutsch englisch übersetzung language locale größe zoom eingabetaste hand"
       },
       "models": {
         "backends": "claude codex anbieter provider llm api modell standard reihenfolge abo konto anmelden login verbinden neu verbinden mehrere chatgpt tarif gerätecode add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1191,27 +1166,18 @@
         "breaker": "schutzschalter circuit breaker sterile turns aussetzen",
         "quotas": "nutzung limits credits abo tarif zurücksetzen"
       },
-      "instructions": {
-        "preamble": "system-prompt regeln agenten präambel",
-        "global": "system-prompt regeln sprache commit stil jeder agent claude.md agents.md"
-      },
       "missions": {
         "execution": "parallelität parallel laufende missionen limit wecken sweep",
         "permissions": "freigeben freigabe auto modus erlauben ablehnen tools prompt timeout",
-        "cleanup": "reaper worktree git löschen untätig alt timeout hängt stumm turn budget"
-      },
-      "resources": {
-        "confinement": "ram speicher cpu wächter limit cgroup systemd vorgabe",
-        "schedule": "tag nacht stunden nice cpu kontingent"
+        "cleanup": "reaper worktree git löschen untätig alt timeout hängt stumm turn budget",
+        "capacity": "ram speicher cpu wächter limit cgroup systemd vorgabe tag nacht stunden nice cpu kontingent"
       },
       "memory": {
         "obsidian": "vault notizen second brain ordner pfad",
         "injection": "abruf injizieren kontext digest prompt",
         "capture": "fakten erkenntnisse extrahieren",
-        "synthesis": "synthese regeln nachts",
         "promotion": "aufstieg verfall vergessen halbwertszeit schwelle",
-        "dreaming": "träume nacht ideen chancen",
-        "scoring": "bewertung rang relevanz"
+        "night": "synthese regeln nachts bewertung rang relevanz träume nacht ideen chancen"
       },
       "network": {
         "devices": "gerät geräte gekoppelt kopplung code autorisieren widerrufen verbunden rechner fern telefon tablet sitzung",
@@ -1224,6 +1190,16 @@
         "installation": "version über installation dienst daemon aufgabe launchagent systemd pfad daten ordner log port export import backup update",
         "desktop": "deinstallieren entfernen löschen electron app",
         "diagnostics": "Diagnose logs debug sonstiges infra fehlersuche"
+      },
+      "notifications": {
+        "alerts": "push warnungen browser ton badge benachrichtigung vapid"
+      },
+      "voice": {
+        "dictation": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe",
+        "calls": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe tts"
+      },
+      "agents": {
+        "instructions": "system-prompt regeln sprache commit stil jeder agent claude.md agents.md system-prompt regeln agenten präambel"
       },
       "integrations": {
         "connections": "plugin verbindungen dienste gateway url api schlüssel freigabe netzwerk"
@@ -1840,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "Globale Anweisungen",
-    "description": "Was du von jedem Agenten willst, bei jedem Start direkt nach der Timon-Präambel gesendet: deine Sprache, wie Commits geschrieben werden sollen, wie du testest. Projektregeln gehören in die AGENTS.md des Projekts, die eines Agenten in seine Identitätsdokumente.",
-    "path": "Datei: {path}",
-    "limit": "{tokens} · höchstens {max} Zeichen",
-    "empty": "Noch nichts. Jeder Agent startet ohne deine Anweisungen.",
     "loading": "Anweisungen werden gelesen…",
     "error": "Die Anweisungen konnten nicht gelesen werden: {message}"
   },
@@ -2829,7 +2801,6 @@
       "close": "Schließen",
       "loading": "Zustand der Diktat-Engine wird gelesen…",
       "unavailable": "Lokales Diktat ist auf diesem Computer nicht verfügbar.",
-      "progressLabel": "Download des Sprachmodells",
       "downloading": "Wird heruntergeladen… {received} von {total}",
       "paused": "Pausiert bei {received} von {total}",
       "verifying": "Heruntergeladene Dateien werden geprüft…",
@@ -2845,11 +2816,9 @@
     },
     "settings": {
       "models": "Modelle",
-      "manage": "Verwalten",
       "description": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein Sprachmodell von {size}, einmalig heruntergeladen.",
       "descriptionNoSize": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein einmalig heruntergeladenes Sprachmodell.",
-      "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen.",
-      "delete": "Sprachmodell löschen"
+      "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen."
     },
     "voice": {
       "language": "Sprache",
@@ -2943,7 +2912,6 @@
     "hint": "Die Systemsprache folgt der Sprache deines Browsers oder Computers. Eine Änderung lädt die Seite neu."
   },
   "voiceSettings": {
-    "title": "Diktat",
     "pushToTalk": "Zum Sprechen eine Taste halten",
     "pushToTalkDescription": "Das Diktat öffnet sich, solange die Taste gedrückt ist, und schließt sich beim Loslassen. Ohne diese Option schaltet die Mikrofon-Schaltfläche es um.",
     "keyDescription": "Drücke die Taste, die du halten willst. Escape bricht ab. Tasten, die Text schreiben, werden abgelehnt — sie würden das Tippen einer Nachricht stören.",

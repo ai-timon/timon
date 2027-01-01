@@ -155,11 +155,11 @@ test('reduced motion: the state shows by the eyes alone', async () => {
 test('"Animate mascots" off keeps the state still; the switch stores the choice', async () => {
   const env = await setup({ rows: [row('nova', 'thinking')] });
   try {
-    const { MascotAnimationSetting } = await import('@/plugins-client/ui-theme-appearance');
+    const { MascotRows } = await import('@/plugins-client/ui-theme-appearance');
     const { AgentAvatar, agentIdentity } = await import('../agent-avatar');
     const { createElement, Fragment } = env.React;
     await env.mount(createElement(Fragment, null,
-      createElement(MascotAnimationSetting),
+      createElement(MascotRows),
       createElement(AgentAvatar, { identity: agentIdentity({ name: 'nova', look: LOOK, avatar: 'mascot' }, null) })));
     const svg = () => env.q<SVGSVGElement>('[data-mascot-state] svg')[0]!;
     const toggle = env.q<HTMLButtonElement>('[data-mascot-animation-switch]')[0]!;
@@ -185,12 +185,12 @@ test('"Animate mascots" off keeps the state still; the switch stores the choice'
 test('a still head blinks only on screen, with "Animate mascots" on; a moving one leaves its blink to the engine', async () => {
   const env = await setup({ rows: [row('nova', 'thinking')] });
   try {
-    const { MascotAnimationSetting } = await import('@/plugins-client/ui-theme-appearance');
+    const { MascotRows } = await import('@/plugins-client/ui-theme-appearance');
     const { AgentAvatar, agentIdentity } = await import('../agent-avatar');
     const { createElement, Fragment } = env.React;
     // nova works (it moves), luna sleeps (a still head, the one that blinks by CSS).
     await env.mount(createElement(Fragment, null,
-      createElement(MascotAnimationSetting),
+      createElement(MascotRows),
       ...['nova', 'luna'].map((name) => createElement(AgentAvatar, { key: name, identity: agentIdentity({ name, look: LOOK, avatar: 'mascot' }, null) }))));
     const svg = (state: string) => env.q<SVGSVGElement>(`[data-mascot-state="${state}"] svg`)[0]!;
     const io = FakeObserver.instances[0]!;

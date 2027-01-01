@@ -8,6 +8,7 @@
   "download": "Pobierz",
   "cancel": "Anuluj",
   "delete": "Usuń",
+  "deleteConfirm": "Usunąć ten model ({language})?",
   "retry": "Ponów",
   "notAllowed": "Twoje konto nie może zmieniać ustawień.",
   "unreachable": "Timon nie mógł odczytać stanu modeli TinyASR.",

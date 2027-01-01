@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/kit/actions/button';
+import { Switch } from '@/components/kit/actions/switch';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { scopeLabel } from '@/components/settings/settings-parts';
 import { t } from '@/lib/i18n';
 import {
   chargerPushToTalk,
@@ -56,33 +59,18 @@ export function VoiceDictationSettings(): ReactElement {
   if (!prefs) return <div aria-busy="true" />;
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor="dictation-hold" className="cursor-pointer text-[13px] font-medium" title={t('voiceSettings.pushToTalkDescription')}>
-          {t('voiceSettings.pushToTalk')}
-        </label>
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-[12px]"
-            title={t('voiceSettings.keyDescription')}
-            aria-label={capture ? t('voiceSettings.capturing') : `${t('voiceSettings.changeKey')} (${libelleTouche(prefs.code)})`}
-            aria-pressed={capture}
+    <SettingsSection title={t('voiceSettings.shortcut')} scope={scopeLabel('device')}>
+      <SettingsRow variant="switch" title={t('voiceSettings.pushToTalk')} description={t('voiceSettings.pushToTalkDescription')}
+        control={(p) => <Switch {...p} checked={prefs.actif} onCheckedChange={(actif) => appliquer({ ...prefs, actif })} />} />
+      <SettingsRow variant="action" title={t('voiceSettings.key')} error={refus || undefined}
+        description={capture ? t('voiceSettings.keyDescription') : libelleTouche(prefs.code)}
+        control={(p) => (
+          <Button size="sm" aria-describedby={p['aria-describedby']} aria-pressed={capture}
             onBlur={() => { setCapture(false); setRefus(''); }}
-            onClick={() => { setRefus(''); setCapture((v) => !v); }}
-          >
-            {capture ? t('voiceSettings.capturing') : libelleTouche(prefs.code)}
+            onClick={() => { setRefus(''); setCapture((v) => !v); }}>
+            {capture ? t('voiceSettings.capturing') : t('voiceSettings.changeKey')}
           </Button>
-          <Switch
-            id="dictation-hold"
-            checked={prefs.actif}
-            onCheckedChange={(actif) => appliquer({ ...prefs, actif })}
-          />
-        </div>
-      </div>
-      {refus && <p role="alert" className="mt-2 text-[12px] text-destructive">{refus}</p>}
-    </div>
+        )} />
+    </SettingsSection>
   );
 }

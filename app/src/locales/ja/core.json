@@ -552,7 +552,6 @@
     "hand": "持つ手",
     "handRight": "右",
     "handLeft": "左",
-    "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",
     "tintDarkTitle": "ダークモードの色合い",
@@ -560,11 +559,7 @@
     "primaryTitle": "アクセントカラー",
     "styleRow": "スタイル",
     "zoomRow": "テキストとコントロール",
-    "done": "完了",
-    "change": "変更",
     "zoomTitle": "インターフェースのサイズ",
-    "zoomIn": "大きく",
-    "zoomOut": "小さく",
     "zoomReset": "リセット",
     "zoomError": "インターフェースのサイズを変更できませんでした。",
     "theme": "テーマ",
@@ -573,14 +568,12 @@
     "emptyLayouts": "このアカウントで利用できるレイアウトはありません。",
     "saveError": "外観を保存できませんでした",
     "styleTitle": "スタイルと色",
-    "primaryColor": "カスタムのアクセントカラー",
     "primaryShades": "ダークモードとライトモードで使うアクセント",
     "primaryReset": "スタイルの色を使う",
     "tintLevels": "この色から生成した背景レベル",
     "tintReset": "標準のグレーに戻す",
     "glassTitle": "すりガラス",
     "glassChrome": "ウィジェット、上部バー、ナビゲーション",
-    "glassBubbles": "チャットの吹き出し",
     "glassBlur": "ぼかし",
     "glassTransparency": "透明度",
     "glassTint": "ガラスの色",
@@ -628,10 +621,6 @@
     "glassScopeIsland": "アイランド全体",
     "glassScopeWidgets": "ウィジェット",
     "glassScopeBoth": "両方",
-    "widgetsTitle": "ウィジェットのスタイル",
-    "widgetsBorderless": "枠線なし",
-    "widgetsTransparent": "透明な背景",
-    "mascotsTitle": "マスコット",
     "mascotsAnimate": "マスコットをアニメーション",
     "mascotsStyle": "マスコットのスタイル",
     "mascotsStyle3d": "3D",
@@ -681,7 +670,6 @@
       "color": "背景色",
       "themeColor": "テーマの色",
       "preview": "プレビュー",
-      "previewHint": "不透明なパネルは読みやすいままです。",
       "patterns": {
         "hexagons": "六角形",
         "grid": "グリッド",
@@ -814,17 +802,7 @@
     "deletedToast": "{name} をごみ箱に移動しました"
   },
   "resourceMemory": {
-    "title": "メモリのプリセット",
-    "detected": "検出された RAM: {ram} GB · 自動の既定値: {tier} GB クラス (予約済み RAM に対して 10% の許容)。",
-    "class": "RAM クラス",
-    "mission": "ミッションごと",
-    "day": "全ミッション、日中",
-    "night": "全ミッション、夜間",
-    "apply": "{ram} GB のメモリプリセットを適用",
-    "saving": "保存中…",
-    "gb": "{value} GB",
     "help": "RAM クラスを選ぶと、これら 3 つの上限を保存します。各フィールドは後から編集できます。環境変数と設定ファイルの値が優先されます。上限は次回のガードのチェック時に更新されます。上限を下げると、すでに上限を超えているプロセスが停止することがあります。",
-    "saved": "プリセットを保存しました。実際に適用される値は上のフィールドに表示されます。",
     "error": "プリセットを適用または再読み込みできませんでした。設定を確認して、もう一度お試しください。"
   },
   "settingsPage": {
@@ -832,7 +810,6 @@
     "saveError": "保存できませんでした",
     "resetToDefault": "既定値に戻す",
     "saved": "保存しました",
-    "notificationsDescription": "このデバイス。サブスクリプションはグローバル設定ではなく、このブラウザーに保存されます。",
     "categories": "カテゴリー",
     "selectCategory": "カテゴリー",
     "modified": "変更済み",
@@ -1095,29 +1072,24 @@
     "close": "閉じる",
     "unsavedKept": "最後の変更はまだ保存されていません。保存するか、× または Escape で閉じて破棄してください。",
     "category": {
-      "instructions": "指示",
       "interface": "インターフェース",
       "models": "AI モデル",
       "missions": "ミッション",
-      "resources": "リソース",
       "memory": "メモリ",
       "network": "デバイスとネットワーク",
       "integrations": "連携",
       "tools": "ツール",
       "system": "システム",
       "security": "セキュリティとデータ",
-      "plugins": "プラグイン"
+      "plugins": "プラグイン",
+      "notifications": "通知",
+      "voice": "音声",
+      "agents": "エージェント"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon のプリアンブル",
-        "global": "グローバルな指示"
-      },
       "interface": {
         "appearance": "外観",
-        "language": "言語",
-        "notifications": "通知",
-        "voice": "音声"
+        "general": "一般"
       },
       "models": {
         "backends": "プロバイダー",
@@ -1128,20 +1100,15 @@
       "missions": {
         "execution": "実行",
         "permissions": "権限",
-        "cleanup": "クリーンアップ"
-      },
-      "resources": {
-        "confinement": "制限",
-        "schedule": "日中 / 夜間"
+        "cleanup": "クリーンアップ",
+        "capacity": "処理能力"
       },
       "memory": {
         "injection": "注入",
         "capture": "取り込み",
-        "synthesis": "統合",
         "promotion": "昇格と減衰",
-        "dreaming": "ドリーム",
-        "scoring": "スコアリング",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "夜間の処理"
       },
       "network": {
         "devices": "デバイス",
@@ -1155,6 +1122,16 @@
         "installation": "インストール",
         "desktop": "デスクトップアプリ",
         "diagnostics": "ログと保持期間"
+      },
+      "notifications": {
+        "alerts": "通知"
+      },
+      "voice": {
+        "dictation": "音声入力",
+        "calls": "通話"
+      },
+      "agents": {
+        "instructions": "指示"
       },
       "integrations": {
         "connections": "接続"
@@ -1181,9 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
-        "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
-        "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話"
+        "general": "言語 ロケール 日本語 英語 翻訳 language locale english translation サイズ 拡大 Enter 手"
       },
       "models": {
         "backends": "claude codex プロバイダー LLM API モデル 既定 順序 provider model サブスクリプション アカウント サインイン ログイン 接続 再接続 複数 chatgpt プラン デバイスコード subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1191,27 +1166,18 @@
         "breaker": "サーキットブレーカー 無益なターン 待機 circuit breaker",
         "quotas": "使用量 上限 クレジット サブスクリプション プラン リセット usage limits credits"
       },
-      "instructions": {
-        "preamble": "システムプロンプト ルール エージェント プリアンブル system prompt preamble",
-        "global": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt"
-      },
       "missions": {
         "execution": "同時実行 並列 実行中 ミッション 上限 起動 スイープ concurrency parallel",
         "permissions": "承認 自動 モード 許可 拒否 ツール プロンプト タイムアウト approve allow deny",
-        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle"
-      },
-      "resources": {
-        "confinement": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard",
-        "schedule": "日中 夜間 時間 nice CPU クォータ day night"
+        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle",
+        "capacity": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard 日中 夜間 時間 nice CPU クォータ day night"
       },
       "memory": {
         "obsidian": "ボールト ノート セカンドブレイン フォルダー パス vault notes",
         "injection": "想起 注入 コンテキスト ダイジェスト プロンプト recall inject context",
         "capture": "事実 学び 抽出 facts learnings",
-        "synthesis": "統合 ルール 夜間 synthesize rules",
         "promotion": "昇格 減衰 忘却 半減期 しきい値 promote decay",
-        "dreaming": "ドリーム 夜 アイデア 機会 dreams ideas",
-        "scoring": "スコア ランク 関連性 score relevance"
+        "night": "統合 ルール 夜間 synthesize rules スコア ランク 関連性 score relevance ドリーム 夜 アイデア 機会 dreams ideas"
       },
       "network": {
         "devices": "デバイス ペアリング コード 承認 取り消し 接続済み マシン リモート スマートフォン タブレット セッション device pairing",
@@ -1224,6 +1190,16 @@
         "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "desktop": "アンインストール 削除 electron アプリ uninstall remove",
         "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug"
+      },
+      "notifications": {
+        "alerts": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
+        "calls": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話 tts"
+      },
+      "agents": {
+        "instructions": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt システムプロンプト ルール エージェント プリアンブル system prompt preamble"
       },
       "integrations": {
         "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
@@ -1840,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "グローバルな指示",
-    "description": "すべてのエージェントに求めること。起動のたびに Timon のプリアンブルの直後に送られます: 使用言語、コミットの書き方、テストの方法など。プロジェクトのルールはプロジェクトの AGENTS.md に、エージェント固有のものはそのアイデンティティドキュメントに書きます。",
-    "path": "ファイル: {path}",
-    "limit": "{tokens} · 最大 {max} 文字",
-    "empty": "まだ何もありません。すべてのエージェントはあなたの指示なしで開始します。",
     "loading": "指示を読み込み中…",
     "error": "指示を読み込めませんでした: {message}"
   },
@@ -2829,7 +2801,6 @@
       "close": "閉じる",
       "loading": "音声入力エンジンの状態を読み込み中…",
       "unavailable": "このコンピューターではローカルの音声入力を利用できません。",
-      "progressLabel": "音声モデルのダウンロード",
       "downloading": "ダウンロード中… {total} 中 {received}",
       "paused": "{total} 中 {received} で一時停止",
       "verifying": "ダウンロードしたファイルを確認中…",
@@ -2845,11 +2816,9 @@
     },
     "settings": {
       "models": "モデル",
-      "manage": "管理",
       "description": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする {size} の音声モデルを使います。",
       "descriptionNoSize": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする音声モデルを使います。",
-      "notDownloaded": "音声モデルはダウンロードされていません。",
-      "delete": "音声モデルを削除"
+      "notDownloaded": "音声モデルはダウンロードされていません。"
     },
     "voice": {
       "language": "言語",
@@ -2943,7 +2912,6 @@
     "hint": "「システムの言語」は、ブラウザーまたはコンピューターの言語に従います。変更するとページが再読み込みされます。"
   },
   "voiceSettings": {
-    "title": "音声入力",
     "pushToTalk": "キーを押している間だけ話す",
     "pushToTalkDescription": "キーを押している間は音声入力が開き、離すとすぐに閉じます。オフの場合は、マイクボタンで切り替えます。",
     "keyDescription": "押し続けたいキーを押してください。Escape でキャンセル。文字を入力するキーは使えません — メッセージの入力を妨げるためです。",

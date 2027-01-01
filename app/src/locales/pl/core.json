@@ -552,7 +552,6 @@
     "hand": "Ręka",
     "handRight": "Prawa",
     "handLeft": "Lewa",
-    "themeLayoutTitle": "Motyw i układ",
     "tintNative": "Natywne szarości",
     "tintLightTitle": "Odcień trybu jasnego",
     "tintDarkTitle": "Odcień trybu ciemnego",
@@ -560,11 +559,7 @@
     "primaryTitle": "Kolor akcentu",
     "styleRow": "Styl",
     "zoomRow": "Tekst i elementy sterujące",
-    "done": "Gotowe",
-    "change": "Zmień",
     "zoomTitle": "Rozmiar interfejsu",
-    "zoomIn": "Większy",
-    "zoomOut": "Mniejszy",
     "zoomReset": "Przywróć",
     "zoomError": "Nie udało się zmienić rozmiaru interfejsu.",
     "theme": "Motyw",
@@ -573,14 +568,12 @@
     "emptyLayouts": "Brak dostępnych układów na tym koncie.",
     "saveError": "Nie udało się zapisać wyglądu",
     "styleTitle": "Styl i kolor",
-    "primaryColor": "Własny kolor akcentu",
     "primaryShades": "Akcent w trybie ciemnym i jasnym",
     "primaryReset": "Użyj koloru stylu",
     "tintLevels": "Poziomy tła wyprowadzone z tego koloru",
     "tintReset": "Użyj natywnych szarości",
     "glassTitle": "Matowe szkło",
     "glassChrome": "Widżety, górny pasek i nawigacja",
-    "glassBubbles": "Dymki czatu",
     "glassBlur": "Rozmycie",
     "glassTransparency": "Przezroczystość",
     "glassTint": "Kolor szkła",
@@ -628,10 +621,6 @@
     "glassScopeIsland": "Cała wyspa",
     "glassScopeWidgets": "Widżety",
     "glassScopeBoth": "Oba",
-    "widgetsTitle": "Styl widżetów",
-    "widgetsBorderless": "Bez obramowań",
-    "widgetsTransparent": "Przezroczyste tło",
-    "mascotsTitle": "Maskotki",
     "mascotsAnimate": "Animuj maskotki",
     "mascotsStyle": "Styl maskotek",
     "mascotsStyle3d": "3D",
@@ -681,7 +670,6 @@
       "color": "Kolor tła",
       "themeColor": "Kolor motywu",
       "preview": "Podgląd",
-      "previewHint": "Nieprzezroczyste panele pozostają czytelne.",
       "patterns": {
         "hexagons": "Sześciokąty",
         "grid": "Siatka",
@@ -814,17 +802,7 @@
     "deletedToast": "Przeniesiono {name} do kosza"
   },
   "resourceMemory": {
-    "title": "Profile pamięci RAM",
-    "detected": "Wykryta pamięć RAM: {ram} GB · Domyślnie automatycznie: klasa {tier} GB (10% tolerancji na zarezerwowaną pamięć).",
-    "class": "Klasa RAM",
-    "mission": "Na misję",
-    "day": "Wszystkie misje, dzień",
-    "night": "Wszystkie misje, noc",
-    "apply": "Zastosuj profil pamięci {ram} GB",
-    "saving": "Zapisywanie…",
-    "gb": "{value} GB",
     "help": "Wybierz klasę RAM, aby zapisać te trzy limity. Każde pole możesz potem edytować. Wartości ze środowiska i konfiguracji mają pierwszeństwo. Limity aktualizują się przy następnym cyklu strażnika; obniżenie ich może zatrzymać proces, który już przekracza limit.",
-    "saved": "Profil zapisany. Obowiązujące wartości widać w polach powyżej.",
     "error": "Nie udało się zastosować ani ponownie wczytać profilu. Sprawdź ustawienia i spróbuj ponownie."
   },
   "settingsPage": {
@@ -832,7 +810,6 @@
     "saveError": "Nie udało się zapisać",
     "resetToDefault": "Przywróć domyślne",
     "saved": "Zapisano",
-    "notificationsDescription": "To urządzenie. Subskrypcja istnieje w tej przeglądarce, a nie jako ustawienie globalne.",
     "categories": "Kategorie",
     "selectCategory": "Kategoria",
     "modified": "zmienione",
@@ -1095,29 +1072,24 @@
     "close": "Zamknij",
     "unsavedKept": "Twoja ostatnia zmiana nie jest jeszcze zapisana. Zapisz ją lub zamknij przez × albo Escape, aby ją odrzucić.",
     "category": {
-      "instructions": "Instrukcje",
       "interface": "Interfejs",
       "models": "Modele AI",
       "missions": "Misje",
-      "resources": "Zasoby",
       "memory": "Pamięć",
       "network": "Urządzenia i sieć",
       "integrations": "Integracje",
       "tools": "Narzędzia",
       "system": "System",
       "security": "Bezpieczeństwo i dane",
-      "plugins": "Wtyczki"
+      "plugins": "Wtyczki",
+      "notifications": "Powiadomienia",
+      "voice": "Głos",
+      "agents": "Agenci"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preambuła Timon",
-        "global": "Instrukcje globalne"
-      },
       "interface": {
         "appearance": "Wygląd",
-        "language": "Język",
-        "notifications": "Powiadomienia",
-        "voice": "Głos"
+        "general": "Ogólne"
       },
       "models": {
         "backends": "Dostawcy",
@@ -1128,20 +1100,15 @@
       "missions": {
         "execution": "Wykonanie",
         "permissions": "Uprawnienia",
-        "cleanup": "Sprzątanie"
-      },
-      "resources": {
-        "confinement": "Izolacja",
-        "schedule": "Dzień / noc"
+        "cleanup": "Sprzątanie",
+        "capacity": "Wydajność"
       },
       "memory": {
         "injection": "Wstrzykiwanie",
         "capture": "Przechwytywanie",
-        "synthesis": "Synteza",
         "promotion": "Awans i wygaszanie",
-        "dreaming": "Sny",
-        "scoring": "Ocenianie",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Praca nocna"
       },
       "network": {
         "devices": "Urządzenia",
@@ -1155,6 +1122,16 @@
         "installation": "Instalacja",
         "desktop": "Aplikacja desktopowa",
         "diagnostics": "Logi i przechowywanie"
+      },
+      "notifications": {
+        "alerts": "Powiadomienia"
+      },
+      "voice": {
+        "dictation": "Dyktowanie",
+        "calls": "Połączenia"
+      },
+      "agents": {
+        "instructions": "Instrukcje"
       },
       "integrations": {
         "connections": "Połączenia"
@@ -1181,9 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
-        "language": "język lokalizacja polski angielski francuski tłumaczenie language locale english",
-        "notifications": "push alerty przeglądarka dźwięk plakietka powiadomienia",
-        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia"
+        "general": "język lokalizacja polski angielski francuski tłumaczenie language locale english rozmiar powiększenie enter ręka"
       },
       "models": {
         "backends": "claude codex dostawca llm api model domyślny kolejność subskrypcja konto logowanie zaloguj połącz ponownie kilka chatgpt plan kod urządzenia add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1191,27 +1166,18 @@
         "breaker": "bezpiecznik jałowe tury odsunięcie circuit breaker",
         "quotas": "użycie limity kredyty subskrypcja plan reset"
       },
-      "instructions": {
-        "preamble": "prompt systemowy reguły agenci preambuła",
-        "global": "prompt systemowy reguły język styl commitów każdy agent claude.md agents.md"
-      },
       "missions": {
         "execution": "współbieżność równolegle aktywne misje limit wybudzenie przegląd",
         "permissions": "zatwierdzanie zgoda tryb auto zezwól odmów narzędzia prompt limit czasu",
-        "cleanup": "sprzątacz worktree git usuń bezczynne stare limit czasu zawieszone utknięte cicha tura budżet"
-      },
-      "resources": {
-        "confinement": "ram pamięć cpu strażnik limit cgroup systemd profil",
-        "schedule": "dzień noc godziny nice cpu limit"
+        "cleanup": "sprzątacz worktree git usuń bezczynne stare limit czasu zawieszone utknięte cicha tura budżet",
+        "capacity": "ram pamięć cpu strażnik limit cgroup systemd profil dzień noc godziny nice cpu limit"
       },
       "memory": {
         "obsidian": "sejf notatki drugi mózg folder ścieżka vault",
         "injection": "przywołanie wstrzykiwanie kontekst skrót prompt",
         "capture": "fakty wnioski wyodrębnianie",
-        "synthesis": "synteza reguły nocna",
         "promotion": "awans wygaszanie zapominanie okres półtrwania próg",
-        "dreaming": "sny noc pomysły okazje",
-        "scoring": "wynik ranking trafność"
+        "night": "synteza reguły nocna wynik ranking trafność sny noc pomysły okazje"
       },
       "network": {
         "devices": "urządzenie urządzenia sparowane parowanie kod autoryzuj odwołaj połączone maszyna zdalna telefon tablet sesja",
@@ -1224,6 +1190,16 @@
         "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
         "desktop": "odinstaluj usuń skasuj electron aplikacja",
         "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów"
+      },
+      "notifications": {
+        "alerts": "push alerty przeglądarka dźwięk plakietka powiadomienia vapid"
+      },
+      "voice": {
+        "dictation": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
+        "calls": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia tts"
+      },
+      "agents": {
+        "instructions": "prompt systemowy reguły język styl commitów każdy agent claude.md agents.md prompt systemowy reguły agenci preambuła"
       },
       "integrations": {
         "connections": "wtyczka połączenia usługi brama url klucz api zatwierdzenie sieć"
@@ -1840,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "Instrukcje globalne",
-    "description": "Czego oczekujesz od każdego agenta; wysyłane przy każdym uruchomieniu zaraz po preambule Timon: twój język, sposób pisania commitów, sposób testowania. Reguły projektu należą do AGENTS.md projektu, reguły agenta — do jego dokumentów tożsamości.",
-    "path": "Plik: {path}",
-    "limit": "{tokens} · najwyżej {max} znaków",
-    "empty": "Jeszcze nic. Każdy agent zaczyna bez twoich instrukcji.",
     "loading": "Odczytywanie instrukcji…",
     "error": "Nie udało się odczytać instrukcji: {message}"
   },
@@ -2829,7 +2801,6 @@
       "close": "Zamknij",
       "loading": "Odczytywanie stanu silnika dyktowania…",
       "unavailable": "Lokalne dyktowanie nie jest dostępne na tym komputerze.",
-      "progressLabel": "Pobieranie modelu mowy",
       "downloading": "Pobieranie… {received} z {total}",
       "paused": "Wstrzymano na {received} z {total}",
       "verifying": "Sprawdzanie pobranych plików…",
@@ -2845,11 +2816,9 @@
     },
     "settings": {
       "models": "Modele",
-      "manage": "Zarządzaj",
       "description": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy o rozmiarze {size}, pobieranego jednorazowo.",
       "descriptionNoSize": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy pobieranego jednorazowo.",
-      "notDownloaded": "Model mowy nie jest pobrany.",
-      "delete": "Usuń model mowy"
+      "notDownloaded": "Model mowy nie jest pobrany."
     },
     "voice": {
       "language": "Język",
@@ -2943,7 +2912,6 @@
     "hint": "Język systemu podąża za językiem przeglądarki lub komputera. Zmiana przeładowuje stronę."
   },
   "voiceSettings": {
-    "title": "Dyktowanie",
     "pushToTalk": "Przytrzymaj klawisz, aby mówić",
     "pushToTalkDescription": "Dyktowanie otwiera się, gdy klawisz jest wciśnięty, i zamyka po jego zwolnieniu. Bez tego przycisk mikrofonu je włącza i wyłącza.",
     "keyDescription": "Naciśnij klawisz, który chcesz przytrzymywać. Escape anuluje. Klawisze wpisujące tekst są odrzucane — zakłóciłyby pisanie wiadomości.",
