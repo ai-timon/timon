@@ -463,6 +463,8 @@
         "dictation": "Fornire un motore di dettatura",
         "callSphere": "Disegnare la sfera delle chiamate vocali",
         "dataSources": "Fornire dati in tempo reale ai tuoi widget liberi",
+        "chatCommands": "Rispondere ai comandi che scrivi nella chat",
+        "models": "Porre domande a modelli di IA, con i tuoi abbonamenti",
         "forge": "Leggere o proporre modifiche sulle piattaforme di codice",
         "google": "Usare la tua connessione Google",
         "approvals": "Vedere le approvazioni in attesa sulle proprie attività",

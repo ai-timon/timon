@@ -463,6 +463,8 @@
         "dictation": "Een dicteerengine leveren",
         "callSphere": "De bol van spraakgesprekken tekenen",
         "dataSources": "Live gegevens leveren aan je lege widgets",
+        "chatCommands": "Opdrachten beantwoorden die je in de chat typt",
+        "models": "Vragen stellen aan AI-modellen, via je abonnementen",
         "forge": "Wijzigingen op codeplatforms lezen of voorstellen",
         "google": "Je Google-verbinding gebruiken",
         "approvals": "De goedkeuringen zien die op zijn eigen taken wachten",

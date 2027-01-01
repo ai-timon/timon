@@ -1620,6 +1620,7 @@
     "workingHintQueue": "Enter 排到下一轮 · {mod}+Enter 调整当前轮次",
     "steerUnavailableQueued": "暂时无法调整此智能体的当前轮次，消息已排队，将在本轮结束时发送",
     "messageQueuedInline": "消息已排队，将在当前轮次结束时发送",
+    "commandDone": "/{name}：已完成",
     "voiceDictationUnavailable": "此浏览器不支持语音输入。",
     "voiceDictationDesktopUnavailable": "此桌面应用无法使用语音输入。请更新 Timon；如果仍无法使用，则可能是此计算机不受支持。也可以在 Chrome 或 Edge 中打开 Timon 使用此功能。",
     "dictationUnavailable": "语音输入不可用：{error}",

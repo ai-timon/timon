@@ -4,7 +4,8 @@ import {
   Cpu, Database, ExternalLink, FolderKanban, GitBranch, GitPullRequest, Globe, GraduationCap, HardDriveDownload, Image,
   KeyRound, KeySquare, LayoutDashboard, Link, ListOrdered, ListTodo, MessageSquare, MessagesSquare, Mic, PanelTop, Phone,
   PhoneCall, Play, Plug, Radio, Rocket, Send, Settings, ShieldCheck, SquareKanban, UserCog, UserRound, Users,
-  UsersRound, Volume2, Webhook, Workflow, Zap, FileSignature, AppWindow, Mail, type LucideIcon,
+  UsersRound, Volume2, Webhook, Workflow, Zap, FileSignature, AppWindow, Mail, MessageCircleQuestion,
+  SquareSlash, type LucideIcon,
 } from 'lucide-react';
 import type { PermissionLine } from '@/lib/plugin-permissions';
 
@@ -20,7 +21,7 @@ export const PERMISSION_PICTOS: Readonly<Record<string, LucideIcon>> = {
   messages: MessagesSquare, skills: GraduationCap, mcpServers: Plug, uiDocuments: PanelTop, questions: CircleHelp,
   notifications: Bell, memory: Brain, projects: FolderKanban, series: ListOrdered, worktrees: GitBranch,
   layout: LayoutDashboard, chat: MessageSquare, onboarding: Rocket, dictation: Mic, forge: GitPullRequest, google: Mail,
-  dataSources: ChartColumn,
+  dataSources: ChartColumn, chatCommands: SquareSlash, models: MessageCircleQuestion,
 };
 
 /** A permission this client does not know keeps a neutral shield. */

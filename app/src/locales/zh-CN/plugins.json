@@ -713,6 +713,8 @@
         "dictation": "提供听写引擎",
         "callSphere": "绘制语音通话球体",
         "dataSources": "为你的空白小组件提供实时数据",
+        "chatCommands": "响应你在聊天中输入的命令",
+        "models": "使用你的订阅向 AI 模型提问",
         "forge": "读取或提议代码托管平台上的更改",
         "google": "使用你的 Google 连接",
         "approvals": "查看自身任务上等待中的审批",

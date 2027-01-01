@@ -1733,6 +1733,7 @@
     "workingHintQueue": "Entrée met en file pour le tour suivant · {mod}+Entrée réoriente",
     "steerUnavailableQueued": "cet agent ne peut pas être réorienté pour l'instant — message mis en file pour la fin du tour",
     "messageQueuedInline": "message en attente — il partira à la fin du tour en cours",
+    "commandDone": "/{name} : terminé",
     "voiceDictationUnavailable": "La dictée vocale n'est pas disponible dans ce navigateur.",
     "voiceDictationDesktopUnavailable": "La dictée vocale n'est pas disponible dans cette application desktop : mettez Timon à jour, ou cet ordinateur n'est pas pris en charge. Elle fonctionne quand Timon est ouvert dans Chrome ou Edge.",
     "dictationUnavailable": "Dictée indisponible : {error}",

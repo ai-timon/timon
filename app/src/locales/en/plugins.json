@@ -859,6 +859,8 @@
         "callBubble": "Show the call bubble and read recent turns",
         "callSphere": "Draw the voice call sphere",
         "dataSources": "Provide live data to your blank widgets",
+        "chatCommands": "Answer commands you type in the chat",
+        "models": "Ask AI models questions, on your subscriptions",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },
