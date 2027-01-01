@@ -19,6 +19,8 @@ export type Daemon = {
   calls: Call[];
   /** By cursor; '' is the first page. */
   pages: Record<string, Page>;
+  /** Every conversation the daemon keeps, paged as it does; takes the place of `pages`. */
+  kept: ConversationRow[] | null;
   routines: ConversationRow[];
   groups: { groups: MissionGroupRow[]; memberships: Record<string, MissionGroupLink[]>; failing?: string[] };
   contents: Record<string, Partial<GroupContent>>;
@@ -32,7 +34,7 @@ export type Daemon = {
 
 export function daemon(state: Partial<Daemon> = {}): Daemon {
   return {
-    calls: [], pages: { '': { conversations: [] } }, routines: [], groups: { groups: [], memberships: {} },
+    calls: [], pages: { '': { conversations: [] } }, kept: null, routines: [], groups: { groups: [], memberships: {} },
     contents: {}, works: {}, archived: [], found: [], layout: null, refuse: {}, ...state,
   };
 }
@@ -81,7 +83,7 @@ function answer(method: string, url: URL): Response {
   if (path === '/api/ui/auth/me') return json({ user: ME });
   if (path === '/api/ui/missions/conversations') {
     if (query.get('origin') === 'routine') return json({ conversations: server.routines, next_cursor: null });
-    const page = server.pages[query.get('before') ?? ''] ?? { conversations: [] };
+    const page = server.kept ? pageOf(server.kept, Number(query.get('limit')), query.get('before')) : server.pages[query.get('before') ?? ''] ?? { conversations: [] };
     const agent = query.get('agent');
     return json(agent ? { ...page, conversations: page.conversations.filter((row) => row.agent_name === agent) } : page);
   }
@@ -100,8 +102,28 @@ function answer(method: string, url: URL): Response {
   return method === 'GET' ? json({}, 404) : json({ ok: true });
 }
 
+/** One page as `GET /api/missions/conversations` gives it; the rows are kept in the order of the list. */
+function pageOf(kept: readonly ConversationRow[], limit: number, before: string | null): Page {
+  const listed = kept.filter((row) => !row.archived && (before === null || row.conversation.last_activity_at < Number(before)));
+  const conversations = listed.slice(0, limit);
+  const next_cursor = listed.length > limit ? String(conversations.at(-1)!.conversation.last_activity_at) : null;
+  if (before !== null) return { conversations, next_cursor };
+  const elsewhere = kept.filter((row) => !conversations.includes(row));
+  const waits = (row: ConversationRow) => row.conversation.waiting.length > 0;
+  return {
+    conversations, next_cursor,
+    waiting_conversations: elsewhere.filter(waits),
+    pinned_conversations: elsewhere.filter((row) => !waits(row) && !row.archived && row.pinned_at != null),
+  };
+}
+
 /** What the next read must answer once the daemon took a gesture. */
 function apply(id: string, gesture: string): void {
+  server.kept &&= server.kept.flatMap((row) => {
+    if (row.id !== id) return [row];
+    if (gesture === 'purge') return [];
+    return [gesture === 'archive' ? { ...row, archived: true, pinned_at: null } : { ...row, pinned_at: gesture === 'pin' ? NOW : null }];
+  });
   for (const page of Object.values(server.pages)) {
     page.conversations = page.conversations.flatMap((row) => {
       if (row.id !== id) return [row];
@@ -109,6 +131,18 @@ function apply(id: string, gesture: string): void {
       return [{ ...row, pinned_at: gesture === 'pin' ? NOW : null }];
     });
   }
+}
+
+/** Node's own, which the one of the page replaces: `Stream` takes no other. */
+const StreamEvent = Event;
+
+/** The daemon's stream: nothing arrives but what a test emits. */
+class Stream extends EventTarget {
+  static readonly CLOSED = 2;
+  static current: Stream | null = null;
+  readyState = 1;
+  constructor() { super(); Stream.current = this; }
+  close(): void { this.readyState = Stream.CLOSED; }
 }
 
 async function setupDom() {
@@ -120,6 +154,7 @@ async function setupDom() {
     'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'sessionStorage',
   ] as const) install(key, key === 'self' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
   install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  install('EventSource', Stream);
   install('IS_REACT_ACT_ENVIRONMENT', true);
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   install('fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -180,6 +215,21 @@ export async function openRail(state: Daemon, props: Partial<Parameters<typeof M
         row(id)!.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
       });
       await until(() => items().length > 0, `the menu of ${id}`);
+    },
+    /** The daemon says something on its stream. */
+    async emit(type: string, data: object) {
+      const event = Object.assign(new StreamEvent(type), { data: JSON.stringify(data) });
+      await React.act(async () => { Stream.current?.dispatchEvent(event); });
+    },
+    /** Types a name in the field open in `line`, and confirms it. */
+    async name(line: () => ParentNode | null, text: string) {
+      const field = () => line()?.querySelector('input') ?? null;
+      await until(() => !!field(), 'the field of the name');
+      await React.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field(), text);
+        field()!.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+      await React.act(async () => { field()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     },
     async filter() {
       const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Filter missions"]')!;

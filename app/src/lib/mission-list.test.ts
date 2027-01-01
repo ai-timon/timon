@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  NO_GROUPS, buildMissionList, groupNameOf, mergeRows, readConversationPage, readGroupContent, readGroups, readWorks, shownGroups, unseenWaits, waitTarget, waitingFirst,
+  NO_GROUPS, buildMissionList, groupNameOf, listedRows, mergeRows, readConversationPage, readGroupContent, readGroups, readWorks, refreshPages, shownGroups, unseenWaits, waitTarget, waitingFirst,
+  withChanges,
   type ConversationRow, type GroupWorkRow, type MissionGroupRow, type MissionWait,
 } from './mission-list';
 
@@ -69,9 +70,34 @@ test('a later page never replaces a row, and the answer opens where it is awaite
   assert.deepEqual(waitingFirst([row('a', 9), row('b', 1, {}, [wait('b', 7)]), row('c', 2, {}, [wait('c', 3)])]).map((r) => r.id), ['c', 'b', 'a']);
 });
 
+test('the top read again replaces all it covers, and keeps only what stands past its last row', () => {
+  const ids = (rows: ConversationRow[]) => rows.map((r) => r.id);
+  const before = { rows: [row('a', 9), row('gone', 8), row('b', 7), row('c', 5), row('d', 5), row('old', 2)], apart: [], next: 'c-old' };
+  // A wait and a pin from the far end of the list say nothing of how far the read went.
+  const read = { rows: [row('new', 10), row('a', 9), row('b', 7), row('d', 5)], apart: [row('far', 1, {}, [wait('far', 1)])], next: 'c-d' };
+  const after = refreshPages(before, read, 4);
+  assert.deepEqual([ids(after.rows), ids(after.apart), after.next], [['new', 'a', 'b', 'd', 'c', 'old'], ['far'], 'c-old']);
+  assert.equal(refreshPages(before, { ...read, next: null }, 4).rows.length, 4, 'the whole list was read');
+  assert.equal(refreshPages(before, read, 6).next, 'c-d', 'the read asked for as much as was shown');
+});
+
+test('a row past the read keeps neither a wait that was answered nor a pin that was taken off', () => {
+  const before = { rows: [row('a', 9), row('asked', 3, { pinned_at: 1 }, [wait('asked', 1)]), row('asks', 2, {}, [wait('asks', 1)])], apart: [], next: null };
+  const { rows } = refreshPages(before, { rows: [row('a', 9)], apart: [row('asks', 2, { archived: true }, [wait('asks', 1)])], next: 'c' }, 1);
+  assert.deepEqual(rows.map((r) => [r.id, r.conversation.waiting.length, r.pinned_at ?? null, r.archived === true]), [['a', 0, null, false], ['asked', 0, null, false], ['asks', 1, null, true]]);
+});
+
+test('an archived row stays while it waits; a deleted one never does', () => {
+  const rows = [row('quiet', 3), row('asks', 2, {}, [wait('asks', 1)]), row('deleted', 1, {}, [wait('deleted', 1)])];
+  const changed = withChanges(rows, (id) => (id === 'deleted' ? { archived: true, gone: true } : { archived: true }));
+  assert.deepEqual(listedRows(changed).map((r) => r.id), ['asks']);
+  assert.deepEqual(build({ rows: listedRows(changed) }).days, []);
+});
+
 test('an answer the client does not know drops its rows rather than breaking the list', () => {
-  assert.deepEqual(readConversationPage(null), { rows: [], next: null });
-  assert.deepEqual(readConversationPage({ conversations: [{ id: 'old daemon' }, row('m', 1)], pinned_conversations: [row('p', 1)], next_cursor: 3 }).rows.map((r) => r.id), ['m', 'p']);
+  assert.deepEqual(readConversationPage(null), { rows: [], apart: [], next: null });
+  const page = readConversationPage({ conversations: [{ id: 'old daemon' }, row('m', 1)], waiting_conversations: [row('w', 1)], pinned_conversations: [row('p', 1)], next_cursor: 3 });
+  assert.deepEqual([page.rows, page.apart].map((rows) => rows.map((r) => r.id)), [['m'], ['w', 'p']]);
   assert.deepEqual(readGroups({ groups: [{ id: 'g' }], failing: ['jobs', 4] }), { groups: [], memberships: {}, failing: ['jobs'] });
   assert.deepEqual(readWorks({ works: [{}] }), { works: [], next: null });
   assert.deepEqual(readGroupContent({ works: [{ id: 'w', state: 'done', waiting: [] }], truncated: true }), { conversations: [], works: [], truncated: true });

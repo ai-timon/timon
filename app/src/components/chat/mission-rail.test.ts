@@ -38,6 +38,45 @@ test('a wait no row shows is fetched from its folded group', async () => {
   } finally { await ui.close(); }
 });
 
+test('an archived mission that waits is at the top and nowhere else, until it is answered', async () => {
+  const asks = conversation('m-1', 'Launch the shop', { at: NOW - 9 * DAY, archived: true, waiting: [wait('m-1')] });
+  const state = daemon({ kept: [conversation('m-2', 'Gift ideas'), asks] });
+  const ui = await openRail(state);
+  try {
+    await ui.until(() => ui.order().length === 2, 'the rows');
+    assert.deepEqual(ui.order(), ['waiting:m-1', 'day:m-2']);
+    state.kept = [state.kept![0]!, { ...asks, conversation: { ...asks.conversation, waiting: [] } }];
+    await ui.emit('permission_resolved', { missionId: 'm-1' });
+    await ui.until(() => !ui.row('m-1'), 'the answered mission to go back to the archive');
+    assert.deepEqual(ui.order(), ['day:m-2']);
+  } finally { await ui.close(); }
+});
+
+test('an archived mission that waits in a folded group is at the top too, and leaves with its answer', async () => {
+  const asks = conversation('m-1', 'Launch the shop', { archived: true, waiting: [wait('w-1')] });
+  const state = daemon({
+    kept: [conversation('m-2', 'Gift ideas')],
+    groups: { groups: [SHOP], memberships: { 'm-1': [{ group: 'jobs:shop', via: 'mission' }] } },
+    contents: { 'jobs:shop': { conversations: [asks] } },
+  });
+  const ui = await openRail(state);
+  const folder = () => ui.host.querySelector('[data-mission-folder]');
+  try {
+    await ui.until(() => !!ui.row('m-1'), 'the mission of the group');
+    assert.deepEqual(ui.order(), ['waiting:m-1', 'day:m-2']);
+    assert.equal(folder()!.getAttribute('aria-expanded'), 'false');
+    await ui.click(folder());
+    await ui.until(() => !!ui.host.querySelector('[data-mission-folder-content]'), 'the group to unfold');
+    assert.deepEqual(ui.order(), ['waiting:m-1', 'day:m-2'], 'its group does not show it again');
+    await ui.click(folder());
+    state.groups = { ...state.groups, groups: [{ ...SHOP, waiting: [] }] };
+    state.contents = {};
+    await ui.emit('permission_resolved', { missionId: 'w-1' });
+    await ui.until(() => !ui.row('m-1'), 'the answered mission to leave');
+    assert.equal(folder()!.getAttribute('aria-expanded'), 'false');
+  } finally { await ui.close(); }
+});
+
 test('without a plugin that keeps groups the list is whole; when one fails, the list says so and stays', async () => {
   const rows = [conversation('m-1', 'One', { waiting: [wait('m-1')] }), conversation('m-2', 'Two', { at: NOW - 3 * DAY })];
   let ui = await openRail(daemon({ pages: { '': { conversations: rows } } }));

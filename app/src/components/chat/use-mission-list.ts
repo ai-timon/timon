@@ -12,8 +12,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
-  NO_GROUPS, mergeRows, readConversationPage, readGroupContent, readGroups, readWorks, shownGroups, unseenWaits,
-  type ConversationPage, type ConversationRow, type GroupContent, type MissionGroups, type WorkRow,
+  NO_GROUPS, listedRows, mergeRows, readConversationPage, readGroupContent, readGroups, readWorks, refreshPages, shownGroups, unseenWaits, withChanges,
+  type ConversationPage, type ConversationRow, type GroupContent, type MissionGroups, type MissionPatch, type WorkRow,
 } from '@/lib/mission-list';
 import { RAIL_FALLBACK_POLL_MS, RAIL_FRAMES, RAIL_REFRESH_DEBOUNCE_MS, railFrameMatters } from '@/lib/mission-rail-refresh';
 import { applyMissionTitleChange, parseMissionTitleChange } from '@/lib/mission-title';
@@ -44,11 +44,12 @@ export type MissionListOptions = {
   paused?: boolean;
 };
 
-export type MissionPatch = Partial<Pick<ConversationRow, 'title' | 'pinned' | 'pinned_at' | 'archived'>> & { gone?: boolean };
 type Patch = { change: MissionPatch; settledAt: number | null };
+type Settled = { id: string; change: MissionPatch; at: number };
 
-async function readJson(url: string): Promise<unknown> {
-  const response = await sharedGet(url);
+/** `alone`: never the answer of a read already under way, which may have left before a gesture made here. */
+async function readJson(url: string, alone = false): Promise<unknown> {
+  const response = await (alone ? fetch(url, { cache: 'no-store' }) : sharedGet(url));
   if (!response.ok) throw new Error(`${url.split('?')[0]}: ${response.status}`);
   return response.json();
 }
@@ -82,6 +83,18 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
   /** Numbers every read, so an older answer never paints over a newer one. */
   const sequence = useRef(0);
   const shownSequence = useRef(0);
+  /**
+   * The gestures the daemon took. They are written into the rows themselves,
+   * since a row far down the list is not read again, and once more into an
+   * answer that left before them.
+   */
+  const settled = useRef<Settled[]>([]);
+  const withSettled = useCallback((rows: readonly ConversationRow[], since: number): ConversationRow[] => {
+    const late: Record<string, MissionPatch> = {};
+    for (const { id, change, at } of settled.current) if (at >= since) late[id] = { ...late[id], ...change };
+    return withChanges(rows, (id) => late[id]);
+  }, []);
+  const read = useCallback((url: string) => readJson(url, settled.current.length > 0), []);
   const scopeKey = `${project ?? ''}\n${onlyAgent ?? (project ? '' : agent ?? '')}\n${byHand}\n${limit}`;
   const currentScope = useRef(scopeKey);
 
@@ -102,27 +115,22 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
     const size = short ?? Math.min(PAGE_MAX, Math.max(PAGE, loaded));
     const query = { onlyAgent, byHand };
     const [page, groupsRead, runs] = await Promise.allSettled([
-      readJson(conversationsUrl({ project, agent }, { ...query, limit: size })),
-      short ? Promise.resolve(null) : readJson('/api/ui/missions/groups'),
-      short || byHand ? Promise.resolve(null) : readJson(conversationsUrl({ project, agent }, { ...query, origin: 'routine', limit: PAGE_MAX })),
+      read(conversationsUrl({ project, agent }, { ...query, limit: size })),
+      short ? Promise.resolve(null) : read('/api/ui/missions/groups'),
+      short || byHand ? Promise.resolve(null) : read(conversationsUrl({ project, agent }, { ...query, origin: 'routine', limit: PAGE_MAX })),
     ]);
     if (currentScope.current !== scopeKey || seq < shownSequence.current) return;
     shownSequence.current = seq;
     if (page.status === 'fulfilled') {
-      const read = readConversationPage(page.value);
+      const top = readConversationPage(page.value);
       setFailed(false);
-      setPages((before) => {
-        if (!before || read.next === null) return read;
-        const rows = mergeRows(read.rows, before.rows);
-        // Older pages stay, and with them the place the next one starts from.
-        return rows.length > read.rows.length && before.rows.length > size ? { rows, next: before.next } : read;
-      });
+      setPages((before) => changePages(refreshPages(before, top, size), (rows) => withSettled(rows, seq)));
     } else setFailed(true);
     if (!short) {
       // A daemon that cannot give the groups leaves the plain list, and says so.
       setGroups(groupsRead.status === 'fulfilled' ? readGroups(groupsRead.value) : (before) => ({ ...before, failing: ['*'] }));
     }
-    if (runs.status === 'fulfilled' && runs.value) setRoutines(readConversationPage(runs.value).rows);
+    if (runs.status === 'fulfilled' && runs.value) setRoutines(withSettled(readConversationPage(runs.value).rows, seq));
     setPatches((before) => {
       const kept = Object.entries(before).filter(([, patch]) => patch.settledAt === null || patch.settledAt >= seq);
       return kept.length === Object.keys(before).length ? before : Object.fromEntries(kept);
@@ -130,11 +138,12 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
     setVersion((n) => n + 1);
   });
 
-  const known = pages?.rows;
-  const matters = useEffectEvent((kind: string, data: string) => railFrameMatters(kind, data, known ?? []));
+  /** Every row read so far. */
+  const known = useMemo(() => (pages ? mergeRows(pages.rows, pages.apart) : []), [pages]);
+  const matters = useEffectEvent((kind: string, data: string) => railFrameMatters(kind, data, known));
   const renamed = useEffectEvent((data: string) => {
     const change = parseMissionTitleChange(data);
-    if (change) setPages((before) => before && { ...before, rows: applyMissionTitleChange(before.rows, change) as ConversationRow[] });
+    if (change) setPages((before) => before && changePages(before, (rows) => [...applyMissionTitleChange(rows, change)]));
   });
 
   const wake = useRef<(delay: number) => void>(() => {});
@@ -172,14 +181,16 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
   const loadMore = useEffectEvent(async () => {
     const before = pages?.next;
     if (!before || loadingMore || paused) return;
+    const since = sequence.current;
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      const read = readConversationPage(await readJson(conversationsUrl({ project, agent }, { onlyAgent, byHand, limit: PAGE, before })));
+      const page = readConversationPage(await read(conversationsUrl({ project, agent }, { onlyAgent, byHand, limit: PAGE, before })));
       if (currentScope.current === scopeKey) setPages((shown) => shown && {
-        rows: mergeRows(shown.rows, read.rows),
+        ...shown,
+        rows: mergeRows(shown.rows, withSettled(page.rows, since)),
         // A cursor that does not move would be read for ever.
-        next: read.next === before ? null : read.next,
+        next: page.next === before ? null : page.next,
       });
     } catch {
       if (currentScope.current === scopeKey) setMoreFailed(true);
@@ -194,29 +205,37 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
   const thin = !short && pages?.next != null && conversations < ENOUGH && loaded < PAGE_MAX * 3 && !moreFailed;
   useEffect(() => { if (thin && !loadingMore) void loadMore(); }, [thin, loadingMore, loaded]);
 
-  const rows = useMemo(() => applyPatches(pages?.rows ?? [], patches), [pages, patches]);
+  const rows = useMemo(() => applyPatches(known, patches), [known, patches]);
   const runs = useMemo(() => applyPatches(routines, patches), [routines, patches]);
 
   // What an open group holds; and of a folded one, only if something in it
   // waits that no row shows yet: it has to head the list all the same.
   const open = new Set(openGroups);
   const wanted = short ? [] : shownGroups(groups, rows, { project, agent })
-    .filter((group) => open.has(group.id) || unseenWaits(group, pages?.rows ?? []).length > 0).map((group) => group.id);
+    .filter((group) => open.has(group.id) || unseenWaits(group, known).length > 0).map((group) => group.id);
   const wantedKey = wanted.join('\n');
   useEffect(() => {
     if (!wantedKey || paused) return;
     let current = true;
+    const since = sequence.current;
     for (const id of wantedKey.split('\n')) {
-      readJson(`/api/ui/missions/groups/works?${new URLSearchParams({ group: id })}`).then(
-        (body) => { if (current) setContents((before) => ({ ...before, [id]: readGroupContent(body) })); },
+      read(`/api/ui/missions/groups/works?${new URLSearchParams({ group: id })}`).then(
+        (body) => {
+          if (!current) return;
+          const content = readGroupContent(body);
+          setContents((before) => ({ ...before, [id]: { ...content, conversations: withSettled(content.conversations, since) } }));
+        },
         () => { if (current) setContents((before) => (before[id] ? before : { ...before, [id]: { conversations: [], works: [], truncated: true } })); },
       );
     }
     return () => { current = false; };
-  }, [wantedKey, version, paused]);
-  const shownContents = useMemo(() => Object.fromEntries(Object.entries(contents).map(([id, content]) => [
-    id, { ...content, conversations: applyPatches(content.conversations, patches) },
-  ])), [contents, patches]);
+  }, [wantedKey, version, paused, read, withSettled]);
+  // The wanted groups alone: the content of a group folded since is read no
+  // more, and would go on showing a wait that was answered.
+  const shownContents = useMemo((): Readonly<Record<string, GroupContent>> => Object.fromEntries(wantedKey.split('\n').flatMap((id) => {
+    const content = contents[id];
+    return content ? [[id, { ...content, conversations: applyPatches(content.conversations, patches) }]] : [];
+  })), [contents, patches, wantedKey]);
 
   const reload = useCallback(() => wake.current(0), []);
   /** Paints a gesture at once; the answer says what to do with it. */
@@ -224,6 +243,11 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
     setPatches((before) => ({ ...before, [id]: { change: { ...before[id]?.change, ...change }, settledAt: null } }));
     return {
       done: () => {
+        settled.current.push({ id, change, at: sequence.current });
+        const write = (rows: readonly ConversationRow[]) => withChanges(rows, (row) => (row === id ? change : undefined));
+        setPages((before) => before && changePages(before, write));
+        setRoutines(write);
+        setContents((before) => Object.fromEntries(Object.entries(before).map(([group, content]) => [group, { ...content, conversations: write(content.conversations) }])));
         setPatches((before) => (before[id] ? { ...before, [id]: { ...before[id], settledAt: sequence.current } } : before));
         wake.current(0);
       },
@@ -243,14 +267,11 @@ export function useMissionList(scope: MissionListScope, { onlyAgent = null, byHa
 
 export type MissionListReads = ReturnType<typeof useMissionList>;
 
-function applyPatches(rows: readonly ConversationRow[], patches: Readonly<Record<string, Patch>>): ConversationRow[] {
-  return rows.flatMap((row) => {
-    const change = patches[row.id]?.change;
-    if (!change) return row.archived ? [] : [row];
-    if (change.gone || (change.archived ?? row.archived)) return [];
-    return [{ ...row, ...change }];
-  });
-}
+const changePages = (pages: ConversationPage, change: (rows: readonly ConversationRow[]) => ConversationRow[]): ConversationPage =>
+  ({ ...pages, rows: change(pages.rows), apart: change(pages.apart) });
+
+const applyPatches = (rows: readonly ConversationRow[], patches: Readonly<Record<string, Patch>>): ConversationRow[] =>
+  listedRows(withChanges(rows, (id) => patches[id]?.change));
 
 /** What one conversation started, read while its row is unfolded. */
 export function useWorks(missionId: string, open: boolean, version: number): { works: WorkRow[] | null; failed: boolean } {

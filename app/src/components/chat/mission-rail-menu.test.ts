@@ -5,7 +5,7 @@ import type { DropRegion, IslandContent } from '@/lib/island-tree';
 import { shortSessionId } from '@/lib/mission-session-id';
 import { mayPurgeMission } from '@/lib/mission-purge';
 import { forkSourceOf } from '@/lib/mission-fork';
-import { DAY, ME, NOW, conversation, daemon, group, openRail, work } from './mission-rail.fixture';
+import { DAY, HOUR, ME, NOW, conversation, daemon, group, openRail, wait, work } from './mission-rail.fixture';
 
 const SESSION = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const list = (...conversations: ReturnType<typeof conversation>[]) => ({ pages: { '': { conversations } } });
@@ -89,6 +89,58 @@ test('Archive explains first; the box keeps the answer for the account', async (
     await ui.click(ui.item('Archive'));
     await ui.until(() => ui.asked('/m-2/archive').length === 1, 'the second archive, without a word');
     assert.equal(dialog(), null);
+  } finally { await ui.close(); }
+});
+
+/** The explanation of Archive shows until an account asks it not to: a test before may have. */
+async function remove(ui: Awaited<ReturnType<typeof openRail>>, id: string, gesture: 'Archive' | 'Delete'): Promise<void> {
+  const dialog = () => document.querySelector('[data-mission-removal-dialog]');
+  const asked = () => ui.asked(`/${id}/${gesture === 'Archive' ? 'archive' : 'purge'}`).length === 1;
+  await ui.menu(id);
+  await ui.until(() => !!ui.item(gesture), gesture);
+  await ui.click(ui.item(gesture));
+  await ui.until(() => !!dialog() || asked(), 'the dialog');
+  if (dialog()) await ui.click(dialog()!.querySelector(`[data-mission-removal-choice="${gesture.toLowerCase()}"]`));
+  await ui.until(asked, 'the request');
+}
+
+async function readAgain(ui: Awaited<ReturnType<typeof openRail>>): Promise<void> {
+  const reads = ui.asked('/conversations').length;
+  await ui.emit('permission_resolved', { missionId: 'any' });
+  await ui.until(() => ui.asked('/conversations').length > reads, 'the list to be read again');
+}
+
+test('archived here while it waits, a mission stays at the top', async () => {
+  const ui = await openRail(daemon({ kept: [conversation('m-1', 'Current'), conversation('m-2', 'Asks', { waiting: [wait('m-2')] })] }));
+  try {
+    await remove(ui, 'm-2', 'Archive');
+    assert.deepEqual(ui.order(), ['waiting:m-2', 'day:m-1']);
+    await readAgain(ui);
+    assert.deepEqual(ui.order(), ['waiting:m-2', 'day:m-1']);
+  } finally { await ui.close(); }
+});
+
+test('past a hundred rows, an archived or deleted one does not come back with the next read', async () => {
+  const rows = Array.from({ length: 130 }, (_, i) => conversation(`m-${i}`, `Talk ${i}`, { at: NOW - i * HOUR }));
+  const ui = await openRail(daemon({ kept: rows }));
+  const shown = () => ui.all('[data-mission-row]').length;
+  const more = async (count: number) => {
+    await ui.click(ui.host.querySelector('[data-missions-more]'));
+    await ui.until(() => shown() === count, `${count} rows`);
+  };
+  try {
+    await ui.until(() => shown() === 40, 'the first page');
+    for (const count of [80, 120, 130]) await more(count);
+    await remove(ui, 'm-3', 'Archive');
+    await remove(ui, 'm-4', 'Delete');
+    await remove(ui, 'm-115', 'Archive');
+    await remove(ui, 'm-116', 'Delete');
+    // Twice: nothing on screen is then what a gesture painted.
+    await readAgain(ui);
+    await readAgain(ui);
+    await ui.until(() => shown() === 126, 'the rows left');
+    for (const id of ['m-3', 'm-4', 'm-115', 'm-116']) assert.equal(!!ui.row(id), false, id);
+    assert.equal(!!ui.row('m-129'), true, 'the older pages stay');
   } finally { await ui.close(); }
 });
 

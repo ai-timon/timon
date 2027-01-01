@@ -105,7 +105,9 @@ export function MissionSections({ view, groups, contents, isOpen, onToggle, onSe
 
 function Folder({ group, open, content, onToggle, onSeeAll }: { group: MissionGroupRow; open: boolean; content?: GroupContent; onToggle: () => void; onSeeAll: () => void }): ReactElement {
   const id = useId();
-  const empty = content && content.conversations.length === 0 && content.works.length === 0;
+  // An archived conversation is only here because it waits: the top of the list shows it, and nothing else does.
+  const conversations = content?.conversations.filter((row) => !row.archived) ?? [];
+  const empty = content && conversations.length === 0 && content.works.length === 0;
   return (
     <div>
       <GroupLine group={group} open={open} onToggle={onToggle} controls={id} />
@@ -113,7 +115,7 @@ function Folder({ group, open, content, onToggle, onSeeAll }: { group: MissionGr
         <div id={id} role="group" aria-label={group.title} aria-busy={!content} data-mission-folder-content={group.id} className="pb-2 ps-3">
           {!content ? <p role="status" className="px-2 py-2 text-kit-small text-kit-muted-foreground">{t('missionRail.listLoading')}</p> : (
             <>
-              {content.conversations.map((row) => <MissionRow key={row.id} mission={row} dated where="group" />)}
+              {conversations.map((row) => <MissionRow key={row.id} mission={row} dated where="group" />)}
               {content.works.length > 0 && <WorkList works={content.works} home={group.project} />}
               {empty && !content.truncated && <p className="px-2 py-2 text-kit-small text-kit-muted-foreground">{t('missionList.groupEmpty')}</p>}
               {content.truncated && <Button variant="ghost" size="sm" onClick={onSeeAll}>{t('missionList.seeAll')}</Button>}

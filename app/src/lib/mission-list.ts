@@ -78,7 +78,16 @@ export const NO_GROUPS: MissionGroups = { groups: [], memberships: {}, failing: 
 
 export type GroupContent = { conversations: ConversationRow[]; works: GroupWorkRow[]; truncated: boolean };
 
-export type ConversationPage = { rows: ConversationRow[]; next: string | null };
+export type ConversationPage = {
+  /** The pages read so far, in the order of the list and without a hole down to `next`. */
+  rows: ConversationRow[];
+  /** What the first page adds from anywhere in the list: everything that waits, and every pin. */
+  apart: ConversationRow[];
+  next: string | null;
+};
+
+/** What a gesture made here changes of a row, before any read says so. */
+export type MissionPatch = Partial<Pick<ConversationRow, 'title' | 'pinned' | 'pinned_at' | 'archived'>> & { gone?: boolean };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -91,11 +100,11 @@ function isConversation(value: unknown): value is ConversationRow {
 
 const isWork = (value: unknown): value is WorkRow => isObject(value) && typeof value.id === 'string' && typeof value.state === 'string' && Array.isArray(value.waiting);
 
-/** One page of the list. The first one also carries what waits and what is pinned past it. */
 export function readConversationPage(body: unknown): ConversationPage {
   const page = isObject(body) ? body : {};
   return {
-    rows: [page.conversations, page.waiting_conversations, page.pinned_conversations].flatMap(listOf).filter(isConversation),
+    rows: listOf(page.conversations).filter(isConversation),
+    apart: [page.waiting_conversations, page.pinned_conversations].flatMap(listOf).filter(isConversation),
     next: typeof page.next_cursor === 'string' ? page.next_cursor : null,
   };
 }
@@ -131,6 +140,45 @@ export function mergeRows(first: readonly ConversationRow[], more: readonly Conv
 
 const byActivity = (a: ConversationRow, b: ConversationRow): number =>
   b.conversation.last_activity_at - a.conversation.last_activity_at || (a.id < b.id ? 1 : -1);
+
+/**
+ * The list after its top was read again, `size` rows of it. Only the rows past
+ * the last one of that read are kept: a row it covered and left out was
+ * archived, deleted or moved out of reach. What waits and what is pinned comes
+ * from anywhere in the list, so it says nothing of how far the read went.
+ */
+export function refreshPages(before: ConversationPage | null, read: ConversationPage, size: number): ConversationPage {
+  const last = read.rows.at(-1);
+  if (!before || !last || read.next === null || before.rows.length <= size) return read;
+  const covered = new Set(read.rows.map((row) => row.id));
+  const apart = new Map(read.apart.map((row) => [row.id, row]));
+  const older = before.rows
+    .filter((row) => !covered.has(row.id) && byActivity(last, row) < 0)
+    .map((row) => apart.get(row.id) ?? settledDown(row));
+  // Older pages stay, and with them the place the next one starts from.
+  return older.length > 0 ? { ...read, rows: [...read.rows, ...older], next: before.next } : read;
+}
+
+/** The first page names everything that waits and every pin: a row it does not name has neither any more. */
+function settledDown(row: ConversationRow): ConversationRow {
+  const { conversation } = row;
+  if (conversation.waiting.length === 0 && row.pinned_at == null) return row;
+  return { ...row, pinned: false, pinned_at: null, conversation: { ...conversation, waiting: [], works: { ...conversation.works, waiting: 0 } } };
+}
+
+export function withChanges(rows: readonly ConversationRow[], changeOf: (id: string) => MissionPatch | undefined): ConversationRow[] {
+  return rows.flatMap((row) => {
+    const change = changeOf(row.id);
+    if (!change) return [row];
+    const { gone, ...fields } = change;
+    return gone ? [] : [{ ...row, ...fields }];
+  });
+}
+
+/** An archived conversation leaves the list, but not while it waits: an agent is stopped until the person answers. */
+export function listedRows(rows: readonly ConversationRow[]): ConversationRow[] {
+  return rows.filter((row) => !row.archived || row.conversation.waiting.length > 0);
+}
 
 /** The day of a moment in the reader's own time zone, `YYYY-MM-DD`. */
 export function dayOf(at: number): string {
