@@ -517,8 +517,11 @@ export function splitMarkdown(markdown: string, limit: number): string[] {
     }
     lines.push(line);
     size += line.length + 1;
-    const mark: string | undefined = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (!fence && mark) fence = { opening: line, mark };
+    const match = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    const mark: string | undefined = match?.[1];
+    // Backticks after the opening ones make the line inline code, not a fence.
+    const opens = match && mark && (mark[0] !== '`' || !line.slice(match[0].length).includes('`'));
+    if (!fence && opens) fence = { opening: line, mark };
     else if (fence && mark && mark.length >= fence.mark.length && line.trim() === mark && mark[0] === fence.mark[0]) fence = null;
     if (!fence && line.trim() === '') gap = lines.length;
   }

@@ -17,7 +17,7 @@ export const slackDialect: Dialect = {
   emphasis: (value) => `_${value}_`,
   strike: (value) => `~${value}~`,
   code: (value) => `\`${escapeAngles(value).replaceAll('`', 'ˋ')}\``,
-  codeBlock: (value) => `\`\`\`\n${escapeAngles(value).replaceAll('```', '`\u200b``')}\n\`\`\``,
+  codeBlock: (value) => `\`\`\`\n${escapeAngles(value).replace(/`(?=``)/g, '`\u200b')}\n\`\`\``,
   link: (label, href) => {
     const address = escapeAngles(href).replaceAll('|', '%7C');
     return label === escapeAngles(href) ? `<${address}>` : `<${address}|${label.replaceAll('\n', ' ')}>`;
@@ -42,8 +42,8 @@ export const discordDialect: Dialect = {
   strong: (value) => `**${value}**`,
   emphasis: (value) => `*${value}*`,
   strike: (value) => `~~${value}~~`,
-  code: (value) => (value.includes('`') ? `\`\` ${value.replaceAll('``', '`\u200b`')} \`\`` : `\`${value}\``),
-  codeBlock: (value, language) => `\`\`\`${language}\n${value.replaceAll('```', '`\u200b``')}\n\`\`\``,
+  code: (value) => (value.includes('`') ? `\`\` ${value.replace(/`(?=`)/g, '`\u200b')} \`\`` : `\`${value}\``),
+  codeBlock: (value, language) => `\`\`\`${language}\n${value.replace(/`(?=``)/g, '`\u200b')}\n\`\`\``,
   link: (label, href) => {
     if (label === escapeMarkdown(href)) return `<${href}>`;
     const line = label.replaceAll('\n', ' ');
