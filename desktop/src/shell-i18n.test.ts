@@ -176,6 +176,34 @@ test('the shell follows the app\'s choice and rebuilds only when the language ch
   assert.equal(french.current, 'fr');
 });
 
+test('a language cookie of another host never changes the shell\'s language', () => {
+  useShellLocales(shellLocalesDir({ packaged: false, resourcesPath: 'unused', desktopRoot: join(repo, 'desktop') }));
+  for (const host of ['localhost', 'LOCALHOST']) {
+    const changes: string[] = [];
+    const locale = new ShellLocale(() => ['en-US'], (tag) => changes.push(tag));
+    locale.load([
+      { name: LOCALE_COOKIE, value: 'en', domain: 'remote.example' },
+      { name: LOCALE_COOKIE, value: 'fr', domain: 'localhost' },
+    ], host);
+    assert.deepEqual(changes, ['fr']);
+    for (const domain of ['remote.example', '.remote.example', 'sub.localhost']) {
+      locale.changed({ name: LOCALE_COOKIE, value: 'en', domain }, false, 'explicit');
+      locale.changed({ name: LOCALE_COOKIE, value: 'en', domain }, true, 'explicit');
+      locale.changed({ name: LOCALE_COOKIE, value: 'en', domain }, true, 'expired');
+      assert.equal(locale.current, 'fr', domain);
+    }
+    assert.deepEqual(changes, ['fr']);
+    // The daemon's own host still drives the language, however its domain is written.
+    locale.changed({ name: LOCALE_COOKIE, value: 'en', domain: 'localhost' }, false, 'explicit');
+    assert.equal(locale.current, 'en');
+    locale.changed({ name: LOCALE_COOKIE, value: 'fr', domain: '.Localhost' }, false, 'explicit');
+    assert.equal(locale.current, 'fr');
+    locale.changed({ name: LOCALE_COOKIE, value: 'fr', domain: 'localhost' }, true, 'explicit');
+    assert.equal(locale.current, 'en');
+    assert.deepEqual(changes, ['fr', 'en', 'fr', 'en']);
+  }
+});
+
 test('the uninstall bridge takes any language tag, and nothing else', () => {
   assert.equal(uninstallRequest({ mode: 'keep', locale: 'pt-BR' }).locale, 'pt-BR');
   for (const locale of ['', '../fr', 'fr_FR', 42, null]) assert.throws(() => uninstallRequest({ mode: 'keep', locale }));

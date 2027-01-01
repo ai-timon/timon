@@ -21,6 +21,11 @@ export function cookieTag(value: string): string | null {
   return value === 'auto' ? null : canonicalTag(value.trim());
 }
 
+/** A cookie's domain or a URL's host, comparable: `.LocalHost` and `localhost` are the same one. */
+function bareHost(value: string): string {
+  return value.replace(/^\./, '').toLowerCase();
+}
+
 /**
  * Cookies are per host, not per port: the installed daemon and the sandbox
  * share `localhost` (wanted), but a window may also have shown another
@@ -28,7 +33,7 @@ export function cookieTag(value: string): string | null {
  */
 export function pickLocaleCookie(cookies: readonly LocaleCookie[], host: string | null): string | null {
   const named = cookies.filter((cookie) => cookie.name === LOCALE_COOKIE);
-  const own = host ? named.find((cookie) => (cookie.domain ?? '').replace(/^\./, '') === host) : undefined;
+  const own = host ? named.find((cookie) => bareHost(cookie.domain ?? '') === bareHost(host)) : undefined;
   const chosen = own ?? named[0];
   return chosen ? cookieTag(chosen.value) : null;
 }
@@ -45,6 +50,8 @@ export function localeRequest(choice: string | null, system: readonly string[]):
  */
 export class ShellLocale {
   private choice: string | null = null;
+  /** The daemon's own host, once known: only its cookie is followed. */
+  private host: string | null = null;
   current: string;
 
   constructor(private readonly system: () => readonly string[], private readonly onChange: (tag: string) => void = () => {}) {
@@ -53,6 +60,7 @@ export class ShellLocale {
 
   /** At startup: every `timon-locale` cookie of the session. */
   load(cookies: readonly LocaleCookie[], host: string | null): void {
+    this.host = host ? bareHost(host) : null;
     this.choice = pickLocaleCookie(cookies, host);
     this.update();
   }
@@ -61,9 +69,12 @@ export class ShellLocale {
    * A cookie of the session changed (`session.cookies` `changed`). An
    * overwrite arrives as a removal then the new value: the removal half
    * is skipped, or the shell would flash the OS's language in between.
+   * The session also holds the cookies of the other machines a window has
+   * shown: theirs say nothing about this shell's language.
    */
   changed(cookie: LocaleCookie, removed: boolean, cause?: string): void {
     if (cookie.name !== LOCALE_COOKIE) return;
+    if (this.host && cookie.domain && bareHost(cookie.domain) !== this.host) return;
     if (removed && cause === 'overwrite') return;
     this.choice = removed ? null : cookieTag(cookie.value);
     this.update();
