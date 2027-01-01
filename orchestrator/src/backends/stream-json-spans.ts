@@ -60,6 +60,12 @@ export function spanPayload(value: unknown, maxBytes: number): string | null {
   while (out.length > 0 && Buffer.byteLength(out, 'utf8') > maxBytes) {
     out = out.slice(0, Math.floor(out.length * 0.9));
   }
+  // The cuts count UTF-16 units: one landing inside a surrogate pair leaves its
+  // first half alone, which is not valid text. Dropping it only frees bytes.
+  if (out.length > 0) {
+    const last = out.charCodeAt(out.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) out = out.slice(0, -1);
+  }
   return out + TRUNCATION_MARK;
 }
 
