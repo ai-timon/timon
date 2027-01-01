@@ -243,6 +243,56 @@ test('isLanguageServer is narrow: a mention in an argument or a dev server is no
   assert.equal(isLanguageServer(proc(1, 0, 'node')), false);
 });
 
+test('isLanguageServer reads the command behind cmd /c, quoted whole or not', () => {
+  const viaCmd = (cmd: string) => isLanguageServer(withCmd(1, 0, 'cmd.exe', cmd));
+  for (const cmd of [
+    'cmd.exe /d /s /c "C:\\npm\\pyright-langserver.cmd --stdio"',
+    'cmd.exe /c node C:\\lsp\\pyright-langserver.js --stdio',
+    'cmd.exe /c "C:\\Program Files\\lsp\\pyright-langserver.cmd"',
+    'cmd.exe /c "C:\\Program Files\\lsp\\pyright-langserver.cmd" --stdio',
+    // `/s /c "<line>"` around a line with quotes of its own.
+    'cmd.exe /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "C:\\my lsp\\pyright-langserver.js" --stdio"',
+    // The same, as cross-spawn escapes it.
+    'cmd.exe /d /s /c "C:\\npm\\pyright-langserver.cmd ^"--stdio^""',
+    'cmd.exe /c cmd /c gopls serve',
+  ]) assert.equal(viaCmd(cmd), true, cmd);
+  for (const cmd of [
+    'cmd.exe /c "npm test -- pyright-langserver"',
+    'cmd.exe /c "npm test -- C:\\npm\\pyright-langserver.cmd"',
+    'cmd.exe /c npm test -- pyright-langserver',
+    'cmd.exe /c "C:\\npm\\npm.cmd test src\\pyright-langserver.js"',
+    'cmd.exe /c "gopls version & npm run dev"',
+    'cmd.exe /c gopls version && npm run dev',
+    'cmd.exe /c node -e "pyright-langserver"',
+    'cmd.exe /c',
+    'cmd.exe',
+    'cmd /c cmd /c cmd /c cmd /c gopls',
+  ]) assert.equal(viaCmd(cmd), false, cmd);
+});
+
+test('isLanguageServer finds the script behind launcher options that take a value', () => {
+  const launched = (cmd: string) => isLanguageServer(withCmd(1, 0, 'launcher', cmd));
+  for (const cmd of [
+    'node --max-old-space-size 4096 /opt/pyright-langserver.js --stdio',
+    'node --max-old-space-size=4096 /opt/pyright-langserver.js --stdio',
+    'node -r ./hook.js --import tsx /opt/pyright-langserver.js --stdio',
+    'node --no-warnings -- /opt/pyright-langserver.js --stdio',
+    'python3 -m pylsp',
+    'python3 -X utf8 -W ignore -m pylsp',
+  ]) assert.equal(launched(cmd), true, cmd);
+  for (const cmd of [
+    'node -e "pyright-langserver"',
+    'node --eval "pyright-langserver"',
+    'node -p pyright-langserver',
+    'node -r /opt/pyright-langserver.js server.js',
+    'node --max-old-space-size 4096 server.js pyright-langserver',
+    'node --max-old-space-size',
+    'python3 -c pylsp',
+    'python3 -m pytest pylsp',
+    'python3 - pylsp',
+  ]) assert.equal(launched(cmd), false, cmd);
+});
+
 test('parseCimCsv reads an optional command line with doubled quotes; parsePsArgs maps pid to args', () => {
   const csv = '"10","4","cmd.exe","cmd /c ""a b"" --stdio"\r\n"11","10","node.exe",""\r\n';
   assert.deepEqual(parseCimCsv(csv), [{ pid: 10, ppid: 4, name: 'cmd.exe', cmd: 'cmd /c "a b" --stdio' }, proc(11, 10, 'node.exe')]);

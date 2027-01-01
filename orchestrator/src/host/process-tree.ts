@@ -258,24 +258,70 @@ const LANGUAGE_SERVER =
   /^(?:[\w.@-]*-(?:langserver|language-server)|langserver\.index|language_server|gopls|rust-analyzer|clangd|jdtls|solargraph|omnisharp|pylsp|ruby-lsp|terraform-ls)(?:\.(?:cmd|bat|exe|js|mjs|cjs))?$/;
 const LAUNCHERS = new Set(['node', 'node.exe', 'bun', 'bun.exe', 'deno', 'deno.exe', 'python', 'python3', 'python.exe']);
 
+// Launcher options whose value is the next word, which is not the script.
+// Python's `-m` is absent on purpose: the word after it is what runs.
+const PYTHON_VALUE_OPTIONS = new Set(['-W', '-X', '--check-hash-based-pycs']);
+const JS_VALUE_OPTIONS = new Set([
+  '-r', '--require', '--import', '--loader', '--experimental-loader', '--preload', '-C', '--conditions',
+  '--env-file', '--env-file-if-exists', '--inspect-port', '--debug-port', '--input-type', '--title',
+  '--max-old-space-size', '--max-semi-space-size', '--max-http-header-size', '--stack-size', '--stack-trace-limit',
+  '--unhandled-rejections', '--disable-warning', '--redirect-warnings', '--trace-event-categories',
+  '--dns-result-order', '--diagnostic-dir', '--icu-data-dir', '--openssl-config', '--watch-path', '--cwd',
+]);
+// Options after which the launcher runs inline code, or stdin (`-`): no script.
+const PYTHON_INLINE = /^-(?:[bBdEhiIOPqRsSuvVx]*c.*)?$/;
+const JS_INLINE = /^-(?:e|p|pe|-eval(?:=.*)?|-print(?:=.*)?)?$/;
+
+/** The script (or Python module) a launcher runs, from the words after it. */
+function launcherScript(program: string, args: string[]): string | undefined {
+  const python = program.startsWith('python');
+  const inline = python ? PYTHON_INLINE : JS_INLINE;
+  const valueOptions = python ? PYTHON_VALUE_OPTIONS : JS_VALUE_OPTIONS;
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    if (word === '--') return args[i + 1];
+    if (inline.test(word)) return undefined;
+    if (!word.startsWith('-')) return word;
+    if (valueOptions.has(word)) i++;
+  }
+  return undefined;
+}
+
+// A quoted word that is one Windows path with spaces, not a command line: no
+// option, second path or executable before a space.
+const SPACED_PATH = /^(?:[a-z]:|\\)\\(?!.*(?:\s[-\\/]|\s[a-z]:|\.(?:cmd|bat|exe|com)\s))/i;
+
+function isLanguageServerWords(words: string[], depth = 0): boolean {
+  const program = wordBase(words[0] ?? '');
+  if (LANGUAGE_SERVER.test(program)) return true;
+  const rest = words.slice(1);
+  if (program === 'cmd' || program === 'cmd.exe') {
+    const c = rest.findIndex((w) => /^\/c$/i.test(w));
+    if (c < 0 || depth >= 2) return false;
+    const inner = rest.slice(c + 1);
+    const first = inner[0];
+    // Chained commands (`gopls version & npm run dev`) may be real work.
+    if (first === undefined || inner.some((w) => /[&|]/.test(w))) return false;
+    if (!/\s/.test(first)) return isLanguageServerWords(inner, depth + 1);
+    return (SPACED_PATH.test(first) && isLanguageServerWords(inner, depth + 1))
+      || isLanguageServerWords([...commandWords(first), ...inner.slice(1)], depth + 1);
+  }
+  if (LAUNCHERS.has(program)) {
+    const script = launcherScript(program, rest);
+    return script !== undefined && LANGUAGE_SERVER.test(wordBase(script));
+  }
+  return false;
+}
+
 /** True when the process runs a language server: its program, the script a
  *  launcher runs, or what `cmd /c` runs. A mere mention in an argument
  *  (`npm test -- langserver`) does not count. */
 export function isLanguageServer(e: ProcessEntry): boolean {
-  if (!e.cmd) return LANGUAGE_SERVER.test(e.name.toLowerCase());
-  const words = commandWords(e.cmd);
-  const program = wordBase(words[0] ?? '');
-  if (LANGUAGE_SERVER.test(program) || LANGUAGE_SERVER.test(e.name.toLowerCase())) return true;
-  const rest = words.slice(1);
-  if (program === 'cmd' || program === 'cmd.exe') {
-    const c = rest.findIndex((w) => /^\/c$/i.test(w));
-    return c >= 0 && rest[c + 1] !== undefined && LANGUAGE_SERVER.test(wordBase(rest[c + 1]!));
-  }
-  if (LAUNCHERS.has(program)) {
-    const script = rest.find((w) => !w.startsWith('-'));
-    return script !== undefined && LANGUAGE_SERVER.test(wordBase(script));
-  }
-  return false;
+  if (LANGUAGE_SERVER.test(e.name.toLowerCase())) return true;
+  if (!e.cmd) return false;
+  // `cmd /c "<line>"` drops the outer quotes when the line has quotes of its own.
+  const cmd = e.cmd.replace(/(\s\/c\s+)"(.*".*)"\s*$/i, '$1$2');
+  return isLanguageServerWords(commandWords(cmd));
 }
 
 /**
