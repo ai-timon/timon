@@ -170,7 +170,7 @@ test('days follow the activity, pins come first, and the next page adds to the l
     await ui.click(ui.host.querySelector('[data-missions-more]'));
     await ui.until(() => !!ui.row('m-old'), 'the next page');
     assert.equal(ui.order().at(-1), 'day:m-old');
-    assert.equal(ui.host.querySelector('[data-missions-more]'), null, 'nothing more to read');
+    assert.ok(!ui.host.querySelector('[data-missions-more]'), 'nothing more to read');
   } finally { await ui.close(); }
 });
 
@@ -239,7 +239,7 @@ test('a row says what is not in words: fork, origin, project of elsewhere', asyn
     await ui.until(() => ui.order().length === 3, 'the rows');
     assert.equal(ui.row('m-1')!.querySelector('[data-forked-from]')?.getAttribute('title'), 'Forked from “Source”');
     assert.match(ui.row('m-2')!.textContent ?? '', /blog/);
-    assert.equal(ui.row('m-3')!.querySelector('[data-forked-from]'), null);
+    assert.ok(!ui.row('m-3')!.querySelector('[data-forked-from]'));
     assert.doesNotMatch(ui.row('m-3')!.textContent ?? '', /demo\b(?!\.)/, 'its own project goes without saying');
   } finally { await ui.close(); }
 });

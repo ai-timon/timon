@@ -64,7 +64,7 @@ test('the desktop is asked only once the address names the pane, and deletion ta
     assert.equal(new URLSearchParams(asked[0]).get('settings'), 'system/desktop');
     assert.equal(asked.length, 1);
     assert.match(document.body.textContent ?? '', /\/data\/timon/);
-    assert.equal(document.querySelector('[role="alert"]'), null);
+    assert.ok(!document.querySelector('[role="alert"]'));
 
     await React.act(async () => { document.querySelector<HTMLInputElement>('input[value="delete"]')!.click(); });
     assert.equal(button('Uninstall Timon…')!.disabled, true, 'nothing is deleted before the word is typed');

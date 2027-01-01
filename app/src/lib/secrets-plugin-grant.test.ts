@@ -177,7 +177,7 @@ test('the consent card opens a dialog that grants the plugin by name, once confi
     assert.ok(items()[0]!.closest('[hidden]'), 'over the list, which keeps its place');
     await click(button('Change access')!);
     await until(() => document.querySelector('[data-secret-panel]')!.closest('[hidden]') !== null, 'the access page to open over the sheet');
-    assert.equal(document.querySelector('[role="dialog"]'), null, 'as a page, not as a window');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'as a page, not as a window');
     await back();
     await until(() => !document.querySelector('[data-secret-panel]')!.closest('[hidden]'), 'the sheet to come back');
     await back();

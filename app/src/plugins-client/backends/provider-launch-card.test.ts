@@ -122,7 +122,7 @@ test('the refused launch card lands on the provider page, whose Program section 
     reviewButton()!.focus();
     await click(reviewButton()!);
     await until(() => confirm() !== undefined, 'the authorization form under the row');
-    assert.equal(document.querySelector('[role="dialog"]'), null, 'no window over Settings');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'no window over Settings');
     assert.match(form()!.textContent ?? '', /Acme agent/);
     assert.ok((form()!.textContent ?? '').includes(moved), 'the form shows the path the daemon resolved');
     assert.equal(document.activeElement, form(), 'the form takes the focus, not its confirm button');

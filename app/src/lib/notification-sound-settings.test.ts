@@ -104,7 +104,7 @@ test('one row per event, read from the account\'s stored settings', async () => 
     assert.deepEqual(rows, ['taskStarted', 'taskDone', 'taskBlocked', 'approval', 'missionDone']);
     const blocked = host.querySelector('[data-sound-event="taskBlocked"]')!;
     assert.equal(blocked.querySelector('[role="switch"]')!.getAttribute('aria-checked'), 'false');
-    assert.equal(blocked.querySelector('[role="combobox"]'), null, 'the sound of a disabled event is not chosen');
+    assert.ok(!blocked.querySelector('[role="combobox"]'), 'the sound of a disabled event is not chosen');
     assert.match(host.querySelector('[data-sound-event="taskDone"] [role="combobox"]')!.textContent ?? '', /Chime/);
     assert.equal(host.querySelector<HTMLInputElement>('input[type="range"]')!.value, '40');
   });

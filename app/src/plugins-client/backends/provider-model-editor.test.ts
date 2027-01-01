@@ -237,7 +237,7 @@ test('the form of one model fits its width: the form shrinks, the brands wrap', 
     await ui.act(async () => { item.click(); });
     await ui.until(() => !!document.querySelector('[data-model-form] [data-picto-brands]'), 'the model form');
     const form = document.querySelector<HTMLElement>('form[data-model-form]')!;
-    assert.equal(document.querySelector('[role="dialog"]'), null, 'no window opens over Settings');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'no window opens over Settings');
     const classes = (el: Element) => el.className.split(/\s+/);
     // jsdom lays nothing out: the classes are what keeps the slug, label and
     // context fields, the logos and the buttons inside the row's width.

@@ -110,7 +110,7 @@ test('night work: a job whose plugin is off has no row, and a search opens the p
     const draw = (value: KeyRowsValue) => render(React.createElement(KeyRowsProvider, { value }, React.createElement(NightPage, { grafts: null })));
     await draw(page(settings).value);
     assert.equal(document.querySelectorAll('[role="switch"]').length, 1);
-    assert.equal(document.querySelector('[data-setting="TIMON_SCORE_STALE_DAYS"]'), null);
+    assert.ok(!document.querySelector('[data-setting="TIMON_SCORE_STALE_DAYS"]'));
     await draw(page(settings, { highlighted: 'TIMON_SCORE_STALE_DAYS' }).value);
     assert.ok(document.querySelector('[data-setting="TIMON_SCORE_STALE_DAYS"]'));
   });

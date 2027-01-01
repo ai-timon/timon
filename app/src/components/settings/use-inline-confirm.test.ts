@@ -27,6 +27,6 @@ test('the product\'s dialog does not take the question away from the row; a plug
   answerConfirmsForTests(() => false);
   t.after(() => answerConfirmsForTests(null));
   await w.click(w.button('Remove'));
-  assert.equal(w.doc.querySelector('[role="alertdialog"]'), null);
+  assert.ok(!w.doc.querySelector('[role="alertdialog"]'));
   assert.deepEqual(answers, [true, false]);
 });
