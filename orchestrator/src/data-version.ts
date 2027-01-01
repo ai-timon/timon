@@ -254,7 +254,13 @@ function comparePre(a: string, b: string): number {
     if (x === y) continue;
     const xNum = /^\d+$/.test(x);
     const yNum = /^\d+$/.test(y);
-    if (xNum && yNum) return Number(x) < Number(y) ? -1 : 1;
+    if (xNum && yNum) {
+      const nx = Number(x);
+      const ny = Number(y);
+      // `01` and `1` are the same number: the next identifier decides.
+      if (nx === ny) continue;
+      return nx < ny ? -1 : 1;
+    }
     if (xNum !== yNum) return xNum ? -1 : 1;
     return x < y ? -1 : 1;
   }
