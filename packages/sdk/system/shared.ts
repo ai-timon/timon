@@ -954,6 +954,10 @@ export type BusEvent = {
   pluginId: string;
   ownerUserId: string;
   origin: ProjectEventOrigin;
+} /** What the missions are for moved: a plugin's groups changed, came or went. `ownerUserId` null: for every account. */
+| {
+  kind: 'mission_groups_changed';
+  ownerUserId: string | null;
 } | {
   kind: 'backends_changed';
 }

@@ -1722,7 +1722,7 @@ export function registerRoutes(
     try {
       command = await runChatCommand(parsed.data.input, commandCaller(req, parsed.data), {
         missionId: owned.id, agent: owned.agentName, newConversation: false,
-        cwd: dbApi.getMission(owned.id)?.cwd_override ?? readableAgentCwd(owned.agentName),
+        cwd: scopedDb(viewerFromRequest(req)).getMission(owned.id)?.cwd_override ?? readableAgentCwd(owned.agentName),
       });
     } catch (err) {
       if (!(err instanceof ChatCommandError)) throw err;
