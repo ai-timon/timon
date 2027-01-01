@@ -25,6 +25,7 @@ import { toPosixRelative } from './host/portable-names.js';
 import { agentDir } from './paths.js';
 import { existsSync } from 'node:fs';
 import { cwdProblem } from './cwd-check.js';
+import { timonHomeReadable, timonHomeWritable } from './timon-home-files.js';
 import { readFileSync as readFile } from 'node:fs';
 
 const MAX_FILE_BYTES = 256 * 1024;
@@ -155,6 +156,7 @@ export function sniffBinary(buf: Buffer): boolean {
 export function browseAgentFiles(agentName: string, relPath: string): ReadResult {
   const root = loadAgentCwd(agentName);
   const target = safeResolve(root, relPath);
+  if (!timonHomeReadable(target)) throw new Error(`reads refused under this path: ${relPath}`);
   const st = statSync(target);
   const relFromRoot = relFrom(root, target);
 
@@ -212,10 +214,10 @@ export function browseAgentFiles(agentName: string, relPath: string): ReadResult
   throw new Error(`unsupported entry kind at ${relFromRoot}`);
 }
 
-/** Reject path patterns that smell like an accident: the agent's own
- *  config, anything under .git internals (we can browse but not edit),
- *  lockfiles auto-managed by package managers. The list is conservative —
- *  expand if real cases come up. */
+/** Reject path patterns that smell like an accident: anything under .git
+ *  internals (we can browse but not edit), folders a package manager rewrites.
+ *  The list is conservative — expand if real cases come up. Timon's own files
+ *  are no pattern: `timon-home-files.ts` finds them by where they are. */
 const WRITE_DENY = [
   /(^|\/)\.git(\/|$)/i,     // git internals, and `.git` itself
   /(^|\/)node_modules\//i, // npm install would rewrite anyway
@@ -230,9 +232,10 @@ function writeDenied(rel: string): boolean {
 }
 
 /** The deny list read on the requested path AND on where it really lands: an
- *  alias of `.git` spells nothing the list knows. */
+ *  alias of `.git` spells nothing the list knows. Timon's own files are refused
+ *  by where they are, whatever folder the agent was given. */
 function writeDeniedAt(root: string, rel: string, target: string): boolean {
-  return writeDenied(rel) || writeDenied(relFrom(root, target));
+  return writeDenied(rel) || writeDenied(relFrom(root, target)) || !timonHomeWritable(target);
 }
 
 export type WriteResult = {
@@ -345,7 +348,7 @@ export function moveAgentPath(
   }
   const dest = join(destDir, basename(src));
   const destRel = relFrom(root, dest);
-  if (writeDeniedAt(root, from, src) || writeDenied(destRel)) {
+  if (writeDeniedAt(root, from, src) || writeDeniedAt(root, destRel, dest)) {
     throw new Error(`moves refused under this path: ${from}`);
   }
   if (dest === src) throw new Error('already in this folder');
@@ -377,7 +380,7 @@ export function renameAgentPath(
   if (!srcStat) throw new Error(`not found: ${from}`);
   const dest = join(dirname(src), name);
   const destRel = relFrom(root, dest);
-  if (writeDeniedAt(root, from, src) || writeDenied(destRel)) {
+  if (writeDeniedAt(root, from, src) || writeDeniedAt(root, destRel, dest)) {
     throw new Error(`renames refused under this path: ${from}`);
   }
   if (dest === src) throw new Error('same name');
@@ -590,8 +593,11 @@ export function openAgentFileRaw(agentName: string, relPath: string): OpenedFile
 function resolveViewerTarget(agentName: string, relPath: string): string {
   assertLocalRelative(relPath);
   try {
-    return safeResolve(loadAgentCwd(agentName), relPath);
+    const target = safeResolve(loadAgentCwd(agentName), relPath);
+    if (!timonHomeReadable(target)) throw new MediaError(403, 'reads refused under this path', 'path_refused');
+    return target;
   } catch (err) {
+    if (err instanceof MediaError) throw err;
     const message = (err as Error).message;
     if (message === 'path escapes agent cwd') throw new MediaError(403, message, 'outside_cwd');
     if (message.startsWith('agent not found')) throw new MediaError(404, message);
