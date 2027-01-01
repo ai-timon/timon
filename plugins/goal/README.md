@@ -50,11 +50,24 @@ other end of the process pauses it.
 A resume never takes the count of turns back. It moves a limit that was reached by
 one more of the same.
 
-## For the screen
+## The screen
 
-`GET /api/plugins/goal/goals/:missionId` answers `{ goal }` (`GoalView` in
-`src/engine.ts`), and the realtime topic `changed` carries `{ missionId }`.
-`src/routes.ts` lists the gestures.
+- `src/client.tsx` fills two slots: `chat.composer.action` with the pill, and
+  `settings.section` with the pane, loaded when it opens.
+- `src/pill.tsx`: the pill and its detail. Nothing shows in a conversation without
+  a goal; in a narrow conversation, only the icon is left.
+- `src/goals.ts`: `GET /api/plugins/goal/goals/:missionId` answers `{ goal }`
+  (`GoalView` in `src/engine.ts`), and the realtime topic `changed` carries
+  `{ missionId }`. `src/routes.ts` lists the gestures.
+- `src/settings.tsx`: the settings of `package.json`, under Settings → Plugins → Goal.
+
+`locales/` serves both halves. The answer of a command follows the language of the
+person's screen (`src/words.ts`). The line of the `/` menu is the app's, in
+`pluginsPage.packages.goal.commands` of `app/src/locales/<tag>/plugins.json`.
+
+The message that sends the agent back to work has two parts: what is missing, which
+the conversation shows, and the rules of the loop, folded under it
+(`src/messages.ts`).
 
 The package is listed with `"spawnLimit": null` in `orchestrator/builtin-plugins.json`:
 the limit of five missions an hour that bounds a plugin nobody watches would stop a
@@ -66,5 +79,5 @@ receive. `examples/plugin-chat-command` shows the same loop, reduced, on the pub
 contract.
 
 `npm run build` writes `lib/`, which is committed. `npm run typecheck` checks the
-sources. The tests are `orchestrator/src/plugins/goal.test.ts` and
-`goal-engine.test.ts`.
+sources of both halves. The tests are `orchestrator/src/plugins/goal.test.ts`,
+`goal-engine.test.ts` and `app/src/lib/goal-client.test.ts`.
