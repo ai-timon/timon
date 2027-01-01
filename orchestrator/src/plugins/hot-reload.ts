@@ -27,7 +27,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { createRequire, register } from 'node:module';
-import { join, sep } from 'node:path';
+import { join, posix, sep, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git']);
@@ -142,6 +142,21 @@ export function entryUrl(entry: string, rev: string, dir: string | null): string
 const requireCache = createRequire(import.meta.url).cache;
 
 /**
+ * Whether a `require.cache` key is a module of the plugin at `dir`, its own
+ * `node_modules` excluded. Windows paths are compared without case: the key
+ * keeps the spelling the module was required with, whose drive letter or
+ * folders can differ in case from what realpath returns for `dir` (#1061).
+ */
+export function isPluginModule(file: string, dir: string, platform: NodeJS.Platform = process.platform): boolean {
+  const windows = platform === 'win32';
+  const separator = (windows ? win32 : posix).sep;
+  const fold = (path: string): string => (windows ? path.toLowerCase() : path);
+  const prefix = fold(dir.endsWith(separator) ? dir : dir + separator);
+  const key = fold(file);
+  return key.startsWith(prefix) && !key.slice(prefix.length).split(separator).includes('node_modules');
+}
+
+/**
  * CommonJS files (`.cjs`, or `.js` in a package without `"type": "module"`)
  * live in `require.cache`, outside the ESM hook's reach: evict the ones under
  * the plugin directory so the next import re-reads them.
@@ -149,10 +164,7 @@ const requireCache = createRequire(import.meta.url).cache;
 export function evictRequireCache(dir: string): void {
   let real = dir;
   try { real = realpathSync(dir); } catch { return; }
-  const prefix = real.endsWith(sep) ? real : real + sep;
   for (const file of Object.keys(requireCache)) {
-    if (file.startsWith(prefix) && !file.slice(prefix.length).split(sep).includes('node_modules')) {
-      delete requireCache[file];
-    }
+    if (isPluginModule(file, real)) delete requireCache[file];
   }
 }
