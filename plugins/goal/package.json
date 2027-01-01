@@ -5,11 +5,11 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "exports": { ".": "./lib/index.js" },
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
   "files": ["lib", "icon.svg", "README.md"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "goal",
@@ -42,6 +42,11 @@
     ],
     "migrations": "lib/migrations",
     "system": ["events", "git", "kit", "missions"],
+    "client": {
+      "slots": ["chat.composer.action", "settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
     "license": { "required": false }
   }
 }

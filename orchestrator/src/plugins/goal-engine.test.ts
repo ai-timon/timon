@@ -47,7 +47,7 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
     hold: null as Promise<void> | null,
     judge: ((): Said => ({ verdict: 'not_met', missing: 'more to do', progress: true })) as (ask: Ask) => Said | Promise<Said>,
   };
-  const sent: Array<{ text: string; fallback: string | undefined }> = [];
+  const sent: Array<{ text: string; instructions: string; fallback: string | undefined }> = [];
   const asked: Ask[] = [];
   const stopped: string[] = [];
   const told: string[] = [];
@@ -79,8 +79,8 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
         ask: async (ask: Ask) => { asked.push(ask); return { data: ask.schema.parse({ progress: true, ...(await world.judge(ask)) }) }; },
       },
       missions: {
-        async send(_id: string, text: string, { fallback }: { fallback?: string } = {}) {
-          sent.push({ text, fallback });
+        async send(_id: string, text: string, { fallback, instructions = '' }: { fallback?: string; instructions?: string } = {}) {
+          sent.push({ text, instructions, fallback });
           if (world.hold) await world.hold;
           if (world.turn) throw coded('turn_in_progress');
           if (fallback === 'now' && world.moveRefusal) {
@@ -127,10 +127,10 @@ function daemon(t: TestContext, settings: Record<string, unknown> = {}) {
     };
     return {
       bus, row, say, ended,
-      type: (args: string): Answer => run({ missionId: ID, agent: 'agent', args, newConversation: false }),
+      type: (args: string, locale = 'en'): Answer => run({ missionId: ID, agent: 'agent', args, newConversation: false, locale }),
       /** The command, and the turn its message opens. */
       async open(args: string): Promise<void> {
-        const answer = run({ missionId: ID, agent: 'agent', args, newConversation: false });
+        const answer = run({ missionId: ID, agent: 'agent', args, newConversation: false, locale: 'en' });
         assert.equal(answer.kind, 'send', answer.message);
         world.turn = true;
         say(`${answer.instructions}\n\n${answer.text}`);
@@ -342,7 +342,7 @@ test('a quota sends the goal to the next provider, without asking the judge', as
   d.is('active');
   assert.equal(d.asked.length, 0);
   assert.deepEqual(d.sent.map(({ fallback }) => fallback), ['exhausted']);
-  assert.match(d.sent[0]!.text, /Take the work up where it stopped/);
+  assert.match(d.sent[0]!.instructions, /Take the work up where it stopped/);
   assert.equal(d.goal()?.turns, 0, 'the turn was cut short, not done');
   // The daemon moves the conversation itself: nothing to send.
   await app.turn({ outcome: 'failed', quota: { continues: true } });
@@ -671,4 +671,23 @@ test('the end of a long output reaches the judge', async (t) => {
   await app.turn({ output: `${'noise\n'.repeat(50_000)}tests 900, fail 0` });
   assert.ok(d.asked[0]!.prompt.length < 100_000);
   d.is('met', 'evidence');
+});
+
+test('the command answers in the language of the screen, and a resume typed in it is recognised', async (t) => {
+  const d = daemon(t);
+  const app = d.boot();
+  assert.match(app.type('', 'fr-CA').message!, /Il n.y a pas de but ici/); // french-ok: what a French screen reads
+  assert.match(app.type('', 'pt').message!, /meta/);
+  assert.match(app.type('', 'xx').message!, /There is no goal here/);
+  await app.open('ship it');
+  app.type('pause', 'fr');
+  const shown = app.type('', 'fr').message!;
+  assert.match(shown, /^En pause/); // french-ok: what a French screen reads
+  assert.doesNotMatch(shown, /\{\w+\}/, 'every blank is filled');
+  d.world.turn = true;
+  const resumed = app.type('resume', 'fr');
+  assert.equal(resumed.kind, 'send');
+  assert.match(resumed.instructions!, /The person resumed this goal/);
+  assert.deepEqual(app.type('resume', 'fr'), resumed, 'the message that waited gets the same answer');
+  d.is('active');
 });

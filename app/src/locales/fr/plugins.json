@@ -366,7 +366,13 @@
       },
       "goal": {
         "label": "But",
-        "description": "Fait travailler un agent dans une conversation jusqu'à ce que le but que vous avez fixé soit atteint et prouvé."
+        "description": "Fait travailler un agent dans une conversation jusqu'à ce que le but que vous avez fixé soit atteint et prouvé.",
+        "commands": {
+          "goal": {
+            "description": "Fait travailler l'agent jusqu'à ce qu'un but soit atteint et prouvé.",
+            "hint": "<but> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget libre",

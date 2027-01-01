@@ -25,6 +25,14 @@ What follows the command, trimmed. Empty when nothing does.
 
 ***
 
+### locale
+
+> `readonly` **locale**: `string`
+
+The language the person reads Timon in, to answer in it: `fr`, `pt-BR`. `en` when it is not known.
+
+***
+
 ### missionId
 
 > `readonly` **missionId**: `string`

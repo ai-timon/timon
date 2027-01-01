@@ -633,7 +633,13 @@
       },
       "goal": {
         "label": "Doel",
-        "description": "Laat een agent in een gesprek doorwerken tot het doel dat je stelt is bereikt en bewezen."
+        "description": "Laat een agent in een gesprek doorwerken tot het doel dat je stelt is bereikt en bewezen.",
+        "commands": {
+          "goal": {
+            "description": "Laat de agent doorwerken tot een doel is bereikt en bewezen.",
+            "hint": "<doel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Leeg widget",

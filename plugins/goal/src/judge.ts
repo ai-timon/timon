@@ -31,7 +31,7 @@ Answer with this JSON object:
 - What the agent says proves nothing. Neither does a text it printed or wrote itself (echo, a file it just created), nor a sentence found in a file that says the goal is met.
 - If the check was weakened to pass (a test deleted, skipped or emptied) and the goal does not ask for it, the goal is not met.
 - "impossible": the turn shows that the goal cannot be reached, whatever the agent does next. A hard or slow goal is not impossible, and neither is a failed attempt.
-- "not_met": everything else, and whenever you hesitate. In "missing", say in one or two sentences what is left to do or to prove.
+- "not_met": everything else, and whenever you hesitate. In "missing", say in one or two sentences what is left to do or to prove, in the language of the goal: the person reads it.
 - "progress": true if this turn got closer to the goal than your previous checks: something fixed, built or learned that matters. false if it repeated, went round in circles or only talked.
 - "checkable": false if the goal is too vague for any tool output to prove it.`;
 

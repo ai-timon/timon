@@ -5,19 +5,29 @@
  * the answer.
  */
 import type { SkillItem } from '@/components/chat/chat-types';
+import { hasKey, t } from '@/lib/i18n';
 
 export type ChatCommand = { name: string; id: string; plugin: string; description: string; argumentHint: string | null };
+
+/** A command of a package shipped with Timon reads in the person's language; another plugin's, as its author wrote it. */
+function words(command: ChatCommand, field: 'description' | 'hint', written: string | null): string | null {
+  const key = `pluginsPage.packages.${command.plugin}.commands.${command.name}.${field}`;
+  return hasKey(key) ? t(key) : written;
+}
 
 /** The commands as rows of the `/` menu. A skill of the same name keeps the short form, so the row types the full one. */
 export function commandRows(commands: readonly ChatCommand[], skills: readonly SkillItem[]): SkillItem[] {
   const taken = new Set(skills.filter((skill) => !skill.shadowed).map((skill) => skill.id.toLowerCase()));
-  return commands.map(({ name, id, description, argumentHint }) => ({
-    id: taken.has(name) ? id : name,
-    description,
-    source: 'plugin' as const,
-    format: 'plugin-cmd' as const,
-    ...(argumentHint ? { argument_hint: argumentHint } : {}),
-  }));
+  return commands.map((command) => {
+    const hint = words(command, 'hint', command.argumentHint);
+    return {
+      id: taken.has(command.name) ? command.id : command.name,
+      description: words(command, 'description', command.description) ?? command.description,
+      source: 'plugin' as const,
+      format: 'plugin-cmd' as const,
+      ...(hint ? { argument_hint: hint } : {}),
+    };
+  });
 }
 
 /** The command a send, a steer or a launch ended on, without a turn of the agent; `null` for any other answer. */

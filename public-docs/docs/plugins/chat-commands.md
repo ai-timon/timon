@@ -40,7 +40,7 @@ ctx.chatCommands.register({
 | `argumentHint` | Optional. What to type after the command, 100 characters at most. |
 | `run` | Called when the person sends the command. It has 30 seconds. |
 
-`run` receives `missionId`, `agent`, `args` (what follows the command), `newConversation` and a `signal`. It answers one of two things:
+`run` receives `missionId`, `agent`, `args` (what follows the command), `newConversation`, `locale` (the language the person reads Timon in, such as `fr` or `pt-BR`, to answer in it) and a `signal`. It answers one of two things:
 
 - `{ kind: 'done', message }`: the command is over. The agent receives nothing, and `message` is shown in the conversation (1,000 characters at most). Files attached to the message are dropped.
 - `{ kind: 'send', text, instructions }`: the agent receives a turn. `text` is what the conversation shows as the person's message; `instructions`, optional, goes before it, folded.
@@ -117,6 +117,8 @@ const { switched } = await ctx.missions.send(missionId, 'Go on.', { fallback: 'e
 
 - `exhausted`: if the provider has no quota left, the next one takes the conversation and the message.
 - `now`: the next one takes them at once, even if this one still answers. Use it to leave a provider before its quota runs out, for instance when `ctx.usage` shows a window almost full. With nowhere to go, the conversation stays. Remember which providers you left: two that are both almost full would otherwise send the conversation back and forth.
+
+`instructions` holds what only the agent needs to read, such as how to work and what to check. The conversation shows it folded, above your message.
 
 `switched` gives `from`, `backend` and `model` when the conversation moved. Without `fallback`, a dry provider fails with `backend_exhausted`, and the error carries `resetsAt`.
 

@@ -2,9 +2,10 @@
  * `/goal`, as a person types it. The host never runs it for an agent, a page or a
  * script: only a person starts or resumes a goal.
  */
-import { RESUME_TEXT, type CommandAnswer, type Engine, type GoalView } from './engine.js';
-import { duration } from './messages.js';
+import type { CommandAnswer, Engine, GoalView } from './engine.js';
+import { duration, moment } from './format.js';
 import type { Context } from './timon.js';
+import { wordsFor, type Words } from './words.js';
 
 export const MAX_CONDITION = 4_000;
 /** How long the question "replace it?" stays open. */
@@ -16,37 +17,21 @@ const short = (text: string, max = 200): string => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
-const STATES: Record<GoalView['state'], string> = {
-  active: 'Working', paused: 'Paused', met: 'Met', impossible: 'Cannot be reached', stalled: 'Stopped', limit: 'Stopped',
-};
-const REASONS: Record<NonNullable<GoalView['reason']>, string> = {
-  person: 'you paused it',
-  stopped: 'the conversation was stopped',
-  restarted: 'Timon restarted',
-  quota: 'no provider has any quota left',
-  turn_failed: 'the last turn failed',
-  judge_failed: 'the goal could not be checked',
-  send_failed: 'the agent could not be sent back to work',
-  evidence: 'the last turn proves it',
-  impossible: 'the last turn shows it',
-  no_progress: 'several turns in a row made no progress',
-  turns: 'it took every turn it had',
-  duration: 'its time is up',
-};
-
-export function describe(goal: GoalView): string {
-  const turns = goal.maxTurns === null ? `${goal.turns} turn${goal.turns === 1 ? '' : 's'}` : `${goal.turns} of ${goal.maxTurns} turns`;
+export function describe(goal: GoalView, words: Words): string {
+  const { answer, fill, tag } = words;
   const last = goal.checks.at(-1);
   const detail = goal.detail ?? (goal.state === 'active' ? last?.missing : null);
   const resumable = goal.state === 'paused' || goal.state === 'stalled' || goal.state === 'limit';
+  const doing = goal.checking ? words.doing.checking : goal.waiting ? words.doing.waiting : words.doing.working;
   return [
-    `${STATES[goal.state]}${goal.reason ? `: ${REASONS[goal.reason]}` : goal.waiting ? ', waiting for an answer or for work handed over' : ''}.`,
-    `Goal: ${short(goal.condition)}`,
-    `${turns}, ${duration(goal.elapsedMs)} of ${duration(goal.maxMs)}.`,
-    ...(detail ? [`Last check: ${short(detail, 300)}`] : []),
-    ...(goal.reopensAt ? [`A quota reopens at ${new Date(goal.reopensAt).toISOString()}.`] : []),
-    ...(goal.vague ? ['This goal is hard to prove: name a command or a result that shows it is met.'] : []),
-    ...(resumable ? ['Type /goal resume to go on.'] : []),
+    `${words.state[goal.state]} · ${goal.reason ? words.reason[goal.reason] : doing}`,
+    fill(answer.goal, { goal: short(goal.condition) }),
+    goal.maxTurns === null ? fill(answer.turns, { turns: goal.turns }) : fill(answer.turnsOf, { turns: goal.turns, max: goal.maxTurns }),
+    fill(answer.time, { spent: duration(goal.elapsedMs, tag), max: duration(goal.maxMs, tag) }),
+    ...(detail ? [fill(answer.lastCheck, { text: short(detail, 300) })] : []),
+    ...(goal.reopensAt ? [fill(answer.reopens, { at: moment(goal.reopensAt, tag, true) })] : []),
+    ...(goal.vague ? [words.vague] : []),
+    ...(resumable ? [answer.howToResume] : []),
   ].join('\n');
 }
 
@@ -57,60 +42,64 @@ export function registerCommand(ctx: Context, engine: Engine): void {
   /** The goal each conversation was asked about, before it takes the place of another. */
   const asked = new Map<string, { condition: string; until: number }>();
 
-  function start(missionId: string, owner: string, condition: string): CommandAnswer {
-    if (condition.length > MAX_CONDITION) return done(`A goal holds ${MAX_CONDITION} characters at most; this one has ${condition.length}.`);
+  function start(missionId: string, owner: string, condition: string, words: Words): CommandAnswer {
+    const { answer, fill } = words;
+    if (condition.length > MAX_CONDITION) return done(fill(answer.tooLong, { max: MAX_CONDITION, length: condition.length }));
     const runner = missions.runnerOf(missionId);
-    if (runner) return done(`This conversation works for a ${runner === 'task' ? 'board task' : 'workflow'}, which already checks its own result: a goal cannot be set here.`);
+    if (runner) return done(runner === 'task' ? answer.task : answer.workflow);
     const again = engine.again(missionId, condition);
     if (again) return again;
     const current = engine.view(missionId);
     if (unfinished(current)) {
-      if (current.state === 'active' && current.condition === condition) return done(`Already working on this goal.\n${describe(current)}`);
+      if (current.state === 'active' && current.condition === condition) return done(`${answer.already}\n${describe(current, words)}`);
       const question = asked.get(missionId);
       if (question?.condition !== condition || question.until < Date.now()) {
         asked.set(missionId, { condition, until: Date.now() + REPLACE_MS });
-        return done(`This conversation already has a goal.\n${describe(current)}\nTo replace it, send the same command again.`);
+        return done(`${answer.replace}\n${describe(current, words)}`);
       }
     }
     asked.delete(missionId);
     return engine.start(missionId, owner, condition);
   }
 
-  function resume(missionId: string): CommandAnswer {
-    const again = engine.again(missionId, RESUME_TEXT);
+  function resume(missionId: string, words: Words): CommandAnswer {
+    const { answer } = words;
+    const again = engine.again(missionId, answer.resumeMessage);
     if (again) return again;
     const goal = engine.view(missionId);
-    if (!goal) return done('There is no goal here.');
-    if (goal.state === 'active') return done(describe(goal));
-    return engine.resumeWith(missionId) ?? done(`This goal is over. ${describe(goal)}`);
+    if (!goal) return done(answer.none);
+    if (goal.state === 'active') return done(describe(goal, words));
+    return engine.resumeWith(missionId, answer.resumeMessage) ?? done(`${answer.over}\n${describe(goal, words)}`);
   }
 
   ctx.chatCommands.register({
     name: 'goal',
     description: 'Keeps the agent working until a goal is met and proven.',
     argumentHint: '<goal> | pause | resume | clear',
-    run({ missionId, args }) {
+    run({ missionId, args, locale }) {
+      const words = wordsFor(locale);
+      const { answer } = words;
       const user = ctx.user();
       const mission = missions.get(null, missionId);
       // A project shows its members each other's conversations: only the owner's account works in this one.
-      if (!user || (mission && mission.owner_user_id !== user.id)) return done('Only the person this conversation belongs to can set a goal in it.');
+      if (!user || (mission && mission.owner_user_id !== user.id)) return done(answer.notYours);
       switch (args.toLowerCase()) {
         case '': {
           const goal = engine.view(missionId);
-          return done(goal ? describe(goal) : 'There is no goal here. Type one after /goal, with what proves it: /goal the tests pass and the build is clean');
+          return done(goal ? describe(goal, words) : `${answer.none} ${answer.example}`);
         }
         case 'pause': {
-          if (engine.view(missionId)?.state !== 'active') return done('There is no goal at work here.');
+          if (engine.view(missionId)?.state !== 'active') return done(answer.noneActive);
           engine.pause(missionId);
-          return done('Paused. The turn under way goes on, and nothing follows it. Type /goal resume to go on.');
+          return done(`${answer.paused} ${answer.howToResume}`);
         }
         case 'clear':
           asked.delete(missionId);
-          return done(engine.clear(missionId) ? 'Cleared. The turn under way goes on, and nothing follows it.' : 'There is no goal here.');
+          return done(engine.clear(missionId) ? answer.cleared : answer.none);
         case 'resume':
-          return resume(missionId);
+          return resume(missionId, words);
         default:
-          return start(missionId, user.id, args);
+          return start(missionId, user.id, args, words);
       }
     },
   });

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SkillItem } from '@/components/chat/chat-types';
 import { commandReceipt, commandRows, isCommandFailure } from './chat-commands';
+import { setLocale, t } from './i18n';
+import './i18n-test-locales';
 
 const GOAL = { name: 'goal', id: 'goals:goal', plugin: 'goals', description: 'Sets a goal.', argumentHint: '<text>' };
 
@@ -14,6 +16,20 @@ test('a command is listed by its short name, or by its full one when a skill hol
   assert.equal(commandRows([GOAL], [skill])[0]?.id, 'goals:goal');
   assert.equal(commandRows([GOAL], [{ ...skill, shadowed: true }])[0]?.id, 'goal', 'a hidden copy takes nothing');
   assert.equal('argument_hint' in commandRows([{ ...GOAL, argumentHint: null }], [])[0]!, false);
+});
+
+test('a command shipped with Timon reads in the language of the page, another as its author wrote it', () => {
+  const shipped = { ...GOAL, id: 'goal:goal', plugin: 'goal', description: 'Written by the daemon.', argumentHint: '<goal>' };
+  setLocale('fr');
+  try {
+    const [row, other] = commandRows([shipped, GOAL], []);
+    assert.equal(row?.description, t('pluginsPage.packages.goal.commands.goal.description'));
+    assert.match(row?.description ?? '', /^Fait travailler/); // french-ok: what a French page shows
+    assert.match(row?.argument_hint ?? '', /^<but>/); // french-ok: what a French page shows
+    assert.equal(other?.description, 'Sets a goal.');
+  } finally {
+    setLocale('en');
+  }
 });
 
 test('only an answer that carries a command is one', () => {

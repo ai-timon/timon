@@ -13,6 +13,7 @@ import { agentLabel } from '@/lib/agent-display-name-rule';
 import { LiveAgentMascot } from '@/components/mascot/live-agent-mascot';
 import { defaultLookFor, normalizeAgentLook, type AgentLook } from '@/components/mascot/agent-look';
 import { sharedGet } from '@/lib/shared-read';
+import { hasKey, t } from '@/lib/i18n';
 
 /**
  * Visual identity of an agent, shared outside the chat.
@@ -163,14 +164,23 @@ export function AgentHead({ identity, px, glyphClassName, glyphStyle, live = tru
   return <span className={glyphClassName} style={glyphStyle}>{identity.fallback}</span>;
 }
 
+/** What a plugin that writes in a conversation (`plugin:<id>`) is called there: its name when it ships with Timon, its id otherwise. */
+function senderLabel(name: string): string {
+  if (!name.startsWith('plugin:')) return name;
+  const id = name.slice('plugin:'.length);
+  const key = `pluginsPage.packages.${id}.label`;
+  return hasKey(key) ? t(key) : id || name;
+}
+
 /** Identity for a sender that is not a configured agent (daemon pseudo names). */
 export function pseudoIdentity(name: string): AgentIdentity {
+  const label = senderLabel(name);
   return {
     name,
-    label: name,
+    label,
     accent: paletteFor(name),
     iconUrl: null,
-    fallback: glyphOf(name),
+    fallback: glyphOf(label),
     roleKey: null,
     known: false,
   };

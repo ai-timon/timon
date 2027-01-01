@@ -18,7 +18,7 @@ import { callIntegration } from './plugins/integration-primitives.js';
 import type {
   PluginChatCommandDefinition, PluginChatCommandHandle, PluginChatCommandResult,
 } from './plugins/sdk-contract/chat-commands.js';
-import { composePrompt } from './prompt-presentation.js';
+import { MAX_INSTRUCTIONS_CHARS, composePrompt } from './prompt-presentation.js';
 import { redactText } from './secrets/redact.js';
 import { resolveSkill } from './skill-registry.js';
 import type { SlashExpansion } from './slash.js';
@@ -26,7 +26,6 @@ import { userAllows } from './users/permissions.js';
 
 export const MAX_COMMANDS_PER_PLUGIN = 16;
 const MAX_TEXT_CHARS = 20_000;
-const MAX_INSTRUCTIONS_CHARS = 50_000;
 const MAX_MESSAGE_CHARS = 1_000;
 const RUN_TIMEOUT_MS = 30_000;
 const NAME_RE = /^[a-z][a-z0-9-]{0,39}$/;
@@ -185,7 +184,7 @@ export async function runChatCommand(
       (signal) => {
         // Before the plugin's own listeners, which may run in this identity.
         signal.addEventListener('abort', settle, { once: true });
-        return command.run(Object.freeze({ missionId, agent, args, newConversation, signal }));
+        return command.run(Object.freeze({ missionId, agent, args, newConversation, locale: caller.locale ?? 'en', signal }));
       },
       { timeoutMs: RUN_TIMEOUT_MS, signals: [command.signal] },
     )).finally(settle);
