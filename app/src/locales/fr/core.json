@@ -1240,7 +1240,7 @@
         "mobile-app": "app application mobile téléphone smartphone iphone ios android qr code relais tailscale cloudflare appairer appairage associer connecter scanner notifications",
         "machines": "machines autre ordinateur serveur appairer appairage code ajouter basculer distant",
         "webui": "accès distant tailscale public port réseau local écoute mot de passe partage",
-        "urls": "url domaine traefik https http hôte origine push vapid"
+        "urls": "url domaine traefik https http hôte origine"
       },
       "system": {
         "updates": "mise à jour mettre à jour nouvelle version vérifier télécharger installeur notes changelog automatique",

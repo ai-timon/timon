@@ -1240,7 +1240,7 @@
         "mobile-app": "mobile app phone smartphone iphone ios android qr code relay tailscale cloudflare pair connect scan notifications",
         "machines": "machines other computer server pair pairing code add switch fleet remote",
         "webui": "remote access tailscale public port lan listen password share",
-        "urls": "url domain traefik https http host origin push vapid"
+        "urls": "url domain traefik https http host origin"
       },
       "system": {
         "updates": "update upgrade new version release check download installer changelog notes automatic",

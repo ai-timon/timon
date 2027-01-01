@@ -1181,7 +1181,7 @@
         "devices": "dispositivo dispositivos emparejado emparejamiento código autorizar revocar conectado equipo remoto teléfono tableta sesión",
         "mobile-app": "app aplicación móvil teléfono smartphone iphone ios android código qr relé tailscale cloudflare emparejar conectar escanear notificaciones",
         "webui": "acceso remoto tailscale público puerto lan escucha contraseña compartir",
-        "urls": "url dominio traefik https http host origen push vapid"
+        "urls": "url dominio traefik https http host origen"
       },
       "system": {
         "updates": "actualización actualizar nueva versión comprobar descargar instalador notas automática",

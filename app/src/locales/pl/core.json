@@ -1181,7 +1181,7 @@
         "devices": "urządzenie urządzenia sparowane parowanie kod autoryzuj odwołaj połączone maszyna zdalna telefon tablet sesja",
         "mobile-app": "aplikacja mobilna telefon smartfon iphone ios android kod qr przekaźnik tailscale cloudflare parowanie połącz skanuj powiadomienia",
         "webui": "zdalny dostęp tailscale publiczny port lan nasłuch hasło udostępnianie",
-        "urls": "url domena traefik https http host źródło push vapid"
+        "urls": "url domena traefik https http host źródło"
       },
       "system": {
         "updates": "aktualizacja zaktualizuj nowa wersja sprawdź pobierz instalator informacje o wydaniu automatyczne",

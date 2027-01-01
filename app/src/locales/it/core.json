@@ -1181,7 +1181,7 @@
         "devices": "dispositivo dispositivi abbinato abbinamento codice autorizza revoca connesso macchina remoto telefono tablet sessione device devices paired pairing code authorize revoke connected machine remote phone session",
         "mobile-app": "app applicazione mobile telefono smartphone iphone ios android codice qr relay tailscale cloudflare abbinare collegare scansionare notifiche",
         "webui": "accesso remoto tailscale pubblico porta lan ascolto password condividi remote access public port listen share",
-        "urls": "url dominio traefik https http host origine push vapid domain origin"
+        "urls": "url dominio traefik https http host origine domain origin"
       },
       "system": {
         "updates": "aggiornamento aggiorna nuova versione controlla scarica programma di installazione note automatico",

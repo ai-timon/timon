@@ -1181,7 +1181,7 @@
         "devices": "apparaat apparaten gekoppeld koppelen code autoriseren intrekken verbonden machine extern telefoon tablet sessie",
         "mobile-app": "mobiele app telefoon smartphone iphone ios android qr-code relay tailscale cloudflare koppelen verbinden scannen meldingen",
         "webui": "externe toegang tailscale openbaar poort lan luisteren wachtwoord delen",
-        "urls": "url domein traefik https http host origin push vapid"
+        "urls": "url domein traefik https http host origin"
       },
       "system": {
         "updates": "update bijwerken nieuwe versie controleren downloaden installatieprogramma release-opmerkingen automatisch",
