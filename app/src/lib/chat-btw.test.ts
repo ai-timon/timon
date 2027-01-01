@@ -149,7 +149,7 @@ test('while the agent works, the question goes to the side route and nowhere els
     await chat.send('/btw why this file?');
     assert.deepEqual(chat.posts, [{ url: '/api/ui/missions/m1/aside', body: { question: 'why this file?' } }]);
     assert.equal(chat.composer().value, '');
-    assert.equal(document.querySelector('[data-queued-turns]'), null, 'not queued');
+    assert.ok(!document.querySelector('[data-queued-turns]'), 'not queued');
     const panel = chat.panel()!;
     assert.match(panel.textContent ?? '', /why this file\?/);
     assert.equal(panel.querySelector('.chat-bubble strong')?.textContent, 'Because', 'markdown, as the agent\'s messages');
@@ -170,12 +170,12 @@ test('the panel\'s field goes on, Escape closes it, and /btw alone brings it bac
     });
     assert.equal(field().value, '');
     await chat.key(field(), 'Escape');
-    assert.equal(chat.panel(), null);
-    assert.equal(document.activeElement, chat.composer());
+    assert.ok(!chat.panel(), 'Escape closes the panel');
+    assert.ok(document.activeElement === chat.composer(), 'the composer takes the focus back');
     // Typed in full, the menu has nothing left to complete: one Enter runs it.
     await chat.send('/btw');
     assert.equal(chat.panel()!.querySelectorAll('[data-btw-exchange]').length, 2);
-    assert.equal(document.activeElement, field());
+    assert.ok(document.activeElement === field(), 'the panel\'s field has the focus');
     assert.equal(chat.posts.length, 2, 'reopening asks nothing');
     assert.equal(chat.composer().value, '');
   });
@@ -230,7 +230,7 @@ test('before the conversation starts there is nothing to ask about: nothing is l
   await withChat({ mission: false }, async (chat) => {
     await chat.send('/btw why?');
     assert.equal(chat.posts.length, 0);
-    assert.equal(chat.panel(), null);
+    assert.ok(!chat.panel(), 'no panel');
     assert.equal(chat.composer().value, '/btw why?');
     await chat.send('hello');
     assert.equal(chat.posts[0]?.url, '/api/ui/missions', 'the same field starts the conversation');
