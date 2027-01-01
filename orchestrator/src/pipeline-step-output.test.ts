@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pipelineStepSchema } from './pipeline-definition.js';
-import { readUserStepOutput } from './pipeline-step-output.js';
+import { MAX_OUTPUT_BYTES, readUserStepOutput } from './pipeline-step-output.js';
 
 const review = pipelineStepSchema.parse({
   id: 'review', kind: 'review', role: 'review',
@@ -87,6 +87,35 @@ test('an explicit summary wins over the closing comment', () => {
   // An empty summary is a summary left out: the comment stands in.
   const blank = readUserStepOutput(review, { output: { decision: 'approve', summary: '  ' }, comment: 'ok' });
   assert.equal(blank.ok && blank.output.summary, 'ok');
+});
+
+test('a comment too long for a summary is cut to stand in, an explicit summary is refused', () => {
+  const long = readUserStepOutput(review, { output: { decision: 'approve' }, comment: 'x'.repeat(20_001) });
+  assert.equal(long.ok && long.output.summary, 'x'.repeat(20_000));
+  const exact = readUserStepOutput(review, { output: { decision: 'approve' }, comment: 'x'.repeat(20_000) });
+  assert.equal(exact.ok && exact.output.summary, 'x'.repeat(20_000));
+  // A character on two code units is dropped whole at the cut, never halved.
+  const pair = readUserStepOutput(review, { output: { decision: 'approve' }, comment: `${'x'.repeat(19_999)}\u{1f600}` });
+  assert.equal(pair.ok && pair.output.summary, 'x'.repeat(19_999));
+
+  const explicit = readUserStepOutput(review, { output: { decision: 'approve', summary: 'x'.repeat(20_001) }, comment: 'ok' });
+  assert.deepEqual(!explicit.ok && explicit.issues, [
+    { path: ['output', 'summary'], message: 'expected markdown (a string of at most 20000 characters)' },
+  ]);
+});
+
+test('the output limit counts UTF-8 bytes, not characters', () => {
+  // Every field is valid on its own: only the total size can refuse it.
+  const step = pipelineStepSchema.parse({ id: 'code', kind: 'code', role: 'code', output: { notes: { type: 'list' } } });
+  const chunk = '\u044f'.repeat(15_000);
+  const output = { notes: [chunk, chunk, chunk, chunk] };
+  assert.ok(JSON.stringify(output).length < MAX_OUTPUT_BYTES);
+  const big = readUserStepOutput(step, { output });
+  assert.deepEqual(!big.ok && big.issues, [{ path: ['output'], message: `larger than ${MAX_OUTPUT_BYTES} bytes` }]);
+  // The limit itself is still accepted.
+  const frame = Buffer.byteLength(JSON.stringify({ notes: [chunk, chunk, ''] }), 'utf8');
+  const atLimit = { notes: [chunk, chunk, 'x'.repeat(MAX_OUTPUT_BYTES - frame)] };
+  assert.equal(readUserStepOutput(step, { output: atLimit }).ok, true);
 });
 
 test('a verdict or sha given twice must agree', () => {

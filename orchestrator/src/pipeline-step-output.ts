@@ -106,6 +106,12 @@ export function typeDefect(field: OutputField, value: unknown): string | null {
   }
 }
 
+/** `text` cut to `MAX_TEXT`, without leaving half a surrogate pair at the end. */
+function clipText(text: string): string {
+  if (text.length <= MAX_TEXT) return text;
+  return text.slice(0, MAX_TEXT).replace(/[\ud800-\udbff]$/, '');
+}
+
 /** Puts `value` into `fields[key]` unless the output already gave it; a
  *  different value given both ways is an issue. */
 function fill(
@@ -133,7 +139,7 @@ export function readUserStepOutput(step: Pick<PipelineStep, 'output' | 'proof'>,
   let given: Record<string, unknown> = {};
   if (input.output !== undefined && input.output !== null) {
     if (!isRecord(input.output)) return { ok: false, issues: [{ path: ['output'], message: 'expected an object of named fields' }] };
-    if (JSON.stringify(input.output).length > MAX_OUTPUT_BYTES) {
+    if (Buffer.byteLength(JSON.stringify(input.output), 'utf8') > MAX_OUTPUT_BYTES) {
       return { ok: false, issues: [{ path: ['output'], message: `larger than ${MAX_OUTPUT_BYTES} bytes` }] };
     }
     given = { ...input.output };
@@ -158,10 +164,12 @@ export function readUserStepOutput(step: Pick<PipelineStep, 'output' | 'proof'>,
   // The comment is the closing's required prose, not a second copy of the
   // summary: it stands in only for a summary the output leaves out, and an
   // explicit summary that differs from it is the agent's handover, kept.
+  // A comment has no length limit of its own, so it is cut to the field's:
+  // the agent never wrote a summary that could be refused as too long.
   const summary = step.output.summary;
   const comment = input.comment?.trim();
   if (summary && (summary.type === 'text' || summary.type === 'markdown') && comment && isEmpty(given.summary)) {
-    given.summary = comment;
+    given.summary = clipText(comment);
   }
 
   for (const [key, field] of Object.entries(step.output)) {
