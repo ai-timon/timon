@@ -33,17 +33,26 @@ const OpenContext = createContext<(opened: Opened, pile: HTMLElement) => void>((
 export function ToolImageViewer({ children }: { children: ReactNode }): ReactElement {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [open, setOpen] = useState(false);
-  const thread = useRef<Element | null>(null);
+  const thread = useRef<HTMLElement | null>(null);
   const focusClass = useFocusClass();
   const [show] = useState(() => (next: Opened, pile: HTMLElement) => {
     thread.current = pile.closest('[data-chat-thread]');
     setOpened(next);
     setOpen(true);
   });
-  /** The pile that opened it may be gone since, and the focus with it: the last one of the thread is the nearest. */
+  /**
+   * The pile that opened it may be gone since, and the focus with it: the last
+   * one of the thread is the nearest, or the call it is folded in, or the thread.
+   */
   const onClosed = () => {
+    const scroller = thread.current;
+    if (!scroller || document.activeElement !== document.body) return;
+    const pile = Array.from(scroller.querySelectorAll<HTMLElement>('[data-image-pile]')).pop();
+    const call = pile?.closest('details:not([open])')?.querySelector('summary');
+    (call ?? pile)?.focus({ preventScroll: true });
     if (document.activeElement !== document.body) return;
-    Array.from(thread.current?.querySelectorAll<HTMLElement>('[data-image-pile]') ?? []).pop()?.focus({ preventScroll: true });
+    scroller.tabIndex = -1;
+    scroller.focus({ preventScroll: true });
   };
   return (
     <OpenContext.Provider value={show}>
