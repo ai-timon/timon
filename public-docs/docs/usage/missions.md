@@ -400,6 +400,8 @@ Timon refuses SVG files, files in hidden folders, plain `http://` addresses, IP 
 
 When you invoke a skill with `/skill` in a follow-up message to an agent on Codex, Grok or Copilot, the chat folds its procedure into a «Skill /name» line you can expand, instead of pasting the whole text in your bubble.
 
+A plugin can add its own commands to the same `/` menu, marked **plugin** and **cmd**. The plugin answers the command itself or hands the agent a message, whichever provider the agent runs on. When one of your skills has the same name, your skill keeps it and the menu offers the command as `/plugin:command`. Only a message you type runs a command: the same text written by an agent stays text.
+
 Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as a collapsed **Reasoning** block above the answer.
 
 Images written inside a message, a note or an inbox item (Markdown `![…](…)`) are not loaded: their caption is shown instead, marked "Image not shown".

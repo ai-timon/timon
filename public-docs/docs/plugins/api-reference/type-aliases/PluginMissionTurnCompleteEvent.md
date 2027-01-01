@@ -3,7 +3,7 @@
 
 # Type Alias: PluginMissionTurnCompleteEvent
 
-> **PluginMissionTurnCompleteEvent** = `Readonly`\<\{ `agent`: `string`; `kind`: `"turn_complete"`; `missionId`: `string`; `outcome`: `"completed"` \| `"failed"` \| `"cancelled"`; \}\>
+> **PluginMissionTurnCompleteEvent** = `Readonly`\<\{ `agent`: `string`; `kind`: `"turn_complete"`; `missionId`: `string`; `outcome`: `"completed"` \| `"failed"` \| `"cancelled"`; `quota?`: [`PluginTurnQuota`](PluginTurnQuota.md); \}\>
 
 Mission control and traces, API 10. `ctx.missions` gains `send`, `kill`,
 `fork`, `stopScope` (permission `missions:control`) and `search`, `summarize`

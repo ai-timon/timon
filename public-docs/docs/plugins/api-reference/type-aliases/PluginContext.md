@@ -779,6 +779,17 @@ Same identity rules as `layout`. Errors carry a `PluginLayoutErrorCode`.
 
 ***
 
+### chatCommands
+
+> **chatCommands**: [`PluginChatCommands`](PluginChatCommands.md)
+
+Slash commands answered by the plugin (API 45), permission
+`chat:commands:register` (sensitive: the plugin reads what a person types
+after the command and decides what the agent receives). A command is listed
+in the `/` menu of everyone who may use the plugin, on every backend.
+
+***
+
 ### config
 
 > `readonly` **config**: `Record`\<`string`, `unknown`\>
@@ -2289,9 +2300,11 @@ Full-text search over the caller's mission history, `missions:transcript`.
 
 #### send()
 
-> **send**(`missionId`, `text`): `Promise`\<[`PluginMissionSendResult`](PluginMissionSendResult.md)\>
+> **send**(`missionId`, `text`, `opts?`): `Promise`\<[`PluginMissionSendResult`](PluginMissionSendResult.md)\>
 
-Follow-up turn on a mission, as `plugin:<id>` (the chat shows who spoke). A dead process is resumed in place.
+Follow-up turn on a mission, as `plugin:<id>` (the chat shows who spoke). A
+dead process is resumed in place. `opts.fallback` (API 45) lets the
+conversation continue on its next backend instead of failing on a quota.
 
 ##### Parameters
 
@@ -2302,6 +2315,10 @@ Follow-up turn on a mission, as `plugin:<id>` (the chat shows who spoke). A dead
 ###### text
 
 `string`
+
+###### opts?
+
+[`PluginMissionSendOptions`](PluginMissionSendOptions.md)
 
 ##### Returns
 
@@ -2358,6 +2375,19 @@ Compressed transcript, `missions:transcript`.
 ##### Returns
 
 `Promise`\<[`PluginMissionSummary`](PluginMissionSummary.md)\>
+
+***
+
+### models
+
+> **models**: [`PluginModels`](PluginModels.md)
+
+One question to a model, with no tool and no conversation (API 45),
+permission `models:ask`: to judge, sort or summarise a text. It spends the
+machine's AI subscriptions, so it takes the operator's approval for starting
+missions (`pluginPolicy.spawn`), and a limit of its own when no person waits
+for it (`pluginPolicy.models`). In a request, the caller's account also needs
+`missions:spawn`. Errors are `PluginModelFailure`.
 
 ***
 
