@@ -257,6 +257,15 @@ test('textOfBlocksString keeps every text block, drops images, leaves other stri
   }
 });
 
+test('textOfBlocksString reads blocks whatever the order of their keys', () => {
+  // A server that sorts its keys (Python sort_keys, Rust BTreeMap) never writes "type" first.
+  assert.equal(textOfBlocksString('[{"text":"hello","type":"text"}]'), 'hello');
+  assert.equal(textOfBlocksString('[{"data":"abc","mimeType":"image/png","type":"image"},{"text":"ok","type":"text"}]'), 'ok');
+  for (const s of ['[{"a":1}]', '[{"text":"hello","type":123}]', '[{"id":"1","type":"PushEvent"}]', '[{"text":"\\"type\\""}]']) {
+    assert.equal(textOfBlocksString(s), s);
+  }
+});
+
 const journalEntry = (command: string): ComputerCardEntry => ({ id: 1, at: 1000, command, args: {}, result: 'ok', duration_ms: 3, thumb: null });
 
 test('the journal read returns its entries, and null for a refusal, a failure or an unusable id', async (t) => {
