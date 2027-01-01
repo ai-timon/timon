@@ -223,7 +223,7 @@ export const MissionRail = memo(function MissionRail({
         <MissionRowHostProvider value={host}>
           {searching ? (
             <MissionSearchResults search={search} state={found} host={host} onChange={setSearch} archivedNow={archivedNow}
-              onMenu={(result, x, y) => gestures.openMenu(foundMission(result, archivedNow), x, y, true)} />
+              onMenu={(result, x, y) => gestures.openFound(foundMission(result, archivedNow), x, y)} />
           ) : archives ? (
             archived?.length ? archived.map((mission) => <MissionRow key={mission.id} mission={mission} dated flat where="archive" />)
               : <Empty text={t(archived === null ? 'missionRail.archivesLoading' : 'missionRail.noArchives')} />

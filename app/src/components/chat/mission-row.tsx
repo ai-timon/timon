@@ -54,13 +54,18 @@ export type MissionRowHost = {
   viewer: Viewer;
   version: number;
   onPick: (missionId: string, actionId?: string | null) => void;
-  onMenu?: (mission: ListedMission, x: number, y: number) => void;
+  /** `line`: the one to draw the name's field in; null when it does not show the mission's own name. */
+  onMenu?: (mission: ListedMission, x: number, y: number, line: string | null) => void;
   onPin?: (mission: ListedMission, pin: boolean) => void;
   onStop?: (mission: ListedMission) => void;
   stopping?: string | null;
   onDragStart?: (event: DragEvent, mission: ListedMission, title: string) => void;
-  /** The line being renamed, drawn by the list in place of its row. */
-  renaming?: { id: string; field: ReactNode } | null;
+  /**
+   * The line being renamed: it draws the field in place of its row. A line and
+   * not a mission, which can stand both on top and in its group: the second
+   * field would take the focus, and close both.
+   */
+  renaming?: { line: string; field: ReactNode } | null;
 };
 
 const MissionRowHostContext = createContext<MissionRowHost | null>(null);
@@ -116,6 +121,8 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
   // The open mission is one of its works: never hidden by the fold.
   const open = unfolded ?? (inWorks && !attention);
   const panel = useId();
+  const line = useId();
+  const renaming = host.renaming?.line === line;
   const replaced = useSlotEntries(MISSION_ROW_SLOT).some((entry) => !entry.fallback);
 
   const title = missionDisplayTitle(mission, t('missionRail.emptyTitle'));
@@ -145,11 +152,11 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
         data-mission-section={where}
         data-mission-state={state}
         className={cn('group/mission relative isolate', selected && !attention && 'sticky bottom-0 top-0 z-10 rounded-kit-item bg-card')}
-        onContextMenu={host.onMenu && ((event) => { event.preventDefault(); host.onMenu?.(mission, event.clientX, event.clientY); })}
-        draggable={host.onDragStart !== undefined && host.renaming?.id !== mission.id}
+        onContextMenu={host.onMenu && ((event) => { event.preventDefault(); host.onMenu?.(mission, event.clientX, event.clientY, line); })}
+        draggable={host.onDragStart !== undefined && !renaming}
         onDragStart={host.onDragStart && ((event) => host.onDragStart?.(event, mission, title))}
       >
-        {host.renaming?.id === mission.id ? host.renaming.field : (
+        {renaming ? host.renaming?.field : (
           <>
             <MissionRowProvider value={value}>
               <ProductPartsContext.Provider value={{
@@ -159,7 +166,7 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
                 {replaced ? <SlotSingle name={MISSION_ROW_SLOT} /> : <ProductMissionRow />}
               </ProductPartsContext.Provider>
             </MissionRowProvider>
-            <RowActions mission={mission} />
+            <RowActions mission={mission} line={line} />
           </>
         )}
       </div>
@@ -225,7 +232,7 @@ function Marks({ mission, viewer }: { mission: ListedMission; viewer: Viewer }):
 }
 
 /** On the pointer or the focus; a finger has the menu alone, always there. */
-function RowActions({ mission }: { mission: ListedMission }): ReactElement | null {
+function RowActions({ mission, line }: { mission: ListedMission; line: string }): ReactElement | null {
   const host = useHost();
   const stop = host.onStop && mission.running;
   const pinned = mission.pinned_at != null;
@@ -247,7 +254,7 @@ function RowActions({ mission }: { mission: ListedMission }): ReactElement | nul
           {host.onMenu && (
             <IconButton size="sm" aria-label={t('missionList.more')} aria-haspopup="menu" icon={<MoreHorizontal />} onClick={(event) => {
               const box = event.currentTarget.getBoundingClientRect();
-              host.onMenu?.(mission, box.left, box.bottom + 4);
+              host.onMenu?.(mission, box.left, box.bottom + 4, line);
             }} />
           )}
         </span>
@@ -333,9 +340,14 @@ export function WorkLine({ work, home, attention = false, group }: {
   const project = work.project && work.project !== home ? host.projectName(work.project) : null;
   const from = 'conversation_title' in work ? work.conversation_title : null;
   const current = work.missions.some((run) => run.id === host.currentMissionId);
+  const line = useId();
+  // A work is named after its task, or after the mission that started it: the
+  // new name of any other of its missions would show nowhere here.
+  const named = work.kind === 'mission' && mission?.id === work.id ? line : null;
+  if (host.renaming?.line === line) return <div data-mission-work={work.id} className="relative">{host.renaming.field}</div>;
   return (
     <div data-mission-work={work.id} data-mission-state={work.state} className="relative"
-      onContextMenu={host.onMenu && mission ? (event) => { event.preventDefault(); event.stopPropagation(); host.onMenu?.({ ...mission, project: work.project }, event.clientX, event.clientY); } : undefined}>
+      onContextMenu={host.onMenu && mission ? (event) => { event.preventDefault(); event.stopPropagation(); host.onMenu?.({ ...mission, project: work.project }, event.clientX, event.clientY, named); } : undefined}>
       <ListRow
         level={attention ? 1 : 2}
         titleLines={2}

@@ -38,7 +38,9 @@ const ICON = 'size-3.5';
 const OPEN_ICONS: Partial<Record<string, LucideIcon>> = { float: PictureInPicture2, right: PanelRight, left: PanelLeft, center: AppWindow };
 
 type Ask = { id: string; title: string };
-type Menu = { mission: ListedMission; found: boolean; x: number; y: number };
+/** `line`: the one that takes the field of the name, when it shows that name. */
+type Menu = { mission: ListedMission; found: boolean; x: number; y: number; line: string | null };
+type Renaming = { id: string; line: string; value: string };
 
 const copy = (text: string): void => { void navigator.clipboard?.writeText(text).then(() => toast.success(text), () => {}); };
 
@@ -66,7 +68,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
   const sharingOffered = sharingAvailable(useLicense());
   const [stopping, setStopping] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
+  const [renaming, setRenaming] = useState<Renaming | null>(null);
   const [archiveAsk, setArchiveAsk] = useState<Ask | null>(null);
   const [purgeAsk, setPurgeAsk] = useState<Ask | null>(null);
   const [shareAsk, setShareAsk] = useState<Ask | null>(null);
@@ -176,7 +178,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
 
   // Sections with no line between them (AGENTS.md rule 7): open, edit, copy,
   // end of life (last, where a slip of the pointer reaches them least).
-  function itemsOf({ mission, found }: Menu): FileMenuItem[] {
+  function itemsOf({ mission, found, line }: Menu): FileMenuItem[] {
     const item = (key: string, label: string, Icon: LucideIcon, onSelect: () => void, more: Partial<FileMenuItem> = {}): FileMenuItem =>
       ({ key, label, icon: <Icon className={ICON} />, onSelect, ...more });
     const edges = chatSplitActions(bus, mission.agent_name ?? agentId, mission.id, undefined, QUICK_OPEN_EDGES);
@@ -202,7 +204,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
     const session = mission.session_id ?? null;
     return [
       ...open,
-      item('rename', t('chatPage.renameMission'), Pencil, () => setRenaming({ id: mission.id, value: titleOf(mission) })),
+      ...(line ? [item('rename', t('chatPage.renameMission'), Pencil, () => setRenaming({ id: mission.id, line, value: titleOf(mission) }))] : []),
       item('fork', t('missionRail.fork'), GitFork, () => { void fork(mission); }),
       // Pro: only the owner shares, and only where several accounts exist. The routes check both again.
       ...(sharingOffered && viewer && mission.owner?.id === viewer.id
@@ -298,7 +300,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
       maxLength={200}
       placeholder={t('chatPage.missionNamePlaceholder')}
       aria-label={t('chatPage.renameMission')}
-      onChange={(event) => setRenaming({ id: renaming.id, value: event.target.value })}
+      onChange={(event) => setRenaming({ ...renaming, value: event.target.value })}
       onFocus={(event) => event.currentTarget.select()}
       onBlur={() => void rename(renaming.id, renaming.value)}
       onKeyDown={(event) => {
@@ -312,13 +314,14 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
   return {
     viewer,
     layer,
-    openMenu: (mission: ListedMission, x: number, y: number, found = false) => setMenu({ mission, found, x, y }),
+    /** The menu of a mission the search found. */
+    openFound: (mission: ListedMission, x: number, y: number) => setMenu({ mission, found: true, x, y, line: null }),
     /** What the lines of the list take from here. */
     host: {
       viewer,
       stopping,
-      renaming: renaming && { id: renaming.id, field },
-      onMenu: (mission: ListedMission, x: number, y: number) => setMenu({ mission, found: false, x, y }),
+      renaming: renaming && { line: renaming.line, field },
+      onMenu: (mission: ListedMission, x: number, y: number, line: string | null) => setMenu({ mission, found: false, x, y, line }),
       ...(archivable && !archives ? { onPin: (mission: ListedMission, pinned: boolean) => { void pin(mission, pinned); } } : {}),
       ...(onKill ? { onStop: stop } : {}),
       // A mission opens next to the page on screen; not while the layout is

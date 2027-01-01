@@ -245,17 +245,55 @@ test('a mission renamed from the list keeps the name typed', async () => {
   try {
     await ui.menu('m-1');
     await ui.click(ui.item('Rename'));
-    const field = () => ui.row('m-1')?.querySelector('input') ?? null;
-    await ui.until(() => !!field(), 'the field');
-    await ui.React.act(async () => {
-      Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field(), '  After   all ');
-      field()!.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
-    });
     state.refuse = { '/title': 500 };
-    await ui.React.act(async () => { field()!.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await ui.name(() => ui.row('m-1'), '  After   all ');
     await ui.until(() => ui.asked('/m-1/title').length > 0, 'the request');
     assert.deepEqual(ui.asked('/m-1/title')[0]?.body, { title: 'After all' });
     await ui.until(() => /Before/.test(ui.row('m-1')?.textContent ?? ''), 'the refused name to go back');
+  } finally { await ui.close(); }
+});
+
+test('a mission shown both on top and in its open group is renamed where its menu was opened', async () => {
+  const asks = conversation('m-1', 'Before', { waiting: [wait('m-1')] });
+  const ui = await openRail(daemon({
+    ...list(asks),
+    groups: { groups: [group('jobs:shop', 'Online shop')], memberships: { 'm-1': [{ group: 'jobs:shop', via: 'mission' }] } },
+    contents: { 'jobs:shop': { conversations: [asks] } },
+  }), { openConversationId: 'm-1' });
+  try {
+    await ui.until(() => !!ui.row('m-1', 'group') && !!ui.row('m-1', 'waiting'), 'both lines');
+    await ui.menu('m-1');
+    await ui.click(ui.item('Rename'));
+    await ui.until(() => ui.all('input[maxlength="200"]').length === 1, 'one field');
+    await ui.name(() => ui.row('m-1', 'waiting'), 'After');
+    await ui.until(() => ui.asked('/m-1/title').length > 0, 'the request');
+    assert.deepEqual(ui.asked('/m-1/title').map((call) => call.body), [{ title: 'After' }]);
+  } finally { await ui.close(); }
+});
+
+test('a delegated mission is renamed on its own line; a task, named on the board, is not', async () => {
+  const ui = await openRail(daemon({
+    ...list(conversation('m-1', 'Launch', { works: { total: 2, working: 2 } })),
+    works: { 'm-1': [work('w-1', 'Basket', 'working', { kind: 'mission' }), work('w-2', 'Payment', 'working')] },
+  }));
+  const line = (id: string) => ui.host.querySelector(`[data-mission-work="${id}"]`);
+  const menu = (id: string) => ui.React.act(async () => {
+    line(id)!.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  });
+  try {
+    await ui.until(() => !!ui.row('m-1'), 'the row');
+    await ui.click(ui.host.querySelector('[data-mission-works-toggle]'));
+    await ui.until(() => !!line('w-2'), 'the works');
+    await menu('w-2');
+    await ui.until(() => !!ui.item('Fork'), 'the menu of the task');
+    assert.equal(!!ui.item('Rename'), false);
+    await menu('w-1');
+    await ui.until(() => !!ui.item('Rename'), 'the menu of the mission');
+    await ui.click(ui.item('Rename'));
+    await ui.name(() => line('w-1'), 'Cart');
+    await ui.until(() => ui.asked('/w-1/title').length > 0, 'the request');
+    assert.deepEqual(ui.asked('/w-1/title')[0]?.body, { title: 'Cart' });
+    await ui.until(() => !line('w-1')?.querySelector('input'), 'the line to come back');
   } finally { await ui.close(); }
 });
 
@@ -300,7 +338,7 @@ test('the works under a row offer neither pin nor archive: the list would not sh
     await ui.React.act(async () => {
       ui.host.querySelector('[data-mission-work]')!.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     });
-    await ui.until(() => !!ui.item('Rename'), 'the menu');
+    await ui.until(() => !!ui.item('Fork'), 'the menu');
     assert.equal(ui.item('Pin'), undefined);
     assert.equal(ui.item('Archive'), undefined);
   } finally { await ui.close(); }
