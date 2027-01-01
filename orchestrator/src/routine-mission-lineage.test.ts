@@ -1,7 +1,8 @@
 /**
- * The mission of a routine is a root. Nobody's mission asked for it: it used to
- * be filed under the latest mission of its orchestrator, whatever that one was
- * about (01/01/2027, the repository guard under a certificate watch). Its
+ * The mission of a routine, or of a task created by hand, is a root. Nobody's
+ * mission asked for it: it used to be filed under the latest mission of its
+ * orchestrator, whatever that one was about (01/01/2027, the repository guard
+ * under a certificate watch). Its
  * return still reaches the orchestrator, in the mission it already has: a new
  * one at each run would only be created to read it.
  *
@@ -89,8 +90,24 @@ test('what a routine starts stays under its mission', () => {
   assert.equal(parentOf(run(open({ type: 'merge', follows: review.id }))), mission);
 });
 
-test('a task created by hand keeps the orchestrator mission as its parent', () => {
-  assert.equal(taskOrchestrator(open({})).missionId, unrelated);
+test('a task created by hand is a root too, and what follows it stays under its mission', () => {
+  const code = open({ type: 'code' });
+  const mission = run(code);
+  assert.equal(parentOf(mission), null);
+  assert.equal(dbApi.getMission(mission)!.parent_agent, LEAD);
+  const review = open({ type: 'review', follows: code.id });
+  assert.equal(parentOf(run(review)), mission);
+  assert.equal(parentOf(run(open({ type: 'merge', follows: review.id }))), mission);
+});
+
+test('a task created by hand still reports into the mission the orchestrator already has', () => {
+  const task = open({});
+  const mission = run(task);
+  dbApi.updateTaskStatus(task.id, 'DONE', { doneComment: 'Done by hand.' });
+  handleTaskDone(task.id);
+  const [message] = returnFrom(mission);
+  assert.equal(message.to_mission, unrelated);
+  dbApi.expirePendingMessages([message.id]);
 });
 
 test('each run of a routine reports into the mission the orchestrator already has', { timeout: 60_000 }, async () => {

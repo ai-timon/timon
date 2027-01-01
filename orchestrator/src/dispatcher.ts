@@ -391,7 +391,7 @@ export function taskOrchestrator(
   // pair the fallback agent with a mission of nobody we know, and the two
   // halves of the lineage would disagree again.
   const agent = findOrchestratorName(task);
-  return { agent, missionId: parentWithoutCreator(task, agent, linkedMissionId) };
+  return { agent, missionId: parentWithoutCreator(task, linkedMissionId) };
 }
 
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
@@ -2537,8 +2537,8 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // for the lineage graph. Both come from the mission that created the
       // task (creator_mission_id, set at kanban_add) — the one the
       // orchestrator's wake-up will resume with the project's context. The
-      // project's orchestrator is only a fallback for tasks with no creator,
-      // and never the parent of what a routine opened (see taskOrchestrator).
+      // project's orchestrator only hears about a task with no creator: none
+      // of its missions is the parent (see taskOrchestrator).
       const lineage = taskOrchestrator(task, missionId);
       dbApi.setMissionLineage(missionId, {
         parentMissionId: lineage.missionId,
