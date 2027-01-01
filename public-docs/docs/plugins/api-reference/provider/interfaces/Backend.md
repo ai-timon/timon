@@ -189,6 +189,32 @@ request without asking anyone (nobody could hear the answer).
 
 ***
 
+### aside()?
+
+> `optional` **aside**(`proc`, `ask`): `Promise`\<`string` \| `null`\>
+
+Answers a side question on the live process (cf. `SessionStrategy.aside`),
+during a turn too. Resolves `null` when it has no answer.
+
+OPTIONAL: absent ⇒ the caller asks the same model apart, from the
+recorded transcript.
+
+#### Parameters
+
+##### proc
+
+`ChildProcessWithoutNullStreams`
+
+##### ask
+
+`Omit`\<[`AsideRequest`](../type-aliases/AsideRequest.md), `"profileId"`\>
+
+#### Returns
+
+`Promise`\<`string` \| `null`\>
+
+***
+
 ### buildSpawn()
 
 > **buildSpawn**(`opts`): `Promise`\<[`SpawnResult`](../type-aliases/SpawnResult.md)\>
