@@ -58,10 +58,12 @@ async function chat(t: TestContext, items: readonly ChatMediaBlock[] = [image(0,
     await press('Annotate');
     await load('[data-annotated-image] img');
   };
+  let prevented = false;
   const pointer = (type: string, x: number, y: number, { on = '[data-annotated-image] img', id = 1, kind = 'mouse' } = {}) => act(async () => {
     const event = new win.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
     Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: kind }, isPrimary: { value: id === 1 } });
     page.get(on).dispatchEvent(event);
+    prevented = event.defaultPrevented;
   });
   const drag = async (from: readonly [number, number], to: readonly [number, number], on?: string, kind?: string) => {
     await pointer('pointerdown', ...from, { on, kind });
@@ -79,7 +81,7 @@ async function chat(t: TestContext, items: readonly ChatMediaBlock[] = [image(0,
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   };
   const title = () => page.get('dialog h2').textContent;
-  return { page, document, open, button, press, annotate, pointer, drag, marks, write, addToMessage, title };
+  return { page, document, open, button, press, annotate, pointer, drag, marks, write, addToMessage, title, wasPrevented: () => prevented };
 }
 
 test('only an image can be annotated, and only where the person can write', async (t) => {
@@ -118,6 +120,21 @@ test('areas are drawn, moved, resized and removed, each with its note', async (t
   await press('Remove area 1');
   assert.deepEqual(marks(), ['0 0 10 20']);
   assert.equal(page.get('[data-mark-number]').textContent, '1', 'the others are numbered again');
+});
+
+test('a tap on an area opens its note, and the focus stays there', async (t) => {
+  const { document, open, annotate, drag, pointer, press, wasPrevented } = await chat(t);
+  await open();
+  await annotate();
+  await drag([100, 50], [300, 150]);
+  await press('Add an area');
+  const tap = { on: '[data-mark]', kind: 'touch' };
+  await pointer('pointerdown', 200, 100, tap);
+  assert.ok(wasPrevented(), 'no mouse event follows, which would move the focus to the area');
+  await pointer('pointerup', 200, 100, tap);
+  assert.equal(document.activeElement?.getAttribute('aria-label'), 'Note 1');
+  await pointer('pointerdown', 200, 100, { on: '[data-mark]' });
+  assert.ok(!wasPrevented(), 'a mouse keeps its own');
 });
 
 test('everything can be done with the keyboard', async (t) => {

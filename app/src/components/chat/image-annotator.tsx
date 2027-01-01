@@ -13,6 +13,7 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import { Button, IconButton, Textarea } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
+import { Count } from '@/components/kit/display/count';
 import { KIT_FOCUS, KIT_FOCUS_INSET } from '@/components/kit/states';
 import { flattenMarks } from '@/lib/annotated-image';
 import { bytesToBase64 } from '@/lib/base64';
@@ -51,7 +52,8 @@ type Gesture = { pointer: number; from: Point; x: number; y: number } & (
 
 /** An outline is what is drawn here, not the edge of a control: two tones, to show on any picture. */
 const MARK_LINE = 'rounded-kit-inline border-[3px] border-kit-primary shadow-[0_0_0_1.5px_var(--kit-primary-foreground),inset_0_0_0_1.5px_var(--kit-primary-foreground)]';
-const BADGE = 'grid size-6 shrink-0 place-items-center rounded-kit-control bg-kit-primary text-kit-ui font-semibold tabular-nums text-kit-primary-foreground';
+/** The number of an area, on the image and beside its note. */
+const NUMBER = 'size-6 px-0 text-kit-ui bg-kit-primary text-kit-primary-foreground';
 
 const placeOf = ({ x, y, width, height }: Area) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%` });
 
@@ -121,7 +123,11 @@ export function ImageAnnotator({ image, marks, onMarks, box, titleId, onBack, on
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
     // A mouse never pinches, and capturing it would take the scrollbars away.
-    if (event.pointerType !== 'mouse') zoom.pointer.onPointerDown(event);
+    if (event.pointerType !== 'mouse') {
+      // The mouse events a browser adds after a tap would take the focus back from the note.
+      event.preventDefault();
+      zoom.pointer.onPointerDown(event);
+    }
     // A second finger zooms: what the first one had begun was not meant.
     if (!event.isPrimary) return cancelGesture();
     const target = event.target as Element;
@@ -181,13 +187,13 @@ export function ImageAnnotator({ image, marks, onMarks, box, titleId, onBack, on
   };
 
   const addToMessage = async () => {
-    const badge = root.current?.querySelector('[data-mark-number]');
-    if (!zoom.imageRef.current || !badge) return;
+    const number = root.current?.querySelector('[data-mark-number]');
+    if (!zoom.imageRef.current || !number) return;
     setAdding(true);
     setRefusal(null);
     try {
       // The colours as painted: a canvas does not read the tokens.
-      const { backgroundColor, color } = getComputedStyle(badge);
+      const { backgroundColor, color } = getComputedStyle(number);
       const { blob, mediaType } = await flattenMarks(zoom.imageRef.current, marks, { line: backgroundColor, ink: color });
       const base64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
       // Gone back to the image meanwhile.
@@ -254,7 +260,7 @@ export function ImageAnnotator({ image, marks, onMarks, box, titleId, onBack, on
                     style={{ ...placeOf(mark), zIndex: Math.round(100 * (1 - mark.width * mark.height)) }}
                     className={cn('absolute cursor-move touch-none', MARK_LINE, KIT_FOCUS)}
                   >
-                    <span data-mark-number="" className={cn(BADGE, 'absolute -left-3 -top-3')}>{i + 1}</span>
+                    <Count data-mark-number="" value={i + 1} className={cn(NUMBER, 'absolute -left-3 -top-3')} />
                     <span data-handle="" className="absolute -bottom-3 -right-3 grid size-6 cursor-nwse-resize place-items-center kit-coarse:-bottom-[22px] kit-coarse:-right-[22px] kit-coarse:size-kit-touch-target">
                       <span className="size-4 rounded-kit-control bg-kit-primary shadow-[0_0_0_1.5px_var(--kit-primary-foreground)]" />
                     </span>
@@ -275,7 +281,7 @@ export function ImageAnnotator({ image, marks, onMarks, box, titleId, onBack, on
           <ol ref={list} className={cn('-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 sm:flex-1', marks.length === 0 && 'max-sm:hidden')}>
             {marks.map((mark, i) => (
               <li key={mark.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
-                <span aria-hidden="true" className={cn(BADGE, 'mt-2')}>{i + 1}</span>
+                <Count aria-hidden="true" value={i + 1} className={cn(NUMBER, 'mt-2')} />
                 <Textarea
                   label={null}
                   aria-label={t('chatMedia.annotate.note', { number: i + 1 })}
