@@ -45,8 +45,8 @@ export type PluginMissionGroupSource = {
    *
    * Called each time the groups are shown, outside any request (`ctx.user()` is
    * undefined): answer from what the plugin already holds. A throw, or an invalid
-   * answer, leaves the missions without the plugin's groups and says so on
-   * screen; the message goes to the daemon's log only.
+   * answer, leaves the missions without the plugin's groups, which Timon reports
+   * as not answering; the message goes to the daemon's log only.
    */
   read(request: PluginMissionGroupRequest): readonly PluginMissionGroup[] | Promise<readonly PluginMissionGroup[]>;
 };
