@@ -1,6 +1,5 @@
 // src/docker.ts
 import { existsSync } from "node:fs";
-import { sep } from "node:path";
 
 // src/timon.ts
 var timon;
@@ -63,13 +62,23 @@ function scanContainers() {
   if (!out.length && !inspected.ok) return store(null);
   return store(out);
 }
+var WINDOWS_PATH = /^(?:[a-z]:(?:[\\/]|$)|[\\/]{2}[^\\/])/i;
 function stripTrailingSlash(cwd) {
-  return cwd.replace(/\/+$/, "") || cwd;
+  const stripped = cwd.replace(WINDOWS_PATH.test(cwd) ? /[\\/]+$/ : /\/+$/, "");
+  return stripped === "" || /^[a-z]:$/i.test(stripped) ? cwd : stripped;
+}
+function comparablePath(path) {
+  const spelled = WINDOWS_PATH.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path;
+  return spelled.replace(/\/+$/, "");
 }
 function belongsTo(c, cwd) {
   const dir = c.labels?.["com.docker.compose.project.working_dir"];
-  if (!dir) return false;
-  return dir === cwd || dir.startsWith(cwd + sep);
+  return dir ? isInside(dir, cwd) : false;
+}
+function isInside(dir, cwd) {
+  const inner = comparablePath(dir);
+  const outer = comparablePath(cwd);
+  return inner === outer || inner.startsWith(`${outer}/`);
 }
 function hostsFromRule(rule) {
   const out = [];
@@ -119,12 +128,14 @@ function portInfo(ports) {
   const urls = [];
   for (const [priv, bindings] of Object.entries(ports ?? {})) {
     if (!bindings?.length) continue;
-    const privPort = Number(priv.split("/")[0]);
+    const [port, proto] = priv.split("/");
+    const privPort = Number(port);
+    const web = (proto === void 0 || proto.toLowerCase() === "tcp") && !NON_WEB_PORTS.has(privPort);
     for (const b of bindings) {
       if (!b.HostPort) continue;
       const label = `${b.HostPort}→${privPort}`;
       if (!labelsOut.includes(label)) labelsOut.push(label);
-      if (!NON_WEB_PORTS.has(privPort)) urls.push(`http://localhost:${b.HostPort}`);
+      if (web) urls.push(`http://localhost:${b.HostPort}`);
     }
   }
   return { labels: labelsOut, urls };

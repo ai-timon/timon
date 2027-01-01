@@ -16,7 +16,6 @@
  * rarely carries its project's slug).
  */
 import { existsSync } from 'node:fs';
-import { sep } from 'node:path';
 import { timon, type Timon } from './timon.js';
 
 type CwdReport = ReturnType<Timon['projects']['reportOf']>;
@@ -164,9 +163,23 @@ function scanContainers(): RawContainer[] | null {
   return store(out);
 }
 
-/** Usable cwd of a project, without a trailing slash (the compose labels have none). */
-function stripTrailingSlash(cwd: string): string {
-  return cwd.replace(/\/+$/, '') || cwd;
+/** A drive (`C:\`, `c:/`) or a network share (`\\server`). Read from the path and
+ *  not from the host: a backslash or a capital only means nothing there. */
+const WINDOWS_PATH = /^(?:[a-z]:(?:[\\/]|$)|[\\/]{2}[^\\/])/i;
+
+/** Usable cwd of a project, without a trailing separator (the compose labels have
+ *  none), except the one a root is made of. Exported for the tests. */
+export function stripTrailingSlash(cwd: string): string {
+  const stripped = cwd.replace(WINDOWS_PATH.test(cwd) ? /[\\/]+$/ : /\/+$/, '');
+  return stripped === '' || /^[a-z]:$/i.test(stripped) ? cwd : stripped;
+}
+
+/** One spelling per directory, without a trailing separator: a root gives `''` or
+ *  `c:`, so that a subfolder always starts with it plus `/`. Docker Desktop
+ *  writes a Windows directory with either separator and any case. */
+function comparablePath(path: string): string {
+  const spelled = WINDOWS_PATH.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path;
+  return spelled.replace(/\/+$/, '');
 }
 
 /** A container belongs to the project if its compose stack was launched from
@@ -174,8 +187,14 @@ function stripTrailingSlash(cwd: string): string {
  *  `infra/`…), a frequent case when the compose is not at the root. */
 function belongsTo(c: RawContainer, cwd: string): boolean {
   const dir = c.labels?.['com.docker.compose.project.working_dir'];
-  if (!dir) return false;
-  return dir === cwd || dir.startsWith(cwd + sep);
+  return dir ? isInside(dir, cwd) : false;
+}
+
+/** `dir` is `cwd` or one of its subfolders. Exported for the tests. */
+export function isInside(dir: string, cwd: string): boolean {
+  const inner = comparablePath(dir);
+  const outer = comparablePath(cwd);
+  return inner === outer || inner.startsWith(`${outer}/`); // portability: both sides went through comparablePath, which writes `/`
 }
 
 /** Hosts extracted from a Traefik rule. Only `Host(...)` is handled, which covers
@@ -247,20 +266,24 @@ function traefikUrls(labels: Record<string, string>): string[] {
   return urls;
 }
 
-/** Ports published on the host, formatted `8089→80`, and a possible fallback URL. */
-function portInfo(ports: RawContainer['ports']): { labels: string[]; urls: string[] } {
+/** Ports published on the host, formatted `8089→80`, and a possible fallback URL.
+ *  Exported for the tests. */
+export function portInfo(ports: RawContainer['ports']): { labels: string[]; urls: string[] } {
   const labelsOut: string[] = [];
   const urls: string[] = [];
   for (const [priv, bindings] of Object.entries(ports ?? {})) {
     if (!bindings?.length) continue;
-    const privPort = Number(priv.split('/')[0]);
+    const [port, proto] = priv.split('/');
+    const privPort = Number(port);
+    // A browser only opens TCP: a DNS or WireGuard port (`51820/udp`) is listed, not linked.
+    const web = (proto === undefined || proto.toLowerCase() === 'tcp') && !NON_WEB_PORTS.has(privPort);
     for (const b of bindings) {
       if (!b.HostPort) continue;
       // IPv6 and IPv4 produce two bindings of the same port: it is shown
       // only once, otherwise each port line appears twice.
       const label = `${b.HostPort}→${privPort}`;
       if (!labelsOut.includes(label)) labelsOut.push(label);
-      if (!NON_WEB_PORTS.has(privPort)) urls.push(`http://localhost:${b.HostPort}`);
+      if (web) urls.push(`http://localhost:${b.HostPort}`);
     }
   }
   return { labels: labelsOut, urls };
