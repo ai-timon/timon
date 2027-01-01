@@ -75,6 +75,51 @@ test('limits: entry count, inflated size (zip bomb), compressed size, gzip magic
   assert.equal(code(() => readTarGz(Buffer.from('PK\u0003\u0004 not a tgz'))), 'not-gzip');
 });
 
+/** A pax record: its decimal length counts the UTF-8 bytes of the whole record, itself included. */
+function paxRecord(key: string, value: string): string {
+  const rest = Buffer.byteLength(` ${key}=${value}\n`);
+  let length = rest;
+  while (length !== rest + String(length).length) length = rest + String(length).length;
+  return `${length} ${key}=${value}\n`;
+}
+
+/** The path read for one file whose pax header holds `pax`; the plain header names it `short.js`. */
+function pathWithPax(pax: string): string | undefined {
+  const entries = readTarGz(buildTarGz([
+    { path: 'PaxHeader/file', type: 'x', data: pax },
+    { path: 'package/short.js', data: 'x' },
+  ]));
+  assert.equal(entries.length, 1);
+  return entries[0]?.path;
+}
+
+test('a non-ASCII pax path is read without its trailing newline', () => {
+  for (const name of ['caf\u00e9.txt', '\u20ac.txt', '\u043f\u0440\u0438\u0432\u0456\u0442.txt', '\u{1f600}.txt']) {
+    assert.equal(pathWithPax(paxRecord('path', `package/docs/${name}`)), `docs/${name}`);
+  }
+});
+
+test('a non-ASCII pax record before `path=` does not hide it', () => {
+  const comment = paxRecord('comment', '\u043f\u0440\u0438\u0432\u0456\u0442 \u20ac caf\u00e9');
+  assert.equal(pathWithPax(comment + paxRecord('path', 'package/long-name.js')), 'long-name.js');
+});
+
+test('a malformed or truncated pax record is ignored', () => {
+  for (const pax of [
+    '999 path=package/evil.js\n', // longer than the block
+    '10 path=package/evil.js\n', // does not end on its newline
+    '24 path=package/evil.js', // no newline at all
+    '0 path=package/evil.js\n',
+    '-5 path=package/evil.js\n',
+    '25x path=package/evil.js\n',
+    ' path=package/evil.js\n',
+    '2 \n',
+    '25',
+  ]) {
+    assert.equal(pathWithPax(pax), 'short.js', JSON.stringify(pax));
+  }
+});
+
 test('a refused archive leaves the destination absent', () => {
   const dest = join(mkdtempSync(join(tmpdir(), 'tar-none-')), 'out');
   code(() => extractTarGz(buildTarGz([{ path: 'package/x', type: '2', link: 'y' }]), dest));
