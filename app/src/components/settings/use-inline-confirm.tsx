@@ -37,7 +37,8 @@ export function useInlineConfirm(): {
   const current = useRef<Question | null>(null);
 
   const ask = useCallback((request: ConfirmRequest, at = ''): Promise<boolean> => {
-    if (slotEntries(CONFIRM_DIALOG_SLOT).some((entry) => !entry.official)) return confirmAction(request);
+    // The product's own dialog holds the slot too, as its `fallback`.
+    if (slotEntries(CONFIRM_DIALOG_SLOT).some((entry) => !entry.official && !entry.fallback)) return confirmAction(request);
     // One question at a time: another asked meanwhile replaces it.
     current.current?.answer(false);
     return new Promise((resolve) => {
