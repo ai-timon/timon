@@ -604,6 +604,16 @@ test('a content opened with a share takes it, held to its minimum, and the width
   assert.ok(Math.abs(width('a') - chosen) < 0.1);
 });
 
+test('on a chat page with no room left, the content opened with a share is the one shown', async (t) => {
+  // Two islands fit in 800 px, three do not: the third folds the screen into tabs.
+  const w = await mount(t, { width: 800, swipeTabs: true });
+  const base = w.tree.defaultIslandTree();
+  await w.render(w.tree.insertAt(base, base.root.id, 'left', { type: FAKE, params: { id: 'column' } }).tree, true);
+  await w.act(() => { assert.ok(w.bus.openInIsland({ type: FAKE, params: { id: 'panel' } }, { edge: 'right', share: 0.32 })); });
+  assert.equal(w.workspace().dataset.islandWorkspace, 'stacked');
+  assert.ok(document.querySelector('[data-board="panel"]'), 'what was just asked for is on screen');
+});
+
 test('the bus names the tab it opened, and re-targets it in place (TODO #819)', async (t) => {
   const w = await mount(t);
   assert.equal(w.bus.openIslandTab({ type: FAKE, params: { id: 'a' } }), null, 'no workspace: nothing opened');
