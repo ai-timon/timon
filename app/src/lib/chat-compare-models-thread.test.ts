@@ -1189,6 +1189,32 @@ test('a plugin command goes to the conversation, never to the compared models', 
   });
 });
 
+test('with the work chosen too, a side question and a plugin command never reach the models', async () => {
+  const launch = async (chat: Chat) => {
+    await chat.openCompare();
+    await chat.click(chat.button('Compare several models'));
+    await chat.until(() => mode(chat)?.disabled === false, 'the choice');
+    await chat.click(mode(chat));
+    await chat.click(Array.from(document.querySelectorAll('[role="checkbox"]')).find((one) => one.textContent?.includes('Sonnet')));
+    await chat.click(chat.button('Compare 2 models'));
+  };
+  await inChat({ work: WORK }, async (chat) => {
+    await chat.write(chat.field(), '/');
+    await chat.write(chat.field(), '/goal The catalogue is published.');
+    await launch(chat);
+    await chat.until(() => chat.daemon.sent.length === 1, 'the command');
+    assert.deepEqual(chat.daemon.posts, []);
+  });
+  forgetAllChatMissions();
+  await inChat({ work: WORK }, async (chat) => {
+    await chat.write(chat.field(), '/btw How long will it take?');
+    await launch(chat);
+    await chat.until(() => chat.daemon.asides.length === 1, 'the side question');
+    assert.deepEqual([chat.daemon.posts, chat.daemon.sent], [[], []]);
+  });
+  resetBtwForTest();
+});
+
 test('another conversation can send while the models are being started in this one', async () => {
   await inChat({}, async (chat) => {
     await chat.write(chat.field(), 'Write the welcome text.');
