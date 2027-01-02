@@ -29,14 +29,8 @@ const rpc = z.object({
 });
 const call = z.object({ name: z.string(), arguments: z.optional(z.unknown()) });
 
-/**
- * Stateless Streamable HTTP. No event stream or session to keep alive.
- * `instructions` only reach the agents whose CLI reads them: what an agent must
- * not miss belongs in the tool descriptions too.
- */
-export function serveMcp(
-  router: ReturnType<PluginContext['router']>, path: string, server: string, tools: readonly Tool[], instructions?: string,
-) {
+/** Stateless Streamable HTTP. No event stream or session to keep alive. */
+export function serveMcp(router: ReturnType<PluginContext['router']>, path: string, server: string, tools: readonly Tool[], instructions?: string) {
   router.post(path, async (req, res) => {
     const request = rpc.safeParse(req.body);
     const id = request.success ? request.data.id ?? null : null;

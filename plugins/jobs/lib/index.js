@@ -3959,7 +3959,7 @@ function workstreamTools(service) {
     // WorkstreamSaved
     tool({
       name: "workstream_save",
-      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Call it each time linked work reports back, in the same turn as you account for it: update nextAction and waitingOn, and validate the milestones actually reached (a finished task does not prove one by itself). Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
+      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Each time linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones actually reached (a finished task alone proves none).Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
       readOnly: false
     }, saveInput, (input) => service.save(input)),
     // WorkstreamDetail
@@ -3971,7 +3971,7 @@ function workstreamTools(service) {
     // WorkstreamDetail
     tool({
       name: "workstream_link",
-      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it. Call it as soon as you create a task or start a mission for a workstream, root task only.",
+      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it. Link work as soon as you create it, root task only.",
       readOnly: false
     }, linkInput, (input) => service.link(input))
   ];
