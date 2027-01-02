@@ -115,7 +115,7 @@ export function DecisionFrame({
         {spoken && name ? <h3 id={id} className="flex min-w-0 items-center gap-2 text-kit-ui font-normal text-kit-muted-foreground">
           {head && <HeadSlot size={24}>{head}</HeadSlot>}
           <span className="min-w-0">{emphasise(part => title.replace(name, part), <b className="font-semibold text-kit-foreground">{name}</b>)}</span>
-        </h3> : <h3 id={id} className="text-kit-title">{title}</h3>}
+        </h3> : <h3 id={id} className="whitespace-pre-line text-kit-title">{title}</h3>}
         {children}
         {effect && <p id={id + '-effect'} className="text-kit-small text-kit-muted-foreground">{effect}</p>}
         {error && <p role="alert" className="flex items-center gap-2 text-kit-small text-kit-destructive">
@@ -129,7 +129,7 @@ export function DecisionFrame({
 
 interface Choice { label: string; description?: string; actor?: 'agent' | 'user' }
 interface Question { title: string; options?: readonly Choice[]; multiSelect?: boolean }
-interface Reply { selected: number[]; text: string }
+export interface Reply { selected: number[]; text: string }
 type Questions = {
   questions: readonly Question[] & { readonly length: 1 | 2 | 3 | 4 };
   onAnswers: (answers: Reply[]) => void;

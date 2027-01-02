@@ -52,6 +52,18 @@ test('after a failure, Retry sends the same way as before', async () => {
   await page.unmount();
 });
 
+test('a question takes the place of the message, and the conversation stays one tap away', async () => {
+  const recipient = { id: 'a', name: 'Indigo' };
+  let opened = 0;
+  const page = await mount(<AskBox variant="phone" open onOpenChange={() => {}} recipient={recipient} recipients={[recipient]} onRecipient={() => {}}
+    onOpenConversation={() => { opened += 1; }} onSubmit={() => {}} onChange={() => {}} value="Draft" question={<p id="asked">Which photo?</p>} />);
+  assert.ok(page.get('[role=dialog] #asked'));
+  assert.ok(!page.document.querySelector('textarea'));
+  await page.click(page.get('[aria-label="Open the conversation"]'));
+  assert.equal(opened, 1);
+  await page.unmount();
+});
+
 test('phone picker closes first and Escape returns to the opener with the draft intact', async () => {
   const recipient = { id: 'a', name: 'Indigo' };
   let closed = false;

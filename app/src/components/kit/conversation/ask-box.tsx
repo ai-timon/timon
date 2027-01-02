@@ -44,6 +44,8 @@ export interface AskBoxProps extends Omit<ComponentProps<'div'>, 'onChange' | 'o
   inline?: boolean;
   /** Opens with the list of recipients already unfolded. */
   pickerOpen?: boolean;
+  /** What the TIM asks, with its own way to answer (a `DecisionCard`): it takes the place of the message. */
+  question?: ReactNode;
 }
 
 function defaultShortcut(event: KeyboardEvent) {
@@ -51,7 +53,7 @@ function defaultShortcut(event: KeyboardEvent) {
 }
 
 export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = defaultShortcut, recipient, recipients, onRecipient,
-  picker = 'list', value, onChange, page, pageJoined = true, onSubmit, sending, error, sent, answer, onOpenConversation, inline, pickerOpen = false, className, style, onKeyDown, ...props }: AskBoxProps) {
+  picker = 'list', value, onChange, page, pageJoined = true, onSubmit, sending, error, sent, answer, onOpenConversation, inline, pickerOpen = false, question, className, style, onKeyDown, ...props }: AskBoxProps) {
   const id = useId();
   const bottom = useKeyboardInset();
   const [present, setPresent] = useState(open);
@@ -170,10 +172,11 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
                 {!sending && <ChevronDown aria-hidden="true" className="size-kit-icon-size-sm shrink-0 text-kit-muted-foreground" />}
               </button>}
             <span className="ml-auto flex shrink-0 gap-0.5">
-              {!phone && !sending && !error && <IconButton size="sm" aria-label={t('kitConversation.expand')} onClick={onOpenConversation} icon={<Maximize2 />} />}
+              {!sending && (phone || !error) && <IconButton size={small} aria-label={t('kitConversation.expand')} className={phone ? 'size-kit-touch-target' : undefined} onClick={onOpenConversation} icon={<Maximize2 />} />}
               <IconButton size={small} aria-label={t('kitConversation.close')} className={phone ? '-mr-2 size-kit-touch-target' : undefined} onClick={dismiss} icon={<X />} />
             </span>
           </div>
+          {question ?? <>
           {error && <p id={id + '-error'} role="alert" className="flex items-center gap-2 text-kit-small text-kit-destructive">
             <CircleAlert aria-hidden="true" className="size-kit-icon-size-sm shrink-0" />{error}
           </p>}
@@ -201,6 +204,7 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
               </Button>)}
             </>}
           </div>
+          </>}
         </>}
       </div>
     </div>
