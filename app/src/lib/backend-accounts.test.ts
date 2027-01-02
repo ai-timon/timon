@@ -33,8 +33,8 @@ test('the paste flow links the provider\'s page and asks for the code', () => {
   assert.match(html, /href="https:\/\/claude\.com\/cai\/oauth\/authorize\?code=true"/);
   assert.match(html, /rel="noopener noreferrer"/);
   assert.match(html, /Paste the code shown at the end/);
-  assert.match(html, /<button[^>]*disabled=""[^>]*>Finish sign-in/, 'nothing to send while the field is empty');
-  assert.doesNotMatch(prompt({ ...base, prompt: { kind: 'paste-code', url: 'https://x.example' } }, 'abc#def'), /disabled=""[^>]*>Finish/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>(?:<span[^>]*>)*Finish sign-in/, 'nothing to send while the field is empty');
+  assert.doesNotMatch(prompt({ ...base, prompt: { kind: 'paste-code', url: 'https://x.example' } }, 'abc#def'), /disabled=""[^>]*>(?:<span[^>]*>)*Finish/);
 });
 
 test('the device flow shows the code to type and waits', () => {
@@ -114,13 +114,13 @@ test('the assignment panel offers every user but the owner, and says when there 
   }));
   const html = panel({ ...account, grantedTo: ['u2'] });
   assert.doesNotMatch(html, /Owner/);
-  assert.match(html, /<input type="checkbox"[^>]*checked=""[^>]*\/><span[^>]*>Ada</);
+  assert.match(html, /<input type="checkbox"[^>]*checked=""[^>]*\/>(?:(?!<input)[^])*>Ada</);
   assert.match(panel(account, [users[0]!]), /no other user on this instance/);
 });
 
 test('renaming waits for a new, non-empty name', () => {
   const html = renderToStaticMarkup(React.createElement(RenamePanel, { account, onDone: () => {}, onCancel: () => {} }));
   assert.match(html, /value="Perso"/);
-  assert.match(html, /<button[^>]*disabled=""[^>]*>Save</, 'the same name sends nothing');
+  assert.match(html, /<button[^>]*disabled=""[^>]*>(?:<span[^>]*>)*Save</, 'the same name sends nothing');
   assert.match(html, /aria-label="New name for Perso"/);
 });

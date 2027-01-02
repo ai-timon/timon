@@ -291,7 +291,7 @@ test("nothing of a resolver's error is disclosed — neither its name nor its me
     key = undefined;
     for (const backend of backends) {
       await assert.rejects(backend.buildSpawn(spawnOpts('m1')), (err: Error) => {
-        assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Secrets › Connections\)$/);
+        assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Integrations › Connections\)$/);
         assert.ok(!`${err.name} ${err.message} ${err.stack}`.includes(MARKER));
         return true;
       });
@@ -326,7 +326,7 @@ test("a getter that throws on the resolver's object discloses nothing, and takes
     broken = true;
     for (const backend of backends) {
       await assert.rejects(backend.buildSpawn(spawnOpts('m1')), (err: Error) => {
-        assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Secrets › Connections\)$/);
+        assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Integrations › Connections\)$/);
         assert.ok(!`${err.name} ${err.message} ${err.stack}`.includes(MARKER));
         return true;
       });
@@ -632,7 +632,7 @@ test('the probe recognises a promise the way the spawn does, so both agree on th
   const sync = probeResolver(thenTrap);
   assert.equal(sync, RESOLVER_FAILED);
   await assert.rejects(resolveProfileEnv({ ...shape, id: 'probe-u' }, thenTrap), (err: Error) => {
-    assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Secrets › Connections\)$/);
+    assert.match(err.message, /credential resolver failed: check that this account has a connection to the backend \(Settings › Integrations › Connections\)$/);
     assert.ok(!`${err.message} ${err.stack}`.includes(MARKER));
     return true;
   });

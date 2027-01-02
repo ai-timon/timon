@@ -73,6 +73,37 @@ export type PluginMissionErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'no
 export type PluginMissionSendResult = {
     /** `true` when the process had died and the mission was resumed in place (same id, same session). */
     resumed: boolean;
+    /** API 45 — the conversation moved before the message went out (`PluginMissionSendOptions.fallback`). */
+    switched?: {
+        from: string;
+        backend: string;
+        model: string | null;
+    };
+};
+export type PluginMissionSendOptions = {
+    /**
+     * API 45 — what to do about the mission's quota. The next backend is the one
+     * Timon would pick for this conversation: its declared fallback, then the
+     * automatic ones. The mission keeps its id, its thread and its context.
+     *
+     * - left out: a backend out of quota refuses the message (`backend_exhausted`);
+     * - `exhausted`: the conversation moves when its backend is out of quota;
+     * - `now`: it moves even with quota left, for a plugin that leaves a backend
+     *   before its window is full. With nowhere to go, the message goes out where
+     *   the conversation is.
+     *
+     * `backend_exhausted` then means that the whole chain is dry; the error carries
+     * `resetsAt`, the reopening its provider announced, or null. Nothing moves for
+     * a mission of a task or a workflow, whose runner does it, nor for one kept on
+     * the AI a person chose.
+     */
+    fallback?: 'exhausted' | 'now';
+    /**
+     * API 45 — what the agent reads before `text`: how to work, what to check. The
+     * thread keeps it folded above the message, as a command's own instructions, so
+     * that the person reads `text` only. 50 000 characters at most.
+     */
+    instructions?: string;
 };
 export type PluginMissionSummary = {
     summary: string;
@@ -215,6 +246,26 @@ export type PluginMissionTurnCompleteEvent = Readonly<{
     /** `cancelled`: a steer stopped the turn and its instruction opens the next
      *  one — the agent's answer comes with that next turn. */
     outcome: 'completed' | 'failed' | 'cancelled';
+    /**
+     * API 45 — the turn stopped because its backend has no quota left: the agent
+     * did not finish, whatever `outcome` says. Absent otherwise.
+     */
+    quota?: PluginTurnQuota;
+}>;
+export type PluginTurnQuota = Readonly<{
+    backend: string;
+    model: string | null;
+    /** `exhausted`: the account has no credit, nothing reopens by itself. */
+    kind: 'rate_limit' | 'exhausted';
+    /** When the quota reopens, epoch milliseconds, when the provider said so. */
+    resetsAt: number | null;
+    /**
+     * `true`: Timon is moving the conversation to its next backend, where the agent
+     * takes the same request again. Do nothing: another `turn_complete` comes, with
+     * `continues: false` if the move fails. `false`: the conversation stays where
+     * it is, for lack of a backend to go to or because its task or workflow decides.
+     */
+    continues: boolean;
 }>;
 /**
  * The mission's title was written. `source` ranks who set it

@@ -3,7 +3,6 @@
 import type { ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { ISLAND_ICON_CHAT, ISLAND_ICON_IMAGE, ISLAND_ICON_NETWORK, ISLAND_ICON_PIN } from '@/lib/island-tab-icons';
-import { RecentMissions } from './starter-widgets';
 import { MissionLivenessBadge } from './missions/liveness-badge';
 import { registerWidget } from './widget';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
@@ -23,12 +22,14 @@ import { CHAT_COLUMNS_EXCLUSIVE } from '@/components/chat/chat-island-host';
 import { ChatMediaCard } from '@/components/chat/media-block';
 import { FenceGrantCard } from '@/components/chat/fence-grant-card';
 import { ElicitationCard } from '@/components/chat/elicitation-card';
-import { CHAT_ELICITATION_SLOT, CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
+import { CHAT_ELICITATION_SLOT, CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT, MISSION_ROW_SLOT } from '@/lib/plugin-host/slots';
 import { EGRESS_ISLAND_KEY, parseEgressIslandParams } from '@/lib/egress';
 import { GALLERY_PANEL, parseConversationPanelParams, PINNED_PANEL } from '@/lib/conversation-panels';
 import { pictoSvg } from '@/lib/picto';
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
+const RecentMissions = dynamic<WidgetProps>(() => import('./starter-widgets').then((m) => m.RecentMissions), { ssr: false });
+const ProductMissionRow = dynamic(() => import('@/components/chat/mission-row').then((m) => m.ProductMissionRow), { ssr: false });
 const DelegationsWidget = dynamic(() => import('./missions/delegations-widget').then((m) => m.DelegationsWidget), { ssr: false });
 // Framed by the host (`frame` left to `tile`): the props it is typed with never reach it.
 const EgressWidget = dynamic<WidgetProps>(() => import('./missions/egress-view').then((m) => m.EgressWidget), { ssr: false });
@@ -63,6 +64,8 @@ export const coreMissionsClient: BundledClientPlugin = {
     // stands in for the composer of a shared conversation, and the
     // "Shared with me" card while the licence carries several accounts.
     registerMissionSharing(ctx);
+    // The line of every missions list: a plugin that takes the slot draws it instead.
+    ctx.register({ slot: MISSION_ROW_SLOT, fallback: true }, ProductMissionRow);
     registerWidget(ctx, { key: 'recent', widget: { title: t('widgetCatalog.recentMissions.title'), icon: widgetPicto('recentMissions'), description: t('widgetCatalog.recentMissions.description'), zone: 'gauche', height: 300, minHeight: 150 }, Component: RecentMissions });
     // Delegated missions still owed a return. Registered like any other card
     // (`cockpit.widget`), so it is movable into the chat rails as well as the

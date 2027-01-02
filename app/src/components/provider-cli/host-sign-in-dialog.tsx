@@ -2,8 +2,8 @@
 
 /**
  * The host's own sign-in of a provider, done in the app (TODO #426): the
- * daemon runs the provider's CLI and this dialog carries its page and its
- * code — the same steps as an added account (`AccountLoginPrompt`), so a
+ * daemon runs the provider's CLI and its page and its code show
+ * here — the same steps as an added account (`AccountLoginPrompt`), so a
  * beginner never opens a terminal. `login` signs in into Timon's folder,
  * `token` mints a long-lived token. The flow starts when the dialog opens and
  * is cancelled when it closes before the end.
@@ -34,16 +34,36 @@ export function HostSignInDialog({ backend, name, kind, open, onOpenChange, onDo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md" data-host-sign-in={kind}>
         <DialogHeader>
-          <DialogTitle className="text-base">
+          <DialogTitle className="text-kit-ui">
             {kind === 'login' ? t('hostSignIn.login.title', { name }) : t('hostSignIn.token.title')}
           </DialogTitle>
-          <DialogDescription className="text-xs leading-relaxed">
+          <DialogDescription className="text-kit-small leading-relaxed">
             {kind === 'login' ? t('hostSignIn.login.description') : t('hostSignIn.token.description')}
           </DialogDescription>
         </DialogHeader>
         {open ? <HostFlow backend={backend} name={name} kind={kind} onClose={() => onOpenChange(false)} onDone={onDone} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The same steps unfolded under a row of Settings, which opens no window over itself. Mounted while it is open. */
+export function HostSignInPanel({ backend, name, kind, onClose, onDone }: {
+  backend: string;
+  name: string;
+  kind: HostFlowKind;
+  onClose: () => void;
+  onDone: () => void;
+}): ReactElement {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 py-1" data-host-sign-in={kind}>
+      <div className="flex flex-col gap-1">
+        <h4 className="m-0 text-kit-ui font-semibold text-kit-foreground">{kind === 'login' ? t('hostSignIn.login.title', { name }) : t('hostSignIn.token.title')}</h4>
+        <p className="m-0 text-kit-small text-kit-muted-foreground">{kind === 'login' ? t('hostSignIn.login.description') : t('hostSignIn.token.description')}</p>
+      </div>
+      {/* Keyed: another kind is another flow. */}
+      <HostFlow key={kind} backend={backend} name={name} kind={kind} onClose={onClose} onDone={onDone} />
+    </div>
   );
 }
 
@@ -77,10 +97,10 @@ function HostFlow({ backend, name, kind, onClose, onDone }: {
         connected={kind === 'token' ? t('hostSignIn.token.done') : t('hostSignIn.login.done', { name, identity: login?.identity ?? '' })}
       />
       {login?.state === 'connected' ? (
-        <Button type="button" size="sm" className="h-7 text-[12px]" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
+        <Button type="button" size="sm" className="h-7 text-kit-small" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
       ) : null}
       {!over ? (
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onClose}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 text-kit-small" onClick={onClose}>
           {t('backendAccounts.login.cancel')}
         </Button>
       ) : null}

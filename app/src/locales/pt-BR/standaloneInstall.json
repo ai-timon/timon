@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "rowTitle": "App independente",
+      "rowOffer": "Abre em uma janela própria, como {name}",
+      "row": {
+        "browser": "Instalado: o atalho é adicionado pelo app para computador",
+        "unsupported": "Instalado: abre em uma janela própria pelo Timon",
+        "none": "Instalado na sua conta, não neste computador",
+        "installed": "Instalado neste computador",
+        "missing": "O atalho não está mais neste computador",
+        "mobile": "Instalado: adicione-o à tela inicial deste telefone pela janela dele"
+      },
+      "unavailable": "Indisponível enquanto o plugin estiver desativado",
+      "installOpen": "Instalar como app",
+      "manage": "Gerenciar o app"
+    }
+  }
+}

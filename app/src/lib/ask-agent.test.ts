@@ -42,6 +42,14 @@ test('without a conversation, or when it is gone, it starts a mission', async ()
   assert.deepEqual(gone.calls[1], ['/api/ui/missions', { agent: 'plum', input: 'Hello' }], 'on its own session');
 });
 
+test('a command a plugin answered is told, and is no failure without a conversation', async () => {
+  const command = { name: 'goal', plugin: 'goal', message: 'Nothing to reach yet' };
+  const open = await daemon([Response.json({ ok: true, command })], () => askAgent('plum', 'm1', '/goal'));
+  assert.deepEqual(open.result, { ok: true, missionId: 'm1', answer: '/goal · Nothing to reach yet' });
+  const none = await daemon([Response.json({ mission: null }), Response.json({ ok: true, command: { ...command, message: null } })], () => askAgent('plum', '', '/goal'));
+  assert.deepEqual(none.result, { ok: true, missionId: '', answer: '/goal: done' });
+});
+
 test('a refusal is said, and starts no twin of the conversation', async () => {
   for (const [status, error] of [[403, 'forbidden'], [409, 'turn_in_progress'], [500, 'broken']] as const) {
     const { calls, result } = await daemon([Response.json({ error }, { status })], () => askAgent('plum', 'm1', 'Hello'));

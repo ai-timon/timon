@@ -4,6 +4,17 @@ import { closeInput, getInput, linkInput, listInput, saveInput } from './schemas
 import type { WorkstreamService } from './service.js';
 import { WorkstreamError } from './types.js';
 
+/**
+ * When to use the tools. Some CLIs show an agent only the names of its tools
+ * until it loads one, others drop a server's instructions: the descriptions
+ * below carry the same rules, so each channel is enough on its own. Keep those
+ * short: some CLIs have a small budget for tool definitions.
+ */
+export const WORKSTREAM_INSTRUCTIONS = `Workstreams are the person's goals, shown on their screen. Nothing updates them but you:
+- As soon as you create a task or start a mission for a workstream, link it with workstream_link (root task only).
+- Each time linked work reports back, in the same turn as you account for it, call workstream_save: update nextAction and waitingOn, and validate the milestones actually reached, each with its proof. A finished task does not prove a milestone by itself.
+- Never close a workstream on your own judgment: workstream_close says when you may.`;
+
 type Description = { name: string; description: string; readOnly: boolean };
 
 const answer = (text: string, isError = false): ToolAnswer => ({ isError, content: [{ type: 'text', text }] });
@@ -55,7 +66,7 @@ export function workstreamTools(service: WorkstreamService): Tool[] {
     // WorkstreamSaved
     tool({
       name: 'workstream_save',
-      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.',
+      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. When linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones really reached (a finished task alone proves none). Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.',
       readOnly: false,
     }, saveInput, input => service.save(input)),
     // WorkstreamDetail
@@ -67,7 +78,7 @@ export function workstreamTools(service: WorkstreamService): Tool[] {
     // WorkstreamDetail
     tool({
       name: 'workstream_link',
-      description: 'Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it.',
+      description: 'Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it. Link work as soon as you create it, root task only.',
       readOnly: false,
     }, linkInput, input => service.link(input)),
   ];

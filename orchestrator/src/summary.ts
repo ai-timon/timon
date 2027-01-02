@@ -38,7 +38,7 @@ import { backendRunsReadOnlyTools, backendTrust } from './backends/registry.js';
 import { supportedPermissionModesOf } from './backends/catalog.js';
 import { resolveSupportedPermissionMode } from './backends/permission-models.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
-import { runSessionOneShot } from './session-one-shot.js';
+import { quotaWatch, runSessionOneShot } from './session-one-shot.js';
 import { recordOneShotProcess } from './mission-fence-state.js';
 import type { BuildSpawnOpts, SpawnResult } from './backends/types.js';
 
@@ -443,13 +443,15 @@ export async function oneShotPrompt(
   systemPrompt: string = SUMMARY_SYSTEM_PROMPT,
   extraAllowedTools?: string[],
   timeoutMs?: number,
+  /** `userContext: false`: the CLI loads none of the instruction files it would find by itself. */
+  launch: Pick<BuildSpawnOpts, 'userContext'> = {},
 ): Promise<string> {
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   if (target.movedFrom) {
     console.warn(`[summary] ${agentName}: ${target.movedFrom} is remote, one-shot prompt runs on ${target.backend.name}`);
   }
   try {
-    return await runOneShot(agentName, agentCfg, target.backend, target.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs);
+    return await runOneShot(agentName, agentCfg, target.backend, target.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs, launch);
   } catch (err) {
     // A model slug the CLI does not know (a copilot-style `claude-haiku-4.5`
     // handed to claude, a setting typed by hand) failed every memory capture
@@ -458,7 +460,7 @@ export async function oneShotPrompt(
     const fallback = unknownModelFallback(target.backend.name, target.model, (err as Error).message);
     if (!fallback.retry) throw err;
     console.warn(`[summary] ${agentName}: ${target.backend.name} does not know model ${target.model}; retrying with ${fallback.model ?? 'its default model'}`);
-    return await runOneShot(agentName, agentCfg, target.backend, fallback.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs);
+    return await runOneShot(agentName, agentCfg, target.backend, fallback.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs, launch);
   }
 }
 
@@ -497,6 +499,7 @@ async function runOneShot(
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
   timeoutMs: number | undefined,
+  launch: Pick<BuildSpawnOpts, 'userContext'>,
 ): Promise<string> {
   const minimalCfg: AgentConfig = {
     backend: backend.name as AgentConfig['backend'],
@@ -529,6 +532,7 @@ async function runOneShot(
     // The transcript it summarises may carry a prompt injection: an agent that decides its tool
     // uses alone is confined by its provider (`AcpAgentSpec.oneShotEnv`), never asked.
     oneShot: true,
+    ...launch,
     // Nothing to run, read or write when the whole input is in the prompt: on a
     // dialect that can honour it, no built-in tool at all. A caller that asked
     // for a tool (the Dreaming's WebSearch) keeps the restricted plan mode.
@@ -557,7 +561,7 @@ async function runOneShot(
     return runSessionOneShot({
       backend, spawnOpts, spec, release, timeoutMs,
       env: { ...systemEnv(), ...(spec.env ?? {}) },
-      openTimeoutMs: settingNum('TIMON_SESSION_ONE_SHOT_OPEN_MS'),
+      openTimeoutMs: Math.min(settingNum('TIMON_SESSION_ONE_SHOT_OPEN_MS'), timeoutMs || Infinity),
     });
   }
 
@@ -585,6 +589,7 @@ async function runOneShot(
     // Never fenced: on an account, it may rewrite the account's keychain entry, which no move may then delete.
     recordOneShotProcess(missionId, backend.name, proc);
 
+    const quota = quotaWatch(backend.name, model);
     let text = '';
     let resultSeen = false;
     let resultError: string | null = null;
@@ -614,6 +619,7 @@ async function runOneShot(
     proc.stdout.setEncoding('utf8');
     proc.stdout.on('data', createLineSplitter((line) => {
       for (const ev of backend.parseLine(line)) {
+        quota.note(ev);
         if (ev.type === 'assistant') {
           const blocks = (ev.payload as any)?.message?.content;
           const t = extractText(blocks);
@@ -637,10 +643,11 @@ async function runOneShot(
 
     proc.on('exit', () => {
       done(() => {
-        if (resultError) reject(new Error(`summary failed: ${resultError}`));
+        // The notice some CLIs print as their answer would pass for the summary itself.
+        if (resultError || quota.refused()) reject(quota.failure(`summary failed: ${resultError ?? oneLine(redactText(text))}`));
         else if (!resultSeen) {
           const why = stderrReason(stderrTail);
-          reject(new Error(`summary process exited without result event${why ? `: ${why}` : ''}`));
+          reject(quota.failure(`summary process exited without result event${why ? `: ${why}` : ''}`));
         }
         else if (!text.trim()) reject(new Error('summary returned empty text'));
         else resolve(text.trim());

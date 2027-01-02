@@ -1883,7 +1883,7 @@ test('sameIslandIdentity: one param, several params, or all of them', async () =
   assert.equal(sameIslandIdentity(file, { agentId: 'a', path: 'x.md' }, { agentId: 'b', path: 'x.md' }), false);
   assert.equal(sameIslandIdentity(undefined, { id: 'a' }, { id: 'a' }), true);
   assert.equal(sameIslandIdentity(undefined, { id: 'a' }, { id: 'a', x: 1 }), false);
-  assert.equal(sameIslandIdentity([], { id: 'a' }, { id: 'a' }), false);
+  assert.equal(sameIslandIdentity([], { id: 'a' }, { id: 'b' }), true, 'no param names it: the type has one tab');
 });
 
 test('one primary instance per exclusive group: the focused one, sticky, the route enrolled (Q10)', async (t) => {

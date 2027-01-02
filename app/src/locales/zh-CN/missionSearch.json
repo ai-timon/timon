@@ -1,0 +1,23 @@
+{
+  "missionSearch": {
+    "placeholder": "搜索",
+    "label": "按 ID 或对话内容搜索任务会话",
+    "clear": "清除搜索",
+    "searching": "正在搜索…",
+    "failed": "搜索失败，请稍后重试。",
+    "none": "没有与“{q}”匹配的任务会话。",
+    "indexing": "历史记录仍在建立索引，较早的任务会话可能缺失。",
+    "count": "{count, plural, other {# 个任务会话}}",
+    "archived": "已归档",
+    "byDate": "按日期搜索",
+    "activeDay": "有任务会话",
+    "noneThen": "没有符合条件的任务会话。",
+    "countMore": "{count, plural, other {最近 # 个任务会话}}",
+    "period": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "week": "最近 7 天",
+      "month": "本月"
+    }
+  }
+}

@@ -350,6 +350,13 @@ const HIDDEN_TAB_ATTRS = { inert: true, 'aria-hidden': true } as const;
 
 const rectStyle = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.width, height: rect.height });
 
+/** What the type of the tab in front asked of its island. */
+const optionsOfShown = (leaf: IslandLeaf, types: ReturnType<typeof useIslandContentTypes>) =>
+  types.get((leaf.tabs.find((tab) => tab.id === leaf.active) ?? leaf.tabs[0])?.content.type ?? '')?.options;
+
+/** The colour a content gives its island: a variable, so the glass still replaces it (`globals.css`). */
+const fillStyle = (fill: string | undefined): CSSProperties => (fill === undefined ? {} : { '--timon-island-fill': fill } as CSSProperties);
+
 /**
  * The tab an open just showed `content` in: every open focuses its island and
  * activates the tab, a new one or the open one moved. Looked up by identity
@@ -361,6 +368,20 @@ function openedTab(tree: IslandTree, content: IslandContent, existing: ((other: 
   if (active && active.content.type === content.type) return active.id;
   const same = existing ?? sameContentAs(content.params, undefined);
   return allLeaves(tree).flatMap((leaf) => leaf.tabs).find((tab) => tab.content.type === content.type && same(tab.content))?.id ?? null;
+}
+
+/** What stays of the page around a popup opened at a size of its own. */
+const POPUP_MARGIN = { width: 80, height: 16 };
+
+/** The size a popup opens at, in fractions of the workspace; `wanted` is in px. */
+function popupSizeIn(container: HTMLElement | null, wanted: { width: number; height: number } | undefined): { width: number; height: number } {
+  if (!wanted) return { width: 0.5, height: 0.55 };
+  // A page alone is painted without a box: its frame has the size the popup will be laid in.
+  let frame = container;
+  while (frame && !(frame.clientWidth > 0 && frame.clientHeight > 0)) frame = frame.parentElement;
+  const room = { width: frame?.clientWidth || window.innerWidth, height: frame?.clientHeight || window.innerHeight };
+  const part = (side: 'width' | 'height') => Math.min(wanted[side], room[side] - POPUP_MARGIN[side]) / room[side];
+  return { width: part('width'), height: part('height') };
 }
 
 /** The rectangles of a tree in `box`, its popups included: a fraction of the box each, above whatever the tree lays out. */
@@ -694,7 +715,7 @@ export function IslandWorkspaceView({
       result = apply((tr) => {
         // A pinned popup talks over pages the user is shown: it sits in the
         // bottom-right corner instead of covering the middle of the page.
-        const rect = pinned ? PINNED_FLOAT_RECT : floatRectAt(0.5, 0.5, { width: 0.5, height: 0.55 });
+        const rect = pinned ? PINNED_FLOAT_RECT : floatRectAt(0.5, 0.5, popupSizeIn(container.current, type.options.popupSize));
         const opened = openFloat(tr, clean, rect, options);
         const leafId = opened.tree.focus;
         return pinned && !opened.refused && leafId && floatOf(opened.tree, leafId)
@@ -912,7 +933,9 @@ export function IslandWorkspaceView({
   const front = leaves.flatMap((leaf) => leaf.tabs.filter((tab) => isVisible(leaf, tab)).map((tab) => tab.id));
   const frontKey = front.join(' ');
   useEffect(() => {
-    if (announce) publishIslandTabs(handle, allTabs, narrow, front);
+    // Read live: the first render takes every screen for a wide one (the server
+    // has none), and a popup offered a phone then would open as a second tab.
+    if (announce) publishIslandTabs(handle, allTabs, narrow || isNarrowViewport(), front);
     // `front` is a new array at each render: its content decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [announce, handle, allTabs, narrow, frontKey]);
@@ -1447,7 +1470,11 @@ export function IslandWorkspaceView({
           floating={!!popup}
           pinned={popup?.pinned === true}
           onNewTab={(tab) => { void newTabIn(leaf.id, tab); }}
-          onPopup={canDrop ? (tabId) => { apply((tr) => detachTab(tr, tabId, floatRectAt(0.5, 0.5))); } : undefined}
+          onPopup={canDrop ? (tabId) => {
+            const type = leaf.tabs.find((tab) => tab.id === tabId)?.content.type;
+            const size = popupSizeIn(container.current, type === undefined ? undefined : types.get(type)?.options.popupSize);
+            apply((tr) => detachTab(tr, tabId, floatRectAt(0.5, 0.5, size)));
+          } : undefined}
           onDock={canDrop && popup ? () => {
             apply((tr) => {
               const place = placeHeldFor(tr, leaf.id);
@@ -1504,7 +1531,7 @@ export function IslandWorkspaceView({
           popup={popup ? (popup.pinned ? 'pinned' : 'view') : undefined}
           // A board's popup stands out by its shadow alone until asked for a border.
           bordered={!board}
-          style={{ ...rectStyle(plate), ...CONFINED_VARS, ...(popup ? { zIndex: layer } : {}), ...shiftStyle(leaf.id) }}
+          style={{ ...rectStyle(plate), ...CONFINED_VARS, ...fillStyle(optionsOfShown(leaf, types)?.fill?.(plate.width)), ...(popup ? { zIndex: layer } : {}), ...shiftStyle(leaf.id) }}
           onFocusIsland={() => focusIsland(leaf.id)}
         >
           {!hides && alone === null && header}

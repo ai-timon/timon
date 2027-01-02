@@ -4,13 +4,13 @@
   "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
   "enabled": "Meldingen ingeschakeld voor dit apparaat.",
   "failed": "mislukt",
-  "loading": "Push…",
-  "off": "Meldingen staan uit voor dit apparaat",
-  "on": "Meldingen staan aan voor dit apparaat",
   "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
   "serverRefused": "De server weigerde het abonnement.",
-  "test": "Testen",
-  "turnOff": "Uitschakelen",
-  "turnOn": "Meldingen inschakelen voor dit apparaat",
-  "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost."
+  "test": "Test versturen",
+  "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
+  "title": "Pushmeldingen",
+  "scope": "Op dit apparaat",
+  "receive": "Meldingen ontvangen",
+  "receiveHint": "Ook als Timon gesloten is",
+  "more": "Meer acties"
 }

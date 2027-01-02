@@ -95,6 +95,69 @@ async function pipes() {
   return { stdin, stdout, frames, flush: () => new Promise<void>((resolve) => setImmediate(resolve)) };
 }
 
+type Aside = (io: unknown, ask: { question: string; history: { question: string; answer: string }[]; profileId: string; signal: AbortSignal }) => Promise<string | null>;
+const aside = definition.session.aside as Aside;
+const askOf = (over: Partial<Parameters<Aside>[1]> = {}) => ({
+  question: 'Which file?', history: [], profileId: 'claude', signal: new AbortController().signal, ...over,
+});
+
+test('a side question goes out as side_question, and neither its progress nor its answer enters the conversation', async () => {
+  const io = await pipes();
+  const asked = aside(io, askOf({ profileId: 'claude@work', history: [{ question: 'Who?', answer: 'You.' }] }));
+  await io.flush();
+  const [{ type, request_id, request }] = io.frames as [{ type: string; request_id: string; request: unknown }];
+  assert.equal(type, 'control_request');
+  assert.deepEqual(request, { subtype: 'side_question', question: 'Which file?', history: [{ question: 'Who?', response: 'You.' }] });
+  // As Claude Code 2.1.358 writes them.
+  assert.deepEqual(definition.codec.parseLine(JSON.stringify({ type: 'system', subtype: 'control_request_progress', request_id, status: 'started' })), []);
+  assert.deepEqual(definition.codec.parseLine(JSON.stringify({
+    type: 'control_response', response: { subtype: 'success', request_id, response: { response: 'lock.ts', synthetic: false } },
+  })), []);
+  assert.equal(await asked, 'lock.ts');
+  io.stdin.destroy(); io.stdout.destroy();
+});
+
+test('a side question the CLI refuses, does not know or has no answer to is null', async () => {
+  for (const response of [
+    { subtype: 'error', error: 'Unsupported control request subtype: side_question', error_code: 'unsupported_request' },
+    { subtype: 'success', response: { response: '(No answer available for this side question.)', synthetic: true } },
+    { subtype: 'success', response: { response: '  ' } },
+    { subtype: 'success' },
+  ]) {
+    const io = await pipes();
+    const asked = aside(io, askOf());
+    await io.flush();
+    const { request_id } = io.frames[0] as { request_id: string };
+    assert.deepEqual(definition.codec.parseLine(JSON.stringify({ type: 'control_response', response: { ...response, request_id } })), []);
+    assert.equal(await asked, null, JSON.stringify(response));
+    io.stdin.destroy(); io.stdout.destroy();
+  }
+});
+
+test('a side question given up is cancelled, and its late answer still stays out of the conversation', async () => {
+  const io = await pipes();
+  const stop = new AbortController();
+  const asked = aside(io, askOf({ signal: stop.signal }));
+  stop.abort();
+  assert.equal(await asked, null);
+  await io.flush();
+  const [{ request_id }, cancel] = io.frames as [{ request_id: string }, unknown];
+  assert.deepEqual(cancel, { type: 'control_cancel_request', request_id });
+  const late = JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id, response: { response: 'too late' } } });
+  assert.deepEqual(definition.codec.parseLine(late), []);
+  io.stdin.destroy(); io.stdout.destroy();
+});
+
+test('nothing is written for a closed pipe, a caller that left, or an endpoint that is not Claude\'s', async () => {
+  const io = await pipes();
+  assert.equal(await aside(io, askOf({ profileId: 'kimi' })), null);
+  assert.equal(await aside(io, askOf({ signal: AbortSignal.abort() })), null);
+  await io.flush();
+  assert.deepEqual(io.frames, []);
+  io.stdin.destroy(); io.stdout.destroy();
+  assert.equal(await aside(io, askOf()), null);
+});
+
 test('an MCP elicitation the CLI asks its host is a host_request, answered by a control_response on stdin', async () => {
   // As Claude Code 2.1.334 writes it in stream-json (`control_request`, subtype `elicitation`).
   const schema = { type: 'object', properties: { confirm: { type: 'boolean', title: 'Send it?' } }, required: ['confirm'] };

@@ -1,0 +1,29 @@
+{
+  "name": "@timon-ai/plugin-chat-command",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.45.0"
+  },
+  "timon": {
+    "id": "example-chat-command",
+    "apiVersion": 45,
+    "kind": "behavior",
+    "label": "Until (template)",
+    "description": "Template: a chat command that keeps an agent working until another model finds a condition met.",
+    "author": "Timon",
+    "permissions": [
+      "chat:commands:register",
+      "models:ask",
+      "events:subscribe",
+      "missions:read",
+      "missions:transcript",
+      "missions:control"
+    ],
+    "license": { "required": false }
+  }
+}

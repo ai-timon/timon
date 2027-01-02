@@ -612,7 +612,7 @@ var display = {
         variant: chosen === name ? "selected" : "default",
         onClick: () => choose(name)
       }
-    )))))));
+    )))))), /* @__PURE__ */ React5.createElement(Row, { label: "In a narrow list: titles on two lines, and a second level" }, /* @__PURE__ */ React5.createElement("div", { style: { width: "100%", maxWidth: 300 } }, /* @__PURE__ */ React5.createElement(Surface, { pad: 4 }, /* @__PURE__ */ React5.createElement(ListRow, { title: "Put the spring catalogue online before Friday", titleLines: 2, head: /* @__PURE__ */ React5.createElement(Tim, { name: "indigo", state: "working" }), subtitle: "Indigo", time: "14:32" }), /* @__PURE__ */ React5.createElement(ListRow, { level: 2, title: "Layout and pictures of the opening article", titleLines: 2, status: /* @__PURE__ */ React5.createElement(StatusDot, { state: "waiting" }), subtitle: "Maple", time: "14:08" }), /* @__PURE__ */ React5.createElement(ListRow, { level: 2, title: "Shipping costs by country", titleLines: 2, status: /* @__PURE__ */ React5.createElement(StatusDot, { state: "done" }), subtitle: "Moss", time: "10:15" })))));
   },
   SettingsRow() {
     const [on, set] = React5.useState(true);

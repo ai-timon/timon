@@ -1,7 +1,6 @@
 {
   "updates": {
     "settings": {
-      "section": "Wersja",
       "title": "Timon {version}",
       "titleAvailable": "Timon {version} dostępny",
       "titleUnknown": "Timon",
@@ -25,8 +24,6 @@
       "notes": "Informacje o wydaniu",
       "download": "Pobierz na ten komputer",
       "allInstallers": "Wszystkie instalatory",
-      "automaticOff": "Wyłącz automatyczne sprawdzanie",
-      "automaticOn": "Włącz automatyczne sprawdzanie",
       "notices": "Ogłoszenia",
       "saveFailed": "Nie udało się zapisać ustawienia.",
       "lockedEnv": "Decyduje o tym zmienna środowiskowa {key}.",
@@ -42,7 +39,9 @@
           "stable": "Wersje po sprawdzeniu w becie",
           "beta": "Nowe wersje od razu po publikacji"
         }
-      }
+      },
+      "automatic": "Automatyczne sprawdzanie",
+      "automaticHint": "Przy uruchomieniu, potem co 6 godzin"
     }
   }
 }

@@ -1,4 +1,4 @@
-/** Browser half of the mobile app: Settings → Access & network → Mobile app. */
+/** Browser half of the mobile app: Settings → Devices & network → Mobile app. */
 import { createElement, lazy, Suspense } from 'react';
 import { installPackageStyles, scopedToPackage, type ClientContext } from '@timon/system';
 import css from 'timon:styles';

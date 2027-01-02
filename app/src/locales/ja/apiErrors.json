@@ -68,6 +68,7 @@
     "task_not_mergeable": "マージ済みにできるのは code または merge タスクのみです。",
     "task_delete_failed": "タスクを削除できませんでした。もう一度お試しください。",
     "steer_self": "ミッションは自身のターンを方向転換できません。代わりに指示に従って行動してください。",
+    "chat_command_failed": "/{command} が応答しなかったため、メッセージは送信されませんでした。",
     "invalid_reply_to": "返信先のメッセージが正しく指定されていません。",
     "reply_target_not_found": "返信先のメッセージはこの会話に含まれていません。",
     "invalid_event_id": "メッセージ ID が無効です。",

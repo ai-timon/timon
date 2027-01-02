@@ -1,0 +1,50 @@
+{
+  "missionList": {
+    "forYou": "Para você",
+    "pinned": "Fixadas",
+    "pinnedConversations": "Conversas fixadas",
+    "groups": "Frentes de trabalho",
+    "routines": "Rotinas",
+    "failed": "Falhou",
+    "wait": {
+      "permission": "Permissão solicitada",
+      "question": "Aguarda sua resposta",
+      "approval": "Aguarda sua aprovação"
+    },
+    "step": {
+      "code": "Código",
+      "review": "Revisão",
+      "merge": "Merge",
+      "doc": "Documentação",
+      "research": "Pesquisa"
+    },
+    "round": "{step}, rodada {round}",
+    "works": "{count, plural, one {# trabalho} other {# trabalhos}}",
+    "toSee": "{count} para ver",
+    "failedCount": "{count} com falha",
+    "finished": "{count, plural, one {# trabalho concluído} other {# trabalhos concluídos}}",
+    "runs": "{count, plural, one {# execução} other {# execuções}}",
+    "steps": "{done}/{total} marcos",
+    "worksLoading": "Carregando os trabalhos…",
+    "worksFailed": "Não foi possível ler os trabalhos.",
+    "groupEmpty": "Nenhuma missão ainda.",
+    "groupsFailing": "Não foi possível ler as frentes de trabalho. Todas as suas missões estão abaixo.",
+    "seeAll": "Ver todas as missões",
+    "loadMore": "Ver mais",
+    "moreFailed": "Não foi possível ler as próximas missões.",
+    "failedToLoad": "Não foi possível ler as missões.",
+    "retry": "Tentar novamente",
+    "more": "Mais ações",
+    "agent": "Agente",
+    "allAgents": "Todos",
+    "addToGroup": "Frente de trabalho",
+    "removeFromGroup": "Tirar desta frente de trabalho",
+    "inGroupByWork": "Está nesta frente pelo trabalho ao qual está ligada",
+    "groupFailed": "Não foi possível pôr a missão na frente de trabalho",
+    "ungroupFailed": "Não foi possível tirar a missão da frente de trabalho",
+    "renameFailed": "Não foi possível renomear a missão",
+    "viewList": "Conversas",
+    "viewRuns": "Execuções",
+    "views": "Como as missões aparecem"
+  }
+}

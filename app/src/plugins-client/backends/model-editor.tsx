@@ -21,10 +21,10 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { BrandMark } from '@/components/brand-mark';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { PictoPanel } from './picto-panel';
 import type { ReasoningControl } from '@/lib/backends';
 import { contextWindowTextOf, thinkingChoiceOf, type ModelDraft } from './form';
@@ -37,10 +37,10 @@ function SortableModelRow({ id, children, below, locked }: { id: string; childre
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id, disabled: locked });
   return (
     <li ref={setNodeRef} data-model-row style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="rounded-md border border-border bg-background/60 p-1">
+      className="rounded-kit-item border border-border bg-kit-surface-2 p-1">
       <div className="flex flex-nowrap items-center gap-1">
         <button type="button" {...attributes} {...listeners} aria-label={t('backendsSettings.models.reorder')} disabled={locked}
-          className="shrink-0 touch-none rounded p-0.5 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">
+          className="shrink-0 touch-none rounded p-0.5 text-kit-muted-foreground hover:text-kit-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-kit-ring disabled:opacity-40">
           <GripVertical className="size-3.5" />
         </button>
         {children}
@@ -134,20 +134,19 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label === undefined ? t('backendsSettings.fields.models') : label}</span>
-        <Button type="button" size="sm" variant="ghost" onClick={add}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
+        <Button size="sm" variant="ghost" onClick={add} icon={<Plus />}>
           {t('backendsSettings.models.add')}
         </Button>
       </div>
       <p className={HINT}>{t('backendsSettings.models.hint')}</p>
 
       {models.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
+        <p className="rounded-kit-item border border-dashed border-border px-3 py-4 text-center text-kit-small text-kit-muted-foreground">
           {t('backendsSettings.models.empty')}
         </p>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
-        <div data-model-column-headings className="flex items-center gap-1 px-1 pb-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+        <div data-model-column-headings className="flex items-center gap-1 px-1 pb-0.5 text-kit-small font-medium leading-none text-kit-muted-foreground">
           <span aria-hidden="true" className="w-[18px] shrink-0" />
           <span aria-hidden="true" className="size-7 shrink-0" />
           <span className="min-w-0 flex-[2] px-2">{t('backendsSettings.models.columnSlug')}</span>
@@ -190,10 +189,9 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
               ) : null}
             </>}>
               <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className={cn('size-7 shrink-0', picking === index && 'bg-muted')}
+                size="sm"
+                variant={picking === index ? 'secondary' : 'ghost'}
+                className="size-7 shrink-0 p-0"
                 title={t('backendsSettings.picto.choose')}
                 aria-label={t('backendsSettings.picto.choose')}
                 aria-expanded={picking === index}
@@ -202,54 +200,62 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
                 {model.icon || model.brand ? (
                   <BrandMark icon={model.icon} brand={model.brand} className="size-4" />
                 ) : (
-                  <ImageIcon className="size-3.5 text-muted-foreground" />
+                  <ImageIcon className="size-3.5 text-kit-muted-foreground" />
                 )}
               </Button>
-              <Input
-                aria-label={t('backendsSettings.models.slugPlaceholder')}
-                value={model.slug}
-                placeholder={t('backendsSettings.models.slugPlaceholder')}
-                autoComplete="off"
-                spellCheck={false}
-                // code-font: a model id sent to the CLI
-                className="h-7 w-0 min-w-0 flex-[2] px-2 font-mono text-[12px] md:text-[12px]"
-                onChange={(e) => replace(index, { slug: e.target.value })}
-              />
-              <Input
-                aria-label={t('backendsSettings.models.labelPlaceholder')}
-                value={model.label}
-                placeholder={t('backendsSettings.models.labelPlaceholder')}
-                autoComplete="off"
-                className="h-7 w-0 min-w-0 flex-[3] px-2 text-[12px] md:text-[12px]"
-                onChange={(e) => replace(index, { label: e.target.value })}
-              />
+              <div className="min-w-0 flex-[2]">
+                <Input
+                  size="sm"
+                  aria-label={t('backendsSettings.models.slugPlaceholder')}
+                  value={model.slug}
+                  placeholder={t('backendsSettings.models.slugPlaceholder')}
+                  autoComplete="off"
+                  spellCheck={false}
+                  // code-font: a model id sent to the CLI
+                  className="px-3 font-mono"
+                  onChange={(e) => replace(index, { slug: e.target.value })}
+                />
+              </div>
+              <div className="min-w-0 flex-[3]">
+                <Input
+                  size="sm"
+                  aria-label={t('backendsSettings.models.labelPlaceholder')}
+                  value={model.label}
+                  placeholder={t('backendsSettings.models.labelPlaceholder')}
+                  autoComplete="off"
+                  className="px-3"
+                  onChange={(e) => replace(index, { label: e.target.value })}
+                />
+              </div>
               {/* Typed by hand, it wins over what the runtime reports: it is
                   there for the plans and gateways the detection gets wrong. */}
-              <Input
-                aria-label={t('backendsSettings.models.contextWindow')}
-                title={t('backendsSettings.models.contextWindowHint')}
-                value={contextWindowTextOf(model)}
-                placeholder={model.detectedContextWindow
-                  ? t('backendsSettings.models.contextWindowDetected', { window: formatContextWindow(model.detectedContextWindow) })
-                  : t('backendsSettings.models.contextWindowAuto')}
-                aria-invalid={parseContextWindow(contextWindowTextOf(model)) === undefined}
-                autoComplete="off"
-                spellCheck={false}
-                className="h-7 w-0 min-w-0 flex-[1.4] px-2 text-[12px] tabular-nums aria-[invalid=true]:border-destructive md:text-[12px]"
-                onChange={(e) => replace(index, { contextWindowText: e.target.value })}
-              />
+              <div className="min-w-0 flex-[1.4]">
+                <Input
+                  size="sm"
+                  aria-label={t('backendsSettings.models.contextWindow')}
+                  title={t('backendsSettings.models.contextWindowHint')}
+                  value={contextWindowTextOf(model)}
+                  placeholder={model.detectedContextWindow
+                    ? t('backendsSettings.models.contextWindowDetected', { window: formatContextWindow(model.detectedContextWindow) })
+                    : t('backendsSettings.models.contextWindowAuto')}
+                  aria-invalid={parseContextWindow(contextWindowTextOf(model)) === undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="px-3 tabular-nums"
+                  onChange={(e) => replace(index, { contextWindowText: e.target.value })}
+                />
+              </div>
               {thinkingControls ? (
                 <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className={cn('size-7 shrink-0', thinking === index && 'bg-muted')}
+                  size="sm"
+                  variant={thinking === index ? 'secondary' : 'ghost'}
+                  className="size-7 shrink-0 p-0"
                   title={`${t('backendsSettings.thinking.open')}\n${reasoningText(model.reasoning)}`}
                   aria-label={t('backendsSettings.thinking.open')}
                   aria-expanded={thinking === index}
                   onClick={() => setThinking(thinking === index ? null : index)}
                 >
-                  <Brain className={cn('size-3.5', thinkingChoiceOf(model) === 'auto' ? 'text-muted-foreground' : 'text-primary')} />
+                  <Brain className={cn('size-3.5', thinkingChoiceOf(model) === 'auto' ? 'text-kit-muted-foreground' : 'text-kit-primary-text')} />
                 </Button>
               ) : null}
               <input
@@ -257,21 +263,20 @@ export function ModelEditor({ models, defaultModel, onChange, thinkingControls =
                 name="backend-default-model"
                 title={t('backendsSettings.models.default')}
                 aria-label={t('backendsSettings.models.default')}
-                className="mx-1 size-3.5 shrink-0 accent-primary"
+                className="mx-1 size-3.5 shrink-0 accent-kit-primary"
                 checked={!!model.slug && model.slug === defaultModel}
                 onChange={() => onChange({ models: models.map((entry, at) => at === index ? { ...entry, hidden: false } : entry), defaultModel: model.slug })}
               />
-              <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0"
+              <Button size="sm" variant="ghost" className="size-7 shrink-0 p-0"
                 title={t(model.hidden ? 'backendsSettings.models.show' : 'backendsSettings.models.hide')}
                 aria-label={t(model.hidden ? 'backendsSettings.models.show' : 'backendsSettings.models.hide')}
                 onClick={() => toggleHidden(index)}>
-                {model.hidden ? <EyeOff className="size-3.5 text-muted-foreground" /> : <Eye className="size-3.5" />}
+                {model.hidden ? <EyeOff className="size-3.5 text-kit-muted-foreground" /> : <Eye className="size-3.5" />}
               </Button>
               <Button
-                type="button"
-                size="icon"
+                size="sm"
                 variant="ghost"
-                className="size-7 shrink-0"
+                className="size-7 shrink-0 p-0"
                 title={t('backendsSettings.models.remove')}
                 aria-label={t('backendsSettings.models.remove')}
                 onClick={() => remove(index)}

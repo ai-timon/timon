@@ -118,6 +118,7 @@ reuse comes first. To see them all with their states, install the gallery exampl
 | `useNotices`, `useNotice` | The bottom-left cards: what a `notices` entry pushes with (`notices`, `push`, `remove`), and the card a `notices.card` occupant paints (`notice`, `dismiss`, `act`) (API 17; see [Slots](slots.md#special-surfaces)) |
 | `useUpdateDialog` | The update window an `updates.dialog` occupant paints: `version`, `publishedAt`, `highlights`, `notesUrl`, `download`, `step`, `line`, `command`, `alert`, `actions`, `close` (API 17; see [Slots](slots.md#special-surfaces)) |
 | `useKanbanCard` | The `kanban.card` occupant's item: a TO DO idea (`kind: 'todo'`) or a task (`kind: 'task'`), its `density` and the gestures the host offers (API 15; see [Slots](slots.md#special-surfaces)) |
+| `useMissionRow` | The conversation a `mission.row` occupant draws: its title, agent, project, workstream, state in words, last activity, what it started, and `open` (API 45; see [Slots](slots.md#special-surfaces)) |
 | `useTodoForm` | The `todo.form` occupant's host: `mode`, the idea (or none), `defaultProject`, `submit`, `handoff`, `refresh`, `finish`, `close`, `remove`, `titleId`, `attachments` (API 15; see [Slots](slots.md#special-surfaces)) |
 | `useJobDialog` | The job a `kanban.job.dialog` occupant paints: `landing` (the job, its `links` and `repairs` included), `close`, `openTodo`, `openMission`, and Timon's gestures `refresh`, `repair(kind)` and `busy` (API 19; see [Slots](slots.md#special-surfaces)) |
 | `useGitStackProject` | The project a widget of the **Git** stack shows: `{ project, inChat }`, the chat's project in a chat's column, else the one picked once for the whole stack (API 19) |
@@ -297,7 +298,7 @@ function Detach() {
 
 Requires `"apiVersion": 15` in the manifest.
 
-With frosted glass on (Settings → Appearance), the glass sits either on the **whole island** — the island is one frosted plate and a widget's frame has no blur of its own, only a slightly lighter surface — on the **widgets** — the island is clear and shows the wallpaper, and each widget is a frosted card — or on **both** — the island is a frosted plate and each widget is frosted again on top. Each island can choose for itself from its menu. The widget's frame already follows; a widget that paints its own surface (a plot area, a canvas) can match it:
+With frosted glass on (Settings → Interface → Appearance), the glass sits either on the **whole island** — the island is one frosted plate and a widget's frame has no blur of its own, only a slightly lighter surface — on the **widgets** — the island is clear and shows the wallpaper, and each widget is a frosted card — or on **both** — the island is a frosted plate and each widget is frosted again on top. Each island can choose for itself from its menu. The widget's frame already follows; a widget that paints its own surface (a plot area, a canvas) can match it:
 
 ```js
 import { useGlassScope } from '@timon/ui'

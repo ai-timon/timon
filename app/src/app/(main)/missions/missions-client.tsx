@@ -28,6 +28,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { MissionTrace } from '@/components/trace/mission-trace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { PillTabs } from '@/components/kit/actions';
+import { MissionRail } from '@/components/chat/mission-rail';
 import { ProjectBadge } from '@/components/project-badge';
 import { projectWritesOf, type ProjectWriteSummary } from '@/lib/cross-project-writes';
 import { MissionBadgeSlot } from '@/plugins-client/missions/mission-badge-slot';
@@ -269,6 +271,8 @@ export function MissionsClient() {
     dir: -1,
   });
   const [selected, setSelected] = useState<Row | null>(null);
+  /** The conversations, as everywhere else, or every run with what it cost. */
+  const [view, setView] = useState<'list' | 'runs'>('list');
   const router = useRouter();
   // `?selected=<id>` is how Messages, Pipelines and the lineage links of the
   // detail panel point at one mission (TIM-0100).
@@ -340,7 +344,10 @@ export function MissionsClient() {
   // One read at a time, none behind Settings, a hidden window or another tab
   // of the island; one at once when the page shows again.
   const shown = useIslandRouteVisible();
-  useEffect(() => (shown ? startSecondaryPoll(fetchAll, 3000) : undefined), [fetchAll, filters.origin, shown]);
+  // The list of conversations reads for itself; the runs are then only read
+  // for the panel open over it, which follows its row.
+  const runsRead = shown && (view === 'runs' || selected !== null);
+  useEffect(() => (runsRead ? startSecondaryPoll(fetchAll, 3000) : undefined), [fetchAll, filters.origin, runsRead]);
 
   const missionsRef = useRef(missions);
   missionsRef.current = missions;
@@ -534,31 +541,47 @@ export function MissionsClient() {
     void fetchAll();
   }
 
-  async function killSelected() {
-    if (!selected) return;
-    const r = await fetch(`/api/ui/missions/${selected.fullId}`, { method: 'DELETE' });
+  const stopMission = useCallback(async (id: string) => {
+    const r = await fetch(`/api/ui/missions/${id}`, { method: 'DELETE' });
     if (r.ok) {
-      forgetChatMission(selected.fullId);
+      forgetChatMission(id);
       toast.success(t('missionsPage.terminated'));
-      fetchAll();
+      void fetchAll();
     } else {
       toast.error(t('missionsPage.terminateFailed', { status: r.status }));
     }
-  }
+  }, [fetchAll]);
+  /** The panel opens from the address, which knows how to read a mission the runs do not list. */
+  const openMission = useCallback((id: string) => {
+    router.replace(`/missions?selected=${encodeURIComponent(id)}`, { scroll: false });
+  }, [router]);
 
   return (
     // The scroller lives here (not in page.tsx) so it can be locked while the
     // detail sheet is open: the Radix scroll lock misses it on Electron/Windows (TIM-0100).
     <div
       className={cn(
-        'relative z-[1] h-full overscroll-contain px-6 pb-8 pt-5',
-        selected ? 'overflow-hidden' : 'overflow-auto',
+        'relative z-[1] h-full overscroll-contain px-6 pt-5 max-sm:px-4',
+        // The list scrolls by itself, under its search field.
+        view === 'list' ? 'flex flex-col overflow-hidden pb-2' : cn('pb-8', selected ? 'overflow-hidden' : 'overflow-auto'),
       )}
     >
-      <h1 className="text-[22px] font-semibold -tracking-[0.01em]">{t('missionsPage.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold -tracking-[0.01em]">{t('missionsPage.title')}</h1>
+        <PillTabs size="sm" aria-label={t('missionList.views')} value={view} onValueChange={(next) => setView(next === 'runs' ? 'runs' : 'list')}
+          options={[{ value: 'list', label: t('missionList.viewList') }, { value: 'runs', label: t('missionList.viewRuns') }]} />
+      </div>
       <p className="mt-1 text-[13px] text-muted-foreground">
         {t('missionsPage.description')}
       </p>
+      {view === 'list' ? (
+        // The page's own measure: a title across a whole screen is hard to follow.
+        <div className="-mx-2 mt-3 flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+          <MissionRail agentId="" project={null} everything currentMissionId={selected?.fullId ?? null}
+            onPick={openMission} onKill={stopMission} />
+        </div>
+      ) : (
+        <>
       <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {/* Sums of the whole list: none is given while it fills. */}
         <Stat label={t('missionsPage.title')} value={filling ? '…' : formats.number.format(stats.count)} />
@@ -781,6 +804,8 @@ export function MissionsClient() {
           </tbody>
         </table>
       </div>
+        </>
+      )}
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && select(null)}>
         <SheetContent side="right" className="w-[560px] max-w-[96vw] p-0 sm:max-w-[560px]">
@@ -836,7 +861,7 @@ export function MissionsClient() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={killSelected}
+                        onClick={() => { void stopMission(selected.fullId); }}
                         className="h-7 border-destructive/40 px-2 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         <X className="mr-1 size-3" /> {t('missionsPage.detail.kill')}

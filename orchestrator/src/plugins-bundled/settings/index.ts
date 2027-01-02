@@ -67,7 +67,7 @@ export function apply(ctx: Context): void {
   registerLayoutProposalRoutes(ctx.http.router());
   // The folders of this machine, for a picker that is not on it (TIM-0136).
   registerDirectoryRoutes(ctx.http.router());
-  // The mission fence's card in Settings › System › Security (GHSA-f58g).
+  // The mission fence's card in Settings › Security & data (GHSA-f58g).
   registerIsolationRoutes(ctx.http.router());
 
   // The service does not hide the registry (all the code still imports it

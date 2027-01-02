@@ -2,6 +2,7 @@
 
 import { useState, type ReactElement } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { IconButton } from '@/components/kit/actions/icon-button';
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 
@@ -16,20 +17,13 @@ export function CommandToRun({ command, label }: { command: string; label?: stri
   const [copied, setCopied] = useState(false);
   const name = copied ? t('setupPage.copied') : t('setupPage.copy');
   return (
-    <div className="mt-2 space-y-1">
-      <p className="text-xs text-muted-foreground">{label ?? t('setupPage.runYourself')}</p>
-      <div className="flex items-center gap-1 rounded-md bg-muted pr-1">
-        <code /* code-font: shell command */ className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap p-2 font-mono text-xs">{command}</code>
-        <button
-          className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-background hover:text-foreground"
-          // The command stays selectable: a copy the browser refuses is not announced as done.
-          onClick={() => void copyToClipboard(command).then(setCopied)}
-          title={name}
-          aria-label={name}
-          type="button"
-        >
-          {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-        </button>
+    <div className="mt-2 w-full min-w-0 space-y-1.5">
+      <p className="m-0 text-kit-small text-kit-muted-foreground">{label ?? t('setupPage.runYourself')}</p>
+      <div className="flex items-center gap-1 rounded-kit-item bg-kit-surface-sunken pe-1 text-kit-foreground-2">
+        <code /* code-font: shell command */ className="min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap px-3 py-2.5 font-mono text-kit-small font-normal">{command}</code>
+        {/* The command stays selectable: a copy the browser refuses is not announced as done. */}
+        <IconButton size="sm" icon={copied ? <Check /> : <Copy />} className="text-kit-muted-foreground" aria-label={name}
+          onClick={() => void copyToClipboard(command).then(setCopied)} />
       </div>
     </div>
   );

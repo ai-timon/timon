@@ -14,14 +14,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { copyToClipboard } from '@/lib/clipboard';
+import { CommandToRun } from '@/components/command-to-run';
+import { Button } from '@/components/kit/actions/button';
+import { cn } from '@/components/kit/cn';
 import { desktopBridge } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
 import {
   handoffKey, installerOutcomeOf, readTailscaleSetup, setupView, shouldPoll, startTailscaleStep,
   type SetupJob, type SetupStep, type TailscaleSetupStatus,
 } from '@/lib/tailscale-setup';
+import { PANE_LINK, PaneFailure } from './settings-pane';
+
+const STEP = 'flex flex-col items-start gap-3';
+const LEAD = 'm-0 text-kit-small text-kit-muted-foreground';
 
 /** The desktop app's Tailscale helpers, `null` in a browser or an older app. */
 function tailscaleBridge() {
@@ -97,33 +102,22 @@ function useTailscaleSetup(): {
 
 /** Why a step failed, and the command that does it by hand on this machine. */
 function StepFailure({ job, platform }: { job: SetupJob; platform: string | null }): ReactElement {
-  const copy = async () => {
-    if (job.command && await copyToClipboard(job.command)) toast.success(t('devicesSettings.reachable.commandCopied'));
-  };
   return (
-    <div role="alert" className="space-y-1.5 rounded-md bg-destructive/10 px-3 py-2">
-      <p className="max-w-[65ch] text-[12px] leading-snug">{t(`devicesSettings.tailscale.failures.${job.failure ?? 'failed'}`)}</p>
-      {job.detail && <p className="break-all text-[11px] text-muted-foreground">{job.detail}</p>}
+    <PaneFailure>
+      <p>{t(`devicesSettings.tailscale.failures.${job.failure ?? 'failed'}`)}</p>
+      {job.detail && <p className="break-all text-kit-muted-foreground">{job.detail}</p>}
       {job.command && (
-        <>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-            {t(platform === 'win32' ? 'devicesSettings.reachable.runHintWindows' : 'devicesSettings.reachable.runHint')}
-          </p>
-          {/* code-font: a command line to copy */}
-          <code className="block select-all break-all rounded-md bg-background px-2 py-1.5 font-mono text-[12px]">{job.command}</code>
-          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => void copy()}>
-            {t('devicesSettings.reachable.copyCommand')}
-          </Button>
-        </>
+        <CommandToRun command={job.command}
+          label={t(platform === 'win32' ? 'devicesSettings.reachable.runHintWindows' : 'devicesSettings.reachable.runHint')} />
       )}
-    </div>
+    </PaneFailure>
   );
 }
 
 function Progress({ label }: { label: string }): ReactElement {
   return (
-    <p role="status" className="flex max-w-[65ch] items-center gap-2 text-[12px] leading-snug text-muted-foreground">
-      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+    <p role="status" className="m-0 flex items-center gap-2 text-kit-small text-kit-muted-foreground">
+      <Loader2 className="size-kit-icon-size-sm shrink-0 animate-spin" aria-hidden />
       <span>{label}</span>
     </p>
   );
@@ -171,20 +165,20 @@ export function TailscaleSetupFlow({ autoContinue, onReady }: { autoContinue: bo
 
   if (status === undefined) return <Progress label={t('devicesSettings.tailscale.checking')} />;
   if (status === null || !view) {
-    return <p role="alert" className="text-[12px] text-destructive">{t('devicesSettings.reachable.errors.generic')}</p>;
+    return <p role="alert" className="m-0 text-kit-small text-kit-destructive">{t('devicesSettings.reachable.errors.generic')}</p>;
   }
 
   if (view.kind === 'busy') {
     return (
-      <div className="space-y-1.5">
+      <div className={STEP}>
         <Progress label={busyLabel(view.step, view.phase, status.platform)} />
         {view.authUrl && (
-          <a href={view.authUrl} target="_blank" rel="noopener noreferrer" className="text-[12px] text-foreground underline underline-offset-4">
+          <a href={view.authUrl} target="_blank" rel="noopener noreferrer" className={cn('text-kit-small', PANE_LINK)}>
             {t('devicesSettings.tailscale.openSignIn')}
           </a>
         )}
         {view.phase === 'handoff' && reopenInstaller && (
-          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={reopenInstaller}>
+          <Button size="sm" onClick={reopenInstaller}>
             {t('devicesSettings.tailscale.reopenInstaller')}
           </Button>
         )}
@@ -195,32 +189,30 @@ export function TailscaleSetupFlow({ autoContinue, onReady }: { autoContinue: bo
   if (view.kind === 'ready') {
     if (autoContinue) return <Progress label={t('devicesSettings.reachable.busy')} />;
     return (
-      <div className="space-y-1.5">
-        <p className="text-[12px] text-muted-foreground">{t('devicesSettings.tailscale.ready')}</p>
-        <Button type="button" size="sm" className="h-7 text-[12px]" onClick={onReady}>{t('devicesSettings.reachable.retry')}</Button>
+      <div className={STEP}>
+        <p className={LEAD}>{t('devicesSettings.tailscale.ready')}</p>
+        <Button size="sm" onClick={onReady}>{t('devicesSettings.reachable.retry')}</Button>
       </div>
     );
   }
 
   if (view.kind === 'unreadable') {
     return (
-      <div role="alert" className="space-y-1.5 rounded-md bg-destructive/10 px-3 py-2">
-        <p className="max-w-[65ch] text-[12px] leading-snug">{t('devicesSettings.reachable.errors.unreadable')}</p>
-        {view.error && <p className="break-all text-[11px] text-muted-foreground">{view.error}</p>}
-        <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => void refresh()}>
-          {t('devicesSettings.reachable.retry')}
-        </Button>
-      </div>
+      <PaneFailure>
+        <p>{t('devicesSettings.reachable.errors.unreadable')}</p>
+        {view.error && <p className="break-all text-kit-muted-foreground">{view.error}</p>}
+        <Button size="sm" onClick={() => void refresh()}>{t('devicesSettings.reachable.retry')}</Button>
+      </PaneFailure>
     );
   }
 
   const install = view.step === 'install';
   return (
-    <div className="space-y-2">
-      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
+    <div className={STEP}>
+      <p className={LEAD}>
         {t(install ? 'devicesSettings.tailscale.installLead' : 'devicesSettings.tailscale.connectLead')}
       </p>
-      <Button type="button" size="sm" className="h-7 text-[12px]" disabled={starting} onClick={() => void run(view.step)}>
+      <Button size="sm" disabled={starting} onClick={() => void run(view.step)}>
         {t(install ? 'devicesSettings.tailscale.install' : 'devicesSettings.tailscale.connect')}
       </Button>
       {view.failure && <StepFailure job={view.failure} platform={status.platform} />}
@@ -252,9 +244,9 @@ export function TailscaleOperatorStep({ onDone }: { onDone: () => void }): React
 
   if (asked && job && job.phase !== 'done' && job.phase !== 'failed') return <Progress label={t('devicesSettings.tailscale.operatorWaiting')} />;
   return (
-    <div className="space-y-2">
-      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('devicesSettings.tailscale.operatorLead')}</p>
-      <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={starting} onClick={() => void run()}>
+    <div className={STEP}>
+      <p className={LEAD}>{t('devicesSettings.tailscale.operatorLead')}</p>
+      <Button size="sm" disabled={starting} onClick={() => void run()}>
         {t('devicesSettings.tailscale.operator')}
       </Button>
       {asked && job?.phase === 'failed' && <StepFailure job={job} platform={status?.platform ?? null} />}

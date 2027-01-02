@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { DESTRUCTIVE_MENU_ITEM } from '@/components/ui/dropdown-menu';
@@ -28,6 +28,8 @@ export type FileMenuItem = {
   detail?: string;
   /** Hover text of the row, for what `detail` had to shorten. */
   title?: string;
+  /** A choice that is on or off: a check mark at the end says so. */
+  checked?: boolean;
   /** Choosing the row shows these instead of selecting (`onSelect` is then ignored). */
   submenu?: FileMenuItem[];
   /** A row of choices: the label, then one icon button per action (`onSelect` is then ignored). */
@@ -42,7 +44,7 @@ const ACTION =
 
 /** The menu's buttons, in reading order: the arrow keys walk them. */
 function menuButtons(root: HTMLElement): HTMLButtonElement[] {
-  return Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('button[role^="menuitem"]'));
 }
 
 /**
@@ -137,7 +139,8 @@ export function FileContextMenu({
         <button
           key={it.key}
           type="button"
-          role="menuitem"
+          role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+          aria-checked={it.checked}
           aria-haspopup={it.submenu ? 'menu' : undefined}
           title={it.title}
           className={cn(ITEM, it.danger && DESTRUCTIVE_MENU_ITEM)}
@@ -150,6 +153,7 @@ export function FileContextMenu({
           {it.icon}
           {it.label}
           {it.detail && <span className="ml-auto min-w-0 truncate pl-3 text-[11px] text-muted-foreground">{it.detail}</span>}
+          {it.checked && <Check className="ml-auto size-3.5 shrink-0" aria-hidden />}
           {it.submenu && <ChevronRight className={cn('ml-auto size-3.5', MENU_DIMMED)} aria-hidden />}
         </button>
       ))}

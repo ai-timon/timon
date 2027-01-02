@@ -244,7 +244,7 @@ test('Git and Services are the project\'s state lines, and a section none of its
   try {
     assert.deepEqual(view.sections(), ['project', 'services', 'secrets'], 'Git hidden, Services shown after the form');
     const services = view.document.querySelector('[data-project-section="services"]');
-    assert.equal(services?.querySelector('h4')?.textContent, 'Services');
+    assert.equal(services?.querySelector('h3')?.textContent, 'Services');
     assert.ok(services?.querySelector('[data-ci-line="acme:panel"]'), 'the plugin\'s line, in the panel\'s mode');
     assert.ok(!(services?.textContent ?? '').includes('Containers'), 'no container row of the panel\'s own');
   } finally {
