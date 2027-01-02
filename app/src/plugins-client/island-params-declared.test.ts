@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { packageClient } from '@/lib/package-client-test-dom';
 import type { BundledClientPlugin } from './types';
+import type { Capabilities } from '@/lib/capabilities';
 import type { IslandParams } from '@/lib/island-tree';
 
-async function registered(plugin: BundledClientPlugin) {
+async function registered(plugin: BundledClientPlugin, caps: Capabilities | null = null) {
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
   slots.declareSlot('island.content', 'list');
@@ -19,7 +20,7 @@ async function registered(plugin: BundledClientPlugin) {
   plugin.apply({
     id: plugin.module,
     realtime: {} as never,
-    caps: null,
+    caps,
     zoneVisible: () => true,
     options: {},
     // Only the content is under test: a nav item or a page is dropped.
@@ -80,6 +81,16 @@ test('the built-in browser declares the params its parser requires', async () =>
 test('a file declares the params its parser requires', async () => {
   const { filesWidgetClient } = await import('./files-widget');
   await assertDeclared(filesWidgetClient, { agentId: 'timon.coder', path: 'docs/notes.md', mode: 'edit', external: false });
+});
+
+test('Settings declares the params its parser requires, and an unknown place still opens it', async () => {
+  const { coreSettingsClient } = await import('./settings');
+  await assertDeclared(coreSettingsClient, { at: 'models/backends' });
+  const { parseParams } = await registered(coreSettingsClient);
+  assert.deepEqual(parseParams({ at: 7 }), {});
+  // Its curtain is the gear's.
+  const caps = { edition: 'community', profile: 'full', capabilities: [], modules: [], ui: { hidden: [], home: '/' }, kernel: true, surfaces: { pages: ['/chat'] } } as unknown as Capabilities;
+  await assert.rejects(registered(coreSettingsClient, caps), /registers an island content/, 'refused to who may not open Settings');
 });
 
 test('a skill declares the params its parser requires', async () => {

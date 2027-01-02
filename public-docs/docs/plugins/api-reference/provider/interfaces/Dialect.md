@@ -281,6 +281,28 @@ Cf. `Backend.answerHostRequest`.
 
 ***
 
+### aside()?
+
+> `optional` **aside**(`proc`, `ask`): `Promise`\<`string` \| `null`\>
+
+Cf. `SessionStrategy.aside`. Absent = a side question is answered from the transcript.
+
+#### Parameters
+
+##### proc
+
+`ChildProcessWithoutNullStreams`
+
+##### ask
+
+[`AsideRequest`](../type-aliases/AsideRequest.md)
+
+#### Returns
+
+`Promise`\<`string` \| `null`\>
+
+***
+
 ### buildSpawn()
 
 > **buildSpawn**(`opts`, `profile`): `Promise`\<[`SpawnResult`](../type-aliases/SpawnResult.md)\>

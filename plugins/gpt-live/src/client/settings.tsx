@@ -3,7 +3,8 @@
  * Codex, which opens the session, can do for this person, and the speaking pace.
  */
 import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@timon/ui';
+import { SettingsSection } from '@timon/system';
+import { KitPillTabs, KitSettingsRow, KitStatusDot, KitSwitch } from '@timon/ui';
 import { readStatus, type Api, type CodexStatus } from './daemon.js';
 import { statusLine } from './engine.js';
 import { t } from './strings.js';
@@ -40,34 +41,20 @@ export function settingsOf(api: Api): () => ReactElement {
 
     const known = status !== 'loading' && status !== null ? status : null;
     const line = known ? statusLine(known) : t(status === 'loading' ? 'codexChecking' : 'codexUnavailable');
-    const tone = !known ? 'text-muted-foreground' : known.state === 'ready' ? 'text-emerald-600' : 'text-warning';
     return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-6">
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium leading-snug">{t('enable')}</p>
-            <p role="status" className={`mt-0.5 text-[12px] leading-snug ${tone}`}>{line}</p>
-          </div>
-          <Switch
-            checked={known?.enabled ?? false}
-            disabled={busy || !known}
-            onCheckedChange={(on: boolean) => { void save(ENABLED_KEY, on ? '1' : '0'); }}
-            aria-label={t('enable')}
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] font-medium leading-snug">{t('pace')}</p>
-          <Select value={known?.pace ?? 'normal'} disabled={busy || !known} onValueChange={(value: string) => { void save(PACE_KEY, value); }}>
-            <SelectTrigger className="h-7 w-40 text-[12px]" aria-label={t('pace')}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="calm">{t('paceCalm')}</SelectItem>
-              <SelectItem value="normal">{t('paceNormal')}</SelectItem>
-              <SelectItem value="fast">{t('paceFast')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {failed && <p role="alert" className="text-[12px] text-destructive">{t('toggleFailed')}</p>}
-      </div>
+      <SettingsSection>
+        <KitSettingsRow variant="switch" title={t('enable')} error={failed ? t('toggleFailed') : undefined}
+          description={<span role="status">{known
+            ? <KitStatusDot state={known.state === 'ready' ? 'done' : 'waiting'} label={line} className="whitespace-normal" />
+            : line}</span>}
+          control={(p) => <KitSwitch {...p} disabled={busy || !known} checked={known?.enabled ?? false} onCheckedChange={(on: boolean) => { void save(ENABLED_KEY, on ? '1' : '0'); }} />} />
+        <KitSettingsRow variant="segmented" title={t('pace')} description={t('paceHint')}
+          control={({ disabled: _never, ...p }) => (
+            <KitPillTabs {...p} size="xs" aria-label={t('pace')} aria-disabled={busy || !known || undefined} value={known?.pace ?? 'normal'}
+              options={[{ value: 'calm', label: t('paceCalm') }, { value: 'normal', label: t('paceNormal') }, { value: 'fast', label: t('paceFast') }]}
+              onValueChange={(value: string) => { void save(PACE_KEY, value); }} />
+          )} />
+      </SettingsSection>
     );
   };
 }

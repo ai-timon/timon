@@ -1,0 +1,49 @@
+{
+  "missionList": {
+    "forYou": "対応待ち",
+    "pinned": "ピン留め",
+    "groups": "ワークストリーム",
+    "routines": "ルーティン",
+    "failed": "失敗",
+    "wait": {
+      "permission": "許可を求めています",
+      "question": "返信を待っています",
+      "approval": "承認を待っています"
+    },
+    "step": {
+      "code": "コード",
+      "review": "レビュー",
+      "merge": "マージ",
+      "doc": "ドキュメント",
+      "research": "調査"
+    },
+    "round": "{step}（{round} 回目）",
+    "works": "{count, plural, other {作業 # 件}}",
+    "toSee": "要確認 {count} 件",
+    "failedCount": "失敗 {count} 件",
+    "finished": "{count, plural, other {完了した作業 # 件}}",
+    "runs": "{count, plural, other {実行 # 回}}",
+    "steps": "マイルストーン {done}/{total}",
+    "worksLoading": "作業を読み込み中…",
+    "worksFailed": "作業を読み込めませんでした。",
+    "groupEmpty": "ミッションはまだありません。",
+    "groupsFailing": "ワークストリームを読み込めませんでした。ミッションはすべて下に表示されています。",
+    "seeAll": "すべてのミッションを見る",
+    "loadMore": "さらに表示",
+    "moreFailed": "続きのミッションを読み込めませんでした。",
+    "failedToLoad": "ミッションを読み込めませんでした。",
+    "retry": "再試行",
+    "more": "その他の操作",
+    "agent": "エージェント",
+    "allAgents": "すべて",
+    "addToGroup": "ワークストリーム",
+    "removeFromGroup": "このワークストリームから外す",
+    "inGroupByWork": "関連する作業を通じてこのワークストリームに含まれています",
+    "groupFailed": "ミッションをワークストリームに入れられませんでした",
+    "ungroupFailed": "ミッションをワークストリームから外せませんでした",
+    "renameFailed": "ミッションの名前を変更できませんでした",
+    "viewList": "会話",
+    "viewRuns": "実行",
+    "views": "ミッションの表示方法"
+  }
+}

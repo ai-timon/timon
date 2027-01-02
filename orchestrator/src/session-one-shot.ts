@@ -30,12 +30,45 @@ import { killProcessTree } from './host/kill-tree.js';
 import { stderrExcerpt } from './agent.js';
 import { redactText } from './secrets/redact.js';
 import { recordOneShotProcess } from './mission-fence-state.js';
+import { bestRateLimit, type RateLimitHit } from './rate-limit.js';
 
 /** How long a stopped agent gets to exit on SIGTERM before SIGKILL. */
 const STOP_GRACE_MS = 2_000;
 const ERROR_MAX = 300;
 /** A driver learns the pipe closed a moment before the exit is known; the exit says how, and stderr why. */
 const EXIT_SETTLE_MS = 500;
+
+/**
+ * A one-shot its provider refused for lack of quota: what a caller needs to go on
+ * with another backend, which a sentence for a person does not carry.
+ */
+export class OneShotQuotaError extends Error {
+  constructor(message: string, readonly backend: string, readonly model: string | null, readonly hit: RateLimitHit) {
+    super(message);
+    this.name = 'OneShotQuotaError';
+  }
+}
+
+/** Collects what the provider says of its quota while a one-shot runs; `failure` types the error it ends on. */
+export function quotaWatch(backend: string, model: string | null | undefined): {
+  note(ev: NormalizedEvent): void;
+  /** A `result` is itself the provider's refusal, error flag or not: its text is no answer. */
+  refused(): boolean;
+  failure(message: string): Error;
+} {
+  const seen: Array<{ type: string; payload: unknown; timestamp: number }> = [];
+  return {
+    note: ({ type, payload }) => {
+      if (type === 'rate_limit_event' || type === 'result') seen.push({ type, payload, timestamp: Date.now() });
+    },
+    // A rejected window announced on the way proves nothing once the answer came.
+    refused: () => bestRateLimit(seen.filter(({ type }) => type === 'result')) !== null,
+    failure: (message) => {
+      const limit = bestRateLimit(seen);
+      return limit ? new OneShotQuotaError(message, backend, model ?? null, limit) : new Error(message);
+    },
+  };
+}
 
 export type SessionOneShotArgs = {
   readonly backend: Backend;
@@ -147,7 +180,9 @@ export async function runSessionOneShot(args: SessionOneShotArgs): Promise<strin
   let afterTool = false;
   let resultError: string | null = null;
   let resultText = '';
+  const quota = quotaWatch(backend.name, spawnOpts.cfg.model);
   const emit = (ev: NormalizedEvent): void => {
+    quota.note(ev);
     const payload = ev.payload as { message?: { content?: unknown }; is_error?: unknown; error?: unknown; result?: unknown } | null;
     if (ev.type === 'assistant') {
       const content = payload?.message?.content;
@@ -203,8 +238,13 @@ export async function runSessionOneShot(args: SessionOneShotArgs): Promise<strin
       orExit(driver.prompt(spawnOpts.message)),
       gone,
       ...(turnLimit ? [turnLimit.promise] : []),
-    ]);
-    if (resultError) throw new Error(`summary failed: ${resultError}`);
+    ]).catch((err: unknown) => {
+      // A driver may say it in the error of the prompt alone, with no `result`.
+      const message = err instanceof Error ? err.message : String(err);
+      if (!resultError) quota.note({ type: 'result', payload: { is_error: true, error: message } });
+      throw quota.refused() ? quota.failure(message) : err;
+    });
+    if (resultError || quota.refused()) throw quota.failure(`summary failed: ${resultError ?? oneLine(text || resultText)}`);
     if (outcome.stopReason === 'cancelled') throw new Error(`summary failed: the ${backend.name} turn was cancelled`);
     const out = (text.trim() || resultText.trim());
     if (!out) throw new Error('summary returned empty text');

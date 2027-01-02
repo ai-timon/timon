@@ -208,7 +208,7 @@ test('the structured refusal: Timon home and credentials are never grantable, th
   assert.match(fenceRefusalMessage(ssh), /always keeps this folder from missions/);
   const cache = fenceRefusal({ ...base, path: join(HOME, '.cache', 'tool'), access: 'write' });
   assert.equal(cache.grantable, true);
-  assert.match(fenceRefusalMessage(cache), /writable exceptions in Settings › System › Security/);
+  assert.match(fenceRefusalMessage(cache), /writable exceptions in Settings › Security & data/);
   assert.deepEqual(cache.setting, { category: 'system', tab: 'security' });
 });
 
@@ -288,7 +288,7 @@ test('a refusal naming no path is a suspicion; one naming a path is left to the 
     said: 'Operation not permitted (os error 1)', unguarded: false, setting: { category: 'system', tab: 'security' },
   });
   assert.match(message, /the macOS sandbox \(Seatbelt\)/);
-  assert.match(message, /Settings › System › Security/);
+  assert.match(message, /Settings › Security & data/);
   assert.match(message, /extra folders/);
   const unguarded = fenceSuspicionMessage({
     missionId: MISSION, agent: 'a', backend: 'codex', mechanism: 'landlock', stage: 'run',
@@ -310,7 +310,7 @@ test('an unguarded mission: a refusal names the protection of Timon\'s files, th
   const said = fenceRefusalMessage(token);
   assert.match(said, /protection of Timon's files \(Landlock\)/);
   assert.match(said, /write to ~\/\.timon\/daemon-token/);
-  assert.match(said, /Mission isolation to Off in Settings › System › Security/);
+  assert.match(said, /Mission isolation to Off in Settings › Security & data/);
   assert.doesNotMatch(said, /This is intended|defect of Timon/);
   // The refusal is confirmed by the policy: the home and the credentials are open, the Timon home is not.
   assert.equal(fenceRefusalInOutput(`cat: ${join(HOME, '.ssh', 'id_ed25519')}: Permission denied`, p, { osAllows: () => true }), null);

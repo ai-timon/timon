@@ -41,7 +41,9 @@ type CreateOptions = NonNullable<Parameters<typeof dbApi.createTask>[3]>;
 
 const PILOT = 'hold.pilot';
 const WORKER = 'hold.worker';
-for (const name of [PILOT, WORKER]) {
+/** An orchestrator that never had a conversation: nothing stands in for its pilot mission. */
+const NEWCOMER = 'hold.newcomer';
+for (const name of [PILOT, WORKER, NEWCOMER]) {
   upsertAgent({
     name,
     system_prompt: 'Test agent.',
@@ -112,8 +114,8 @@ function close(taskId: string, pilot: string, comment: string, extra: { mergedCo
 const turnsOf = (missionId: string): string[] => dbApi.listEvents(missionId)
   .filter((e) => e.type === 'user' && e.payload.includes('Mission return'))
   .map((e) => e.payload);
-const pendingFor = (needle: string): boolean => dbApi
-  .listInbox(PILOT, { status: 'pending', limit: 50 })
+const pendingFor = (needle: string, agent = PILOT): boolean => dbApi
+  .listInbox(agent, { status: 'pending', limit: 50 })
   .some((m) => m.payload.includes(needle));
 /** How often the agent reads `needle`: the stored event also holds the return cards. */
 const readsOf = (turn: string, needle: string): number => {
@@ -474,7 +476,7 @@ test('a block carries only its own batch when neither has a series or a pilot mi
     const runner = randomUUID();
     dbApi.createMission(runner, WORKER, title, { channel: 'dispatcher' });
     dbApi.assignTaskMission(taskId, runner);
-    dbApi.setMissionLineage(runner, { parentAgent: PILOT, taskId });
+    dbApi.setMissionLineage(runner, { parentAgent: NEWCOMER, taskId });
     return taskId;
   }
   for (const group of [groupId, other]) {
@@ -487,5 +489,5 @@ test('a block carries only its own batch when neither has a series or a pilot mi
   assert.ok(await until(() => !!digest()), 'a new mission receives the block');
   assert.ok(digest()!.includes('slice-' + groupId), 'the earlier return travels with the block');
   assert.ok(!digest()!.includes('slice-' + other));
-  assert.ok(pendingFor('slice-' + other));
+  assert.ok(pendingFor('slice-' + other, NEWCOMER));
 });

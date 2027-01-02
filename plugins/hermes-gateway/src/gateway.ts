@@ -96,8 +96,8 @@ function retryAfter(response: Response): number | null {
 export function describeStatus(status: number, code: string | null, hermesMessage: string | null, profile: string): string {
   if (status === 401 || status === 403) {
     return profile === 'default'
-      ? 'The Hermes gateway refused the API key. Check the key of your connection in Settings › Secrets › Connections.'
-      : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings › Secrets › Connections.`;
+      ? 'The Hermes gateway refused the API key. Check the key of your connection in Settings › Integrations › Connections.'
+      : `The Hermes gateway refused the API key for profile "${profile}". A profile has its own key: check it in Settings › Integrations › Connections.`;
   }
   if (status === 404 && code !== 'run_not_found') {
     return profile === 'default'

@@ -1,0 +1,49 @@
+{
+  "missionList": {
+    "forYou": "Per Lei",
+    "pinned": "Fissate",
+    "groups": "Cantieri",
+    "routines": "Routine",
+    "failed": "Non riuscita",
+    "wait": {
+      "permission": "Autorizzazione richiesta",
+      "question": "Attende la Sua risposta",
+      "approval": "Attende la Sua approvazione"
+    },
+    "step": {
+      "code": "Codice",
+      "review": "Revisione",
+      "merge": "Merge",
+      "doc": "Documentazione",
+      "research": "Ricerca"
+    },
+    "round": "{step}, passaggio {round}",
+    "works": "{count, plural, one {# lavoro} other {# lavori}}",
+    "toSee": "{count} da vedere",
+    "failedCount": "{count, plural, one {# non riuscito} other {# non riusciti}}",
+    "finished": "{count, plural, one {# lavoro completato} other {# lavori completati}}",
+    "runs": "{count, plural, one {# esecuzione} other {# esecuzioni}}",
+    "steps": "{done}/{total} traguardi",
+    "worksLoading": "Caricamento dei lavori…",
+    "worksFailed": "Impossibile leggere i lavori.",
+    "groupEmpty": "Ancora nessuna missione.",
+    "groupsFailing": "Impossibile leggere i cantieri. Le Sue missioni sono tutte qui sotto.",
+    "seeAll": "Vedi tutte le missioni",
+    "loadMore": "Mostra altro",
+    "moreFailed": "Impossibile leggere le missioni successive.",
+    "failedToLoad": "Impossibile leggere le missioni.",
+    "retry": "Riprova",
+    "more": "Altre azioni",
+    "agent": "Agente",
+    "allAgents": "Tutti",
+    "addToGroup": "Cantiere",
+    "removeFromGroup": "Toglierla da questo cantiere",
+    "inGroupByWork": "In questo cantiere tramite il lavoro a cui è collegata",
+    "groupFailed": "Impossibile mettere la missione nel cantiere",
+    "ungroupFailed": "Impossibile togliere la missione dal cantiere",
+    "renameFailed": "Impossibile rinominare la missione",
+    "viewList": "Conversazioni",
+    "viewRuns": "Esecuzioni",
+    "views": "Come mostrare le missioni"
+  }
+}

@@ -66,7 +66,7 @@ Timon draws the call controls itself, above dialogs: the microphone state and a 
 
 ## Call sphere styles
 
-The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Interface → Voice → Call sphere**. A plugin can exist only for this, and it is one of the smallest you can write. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
+The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Voice → Calls → Call sphere**. A plugin can exist only for this, and it is one of the smallest you can write. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
 
 ```js
 import { useCallSphere } from '@timon/ui'
@@ -78,7 +78,7 @@ export function apply(ctx) {
 
 Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. The component takes no props: `useCallSphere()` tells it who is heard and how loud, and nothing else about the call.
 
-The list shows four styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere.
+The list shows six styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere.
 
 **[Add an orb to the call sphere](call-sphere-style.md)** is the complete guide: the manifest, a working component, the audio levels, the rules for the drawing, installing and removing. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
 

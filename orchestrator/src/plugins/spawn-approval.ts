@@ -8,11 +8,12 @@
  *
  * Starting missions spends the machine's AI subscriptions, so an unsigned plugin
  * declaring `missions:spawn` is refused until its id is in
- * `pluginPolicy.spawn.approved` (`policy.ts`).
+ * `pluginPolicy.spawn.approved` (`policy.ts`). So is one declaring `models:ask`,
+ * whose questions run on the same subscriptions.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { CONFIG_FILE, config } from '../config/load.js';
-import type { PluginManifest } from './manifest.js';
+import { spendsSubscriptions, type PluginManifest } from './manifest.js';
 import { pluginSpawnLimit } from './policy.js';
 
 export const SPAWN_PERMISSION = 'missions:spawn';
@@ -37,7 +38,7 @@ export type SpawnApprovalView = {
 export type PluginTrust = 'builtin' | 'signed' | 'unsigned';
 
 export function declaresSpawn(manifest: Pick<PluginManifest, 'permissions'>): boolean {
-  return manifest.permissions.includes(SPAWN_PERMISSION);
+  return spendsSubscriptions(manifest.permissions);
 }
 
 type Json = Record<string, unknown>;

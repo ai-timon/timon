@@ -1,5 +1,5 @@
 /**
- * Settings › System › Privacy, the usage statistics row: its status line, its
+ * Settings › Security & data › Privacy, the usage statistics row: its status line, its
  * one action, and the words of a refusal. When the environment or the
  * configuration file decides, the daemon answers `telemetry_preference_forced`:
  * the row must say where to change it, in the reader's language, never the

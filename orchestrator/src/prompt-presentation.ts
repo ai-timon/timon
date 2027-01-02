@@ -97,6 +97,9 @@ export type PromptPresentation = {
   attachments?: PresentationAttachment[];
 };
 
+/** What a plugin may hand the agent around one message: a command's answer, or `ctx.missions.send`. */
+export const MAX_INSTRUCTIONS_CHARS = 50_000;
+
 export function composePrompt(
   parts: PromptPart[],
   segments?: PromptSegment[],

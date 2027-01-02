@@ -84,7 +84,7 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
     const sent = await askAgent(agent, missionId, intent === 'inform' ? `${t('phoneBar.informed')}\n\n${words}` : words);
     if (!sent.ok) { failed(sent.error); return; }
     write(agent, '');
-    said(t('phoneBar.sent', { name: recipient.name }), sent.missionId);
+    said(sent.answer ?? t('phoneBar.sent', { name: recipient.name }), sent.missionId);
   });
   const answer = (asked: PendingQuestion) => once('ask', async () => {
     const settled = await settleQuestionForm(asked.id, 'submit');

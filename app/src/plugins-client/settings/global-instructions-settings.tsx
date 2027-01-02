@@ -1,10 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-
+import { useEffect, useState, type ReactElement } from 'react';
+import { toast } from 'sonner';
+import { Copy } from 'lucide-react';
+import { Textarea } from '@/components/kit/actions/textarea';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { RowMenu } from '@/components/settings/settings-parts';
 import { formatTokens } from '@/lib/agent-injections';
+import { copyToClipboard } from '@/lib/clipboard';
+import { GLOBAL_INSTRUCTIONS_DRAFT, onGlobalInstructionsSaved } from '@/lib/global-instructions';
 import { t } from '@/lib/i18n';
-import { Body } from '../agent-injections/injection-detail';
+import { setSettingsDraft, useSettingsDrafts } from '@/lib/settings-drafts';
 import { readError } from '../agent-injections/use-agent-injections';
 
 type Loaded = { content: string; path: string; max_chars: number };
@@ -12,16 +18,11 @@ type Loaded = { content: string; path: string; max_chars: number };
 /** A token count as the daemon estimates it everywhere else (~4 characters). */
 const tokensOf = (text: string): string => formatTokens(Math.ceil(text.length / 4));
 
-/**
- * The user's global instructions, in Settings → Missions: one markdown file the
- * daemon sends to every agent at each spawn. Read as markdown, edited through
- * the same editor as an injection; the daemon owns the file and the cap.
- */
-export function GlobalInstructionsSettings() {
+/** The user's global instructions: one markdown file the daemon sends to every agent at each spawn. It owns the file and the cap. */
+export function GlobalInstructionsSettings(): ReactElement {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const draft = useSettingsDrafts().drafts[GLOBAL_INSTRUCTIONS_DRAFT];
 
   useEffect(() => {
     let alive = true;
@@ -36,33 +37,31 @@ export function GlobalInstructionsSettings() {
         if (alive) setError((err as Error).message);
       }
     })();
-    return () => { alive = false; };
-  }, [version]);
+    const off = onGlobalInstructionsSaved((content) => setLoaded((now) => now && { ...now, content }));
+    return () => { alive = false; off(); };
+  }, []);
 
+  const text = draft ?? loaded?.content ?? '';
   return (
-    <section className="flex flex-col gap-3 py-4" aria-label={t('globalInstructions.title')}>
-      <h3 className="text-[13px] font-medium">{t('globalInstructions.title')}</h3>
-      <p className="max-w-2xl text-xs text-muted-foreground">{t('globalInstructions.description')}</p>
-      {error && <p role="alert" className="text-xs text-destructive">{t('globalInstructions.error', { message: error })}</p>}
-      {!loaded && !error && <p className="text-xs text-muted-foreground">{t('globalInstructions.loading')}</p>}
+    <SettingsSection title={t('settingsPages.instructions.everyAgent')}
+      actions={loaded && <RowMenu label={t('settingsPages.more')} groups={[{
+        // Where it lives: it can be edited in any editor too.
+        title: loaded.path,
+        items: [{ label: t('agentInjections.copyPath'), icon: <Copy />, onSelect: () => {
+          void copyToClipboard(loaded.path).then((ok) => { if (ok) toast.success(t('settingsPages.instructions.pathCopied')); });
+        } }],
+      }]} />}>
+      {error && <p role="alert" className="px-4 py-3 text-kit-ui text-kit-destructive">{t('globalInstructions.error', { message: error })}</p>}
+      {!loaded && !error && <p className="px-4 py-3 text-kit-ui text-kit-muted-foreground">{t('globalInstructions.loading')}</p>}
       {loaded && (
-        <div className="flex max-w-3xl flex-col gap-2">
-          <p className="break-all text-[11px] text-muted-foreground">{t('globalInstructions.path', { path: loaded.path })}</p>
-          <p className="text-[11px] tabular-nums text-muted-foreground">
-            {t('globalInstructions.limit', { tokens: t('agentInjections.tokens', { n: tokensOf(loaded.content) }), max: loaded.max_chars })}
-          </p>
-          {!loaded.content.trim() && <p className="text-xs text-muted-foreground">{t('globalInstructions.empty')}</p>}
-          <Body
-            key={version}
-            content={loaded.content}
-            note={null}
-            editableText={loaded.content}
-            target={{ kind: 'global_instructions' }}
-            onSaved={reload}
-            fill
-          />
+        <div className="p-1">
+          <Textarea aria-label={t('globalInstructions.title')} variant="with-counter" limit={loaded.max_chars} rows={10} spellCheck={false}
+            placeholder={t('settingsPages.instructions.placeholder')}
+            note={t('agentInjections.tokens', { n: tokensOf(text) })}
+            value={text}
+            onChange={(event) => setSettingsDraft(GLOBAL_INSTRUCTIONS_DRAFT, event.target.value === loaded.content ? null : event.target.value)} />
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

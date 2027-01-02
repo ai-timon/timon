@@ -6,13 +6,15 @@
 import type { DecisionProgress } from '@/components/kit/conversation/decision-card';
 import { apiErrorMessage } from './api-error';
 import type { AskUserQuestion } from './ask-user-answers';
+import { commandReceipt, receiptText } from './chat-commands';
 import { t } from './i18n';
 import { fetchLatestMission } from './latest-mission';
 import { missionGone } from './mission-gone';
 import { sendTurn, startMission } from './mission-turn';
 import { changeQuestionForm, type QuestionForm } from './question-forms';
 
-export type Asked = { ok: true; missionId: string } | { ok: false; error: string };
+/** `answer`: what a plugin said of the command the message was, where no conversation shows it. */
+export type Asked = { ok: true; missionId: string; answer?: string } | { ok: false; error: string };
 
 /**
  * The message goes on in the conversation the agent's chat would open: the
@@ -25,11 +27,15 @@ export async function askAgent(agent: string, missionId: string, text: string): 
     // Unknown is not "none": a new mission could be the twin of a conversation that is there.
     if (latest === undefined) return { ok: false, error: t('phoneBar.notSent') };
     let res = latest && await sendTurn(latest.id, { input: `${text}\n` });
-    if (latest && res?.ok) return { ok: true, missionId: latest.id };
+    const goesOn = res?.ok === true;
     if (!res || await missionGone(res)) {
       res = await startMission({ agent, input: text, ...(latest ? {} : { resume_session_id: null }) });
     }
     const body: unknown = await res.json().catch(() => null);
+    const receipt = res.ok ? commandReceipt(body) : null;
+    // A command its plugin answered starts no mission.
+    if (receipt) return { ok: true, missionId: latest?.id ?? '', answer: receiptText(receipt) };
+    if (latest && goesOn) return { ok: true, missionId: latest.id };
     const started = (body as { mission_id?: unknown } | null)?.mission_id;
     return res.ok && typeof started === 'string'
       ? { ok: true, missionId: started }

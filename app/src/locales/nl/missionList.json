@@ -1,0 +1,49 @@
+{
+  "missionList": {
+    "forYou": "Voor u",
+    "pinned": "Vastgezet",
+    "groups": "Werkstromen",
+    "routines": "Routines",
+    "failed": "Mislukt",
+    "wait": {
+      "permission": "Toestemming gevraagd",
+      "question": "Wacht op uw antwoord",
+      "approval": "Wacht op uw goedkeuring"
+    },
+    "step": {
+      "code": "Code",
+      "review": "Review",
+      "merge": "Merge",
+      "doc": "Documentatie",
+      "research": "Onderzoek"
+    },
+    "round": "{step}, ronde {round}",
+    "works": "{count, plural, one {# taak} other {# taken}}",
+    "toSee": "{count} te bekijken",
+    "failedCount": "{count} mislukt",
+    "finished": "{count, plural, one {# afgeronde taak} other {# afgeronde taken}}",
+    "runs": "{count, plural, one {# uitvoering} other {# uitvoeringen}}",
+    "steps": "{done}/{total} mijlpalen",
+    "worksLoading": "Taken worden geladen…",
+    "worksFailed": "De taken konden niet worden gelezen.",
+    "groupEmpty": "Nog geen missie.",
+    "groupsFailing": "De werkstromen konden niet worden gelezen. Al uw missies staan hieronder.",
+    "seeAll": "Alle missies bekijken",
+    "loadMore": "Meer tonen",
+    "moreFailed": "De volgende missies konden niet worden gelezen.",
+    "failedToLoad": "De missies konden niet worden gelezen.",
+    "retry": "Opnieuw proberen",
+    "more": "Meer acties",
+    "agent": "Agent",
+    "allAgents": "Alle",
+    "addToGroup": "Werkstroom",
+    "removeFromGroup": "Uit deze werkstroom halen",
+    "inGroupByWork": "Zit in deze werkstroom via het werk waaraan ze is gekoppeld",
+    "groupFailed": "De missie kon niet in de werkstroom worden gezet",
+    "ungroupFailed": "De missie kon niet uit de werkstroom worden gehaald",
+    "renameFailed": "De missie kon niet worden hernoemd",
+    "viewList": "Gesprekken",
+    "viewRuns": "Uitvoeringen",
+    "views": "Weergave van missies"
+  }
+}

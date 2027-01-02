@@ -1,0 +1,49 @@
+{
+  "missionList": {
+    "forYou": "待您处理",
+    "pinned": "已置顶",
+    "groups": "工作流",
+    "routines": "例行任务",
+    "failed": "失败",
+    "wait": {
+      "permission": "请求授权",
+      "question": "等待您的回答",
+      "approval": "等待您的批准"
+    },
+    "step": {
+      "code": "编码",
+      "review": "审查",
+      "merge": "合并",
+      "doc": "文档",
+      "research": "调研"
+    },
+    "round": "{step}，第 {round} 轮",
+    "works": "{count, plural, other {# 项工作}}",
+    "toSee": "{count} 项待处理",
+    "failedCount": "{count} 项失败",
+    "finished": "{count, plural, other {# 项已完成的工作}}",
+    "runs": "{count, plural, other {运行 # 次}}",
+    "steps": "里程碑 {done}/{total}",
+    "worksLoading": "正在加载工作…",
+    "worksFailed": "无法读取工作。",
+    "groupEmpty": "还没有任务会话。",
+    "groupsFailing": "无法读取工作流。您的所有任务会话都在下方。",
+    "seeAll": "查看全部任务会话",
+    "loadMore": "显示更多",
+    "moreFailed": "无法读取后面的任务会话。",
+    "failedToLoad": "无法读取任务会话。",
+    "retry": "重试",
+    "more": "更多操作",
+    "agent": "智能体",
+    "allAgents": "全部",
+    "addToGroup": "工作流",
+    "removeFromGroup": "移出此工作流",
+    "inGroupByWork": "因关联的工作而属于此工作流",
+    "groupFailed": "无法将任务会话放入工作流",
+    "ungroupFailed": "无法将任务会话移出工作流",
+    "renameFailed": "无法重命名任务会话",
+    "viewList": "对话",
+    "viewRuns": "运行",
+    "views": "任务会话显示方式"
+  }
+}

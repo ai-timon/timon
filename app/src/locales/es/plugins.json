@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} inicios y {sends} mensajes por hora, {running} misiones a la vez"
     },
     "settings": {
-      "title": "Autorizaciones",
-      "empty": "Ningún plugin actúa en tu nombre."
+      "title": "Plugins autorizados",
+      "empty": "Ningún plugin actúa en tu nombre.",
+      "revokeConfirm": "{name} ya no podrá actuar en su nombre.",
+      "answer": "Su respuesta",
+      "answerHint": "Puede revocar este acceso en cualquier momento."
     },
     "rights": {
       "title": "Actúa por cuentas",
@@ -463,6 +466,9 @@
         "dictation": "Proporcionar un motor de dictado",
         "callSphere": "Dibujar la esfera de las llamadas de voz",
         "dataSources": "Proporcionar datos en directo a tus widgets libres",
+        "missionGroups": "Agrupar tus misiones por objetivo",
+        "chatCommands": "Responder a los comandos que escribes en el chat",
+        "models": "Hacer preguntas a modelos de IA, con tus suscripciones",
         "forge": "Leer o proponer cambios en plataformas de código",
         "google": "Usar tu conexión con Google",
         "approvals": "Ver las aprobaciones pendientes en sus propias tareas",
@@ -628,6 +634,16 @@
       "agent-chat": {
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
+      },
+      "goal": {
+        "label": "Objetivo",
+        "description": "Hace que un agente siga trabajando en una conversación hasta que el objetivo que fijaste se cumpla y quede demostrado.",
+        "commands": {
+          "goal": {
+            "description": "Hace que el agente trabaje hasta que un objetivo se cumpla y quede demostrado.",
+            "hint": "<objetivo> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget libre",

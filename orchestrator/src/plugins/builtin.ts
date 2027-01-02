@@ -77,6 +77,13 @@ export type ResolvedBuiltin = {
    * Absent means on, like every other plugin. An explicit setting wins.
    */
   enabledByDefault?: boolean;
+  /**
+   * How many missions it may start on its own per window, in place of the shared
+   * `pluginPolicy.spawn.max`, which bounds what a stranger's plugin spends.
+   * `null`: no limit, for a package that bounds its own work. The operator's
+   * `byPlugin` and a shared limit of 0 still win (`pluginSpawnLimit`).
+   */
+  spawnLimit?: number | null;
 };
 
 /** Folder of the packaged copies, relative to the orchestrator root. */
@@ -89,6 +96,7 @@ const ListSchema = z.object({
     pkg: z.string().regex(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),
     source: z.string().min(1),
     enabledByDefault: z.boolean().optional(),
+    spawnLimit: z.number().int().positive().nullable().optional(),
   })),
 });
 
@@ -207,21 +215,21 @@ export function resolveBuiltins(opts: ResolveBuiltinsOptions = {}): ResolvedBuil
   const list = readBuiltinList(root);
   if (packaged) {
     const listMessage = release ? listProblem(root, release) : null;
-    return list.map(({ pkg, source: _source, enabledByDefault }) => {
-      const off = enabledByDefault === false ? { enabledByDefault: false } : {};
+    return list.map(({ pkg, source: _source, enabledByDefault, spawnLimit }) => {
+      const options = { ...(enabledByDefault === false ? { enabledByDefault: false } : {}), ...(spawnLimit === undefined ? {} : { spawnLimit }) };
       const dir = join(root, BUILTIN_DIR, ...pkg.split('/'));
       const trust: BuiltinTrust = listMessage
         ? { ok: false, message: listMessage }
         : verifyBuiltinFiles(dir, `${BUILTIN_DIR}/${pkg}`, release); // portability: manifest key prefix, not a path
-      return { pkg, dir, trust, ...off };
+      return { pkg, dir, trust, ...options };
     });
   }
   const checkout = isSourceTree(root);
-  return list.map(({ pkg, source, enabledByDefault }) => {
-    const off = enabledByDefault === false ? { enabledByDefault: false } : {};
+  return list.map(({ pkg, source, enabledByDefault, spawnLimit }) => {
+    const options = { ...(enabledByDefault === false ? { enabledByDefault: false } : {}), ...(spawnLimit === undefined ? {} : { spawnLimit }) };
     const dir = resolve(root, source);
     const problem = checkout ? sourceProblem(root, dir) : `${root} is not a source checkout and carries no verified release manifest`;
     const trust: BuiltinTrust = problem ? { ok: false, message: problem } : { ok: true };
-    return { pkg, dir, trust, ...off };
+    return { pkg, dir, trust, ...options };
   });
 }

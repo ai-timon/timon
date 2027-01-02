@@ -33,7 +33,7 @@ export function TelemetryNotice(): ReactElement | null {
     setBusy(false);
     if (!result.ok) { toast.error(result.message); return; }
     setPref(result.pref);
-    toast.success(t('onboarding.llm.telemetryOff', { settingsPath: settingsPath('system', 'privacy') }));
+    toast.success(t('onboarding.llm.telemetryOff', { settingsPath: settingsPath('security', 'privacy') }));
   };
 
   const parts = splitAtSlots((vars) => t('onboarding.llm.telemetry', vars), ['turnOff']);

@@ -68,6 +68,7 @@
     "task_not_mergeable": "Alleen een code- of mergetaak kan als gemerged worden gemarkeerd.",
     "task_delete_failed": "De taak kon niet worden verwijderd. Probeer het opnieuw.",
     "steer_self": "Een missie kan haar eigen beurt niet bijsturen: voer de instructie gewoon uit.",
+    "chat_command_failed": "/{command} heeft niet geantwoord: je bericht is niet verzonden.",
     "invalid_reply_to": "Het antwoord verwijst niet correct naar een bericht.",
     "reply_target_not_found": "Het bericht waarop je antwoordt hoort niet bij dit gesprek.",
     "invalid_event_id": "De bericht-ID is ongeldig.",

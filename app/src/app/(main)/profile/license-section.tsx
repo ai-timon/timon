@@ -8,62 +8,49 @@
  * else, so offering it would only lead to a 403.
  */
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import Link from 'next/link';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useRouter } from 'next/navigation';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { LicenseKeyPage } from '@/components/settings/license-key-page';
+import { RowStatus } from '@/components/settings/settings-pane';
 import { isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
-import { activationErrorMessage, licenseSummary, submitLicense, type PublicLicense } from '@/lib/license';
+import { licenseSummary, type PublicLicense } from '@/lib/license';
+import { useSettingsNavigation } from '@/lib/settings-navigation';
 import { sseOn } from '@/lib/sse-stream';
-
-function Row({ label, value }: { label: string; value: string }): ReactElement {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 py-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium tabular-nums">{value}</span>
-    </div>
-  );
-}
 
 function day(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : formatDate(date, { year: 'numeric', month: 'numeric', day: 'numeric' });
 }
 
-function LicenseState({ license }: { license: PublicLicense }): ReactElement {
+function stateOf(license: PublicLicense): { state: Status; words: string; detail?: string } {
   const summary = licenseSummary(license);
-  if (summary.tier === 'free') {
-    return (
-      <>
-        <Row label={t('profile.licensePlan')} value={t('profile.licenseFree')} />
-        <p className="mt-1 text-xs text-muted-foreground">{t('profile.licenseFreeHint')}</p>
-      </>
-    );
-  }
-  if (summary.tier === 'none') {
-    return <Row label={t('profile.licensePlan')} value={t('profile.licenseNone')} />;
-  }
-  return (
-    <>
-      <Row label={t('profile.licensePlan')} value={summary.plan ?? t('licensePage.planUnnamed')} />
-      <Row label={t('licensePage.expiry')} value={summary.expiresAt ? day(summary.expiresAt) : t('licensePage.neverExpires')} />
-      {summary.pastDue && <Row label={t('licensePage.payment')} value={t('licensePage.paymentPastDue')} />}
-    </>
-  );
+  if (summary.tier === 'free') return { state: 'done', words: t('profile.licenseFree'), detail: t('profile.licenseFreeHint') };
+  if (summary.tier === 'none') return { state: 'idle', words: t('profile.licenseNone') };
+  return {
+    state: summary.pastDue ? 'waiting' : 'done',
+    words: [summary.plan ?? t('licensePage.planUnnamed'), summary.pastDue && `${t('licensePage.payment')}: ${t('licensePage.paymentPastDue')}`].filter(Boolean).join(' · '),
+    detail: summary.expiresAt ? `${t('licensePage.expiry')} ${day(summary.expiresAt)}` : t('licensePage.neverExpires'),
+  };
 }
 
-export function LicenseSection({ canEdit }: { canEdit: boolean }): ReactElement {
+export function LicenseSection({ canEdit, embedded = false, entering, onEntering }: {
+  canEdit: boolean;
+  /** Inside Settings, whose own licence page is one move away. */
+  embedded?: boolean;
+  /** The key's page is open: it takes the place of the whole account. */
+  entering: boolean;
+  onEntering: (entering: boolean) => void;
+}): ReactElement {
   const [license, setLicense] = useState<PublicLicense | null>(null);
   const [failed, setFailed] = useState(false);
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
   const capabilities = useCapabilities();
-  const detailsAllowed = isPageSurfaceAllowed(capabilities, '/license');
+  const router = useRouter();
+  const { selectAccount } = useSettingsNavigation();
 
   const load = useCallback(async () => {
     try {
@@ -86,67 +73,27 @@ export function LicenseSection({ canEdit }: { canEdit: boolean }): ReactElement 
     if (loaded && window.location.hash === '#license') document.getElementById('license')?.scrollIntoView?.({ block: 'start' });
   }, [loaded]);
 
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!value.trim()) return;
-    setBusy(true);
-    try {
-      const result = await submitLicense(value, (refusal) => confirmAction({
-        title: t('activate.downgradeConfirm', { current: refusal.current?.edition ?? '', next: refusal.next?.edition ?? '' }),
-        confirmLabel: t('confirmDialog.replace'),
-        destructive: true,
-      }));
-      if (result.status === 'cancelled') { toast.message(t('activate.downgradeCancelled')); return; }
-      if (result.status === 'refused') { toast.error(activationErrorMessage(result.body, t)); return; }
-      setValue('');
-      toast.success(t('profile.licenseInstalled'));
-      await load();
-    } catch {
-      toast.error(t('profile.licenseError'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const licensed = license?.status === 'valid';
+  if (canEdit && entering) {
+    return (
+      <LicenseKeyPage licensed={licensed} parent={t(embedded ? 'session.account' : 'profile.title')} onBack={() => onEntering(false)}
+        onInstalled={() => { onEntering(false); void load(); }} />
+    );
+  }
+  const shown = license && stateOf(license);
   return (
-    <section id="license" className="scroll-mt-20 rounded-xl border border-border bg-card p-5 shadow-sm" aria-labelledby="profile-license-title">
-      <h2 id="profile-license-title" className="m-0 text-sm font-semibold">{t('profile.licenseTitle')}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">{t('profile.licenseDescription')}</p>
-      <div className="mt-4">
-        {license === null
-          ? <p className="text-sm text-muted-foreground">{failed ? t('profile.licenseUnavailable') : t('route.loading')}</p>
-          : <LicenseState license={license} />}
-        {canEdit ? (
-          <form className="mt-4 flex flex-col gap-1.5" onSubmit={(event) => { void submit(event); }}>
-            <Label htmlFor="profile-license-key">{licensed ? t('profile.licenseReplaceLabel') : t('profile.licenseKeyLabel')}</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                id="profile-license-key"
-                className="min-w-56 flex-1"
-                type="password"
-                value={value}
-                onChange={(event) => { setValue(event.target.value); }}
-                // i18n-exempt: format of an activation key, the same in every language
-                placeholder="TMN-XXXX-XXXX-XXXX-XXXX"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                disabled={busy}
-              />
-              <Button type="submit" size="sm" disabled={busy || !value.trim()}>
-                {busy ? t('activate.checking') : licensed ? t('profile.licenseReplace') : t('profile.licenseActivate')}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">{t('profile.licenseKeyHint')}</p>
-          </form>
-        ) : (
-          <p className="mt-3 text-xs text-muted-foreground">{t('profile.licenseAdminOnly')}</p>
-        )}
-        {detailsAllowed && (
-          <Link className="mt-3 inline-block text-xs underline underline-offset-4" href="/license">{t('profile.licenseDetails')}</Link>
-        )}
-      </div>
-    </section>
+    <SettingsSection id="license" className="scroll-mt-20" title={t('session.license')}>
+      <SettingsRow variant="value" title={t('profile.licensePlan')} description={shown ? <>
+        <RowStatus state={shown.state}>{shown.words}</RowStatus>
+        {shown.detail && <span className="block tabular-nums">{shown.detail}</span>}
+        {!canEdit && <span className="block">{t('profile.licenseAdminOnly')}</span>}
+      </> : t(failed ? 'profile.licenseUnavailable' : 'route.loading')} />
+      {canEdit && <SettingsRow variant="link" title={t(licensed ? 'profile.licenseReplaceLabel' : 'profile.licenseKeyLabel')}
+        description={licensed ? undefined : t('profile.licenseDescription')} onOpen={() => onEntering(true)} />}
+      {isPageSurfaceAllowed(capabilities, '/license') && (
+        // Settings keeps its licence page for a superadmin; anyone else goes to the page itself.
+        <SettingsRow variant="link" title={t('profile.licenseDetails')} onOpen={() => { if (embedded && canEdit) selectAccount('license'); else router.push('/license'); }} />
+      )}
+    </SettingsSection>
   );
 }

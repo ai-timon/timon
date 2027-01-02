@@ -15,6 +15,8 @@ export interface SelectOption {
   label: string;
   icon?: ReactNode;
   disabled?: boolean;
+  /** Shown over the option on hover: why it cannot be chosen. */
+  hint?: string;
 }
 
 export interface SelectProps extends Omit<FieldCopy, 'label'>, Omit<ComponentProps<'button'>, 'children' | 'type' | 'value' | 'onChange'> {
@@ -77,7 +79,7 @@ export function Select({ label, size = 'md', options, value, onValueChange, plac
       <div role="listbox" id={list} aria-label={props['aria-label']} aria-labelledby={labelledBy} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
         {visible.map((option, index) => (
           <div key={option.value} id={list + '-' + index} role="option" aria-selected={value === option.value}
-            aria-disabled={option.disabled} onPointerMove={(event) => { if (event.pointerType !== 'touch') setActive(index); }}
+            aria-disabled={option.disabled} title={option.hint} onPointerMove={(event) => { if (event.pointerType !== 'touch') setActive(index); }}
             onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}
             className={cn(
               'flex h-kit-control-height shrink-0 items-center gap-2 rounded-kit-item px-3 text-kit-ui kit-coarse:min-h-kit-touch-target max-sm:min-h-kit-touch-target',
