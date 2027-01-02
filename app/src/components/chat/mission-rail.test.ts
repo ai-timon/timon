@@ -15,10 +15,11 @@ test('a mission that waits heads the list while its group stays folded, and open
     await ui.until(() => ui.order().length === 2, 'the rows');
     assert.equal(ui.sections()[0], 'waiting');
     assert.deepEqual(ui.order(), ['waiting:m-1', 'day:m-2']);
-    assert.match(ui.row('m-1')!.textContent ?? '', /Online shop/, 'the row names its group');
+    assert.match(ui.row('m-1')!.querySelector('button > span[title]')?.getAttribute('title') ?? '', /Online shop/, 'its avatar names its group');
     const folder = ui.host.querySelector('[data-mission-folder]')!;
     assert.equal(folder.getAttribute('aria-expanded'), 'false');
-    assert.match(folder.textContent ?? '', /3\/5.*Plug the payment in/);
+    assert.equal(folder.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'), '60');
+    assert.doesNotMatch(folder.textContent ?? '', /Plug the payment in/);
     await ui.click(ui.row('m-1')!.querySelector('button'));
     assert.deepEqual(ui.picked, [{ id: 'w-1', card: 'card-w-1' }]);
   } finally { await ui.close(); }
@@ -186,17 +187,49 @@ test('a page full of routines is read on, and a cursor that does not move stops 
   } finally { await ui.close(); }
 });
 
-test('a routine is one row, its earlier runs folded under the latest', async () => {
+test('a routine is one row, every one of its runs folded under it', async () => {
   const run = (id: string, ago: number) => conversation(id, 'Morning report', { at: NOW - ago, origin: 'routine' });
   const ui = await openRail(daemon({ pages: { '': { conversations: [conversation('m-1', 'Talk')] } }, routines: [run('r-1', HOUR), run('r-2', DAY), run('r-3', 2 * DAY)] }));
+  const shown = () => ui.order().filter((row) => row.startsWith('routine:'));
   try {
     await ui.until(() => !!ui.section('routines'), 'the routines');
-    assert.deepEqual(ui.order(), ['day:m-1'], 'folded at first');
-    await ui.click(ui.section('routines')!.querySelector('button'));
-    await ui.until(() => !!ui.row('r-1'), 'the latest run');
-    assert.equal(ui.row('r-2'), null);
-    await ui.click(ui.section('routines')!.querySelector('[data-mission-works-toggle]'));
-    await ui.until(() => !!ui.row('r-3'), 'the earlier runs');
+    assert.deepEqual(shown(), ['routine:r-1']);
+    const toggle = ui.section('routines')!.querySelector('[data-mission-works-toggle]')!;
+    assert.equal(toggle.textContent, '3 runs');
+    await ui.click(toggle);
+    await ui.until(() => shown().length === 4, 'the runs');
+    assert.deepEqual(shown(), ['routine:r-1', 'routine:r-1', 'routine:r-2', 'routine:r-3']);
+    const lines = ui.all('[data-mission-row="r-2"] [data-title]');
+    assert.doesNotMatch(lines[0]?.textContent ?? '', /Morning report/, 'its date names a run, the title being the same');
+    await ui.click(ui.row('r-3')!.querySelector('button'));
+    assert.equal(ui.picked.at(-1)?.id, 'r-3');
+  } finally { await ui.close(); }
+});
+
+test('a routine keeps in sight that its last run failed, and the run that waits goes on top', async () => {
+  const run = (id: string, ago: number, more: object = {}) => conversation(id, 'Morning report', { at: NOW - ago, origin: 'routine', ...more });
+  const ui = await openRail(daemon({
+    pages: { '': { conversations: [conversation('m-1', 'Talk')], waiting_conversations: [run('r-0', HOUR / 2, { waiting: [wait('r-0')] })] } },
+    routines: [run('r-1', HOUR, { state: 'failed' }), run('r-2', DAY)],
+  }));
+  try {
+    await ui.until(() => !!ui.section('routines') && !!ui.section('waiting'), 'the two sections');
+    assert.ok(ui.row('r-0', 'waiting'));
+    assert.equal(ui.row('r-1')!.dataset.missionState, 'failed');
+    assert.match(ui.row('r-1')!.querySelector('[data-secondary]')?.textContent ?? '', /Failed.*2 runs/);
+  } finally { await ui.close(); }
+});
+
+test('a line at rest is its title and its time; a second one only says what is out of the ordinary', async () => {
+  const ui = await openRail(daemon({ pages: { '': { conversations: [
+    conversation('m-1', 'Plain'), conversation('m-2', 'Busy', { works: { total: 3, working: 1, failed: 1 } }),
+  ] } } }));
+  try {
+    await ui.until(() => ui.order().length === 2, 'the rows');
+    assert.equal(ui.row('m-1')!.querySelector('[data-secondary]'), null);
+    const second = ui.row('m-2')!.querySelector('[data-secondary]')!;
+    assert.match(second.textContent ?? '', /3 tasks · 1 failed/);
+    assert.equal(ui.row('m-2')!.querySelectorAll('[data-secondary]').length, 1);
   } finally { await ui.close(); }
 });
 
@@ -230,16 +263,18 @@ test('a list that cannot be read says so and offers to try again; an empty one i
   } finally { await ui.close(); }
 });
 
-test('a row says what is not in words: fork, origin, project of elsewhere', async () => {
+test('the avatar tells what the row does not write: fork, origin, project of elsewhere', async () => {
   const ui = await openRail(daemon({ pages: { '': { conversations: [
     conversation('m-1', 'Child', { forked_from: 'm-src', forked_from_title: 'Source' }),
     conversation('m-2', 'Woken', { origin: 'agent', project: 'blog' }), conversation('m-3', 'Plain'),
   ] } } }));
   try {
     await ui.until(() => ui.order().length === 3, 'the rows');
-    assert.equal(ui.row('m-1')!.querySelector('[data-forked-from]')?.getAttribute('title'), 'Forked from “Source”');
-    assert.match(ui.row('m-2')!.textContent ?? '', /blog/);
-    assert.ok(!ui.row('m-3')!.querySelector('[data-forked-from]'));
-    assert.doesNotMatch(ui.row('m-3')!.textContent ?? '', /demo\b(?!\.)/, 'its own project goes without saying');
+    const told = (id: string) => ui.row(id)!.querySelector('button > span[title]')?.getAttribute('title') ?? '';
+    assert.match(told('m-1'), /Forked from “Source”/);
+    assert.match(told('m-2'), /blog/);
+    assert.doesNotMatch(told('m-3'), /Forked|Started/);
+    assert.doesNotMatch(told('m-3'), /demo\b(?!\.)/, 'its own project goes without saying');
+    assert.ok((ui.row('m-2')!.querySelector('button')?.textContent ?? '').includes(told('m-2')), 'a screen reader has it too');
   } finally { await ui.close(); }
 });

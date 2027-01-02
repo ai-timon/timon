@@ -11,6 +11,7 @@ import {
 import type { ChainCounts } from './pipeline-evaluator.js';
 import { withPluginRecord } from './kanban-step-registry.js';
 import { repairSelfParentedMissions } from './mission-lineage-repair.js';
+import { repairRoutineParentsOnce } from './routine-parent-repair.js';
 import { landingRankSql, TODO_LANDING_RANK, type TodoIntegrationRow, type TodoLandingState } from './todo-landing.js';
 import { permissionsFromSource } from './users/permission-source.js';
 import { emitAccountChange } from './users/account-changes.js';
@@ -2804,6 +2805,9 @@ if (!taskCols.includes('parent_task_id')) db.exec(`ALTER TABLE tasks ADD COLUMN 
 // What a mission created and what followed a task (`plugins/lineage.ts`).
 db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_creator ON tasks(creator_mission_id) WHERE creator_mission_id IS NOT NULL`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_task_id) WHERE parent_task_id IS NOT NULL`);
+// The missions of routines and triggers once filed under an unrelated mission
+// become roots, once: see `routine-parent-repair.ts`.
+repairRoutineParentsOnce(db);
 /**
  * A follow-up created by hand, or an old one, only names what it follows by its
  * first dep. The queries repeat the terms of the index, or SQLite scans the table.

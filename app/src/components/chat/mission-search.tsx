@@ -1,26 +1,28 @@
 'use client';
 
 /**
- * The search of the missions list: one field for words and dates, the calendar
- * inside it, and the results by day, archived missions included.
+ * The search of the missions list: its field, which also holds the list's own
+ * buttons, the calendar that searches by date, and the results by day, archived
+ * missions included.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { CalendarDays, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Button, IconButton, Input } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
-import { ListRow, Tag } from '@/components/kit/display';
-import { Popover } from '@/components/kit/overlays';
+import { Tag } from '@/components/kit/display';
 import { Calendar, type CalendarPeriod } from '@/components/kit/tracking';
 import { ActiveAgentAvatar } from '@/components/agent-avatar';
 import { t } from '@/lib/i18n';
-import { formatDate, formatDateTime, formatTime, systemTimeZone } from '@/lib/intl';
+import { formatDateTime, formatTime, systemTimeZone } from '@/lib/intl';
+import { periodLabel } from '@/lib/mission-dates';
 import { byDay, dayOf } from '@/lib/mission-list';
 import {
   MISSION_SEARCH_DEBOUNCE_MS, fetchMissionSearch, isSearching, periodShortcuts, resultMoment, shownResults,
   type MissionSearch, type MissionSearchAnswer, type MissionSearchResult,
 } from '@/lib/mission-rail-search';
 import { missionDisplayTitle } from '@/lib/mission-title';
+import { MissionLine } from './mission-line';
 import type { MissionRowHost } from './mission-row';
 import { DaySection } from './mission-sections';
 
@@ -73,18 +75,21 @@ export function useMissionSearch(search: MissionSearch): MissionSearchState & { 
   return { ...state, more };
 }
 
-export function MissionSearchField({ search, onChange, onSubmit }: {
+/** Room for the buttons at the end of the field, a finger's being wider. */
+const END_ROOM = ['pe-4', 'pe-10 kit-coarse:pe-14', 'pe-[4.5rem] kit-coarse:pe-24', 'pe-[6.5rem] kit-coarse:pe-36'];
+
+export function MissionSearchField({ search, onChange, onSubmit, actions }: {
   search: MissionSearch;
   onChange: (next: MissionSearch) => void;
   onSubmit: () => void;
+  /** Icon buttons held by the field: the filter, a new mission. */
+  actions: readonly ReactElement[];
 }): ReactElement {
-  const [open, setOpen] = useState(false);
   const field = useRef<HTMLDivElement>(null);
   return (
     <div ref={field} className="min-w-0 flex-1">
       <Input
         type="search"
-        size="sm"
         icon={<Search />}
         value={search.q}
         maxLength={500}
@@ -93,7 +98,7 @@ export function MissionSearchField({ search, onChange, onSubmit }: {
         title={t('missionSearch.label')}
         onChange={(event) => onChange({ ...search, q: event.target.value })}
         onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); onSubmit(); } }}
-        className={cn('[&::-webkit-search-cancel-button]:hidden', search.q && 'pe-[4.5rem]')}
+        className={cn('[&::-webkit-search-cancel-button]:hidden', END_ROOM[actions.length + (search.q ? 1 : 0)])}
         end={(
           <span className="flex items-center">
             {search.q && (
@@ -102,10 +107,7 @@ export function MissionSearchField({ search, onChange, onSubmit }: {
                 field.current?.querySelector('input')?.focus();
               }} />
             )}
-            <Popover open={open} onOpenChange={setOpen} title={t('missionSearch.byDate')}
-              trigger={<IconButton size="sm" aria-label={t('missionSearch.byDate')} icon={<CalendarDays />} className={cn((open || search.period) && 'text-kit-primary-text')} />}>
-              <PeriodPicker value={search.period} onChange={(period) => onChange({ ...search, period })} />
-            </Popover>
+            {actions}
           </span>
         )}
       />
@@ -114,7 +116,7 @@ export function MissionSearchField({ search, onChange, onSubmit }: {
 }
 
 /** A day in one click, a period in two; a dot under the days that had missions. */
-function PeriodPicker({ value, onChange }: { value: CalendarPeriod | null; onChange: (period: CalendarPeriod) => void }): ReactElement {
+export function PeriodPicker({ value, onChange }: { value: CalendarPeriod | null; onChange: (period: CalendarPeriod) => void }): ReactElement {
   const [days, setDays] = useState<readonly string[]>([]);
   const month = useRef('');
   const load = useCallback((shown: string) => {
@@ -142,12 +144,6 @@ function PeriodPicker({ value, onChange }: { value: CalendarPeriod | null; onCha
         max={dayOf(Date.now())} onMonthChange={load} />
     </div>
   );
-}
-
-const shortDate = (day: string): string => formatDate(new Date(`${day}T00:00`), { day: 'numeric', month: 'short', ...(day.slice(0, 4) === dayOf(Date.now()).slice(0, 4) ? {} : { year: 'numeric' }) });
-
-export function periodLabel({ from, to }: CalendarPeriod): string {
-  return from === to ? shortDate(from) : t('missionSearch.range', { from: shortDate(from), to: shortDate(to) });
 }
 
 export function MissionSearchResults({ search, state, host, onChange, onMenu, archivedNow }: {
@@ -200,23 +196,24 @@ function ResultRow({ result, q, host, onMenu }: {
   const at = resultMoment(result);
   const typed = q.trim().length;
   const project = result.project && result.project !== host.project ? host.projectName(result.project) : null;
+  // What was found, when it is not the title itself.
+  const found = result.match === 'id' ? <><mark className={MARK}>{result.mission_id.slice(0, typed)}</mark>{result.mission_id.slice(typed)}</>
+    : result.match === 'text' && result.excerpt.length > 0
+      ? result.excerpt.map((part, index) => (part.match ? <mark key={index} className={MARK}>{part.text}</mark> : <span key={index}>{part.text}</span>))
+      : null;
   return (
-    <div data-mission-search-row={result.mission_id} data-mission-archived={result.archived ? '' : undefined}
+    <div data-mission-search-row={result.mission_id} data-mission-archived={result.archived ? '' : undefined} className="relative isolate"
       onContextMenu={(event) => { event.preventDefault(); onMenu(result, event.clientX, event.clientY); }}>
-      <ListRow
+      <MissionLine
         title={missionDisplayTitle({ id: result.mission_id, title: result.title, task_title: result.task_title, mission: result.mission }, t('missionRail.emptyTitle')).slice(0, 200)}
-        titleLines={2}
-        subtitleLines={2}
-        head={host.showAvatar ? <ActiveAgentAvatar identity={identity} state="idle" size="md" /> : undefined}
-        variant={result.mission_id === host.currentMissionId ? 'selected' : 'default'}
-        status={result.archived ? <Tag family="sand" label={t('missionSearch.archived')} className="px-2" /> : undefined}
-        subtitle={result.match === 'id' ? <><mark className={MARK}>{result.mission_id.slice(0, typed)}</mark>{result.mission_id.slice(typed)}</>
-          : result.match === 'text' && result.excerpt.length > 0
-            ? result.excerpt.map((part, index) => (part.match ? <mark key={index} className={MARK}>{part.text}</mark> : <span key={index}>{part.text}</span>))
-            : [identity.label, project].filter(Boolean).join(' · ')}
-        time={<span title={formatDateTime(at)}>{formatTime(at)}</span>}
+        head={host.showAvatar ? <ActiveAgentAvatar identity={identity} state="idle" size="row" roleBadge={false} /> : undefined}
+        about={[identity.label, project].filter(Boolean).join(' · ')}
+        selected={result.mission_id === host.currentMissionId}
+        end={<span title={formatDateTime(at)}>{formatTime(at)}</span>}
+        below={(result.archived || found) && (
+          <span className="min-w-0 truncate">{result.archived && t('missionSearch.archived')}{result.archived && found && ' · '}{found}</span>
+        )}
         onClick={() => host.onPick(result.mission_id, null)}
-        className="px-2"
       />
     </div>
   );

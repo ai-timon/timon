@@ -11,7 +11,6 @@
     "archived": "Gearchiveerd",
     "byDate": "Zoeken op datum",
     "activeDay": "met missies",
-    "range": "{from} – {to}",
     "noneThen": "Geen missie gevonden.",
     "countMore": "{count, plural, one {De nieuwste missie} other {De nieuwste # missies}}",
     "period": {
