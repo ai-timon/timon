@@ -16,7 +16,7 @@ import { Count } from '@/components/kit/display';
 import { KIT_FOCUS_INSET } from '@/components/kit/states';
 import { chatMediaUrl, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
-import { toolImageBlock, type ToolImage, type TurnImages } from '@/lib/tool-images';
+import { toolImageBlock, toolImageFile, type ToolImage, type TurnImages } from '@/lib/tool-images';
 import { useLiveGoogleItems } from './google-content-block';
 import { useFocusClass } from './media-block';
 import { MediaThumbnail } from './media-thumbnail';
@@ -68,7 +68,7 @@ export function ToolImageLine({ images, agent, missionId }: { images: TurnImages
   const created = useLiveGoogleItems(images.created);
   if (!viewed.length && !created.length) return null;
   return (
-    <div role="group" aria-label={t('chatMedia.workImages')} className="mt-2 flex flex-wrap gap-x-2 sm:gap-x-4">
+    <div role="group" aria-label={t('chatMedia.workImages')} data-image-line={[...viewed, ...created].map(toolImageFile).join(' ')} className="mt-2 flex flex-wrap gap-x-2 sm:gap-x-4">
       <ToolImagePile images={viewed} agent={agent} missionId={missionId} />
       <ToolImagePile images={created} agent={agent} missionId={missionId} />
     </div>
