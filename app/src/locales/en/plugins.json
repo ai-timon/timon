@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} starts and {sends} messages per hour, {running} missions at once"
     },
     "settings": {
-      "title": "Authorizations",
-      "empty": "No plugin acts for you."
+      "title": "Authorized plugins",
+      "empty": "No plugin acts for you.",
+      "revokeConfirm": "{name} will no longer be able to act for you.",
+      "answer": "Your answer",
+      "answerHint": "You can revoke this access at any time."
     },
     "rights": {
       "title": "Acts for accounts",
@@ -363,6 +366,16 @@
       "agent-chat": {
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
+      },
+      "goal": {
+        "label": "Goal",
+        "description": "Keeps an agent working in a conversation until the goal you set is met and proven.",
+        "commands": {
+          "goal": {
+            "description": "Keeps the agent working until a goal is met and proven.",
+            "hint": "<goal> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Blank widget",
@@ -859,6 +872,9 @@
         "callBubble": "Show the call bubble and read recent turns",
         "callSphere": "Draw the voice call sphere",
         "dataSources": "Provide live data to your blank widgets",
+        "missionGroups": "Group your missions by what they are for",
+        "chatCommands": "Answer commands you type in the chat",
+        "models": "Ask AI models questions, on your subscriptions",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

@@ -11,7 +11,7 @@
  */
 
 import type {
-  AccountUsage, BuildSpawnOpts, DiscoveredModel, HostRequestAnswer, NormalizedEvent, ImageAttachment, NativeCompact, PermissionModel, ProfileRuntime,
+  AccountUsage, AsideRequest, BuildSpawnOpts, DiscoveredModel, HostRequestAnswer, NormalizedEvent, ImageAttachment, NativeCompact, PermissionModel, ProfileRuntime,
   RateLimitReporting, RemoteSessionOpenArgs, SessionDriver, SessionOpenArgs, SessionStdio, SessionStore, SpanOp,
   SpanState, SpawnResult, UsageProbeOptions,
 } from '../types.js';
@@ -84,6 +84,17 @@ export type SessionStrategy = {
    * when the CLI confirmed. Absent = no live switch.
    */
   setModel?(io: SessionStdio, model: string): Promise<boolean>;
+  /**
+   * Answers a side question on the live process, from the session's own context:
+   * with no tool, without adding anything to the session, and while a turn runs
+   * too. Nothing of the exchange may come out of `parseLine`, where it would
+   * enter the conversation. Resolves the answer, or `null` when there is none
+   * (refused, not supported, pipe closed, `signal` aborted); must not throw.
+   * Absent, or `null` = Timon asks the same model apart, from the recorded
+   * transcript. Only a process that outlives a turn has a session to ask
+   * (`stdio-persistent`).
+   */
+  aside?(io: SessionStdio, ask: AsideRequest): Promise<string | null>;
   /**
    * How the agent compacts its OWN session in place: either by receiving
    * `command` as the message of a turn (Claude Code's `/compact`), or by

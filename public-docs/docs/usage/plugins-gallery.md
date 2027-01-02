@@ -99,7 +99,7 @@ With several accounts, a restricted role sees a card of the chat's columns only 
 
 ## Install a page as an app
 
-A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the Start menu, the applications menu or the Dock. The **Settings** tab of its page then shows an **App** row; **Install** opens a dialog where you choose the app's name and logo, drawn by an agent or imported, with a preview at every size. Once it is installed, **Manage** on the same row opens it, updates its name or logo, repairs its launcher or uninstalls it. The desktop app is needed to install one; a browser can only open an installed app in a tab. See [Install a plugin as an app](standalone-apps.md).
+A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the Start menu, the applications menu or the Dock. Its page then shows an **App** row at the top of the **Overview**; **Install as an app**, there or in the **⋯** menu, opens a dialog where you choose the app's name and logo, drawn by an agent or imported, with a preview at every size. Once it is installed, **Manage the app**, in the same places, opens it, updates its name or logo, repairs its launcher or uninstalls it. The desktop app is needed to install one; a browser can only open an installed app in a tab. See [Install a plugin as an app](standalone-apps.md).
 
 ## Review a plugin permission request
 
@@ -113,7 +113,7 @@ After MCP approval, new missions for the selected agent can use the remote serve
 
 A signed plugin can ask to act for your account: answer your missions' questions, send messages to them, stop them, start missions, create tasks or leave messages for your agents in your name. The request reaches you, and only you, as a notification with **Review**. The dialog is Timon's own: it shows the plugin and its signature, what the link is for (and the other machine it serves, if any), each action in plain words, the agents it could leave messages for, how many days it lasts once you accept, its limits per hour, and the plugin's reason as a quote it wrote itself. **Allow** starts the link; **Refuse** ends the request. A request you leave unanswered lapses after a day. An administrator can ask on your behalf, but only you can answer.
 
-**Settings → Security → Linked plugins** lists your links, one row per link, with its state and when it ends; a request still waiting for your answer comes first, and its count shows next to **Security** in the column. Choose a row for the detail, or the unlink button to revoke it at once. A link is suspended while its plugin is turned off, and resumes when it is turned back on; removing the plugin ends all its links.
+Your account's page in **Settings**, at the top of the left column, lists your links under **Authorized plugins**, one row per link, with its state and when it ends; a request still waiting for your answer comes first, and its count shows next to your account in the column. Choose a row for the detail, or the unlink button to revoke it at once. A link is suspended while its plugin is turned off, and resumes when it is turned back on; removing the plugin ends all its links.
 
 A superadmin sees, on the **Permissions** tab of the plugin's page under **Rights**, an **Acts for accounts** row counting its links. **Show** lists them for every account, with a revoke button on each and **Revoke all**.
 ## Team packs

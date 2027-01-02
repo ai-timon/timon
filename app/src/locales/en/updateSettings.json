@@ -1,7 +1,6 @@
 {
   "updates": {
     "settings": {
-      "section": "Version",
       "title": "Timon {version}",
       "titleAvailable": "Timon {version} available",
       "titleUnknown": "Timon",
@@ -25,8 +24,6 @@
       "notes": "Release notes",
       "download": "Download for this computer",
       "allInstallers": "All installers",
-      "automaticOff": "Turn off automatic check",
-      "automaticOn": "Turn on automatic check",
       "notices": "Announcements",
       "saveFailed": "The setting could not be saved.",
       "lockedEnv": "The {key} environment variable decides this.",
@@ -42,7 +39,9 @@
           "stable": "Versions once they have been tested on beta",
           "beta": "New versions as soon as they are published"
         }
-      }
+      },
+      "automatic": "Automatic check",
+      "automaticHint": "At startup, then every 6 hours"
     }
   }
 }

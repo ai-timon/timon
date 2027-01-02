@@ -3,12 +3,16 @@
  * and starts them. A read goes through a viewer: a package never sees a mission
  * the person or the token behind the request could not.
  */
-import { BackendExhaustedError, isAutonomousMission, notifyMissionResourceKill, spawnAgent } from '../agent.js';
+import {
+  BackendExhaustedError, getTurnState, interruptAgent, isAutonomousMission, killAgentAndWait, missionHasPendingPermission,
+  notifyMissionResourceKill, spawnAgent,
+} from '../agent.js';
 import { loadConfig } from '../agent-config.js';
 import { defaultBackendName, getBackend } from '../backends/index.js';
 import { bus } from '../bus.js';
 import { isChromeOrigin } from '../chrome-extension/origin.js';
 import { dbApi } from '../db.js';
+import { missionWaitingFor } from '../mission-wait.js';
 import { sendMissionTurn } from '../plugins-bundled/missions/routes.js';
 import { authorizeSubagent } from '../plugins-bundled/missions/subagent-routes.js';
 import { runSubagent } from '../plugins-bundled/missions/subagents.js';
@@ -16,6 +20,9 @@ import { sseHandler } from '../sse.js';
 import { scopedDb } from '../users/scoped-db.js';
 
 type Viewer = Parameters<typeof scopedDb>[0];
+
+/** How long an agent asked to stop its turn has to do it. */
+const STOP_GRACE_MS = 30_000;
 
 /** The backend a mission runs on: its override, else its agent's, else the default. */
 function missionBackend(mission: { backend_override: string | null; agent_name: string }): string {
@@ -64,6 +71,44 @@ export function open() {
     /** The live stream of the events a request may see, narrowed to one mission by its `id` parameter. */
     stream: sseHandler,
     backendOf: missionBackend,
+    /** The folder the mission works in, `null` when it has none here. */
+    cwdOf(id: string): string | null {
+      const mission = dbApi.getMission(id);
+      if (!mission) return null;
+      if (mission.cwd_override) return mission.cwd_override;
+      try { return loadConfig(mission.agent_name).cwd ?? null; } catch { return null; }
+    },
+    /** What drives the mission besides a person: its Kanban task or its workflow. */
+    runnerOf(id: string): 'task' | 'workflow' | null {
+      const mission = dbApi.getMission(id);
+      if (!mission) return null;
+      if (mission.workflow_run_id) return 'workflow';
+      return mission.task_id || dbApi.getTaskByMission(id) ? 'task' : null;
+    },
+    turnActive: (id: string): boolean => getTurnState(id)?.turnActive === true,
+    /** What will open another turn by itself: work the mission handed over, an answer it waits for, a card in front of a person. */
+    waitsFor(id: string): Array<'task' | 'mission' | 'request' | 'return' | 'person'> {
+      const kinds: Array<'task' | 'mission' | 'request' | 'return' | 'person'> = missionWaitingFor(id).map(({ kind }) => kind);
+      return missionHasPendingPermission(id) ? [...kinds, 'person'] : kinds;
+    },
+    /**
+     * Cuts the turn under way, as the chat's Stop button does; `false` when there is
+     * none. A turn still going after `STOP_GRACE_MS` loses its process: an agent may
+     * ignore a request to stop, and whoever asked counts on the end.
+     */
+    stopTurn(id: string, source: string): boolean {
+      const turn = getTurnState(id);
+      if (!turn?.turnActive) return false;
+      interruptAgent(id);
+      setTimeout(() => {
+        const now = getTurnState(id);
+        if (!now?.turnActive || now.turnSince !== turn.turnSince) return;
+        void killAgentAndWait(id, { source, actor: null }).catch((err: unknown) => {
+          console.warn(`[missions] ${id.slice(0, 8)} could not be stopped: ${(err as Error).message}`);
+        });
+      }, STOP_GRACE_MS).unref();
+      return true;
+    },
     spawn: spawnAgent,
     BackendExhaustedError,
     /** The mission behind a request that may ask another model a short question, and asking it. */

@@ -1,6 +1,5 @@
 {
   "webuiSettings": {
-    "description": "查看 Timon 的访问地址、如何从手机打开，以及访问是否安全。",
     "loadError": "无法从守护进程读取网络信息。",
     "forbidden": "只有管理员账号才能读取此设备的网络配置。",
     "statusScreen": "当前页面",
@@ -12,7 +11,6 @@
     "remoteConnected": "Tailscale 已连接",
     "remoteStopped": "Tailscale 已停止",
     "remoteAbsent": "未安装 Tailscale",
-    "remoteSetupHint": "请按下方步骤操作。",
     "statusSecurity": "安全性",
     "securityOk": "受保护",
     "securityWarn": "需要注意",
@@ -30,6 +28,7 @@
     "appInsecure": "此地址使用明文 HTTP，不属于安全上下文，无法安装。请使用 Tailnet 的 HTTPS 地址。",
     "setupTitle": "从手机打开 Timon",
     "setupIntro": "Tailscale 将你的设备接入同一个私有网络，并提供 HTTPS 地址，无需开放任何端口。",
+    "setupProgress": "此设备上的步骤已完成 {done}/{total}",
     "done": "完成",
     "step1Title": "在运行 Timon 的设备（{os}）上安装 Tailscale",
     "step1NotPhone": "需要加入网络的是运行 Timon 的这台设备，而不是发起连接的设备。",

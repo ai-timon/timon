@@ -1,7 +1,7 @@
 /**
  * What the Missions widget's search shows: one row per mission, the missions
- * whose id starts with the query first, then the full-text matches in the
- * index's relevance order.
+ * whose id starts with the query first, then those whose title holds it, then
+ * the full-text matches in the index's relevance order.
  *
  * The full-text index answers per fragment (`dbApi.searchMissions`): a
  * mission that talks about the subject in ten turns comes back ten times,
@@ -10,6 +10,7 @@
  * database.
  */
 import type { MissionIdMatch, MissionSearchHit } from './db.js';
+import type { ActiveMission, MissionTitleHit } from './mission-find.js';
 
 /** Match markers handed to SQLite's `snippet()`. Control characters: no
  *  conversation contains them, unlike the guillemets of the agent tool. */
@@ -28,20 +29,21 @@ export type MissionSearchResult = {
   agent_name: string;
   status: string;
   started_at: number;
-  /** When the excerpt was said; the mission's start for an id match. */
+  /** When the excerpt was said; the mission's start when nothing said matched. */
   ts: number;
   title: string | null;
   task_id: string | null;
   task_title: string | null;
   /** Start of the brief, for the title fallback of the lists. */
   mission: string;
-  /** `id`: the id starts with the query. `text`: the conversation holds it. */
-  match: 'id' | 'text';
-  /** Who said the excerpt; null for an id match. */
+  /** `id`: the id starts with the query. `title`: its title or its task's holds it.
+   *  `text`: the conversation holds it. `period`: no words were asked for. */
+  match: 'id' | 'title' | 'text' | 'period';
+  /** Who said the excerpt; null when it is not something said. */
   role: MissionSearchHit['role'] | null;
-  /** Empty for an id match. */
+  /** What was said, else the title that matched. Empty for `id` and `period`. */
   excerpt: ExcerptPart[];
-  /** Fragments of this mission that matched (0 for an id match). */
+  /** Fragments of the conversation that matched. */
   fragments: number;
 };
 
@@ -86,61 +88,52 @@ function brief(text: string): string {
   return text.length > BRIEF_CHARS ? text.slice(0, BRIEF_CHARS) : text;
 }
 
+function row(
+  m: MissionIdMatch, match: MissionSearchResult['match'], said: Partial<Pick<MissionSearchResult, 'ts' | 'role' | 'excerpt' | 'fragments'>> = {},
+): MissionSearchResult {
+  return {
+    mission_id: m.mission_id,
+    agent_name: m.agent_name,
+    status: m.status,
+    started_at: m.started_at,
+    ts: m.started_at,
+    title: m.title ?? null,
+    task_id: m.task_id,
+    task_title: m.task_title,
+    mission: brief(m.mission),
+    match,
+    role: null,
+    excerpt: [],
+    fragments: 0,
+    ...said,
+  };
+}
+
+/** The missions of a period: there was nothing to match. */
+export const periodResults = (missions: readonly ActiveMission[]): MissionSearchResult[] => missions.map((m) => row(m, 'period'));
+
 /**
  * One row per mission, at most `limit`: id matches first (most recent
- * first, as found), then the text matches by the rank of their best
- * fragment. A mission found both ways keeps its id row.
+ * first, as found), then the titles, then the text matches by the rank of
+ * their best fragment. A mission found both ways keeps its first row; one
+ * found by its title shows what was said, since the row already has the title.
  */
 export function groupMissionResults(
   idMatches: readonly MissionIdMatch[],
   hits: readonly MissionSearchHit[],
   limit: number,
+  titles: readonly MissionTitleHit[] = [],
 ): MissionSearchResult[] {
-  const out: MissionSearchResult[] = [];
   const byId = new Map<string, MissionSearchResult>();
-  for (const m of idMatches) {
-    if (byId.has(m.mission_id)) continue;
-    const row: MissionSearchResult = {
-      mission_id: m.mission_id,
-      agent_name: m.agent_name,
-      status: m.status,
-      started_at: m.started_at,
-      ts: m.started_at,
-      title: m.title,
-      task_id: m.task_id,
-      task_title: m.task_title,
-      mission: brief(m.mission),
-      match: 'id',
-      role: null,
-      excerpt: [],
-      fragments: 0,
-    };
-    byId.set(m.mission_id, row);
-    out.push(row);
-  }
+  for (const m of idMatches) if (!byId.has(m.mission_id)) byId.set(m.mission_id, row(m, 'id'));
+  for (const m of titles) if (!byId.has(m.mission_id)) byId.set(m.mission_id, row(m, 'title', { excerpt: excerptParts(m.snippet) }));
   for (const h of hits) {
     const seen = byId.get(h.mission_id);
-    if (seen) {
-      if (seen.match === 'text') seen.fragments += 1;
-      continue;
+    if (!seen) byId.set(h.mission_id, row(h, 'text', { ts: h.ts, role: h.role, excerpt: excerptParts(h.snippet), fragments: 1 }));
+    else if (seen.match !== 'id') {
+      if (seen.fragments === 0) Object.assign(seen, { ts: h.ts, role: h.role, excerpt: excerptParts(h.snippet) });
+      seen.fragments += 1;
     }
-    const row: MissionSearchResult = {
-      mission_id: h.mission_id,
-      agent_name: h.agent_name,
-      status: h.status,
-      started_at: h.started_at,
-      ts: h.ts,
-      title: h.title ?? null,
-      task_id: h.task_id,
-      task_title: h.task_title,
-      mission: brief(h.mission),
-      match: 'text',
-      role: h.role,
-      excerpt: excerptParts(h.snippet),
-      fragments: 1,
-    };
-    byId.set(h.mission_id, row);
-    out.push(row);
   }
-  return out.slice(0, Math.max(0, limit));
+  return [...byId.values()].slice(0, Math.max(0, limit));
 }

@@ -126,10 +126,14 @@ export type SkillItem = {
   title?: string;
   description?: string;
   source: SkillSource;
-  format?: 'timon' | 'claude-skill' | 'claude-cmd';
+  /** `plugin-cmd`: no skill, a command a plugin answers (`lib/chat-commands.ts`). */
+  format?: 'timon' | 'claude-skill' | 'claude-cmd' | 'plugin-cmd';
   argument_hint?: string;
   shadowed?: boolean;
 };
+
+/** One line of the composer's slash menu: a skill, or a command of the chat itself. */
+export type SlashItem = Omit<SkillItem, 'source'> & { source: SkillSource | 'builtin' };
 
 export type McpItem = {
   id: string;

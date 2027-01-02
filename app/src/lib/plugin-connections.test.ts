@@ -113,7 +113,8 @@ async function mount(options: { admin?: boolean; occupant?: boolean; path?: stri
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(PluginConnectionsSettings)); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
-  await until(() => !!findText('button', 'Edit'), 'the connection list to load');
+  // The list, or the page an address opened over it.
+  await until(() => !!findText('button', 'Edit') || !!document.querySelector('h2'), 'the connections to load');
   const click = async (target: HTMLElement) => { await React.act(async () => { target.click(); }); };
   const type = async (input: HTMLInputElement, value: string) => {
     await React.act(async () => {
@@ -122,8 +123,9 @@ async function mount(options: { admin?: boolean; occupant?: boolean; path?: stri
     });
   };
   const field = (label: string) => {
-    const wrapper = Array.from(document.querySelectorAll('label')).find((node) => node.querySelector('span')?.textContent === label);
-    const found = wrapper?.querySelector('input');
+    // A required field says so after its name.
+    const name = Array.from(document.querySelectorAll('label')).find((node) => node.firstChild?.textContent === label);
+    const found = name && document.getElementById(name.htmlFor) as HTMLInputElement | null;
     if (!found) assert.fail(`field "${label}" not found`);
     return found;
   };
@@ -137,7 +139,9 @@ async function mount(options: { admin?: boolean; occupant?: boolean; path?: stri
 }
 
 function findText<T extends HTMLElement>(selector: string, text: string, scope: ParentNode = document): T | undefined {
-  return Array.from(scope.querySelectorAll<T>(selector)).find((node) => node.textContent?.trim() === text);
+  // A row that opens a page is a button named by the text beside it.
+  return Array.from(scope.querySelectorAll<T>(selector))
+    .find((node) => (document.getElementById(node.getAttribute('aria-labelledby') ?? '') ?? node).textContent?.trim() === text);
 }
 function byText<T extends HTMLElement>(selector: string, text: string): T {
   const found = findText<T>(selector, text);
@@ -187,9 +191,12 @@ test('a plugin write refreshes the open list and keeps an unsaved form intact', 
   try {
     await ui.click(byText('button', 'Add a connection'));
     await ui.type(ui.field('Name'), 'Unsaved');
+    const before = ui.listed();
     await ui.renameFromPlugin();
-    await ui.until(() => !!findText('span', 'Paired gateway'), 'the update from the plugin');
+    await ui.until(() => ui.listed() > before, 'the list to be read again');
     assert.equal(ui.field('Name').value, 'Unsaved');
+    await ui.click(byText('button', 'Cancel'));
+    await ui.until(() => !!findText('span', 'Paired gateway'), 'the update from the plugin');
     assert.deepEqual(ui.sent, []);
   } finally { await ui.unmount(); }
 });
@@ -206,7 +213,7 @@ test('the connections shortcut opens only the requested type once and never subm
     assert.fail('expected a redirect');
   };
   const path = await target(TYPE.id, '1');
-  assert.equal(new URL(path, 'http://localhost').searchParams.get('settings'), 'secrets/connections');
+  assert.equal(new URL(path, 'http://localhost').searchParams.get('settings'), 'integrations/connections');
   assert.doesNotMatch(await target(TYPE.id, '0'), /newConnection/);
   assert.doesNotMatch(await target('bad&key=credential', '1'), /newConnection|credential/);
   const ui = await mount({ path, occupant: true });
@@ -233,6 +240,8 @@ test('the plugin\'s own form learns the mode and the connection, and its submit 
   try {
     await ui.click(byText('button', 'Add a connection'));
     assert.deepEqual(ui.seen.at(-1), { mode: 'create', initial: null });
+    // The page's own way back: a plugin's form need not offer one.
+    await ui.click(document.querySelector<HTMLElement>('#root button')!);
     await ui.click(byText('button', 'Edit'));
     assert.deepEqual(ui.seen.at(-1), { mode: 'edit', initial: CONNECTION.id });
     await ui.click(byText('button', 'Plugin save'));

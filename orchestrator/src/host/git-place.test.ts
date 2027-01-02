@@ -19,7 +19,7 @@ process.env.TIMON_HOME = HOME;
 
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { createGenericHost } = await import('./generic.js');
-const { gitReach } = await import('./git-place.js');
+const { gitReach } = await import('./git-call.js');
 const { scannedGitConfig } = await import('./git-neutral.js');
 const { refreshWorktreeBase } = await import('../worktree.js');
 const { gitLog, gitWorktrees } = await import('../git.js');

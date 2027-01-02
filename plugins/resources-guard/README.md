@@ -5,7 +5,7 @@ by day and by night, and tells you, and the agent, when one of them killed a
 process.
 
 It ships with Timon and can be removed like any plugin. It needs systemd. Its
-settings (Settings > Resources) belong to Timon and stay. Without it, each
+settings (Settings > Missions > Capacity) belong to Timon and stay. Without it, each
 mission still runs in a scope of its own, which the daemon ends when it stops
 and cleans up when it starts; the shared ceilings are no longer applied nor
 watched.

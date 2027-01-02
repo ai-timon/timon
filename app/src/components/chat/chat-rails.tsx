@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 import { isWidgetSurfaceAllowed, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { t as i18n } from '@/lib/i18n';
+import { missionRoots } from '@/lib/mission-rail-groups';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { workspaceRowHandover } from '@/lib/workspace-route';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
@@ -133,8 +134,6 @@ export type ChatRailValue = {
   missionAncestors: MissionSummary[];
   /** The person's pinned missions older than the list: the rail heads with them. */
   missionPins?: MissionSummary[];
-  /** `missions` holds only the list's first rows, the rest on its way. */
-  missionsPartial?: boolean;
   /**
    * The child missions of the conversation whose return has not come back
    * yet. The page reads them ONCE (`useDelegations`) and passes them down
@@ -273,23 +272,27 @@ export function ChatRailProvider({
 
 function MissionsWidget() {
   const chat = useContext(ChatRailContext);
-  const project = chat?.agent.project ?? null;
-  const archiveScope = useMemo(() => ({ project }), [project]);
+  const openId = chat?.currentMissionId ?? null;
+  const missions = chat?.missions;
+  const ancestors = chat?.missionAncestors;
+  const pins = chat?.missionPins;
+  // The list has one line per conversation: the open mission may be a work of one.
+  const openConversationId = useMemo(
+    () => (openId ? missionRoots([...(ancestors ?? []), ...(pins ?? []), ...(missions ?? [])]).get(openId) ?? openId : null),
+    [openId, missions, ancestors, pins],
+  );
   if (!chat) return null;
   return (
     <MissionRail
       agentId={chat.agentId}
-      missions={chat.missions}
-      ancestors={chat.missionAncestors}
-      pinned={chat.missionPins}
-      loading={chat.missionsPartial}
-      currentMissionId={chat.currentMissionId}
+      project={chat.agent.project ?? null}
+      currentMissionId={openId}
+      openConversationId={openConversationId}
       thinking={chat.thinking}
       onPick={chat.onPick}
       onNew={chat.onNew}
       newMission={chat.newMission}
       onKill={chat.onKill}
-      archiveScope={archiveScope}
       onMissionsChanged={chat.onMissionsChanged}
     />
   );

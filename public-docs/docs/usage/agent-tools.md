@@ -319,7 +319,7 @@ The built-in browser is driven by its own `timon-browser` tools (`navigate_page`
 
 The optional browser pilot helps the agent choose between links or tabs. For example, when looking for help, the agent can ask `choose_navigation` to compare “Home” and “Support”. The pilot suggests one target. The agent checks it against the current page before acting. Known steps and exact matches need no extra model call, and a `run_sequence` never asks the pilot.
 
-Turn it on in **Settings → Access & network → Browser**, under **Navigation pilot**. It only covers suggestions between links and tabs: it never fills, submits, signs in or confirms anything. Your choice is saved for your account and leaves the conversation model unchanged.
+Turn it on in **Settings → Tools → Browser**, under **Navigation pilot**. It only covers suggestions between links and tabs: it never fills, submits, signs in or confirms anything. Your choice is saved for your account and leaves the conversation model unchanged.
 
 - **Off** is the default. The main agent decides.
 - **Mission account** uses a small model on the mission's current subscription, when the catalogue lists one. Nothing goes to another provider.
@@ -724,7 +724,7 @@ A secret is only open to the mission that asked for it, not to other missions of
 
 ### Agent pointer in the built-in browser
 
-In **Settings → Access & network → Browser**, choose **Agent pointer speed**.
+In **Settings → Tools → Browser**, choose **Agent pointer speed**.
 The choice is saved immediately and applies to the next click, hover or drag.
 Agents use **Fast** by default. Your own mouse is unaffected.
 

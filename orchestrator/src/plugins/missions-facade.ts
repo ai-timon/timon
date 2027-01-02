@@ -20,7 +20,7 @@
  * dispatcher's import graph.
  */
 import { dbApi, type DbViewer } from '../db.js';
-import { loadConfig } from '../agent-config.js';
+import { loadConfig, missionModel } from '../agent-config.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
 import {
   PRIVILEGED_CONFIG_PERMISSION, RESTRICTED, spawnOverrideRefusal, type OverrideAuthority,
@@ -30,6 +30,7 @@ import { agentProjectAccess } from '../users/agent-access.js';
 import { projectAllows } from '../users/project-access.js';
 import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
+import { composePrompt, MAX_INSTRUCTIONS_CHARS } from '../prompt-presentation.js';
 import { pluginCallerAllows, pluginCallForWaitingPerson } from './als.js';
 import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
 import { assertSpawnAllowed, assertSpawnApproved, pluginSpawnLimit } from './policy.js';
@@ -37,19 +38,23 @@ import { sniffImageType } from './public-image.js';
 
 import type {
   PluginMissionInput,
-  PluginMissionErrorCode, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
+  PluginMissionErrorCode, PluginMissionSendOptions, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
 } from './sdk-contract/missions.js';
 export type {
-  PluginMissionErrorCode, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
+  PluginMissionErrorCode, PluginMissionSendOptions, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
 } from './sdk-contract/missions.js';
 import type { PluginMissionLineage, PluginMissionLineageOptions } from './sdk-contract/lineage.js';
 
 export class PluginMissionError extends Error {
-  constructor(readonly code: PluginMissionErrorCode, message: string = code) {
+  constructor(
+    readonly code: PluginMissionErrorCode, message: string = code,
+    /** `backend_exhausted` only: when its provider said the quota reopens. */
+    readonly resetsAt?: number | null,
+  ) {
     super(message);
     this.name = 'PluginMissionError';
   }
@@ -88,7 +93,7 @@ export function parseSpawnImages(input: unknown): PluginMissionInput['images'] {
 }
 
 export type ScopedMissionControl = {
-  send(missionId: string, text: string): Promise<PluginMissionSendResult>;
+  send(missionId: string, text: string, opts?: PluginMissionSendOptions): Promise<PluginMissionSendResult>;
   kill(missionId: string): Promise<{ outcome: 'killed' | 'closed' }>;
   summarize(missionId: string, opts?: { force?: boolean }): Promise<PluginMissionSummary>;
   fork(missionId: string, input: PluginMissionForkInput): Promise<PluginMissionFork>;
@@ -293,25 +298,67 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
   };
 
   return {
-    async send(missionId, text) {
+    async send(missionId, text, opts) {
       actor();
       const mission = visible(missionId);
       if (typeof text !== 'string' || !text.trim() || text.length > PLUGIN_SEND_MAX_CHARS) {
         throw new PluginMissionError('invalid', `text must be a non-empty string of at most ${PLUGIN_SEND_MAX_CHARS} characters`);
       }
+      const fallback = opts?.fallback;
+      if (fallback !== undefined && fallback !== 'exhausted' && fallback !== 'now') {
+        throw new PluginMissionError('invalid', '`fallback` must be `exhausted` or `now`');
+      }
+      const instructions = opts?.instructions;
+      if (instructions !== undefined && (typeof instructions !== 'string' || instructions.length > MAX_INSTRUCTIONS_CHARS)) {
+        throw new PluginMissionError('invalid', `\`instructions\` must be a string of at most ${MAX_INSTRUCTIONS_CHARS} characters`);
+      }
       assertMissionCallAllowed(pluginId);
-      const { sendToAgent, respawnWithResume, BackendExhaustedError } = await import('../agent.js');
-      const { cooldownReason } = await import('../backend-fallback.js');
+      // `sendToAgent` drops the trailing newlines, and a presentation that no longer matches its text shows all of it.
+      const composed = instructions?.trim()
+        ? composePrompt([
+          { kind: 'instruction', label: 'agentNote', text: `${instructions.trim()}\n\n---\n\n` },
+          { kind: 'text', text: text.trimEnd() },
+        ])
+        : { text, presentation: null };
+      const {
+        sendToAgent, respawnWithResume, switchMissionBackend, movesOnQuota, getTurnState, BackendExhaustedError, TurnInFlightError,
+      } = await import('../agent.js');
+      const { cooldownReason, exactReopening, fallbackFor } = await import('../backend-fallback.js');
       // Not the human's bubble: the chat shows who spoke.
       const origin = { kind: 'system' as const, from: `plugin:${pluginId}`, mission_id: null };
+      /** Delivers the message on the next backend of the chain; null when there is none. */
+      const moveOn = async (from: string, detail: string): Promise<PluginMissionSendResult | null> => {
+        if (!movesOnQuota(mission)) return null;
+        const config = (() => { try { return loadConfig(mission.agent_name); } catch { return {}; } })();
+        const target = fallbackFor(from, {
+          seriesId: dbApi.seriesIdForMission(mission.id) ?? mission.id,
+          scope: 'orchestrator',
+          fromModel: missionModel(config, mission),
+          missionOwnerUserId: mission.owner_user_id ?? null,
+          quiet: true,
+        });
+        if (!target) return null;
+        const switched = await switchMissionBackend(mission.id, {
+          backend: target.backend, model: target.model, message: composed.text, inputOrigin: origin, inputPresentation: composed.presentation, cause: 'fallback', causeDetail: detail,
+        });
+        if (!switched?.turnStarted) throw new PluginMissionError('failed', `the conversation could not continue on ${target.backend}`);
+        return { resumed: false, switched: { from, backend: target.backend, model: switched.model } };
+      };
       try {
-        const outcome = await sendToAgent(mission.id, text, undefined, origin);
+        if (fallback === 'now') {
+          if (getTurnState(mission.id)?.turnActive) throw new PluginMissionError('turn_in_progress', 'a turn is in progress — wait for it to finish before sending');
+          const { tryDefaultBackendName } = await import('../backends/index.js');
+          const from = mission.backend_override ?? (() => { try { return loadConfig(mission.agent_name).backend; } catch { return null; } })() ?? tryDefaultBackendName();
+          const moved = from ? await moveOn(from, `plugin ${pluginId} left ${from} before its quota ran out`) : null;
+          if (moved) return moved;
+        }
+        const outcome = await sendToAgent(mission.id, composed.text, undefined, origin, composed.presentation);
         if (outcome === 'turn_in_flight') {
           throw new PluginMissionError('turn_in_progress', 'a turn is in progress — wait for it to finish before sending');
         }
         if (outcome === 'no_live_process') {
           // The process died but the mission and its provider session survive: resume in place.
-          const resumed = await respawnWithResume(mission.id, text, undefined, origin);
+          const resumed = await respawnWithResume(mission.id, composed.text, undefined, origin, composed.presentation);
           if (!resumed) throw new PluginMissionError('not_running', 'the mission has no live process and cannot be resumed');
           return { resumed: true };
         }
@@ -323,9 +370,23 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
         }
         return { resumed: false };
       } catch (err) {
-        if (err instanceof PluginMissionError) throw err;
-        if (err instanceof BackendExhaustedError) throw new PluginMissionError('backend_exhausted', `backend ${err.backend} is ${cooldownReason(err.backend)}`);
-        throw new PluginMissionError('failed', (err as Error).message);
+        const failure = (cause: unknown): PluginMissionError => {
+          if (cause instanceof PluginMissionError) return cause;
+          if (cause instanceof BackendExhaustedError) {
+            return new PluginMissionError('backend_exhausted', `backend ${cause.backend} is ${cooldownReason(cause.backend)}`, exactReopening(cause.backend, cause.model));
+          }
+          if (cause instanceof TurnInFlightError) return new PluginMissionError('turn_in_progress', cause.message);
+          return new PluginMissionError('failed', (cause as Error).message);
+        };
+        if (!fallback || !(err instanceof BackendExhaustedError)) throw failure(err);
+        let moved: PluginMissionSendResult | null;
+        try {
+          moved = await moveOn(err.backend, `${err.backend} ${cooldownReason(err.backend)}`);
+        } catch (moveErr) {
+          throw failure(moveErr);
+        }
+        if (!moved) throw failure(err);
+        return moved;
       }
     },
 

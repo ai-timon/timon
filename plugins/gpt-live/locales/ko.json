@@ -1,5 +1,5 @@
 {
-  "enable": "대화 모드 사용",
+  "enable": "GPT-Live 대화",
   "toggleFailed": "설정을 변경할 수 없습니다.",
   "pace": "말하기 속도",
   "paceCalm": "차분하게",
@@ -13,5 +13,6 @@
   "hostAccount": "이 컴퓨터의 Codex",
   "codexSignedOut": "Codex가 ChatGPT로 로그인되어 있지 않습니다.",
   "codexReady": "준비 완료: ChatGPT 로그인을 사용합니다(Codex {version}).",
-  "disabled": "GPT-Live가 설정에서 꺼져 있습니다."
+  "disabled": "GPT-Live가 설정에서 꺼져 있습니다.",
+  "paceHint": "다음 통화부터"
 }

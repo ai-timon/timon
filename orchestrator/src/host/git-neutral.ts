@@ -84,7 +84,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, posix, resolve, win32 } from 'node:path';
 import { fencedSystemFolders, missionWritableProblem, missionWritableRoots } from './mission-writable.js';
 import { hostCache } from './host-cache.js';
-import { gitReach, worktreeFolders } from './git-place.js';
+import { gitReach, gitWorkDir, parseCall, worktreeFolders } from './git-call.js';
 
 /** A configuration value and the scope git read it from. `value` is null for
  *  a key written without `=` (an implicit `true`). */
@@ -399,29 +399,6 @@ const PROMPT_FREE_ENV: Readonly<Record<string, string>> = Object.freeze({
 
 function fixedGitArgs(): string[] {
   return ['--no-pager', ...fixedGitConfig().flatMap((pair) => ['-c', pair])];
-}
-
-type ParsedCall = {
-  /** Options before the subcommand that say WHERE git works (`-C`, `--git-dir`…). */
-  location: string[];
-  /** Index of the subcommand in `args`, -1 when there is none (`--version`). */
-  commandIndex: number;
-};
-
-const GLOBAL_WITH_VALUE: ReadonlySet<string> = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
-const LOCATION_OPTIONS: ReadonlySet<string> = new Set(['-C', '--git-dir', '--work-tree', '--namespace', '--bare']);
-
-export function parseCall(args: readonly string[]): ParsedCall {
-  const location: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (!arg.startsWith('-')) return { location, commandIndex: i };
-    const name = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
-    const takesNext = !arg.includes('=') && GLOBAL_WITH_VALUE.has(arg);
-    if (LOCATION_OPTIONS.has(name)) location.push(...(takesNext ? [arg, args[i + 1] ?? ''] : [arg]));
-    if (takesNext) i++;
-  }
-  return { location, commandIndex: -1 };
 }
 
 /**
@@ -776,17 +753,6 @@ function throughExistingAncestor(path: string): string {
       dir = parent;
     }
   }
-}
-
-/** The folder git works in: the last `-C`, resolved against `cwd`. */
-export function gitWorkDir(args: readonly string[], cwd: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
-  const p = platform === 'win32' ? win32 : posix;
-  const { location } = parseCall(args);
-  let dir = cwd;
-  for (let i = 0; i < location.length; i++) {
-    if (location[i] === '-C' && location[i + 1]) dir = dir ? p.resolve(dir, location[i + 1]!) : location[i + 1];
-  }
-  return dir;
 }
 
 /**

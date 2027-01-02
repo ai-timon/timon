@@ -95,7 +95,7 @@ test('ui-theme occupant is labelled Appearance, not the gallery Theme', () => {
 
 test('both locales cover the settings chrome keys', () => {
   const keys = [
-    'settingsPage.notificationsDescription', 'settingsPage.categories', 'settingsPage.selectCategory',
+    'settingsPage.categories', 'settingsPage.selectCategory',
     'settingsPage.secretConfigured', 'appearance.title',
   ] as const;
   for (const key of keys) {

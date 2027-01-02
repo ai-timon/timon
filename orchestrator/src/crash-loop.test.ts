@@ -265,7 +265,7 @@ test('a refusal of the mission fence is the last error, named, rather than the C
   });
   assert.equal(
     lastMissionError(missionId),
-    'the mission fence (Landlock) did not let it read ~/.timon/provider-runs/p/m/config.toml; see Settings › System › Security.',
+    'the mission fence (Landlock) did not let it read ~/.timon/provider-runs/p/m/config.toml; see Settings › Security & data.',
   );
 });
 
@@ -282,7 +282,7 @@ test('a refusal naming no path, inside the fence, is the last error with the fen
   assert.equal(
     lastMissionError(missionId),
     'the backend stopped on "Error: Operation not permitted (os error 1)" without naming a path; '
-      + 'the mission fence (the macOS sandbox (Seatbelt)) may have refused it, see Settings › System › Security.',
+      + 'the mission fence (the macOS sandbox (Seatbelt)) may have refused it, see Settings › Security & data.',
   );
 });
 

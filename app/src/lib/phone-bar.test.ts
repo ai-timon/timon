@@ -142,6 +142,36 @@ test('a new card opens the stack by itself once, and the person folds it for goo
   });
 });
 
+test('a side question opens the stack each time it is asked, and leaves it folded once closed', async () => {
+  setLocale('en');
+  const { ComposerStack } = await import('@/components/chat/composer-stack');
+  await withDom(async (render) => {
+    const stack = (aside: { count: number; shown: number } | null, cards: Array<{ id: string; form: boolean }> = []) => render(React.createElement(ComposerStack, {
+      compact: false, wide: false, summary: { cards, aside, queued: 0, tools: 0, subagents: 0, missions: 1 }, children: 'the floors',
+    }));
+    const state = () => document.querySelector<HTMLElement>('[data-composer-stack]')!.dataset.stackSummed;
+    const line = () => document.querySelector<HTMLButtonElement>('[data-stack-summary]')!;
+    const tap = () => React.act(async () => { line().click(); });
+
+    await stack(null);
+    assert.equal(state(), 'folded');
+    await stack({ count: 0, shown: 1 });
+    assert.equal(state(), 'open');
+    assert.equal(line().textContent, '1 side question · 1 mission', 'open and empty, it still counts');
+    await tap();
+    assert.equal(state(), 'folded');
+    await stack({ count: 1, shown: 2 });
+    assert.equal(state(), 'open', 'the next question shows its answer');
+    await stack(null);
+    assert.equal(state(), 'folded');
+
+    // A card answered meanwhile does not take the panel away with it.
+    await stack({ count: 1, shown: 3 }, [{ id: 'aside-card', form: true }]);
+    await stack({ count: 1, shown: 3 });
+    assert.equal(state(), 'open');
+  });
+});
+
 test('without a summary the stack has no line: a tablet and a computer keep their floors', async () => {
   const { ComposerStack } = await import('@/components/chat/composer-stack');
   await withDom(async (render) => {

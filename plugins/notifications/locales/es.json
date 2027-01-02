@@ -26,17 +26,16 @@
     },
     "sounds": {
       "title": "Sonidos",
-      "hint": "Un sonido cuando ocurre algo, para esta cuenta. Lo reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella.",
+      "hint": "Los reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella",
       "volume": "Volumen",
       "muted": "Silenciado",
       "sound": "Sonido",
       "listen": "Escuchar {sound}",
-      "enable": "Sonido para «{event}»",
       "event": {
         "taskStarted": {
           "label": "Tarea iniciada",
           "description": "Una tarea Kanban tuya empieza a ejecutarse: una vez por tarea, no de nuevo al reintentarla. Los seguimientos de revisión, merge y documentación permanecen en silencio.",
-          "toast": "Mostrar también una notificación",
+          "toast": "Notificación al iniciar una tarea",
           "toastDescription": "Un aviso en pantalla con el título de la tarea, incluso con el sonido desactivado."
         },
         "taskDone": {
@@ -78,7 +77,9 @@
         "ping": "Ping",
         "rise": "Ascenso",
         "fall": "Descenso"
-      }
+      },
+      "scope": "Para ti",
+      "more": "Más acciones para «{event}»"
     },
     "bell": {
       "open": "Notificaciones",

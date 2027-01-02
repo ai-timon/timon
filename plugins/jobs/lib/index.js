@@ -3282,7 +3282,7 @@ var rpc = object({
   params: optional(unknown())
 });
 var call = object({ name: string2(), arguments: optional(unknown()) });
-function serveMcp(router, path, server2, tools) {
+function serveMcp(router, path, server2, tools, instructions) {
   router.post(path, async (req, res) => {
     const request = rpc.safeParse(req.body);
     const id2 = request.success ? request.data.id ?? null : null;
@@ -3306,7 +3306,12 @@ function serveMcp(router, path, server2, tools) {
         }
         const supported = ["2025-11-25", "2025-06-18", "2025-03-26"];
         const protocolVersion = supported.includes(version2.data.protocolVersion) ? version2.data.protocolVersion : supported[0];
-        answer2({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: server2, version: "0.1.0" } });
+        answer2({
+          protocolVersion,
+          capabilities: { tools: {} },
+          serverInfo: { name: server2, version: "0.1.0" },
+          ...instructions ? { instructions } : {}
+        });
         return;
       }
       case "ping":
@@ -3327,6 +3332,41 @@ function serveMcp(router, path, server2, tools) {
       }
       default:
         error(-32601, "Method not found");
+    }
+  });
+}
+
+// src/workstreams/groups.ts
+var oneLine = (text2, max) => {
+  const line = text2.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+};
+function provideMissionGroups(ctx, assign) {
+  const workstreams = ctx.sql.prepare(`SELECT w.id, w.title, w.project, w.next_action, w.waiting_on, w.closed_at,
+      COUNT(m.id) AS total, COUNT(m.validated_at) AS done,
+      COALESCE(SUM(m.weight), 0) AS total_weight, COALESCE(SUM(CASE WHEN m.validated_at IS NOT NULL THEN m.weight END), 0) AS done_weight
+    FROM workstream w LEFT JOIN milestone m ON m.workstream_id = w.id
+    WHERE w.owner_user_id = ? GROUP BY w.id
+    ORDER BY w.closed_at IS NOT NULL, w.closed_at DESC, w.state <> 'active', w.rank, w.created_at LIMIT 1000`);
+  const work = ctx.sql.prepare(`SELECT l.workstream_id, l.kind, l.ref FROM link l JOIN workstream w ON w.id = l.workstream_id
+    WHERE w.owner_user_id = ? AND l.kind <> 'pull_request' ORDER BY l.created_at DESC LIMIT 10000`);
+  return ctx.missionGroups.register({
+    assign,
+    read({ ownerUserId }) {
+      const links = /* @__PURE__ */ new Map();
+      for (const { workstream_id: id2, kind, ref } of work.all(ownerUserId)) links.set(id2, [...links.get(id2) ?? [], { kind, ref }]);
+      return workstreams.all(ownerUserId).map((row) => {
+        const note = oneLine(row.next_action ?? row.waiting_on ?? "", 500);
+        return {
+          id: row.id,
+          title: oneLine(row.title, 200),
+          project: row.project || null,
+          note: note || null,
+          closedAt: row.closed_at,
+          progress: row.total ? { done: row.done, total: row.total, percent: Math.floor(row.done_weight * 100 / row.total_weight) } : null,
+          work: links.get(row.id) ?? []
+        };
+      });
     }
   });
 }
@@ -3444,6 +3484,7 @@ import { randomUUID } from "node:crypto";
 
 // src/workstreams/linked.ts
 var LIMIT = 100;
+var CHAIN_LIMIT = 10;
 var silent = (title, state = "unknown", lastMovementAt = null) => ({ title, state, running: { tasks: 0, missions: 0 }, runningWork: [], waitingFor: [], blockers: [], lastMovementAt });
 async function everyItem(first, read) {
   const items = [...first.items];
@@ -3470,9 +3511,9 @@ function gather(ctx) {
   }
   async function addChain(id2) {
     await breathe();
-    const page = await ctx.kanban.lineage(id2, { limit: LIMIT });
+    const page = await ctx.kanban.lineage(id2, { limit: CHAIN_LIMIT });
     if (!page) return;
-    await addTasks(await everyItem(page.chain, async (chain) => (await ctx.kanban.lineage(id2, { limit: LIMIT, after: { chain } }))?.chain));
+    await addTasks(await everyItem(page.chain, async (chain) => (await ctx.kanban.lineage(id2, { limit: CHAIN_LIMIT, after: { chain } }))?.chain));
     return page.task;
   }
   const seriesTasks = (id2, first) => everyItem(first, async (series) => (await ctx.missions.lineage(id2, { limit: LIMIT, after: { series } }))?.series?.tasks);
@@ -3681,7 +3722,7 @@ var toLink = (row) => ({
   createdAt: row.created_at
 });
 var isClosed = (state) => state === "delivered" || state === "dropped";
-function createWorkstreamService(ctx) {
+function createWorkstreamService(ctx, onChange) {
   const { sql } = ctx;
   function owner() {
     const user = ctx.user();
@@ -3709,7 +3750,10 @@ function createWorkstreamService(ctx) {
     };
   }
   const reread = async (account, id2) => detail(find(account, id2), await readLinkedWork(ctx));
-  const publish = (account, id2) => ctx.realtime.publish(WORKSTREAM_CHANGED, { id: id2 }, { ownerUserId: account });
+  const publish = (account, id2) => {
+    ctx.realtime.publish(WORKSTREAM_CHANGED, { id: id2 }, { ownerUserId: account });
+    onChange(account);
+  };
   function saveMilestones(workstreamId, inputs, now) {
     for (const input of inputs) {
       const milestones = milestonesOf(workstreamId);
@@ -3860,6 +3904,18 @@ function createWorkstreamService(ctx) {
       publish(account, workstreamId);
       return reread(account, workstreamId);
     },
+    placeMission({ ownerUserId, groupId, missionId, remove }) {
+      const now = Date.now();
+      sql.transaction(() => {
+        find(ownerUserId, groupId);
+        if (remove) sql.prepare("DELETE FROM link WHERE workstream_id = ? AND kind = 'mission' AND ref = ?").run(groupId, missionId);
+        else if (!linksOf(groupId).some((link) => link.kind === "mission" && link.ref === missionId)) {
+          sql.prepare("INSERT INTO link (id, workstream_id, milestone_id, kind, ref, label, created_at) VALUES (?, ?, NULL, 'mission', ?, NULL, ?)").run(randomUUID(), groupId, missionId, now);
+        }
+        sql.prepare("UPDATE workstream SET updated_at = ? WHERE id = ?").run(now, groupId);
+      });
+      publish(ownerUserId, groupId);
+    },
     async decideDelivery(id2, { confirm }) {
       const account = owner();
       const now = Date.now();
@@ -3910,6 +3966,10 @@ function createWorkstreamService(ctx) {
 }
 
 // src/workstreams/tools.ts
+var WORKSTREAM_INSTRUCTIONS = `Workstreams are the person's goals, shown on their screen. Nothing updates them but you:
+- As soon as you create a task or start a mission for a workstream, link it with workstream_link (root task only).
+- Each time linked work reports back, in the same turn as you account for it, call workstream_save: update nextAction and waitingOn, and validate the milestones actually reached, each with its proof. A finished task does not prove a milestone by itself.
+- Never close a workstream on your own judgment: workstream_close says when you may.`;
 var answer = (text2, isError = false) => ({ isError, content: [{ type: "text", text: text2 }] });
 function tool({ name: name2, description, readOnly }, input, run) {
   return {
@@ -3950,7 +4010,7 @@ function workstreamTools(service) {
     // WorkstreamSaved
     tool({
       name: "workstream_save",
-      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
+      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. When linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones really reached (a finished task alone proves none). Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
       readOnly: false
     }, saveInput, (input) => service.save(input)),
     // WorkstreamDetail
@@ -3962,7 +4022,7 @@ function workstreamTools(service) {
     // WorkstreamDetail
     tool({
       name: "workstream_link",
-      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it.",
+      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it. Link work as soon as you create it, root task only.",
       readOnly: false
     }, linkInput, (input) => service.link(input))
   ];
@@ -4026,9 +4086,10 @@ async function apply(ctx) {
     else res.json(result);
   });
   serveMcp(router, "/mcp", server, [jobStatus(ctx)]);
-  const workstreams = createWorkstreamService(ctx);
+  const groups = provideMissionGroups(ctx, (request) => workstreams.placeMission(request));
+  const workstreams = createWorkstreamService(ctx, (account) => groups.changed(account));
   registerWorkstreamRoutes(router, workstreams);
-  serveMcp(router, "/mcp/workstreams", workstreamServer, workstreamTools(workstreams));
+  serveMcp(router, "/mcp/workstreams", workstreamServer, workstreamTools(workstreams), WORKSTREAM_INSTRUCTIONS);
   await ctx.mcpServers.put(server, { name: "timon_jobs", transport: { type: "plugin", path: "/mcp" } });
   ctx.effect(() => async () => {
     await ctx.mcpServers.rm(server);

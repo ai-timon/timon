@@ -1,0 +1,23 @@
+{
+  "missionSearch": {
+    "placeholder": "Buscar",
+    "label": "Buscar misiones por id o por lo que se dijo",
+    "clear": "Borrar la búsqueda",
+    "searching": "Buscando…",
+    "failed": "La búsqueda ha fallado. Inténtelo de nuevo en un momento.",
+    "none": "Ninguna misión coincide con «{q}».",
+    "indexing": "El historial aún se está indexando: pueden faltar misiones antiguas.",
+    "count": "{count, plural, one {# misión} other {# misiones}}",
+    "archived": "Archivada",
+    "byDate": "Buscar por fecha",
+    "activeDay": "con misiones",
+    "noneThen": "Ninguna misión.",
+    "countMore": "{count, plural, one {La misión más reciente} other {Las # misiones más recientes}}",
+    "period": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "week": "Últimos 7 días",
+      "month": "Este mes"
+    }
+  }
+}

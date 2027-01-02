@@ -54,18 +54,20 @@ test('the composer opens an agent-scoped list above itself and closes it from th
   const queries: string[] = [];
   const missions = Array.from({ length: 16 }, (_, index) => ({
     id: `mission-${index}`, mission: `Test mission ${index}`, status: 'completed', running: false,
-    started_at: 20 - index, ended_at: 30, agent_name: 'atlas.main',
-    ...(index === 0 ? { pending_action_at: 32, pending_action_id: 'permission-1' } : {}),
-    ...(index === 1 ? { parent_mission_id: 'mission-0', pinned_at: 31, turn_active: true } : {}),
+    started_at: 20 - index, ended_at: 30, agent_name: 'atlas.main', project: 'atlas',
+    conversation: {
+      last_activity_at: 20 - index, state: index === 1 ? 'working' : 'idle', works: { total: 0, waiting: 0, working: 0, failed: 0 }, work_projects: [],
+      waiting: index === 5 ? [{ mission_id: 'child-of-5', task_id: null, kind: 'permission', since: 3, action_id: 'permission-1' }] : [],
+    },
   }));
   const values = {
     window, self: window, document: window.document, Node: window.Node, Element: window.Element, navigator: window.navigator,
     HTMLElement: window.HTMLElement, localStorage: window.localStorage, React,
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: async (url: string) => {
-      if (!url.startsWith('/api/ui/missions?')) return new Response('{}', { status: 404 });
+      if (!url.startsWith('/api/ui/missions/conversations?')) return new Response('{}', { status: 404 });
       queries.push(url);
-      return Response.json({ missions });
+      return Response.json({ conversations: missions.slice(0, 15), next_cursor: 'more' });
     },
   };
   for (const [key, value] of Object.entries(values)) {
@@ -107,11 +109,11 @@ test('the composer opens an agent-scoped list above itself and closes it from th
     await click(trigger());
     await waitUntil(React.act, () => panel()?.querySelectorAll('[data-mission-row]').length === 15, 'the 15 mission rows');
     assert.ok(queries.length > 0);
-    assert.ok(queries.every((query) => query === '/api/ui/missions?agent=atlas.main&limit=15'));
-    assert.deepEqual(Array.from(panel()!.querySelectorAll('[data-mission-row]'), (row) => row.getAttribute('data-mission-row')), missions.slice(0, 15).map(({ id }) => id));
-    assert.ok(panel()!.querySelector('[data-mission-row="mission-1"] [aria-label="Working"]'));
-    await click(panel()!.querySelector<HTMLElement>('[data-mission-row="mission-0"] button')!);
-    assert.deepEqual(picked, [['mission-0', 'permission-1']]);
+    assert.ok(queries.every((query) => query === '/api/ui/missions/conversations?limit=15&agent=atlas.main'));
+    assert.deepEqual(Array.from(panel()!.querySelectorAll('[data-mission-row]'), (row) => row.getAttribute('data-mission-row')), ['mission-5', ...missions.slice(0, 15).map(({ id }) => id).filter((id) => id !== 'mission-5')], 'what waits comes first');
+    assert.match(panel()!.querySelector('[data-mission-row="mission-1"]')!.textContent ?? '', /Working/);
+    await click(panel()!.querySelector<HTMLElement>('[data-mission-row="mission-5"] button')!);
+    assert.deepEqual(picked, [['child-of-5', 'permission-1']]);
     assert.equal(panel(), null);
 
     await click(trigger());

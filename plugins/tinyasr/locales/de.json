@@ -8,6 +8,7 @@
   "download": "Herunterladen",
   "cancel": "Abbrechen",
   "delete": "Löschen",
+  "deleteConfirm": "Dieses Modell löschen ({language})?",
   "retry": "Wiederholen",
   "notAllowed": "Dein Konto kann die Einstellungen nicht ändern.",
   "unreachable": "Timon konnte den Zustand der TinyASR-Modelle nicht lesen.",

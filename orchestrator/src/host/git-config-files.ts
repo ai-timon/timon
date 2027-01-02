@@ -27,11 +27,9 @@
 import { lstatSync, statSync, type Stats } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { gitWorkDir, parseCall, TRUSTED_SCOPES, type GitConfigEntry } from './git-neutral.js';
-import { follow, gitDirsAbove, gitReach, isThere, landing, named, placeText, UNREADABLE, workRoot, worktreeFolders } from './git-place.js';
-
-/** The settings of a repository: `config` in the common folder, `config.worktree` in both. */
-type Repository = { gitDir: string; commonDir: string };
+import { gitReach, gitWorkDir, parseCall, worktreeFolders } from './git-call.js';
+import { TRUSTED_SCOPES, type GitConfigEntry } from './git-neutral.js';
+import { configFiles, follow, gitDirsAbove, isThere, landing, named, placeText, UNREADABLE, workRoot, type Repository } from './git-place.js';
 
 const UNTOLD = 'so Timon cannot tell which settings git would read';
 const TERMINAL = 'Git in a terminal still does it';
@@ -65,10 +63,6 @@ function repositories(args: readonly string[], from: string): Repository[] | str
     out.push({ gitDir, commonDir });
   }
   return out;
-}
-
-export function configFiles({ gitDir, commonDir }: Repository): string[] {
-  return [join(commonDir, 'config'), join(commonDir, 'config.worktree'), join(gitDir, 'config.worktree')];
 }
 
 /** Whether a branch may bring files in `dir`: git writes none below a `.git`, and anywhere else. */

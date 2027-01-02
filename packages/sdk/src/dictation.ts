@@ -71,7 +71,7 @@ export type DictationSession = {
  * A speech-to-text engine (`kind: dictation`, client API 14), registered with
  * `ctx.slots.register({ slot: 'dictation.engine', key, dictation: engine }, SettingsPanel)`.
  * The component is the engine's settings panel, shown under the engine in
- * Settings → Interface → Voice dictation, where the user also chooses which
+ * Settings → Voice → Dictation, where the user also chooses which
  * engine dictates (Automatic by default). No `settings.voice` graft needed.
  * The product keeps the language choice, the microphone, the session identity
  * and the draft: an engine never sees the composer. Registering needs the

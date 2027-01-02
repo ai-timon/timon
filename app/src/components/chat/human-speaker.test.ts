@@ -53,7 +53,8 @@ test('the chat bubble and the rail render the mission owner, measured against th
   assert.match(chat, /humanSpeaker\(owner, actingUser\(me\)\)/);
   assert.match(chat, /<HumanFace speaker=\{human\}/);
   assert.doesNotMatch(chat, /me\?\.user\?\.avatar_url/);
-  const rail = readFileSync(new URL('./mission-rail.tsx', import.meta.url), 'utf8');
-  assert.match(rail, /const viewer = actingUser\(me\);/);
-  assert.match(rail, /m\.owner\.id !== viewer\.id/);
+  const host = readFileSync(new URL('./use-mission-gestures.tsx', import.meta.url), 'utf8');
+  assert.match(host, /const viewer = actingUser\(useMe\(\)\);/);
+  const row = readFileSync(new URL('./mission-row.tsx', import.meta.url), 'utf8');
+  assert.match(row, /mission\.owner\.id !== viewer\.id/);
 });

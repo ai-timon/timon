@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} starts en {sends} berichten per uur, {running} missies tegelijk"
     },
     "settings": {
-      "title": "Autorisaties",
-      "empty": "Geen plugin handelt namens jou."
+      "title": "Toegestane plug-ins",
+      "empty": "Geen plugin handelt namens jou.",
+      "revokeConfirm": "{name} kan dan niet meer namens u handelen.",
+      "answer": "Uw antwoord",
+      "answerHint": "U kunt deze toegang op elk moment intrekken."
     },
     "rights": {
       "title": "Handelt namens accounts",
@@ -463,6 +466,9 @@
         "dictation": "Een dicteerengine leveren",
         "callSphere": "De bol van spraakgesprekken tekenen",
         "dataSources": "Live gegevens leveren aan je lege widgets",
+        "missionGroups": "Je missies per doel groeperen",
+        "chatCommands": "Opdrachten beantwoorden die je in de chat typt",
+        "models": "Vragen stellen aan AI-modellen, via je abonnementen",
         "forge": "Wijzigingen op codeplatforms lezen of voorstellen",
         "google": "Je Google-verbinding gebruiken",
         "approvals": "De goedkeuringen zien die op zijn eigen taken wachten",
@@ -628,6 +634,16 @@
       "agent-chat": {
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
+      },
+      "goal": {
+        "label": "Doel",
+        "description": "Laat een agent in een gesprek doorwerken tot het doel dat je stelt is bereikt en bewezen.",
+        "commands": {
+          "goal": {
+            "description": "Laat de agent doorwerken tot een doel is bereikt en bewezen.",
+            "hint": "<doel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Leeg widget",

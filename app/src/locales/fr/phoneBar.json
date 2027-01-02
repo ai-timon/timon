@@ -19,6 +19,7 @@
     "stack": {
       "questions": "{count, plural, one {# question} other {# questions}}",
       "decisions": "{count, plural, one {# décision} other {# décisions}}",
+      "asides": "{count, plural, one {# question annexe} other {# questions annexes}}",
       "queued": "{count} en attente",
       "tools": "{count, plural, one {# outil en cours} other {# outils en cours}}",
       "subagents": "{count, plural, one {# sous-agent} other {# sous-agents}}",
