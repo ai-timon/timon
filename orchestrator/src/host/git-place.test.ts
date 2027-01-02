@@ -160,7 +160,7 @@ test('a repository that holds the Timon home, or lies in its data, is not writte
   assert.equal(picture(), kept);
   // Its own git directory is outside: a worktree in the working folders is ordinary.
   const tree = join(HOME, 'worktrees', 'task-around');
-  assert.equal((await run(around, ['worktree', 'add', '-b', 'task-around', tree, 'main'])).code, 0);
+  assert.equal((await run(around, ['worktree', 'add', '--no-checkout', '-b', 'task-around', tree, 'main'])).code, 0);
   rmSync(join(USER_HOME, '.git'), { recursive: true });
 
   const inside = repository(join(HOME, 'agents'));
@@ -660,13 +660,13 @@ test('a worktree is created and removed in the working folders only', needsGit, 
   const repo = repository();
   const kept = picture();
   for (const folder of [join(HOME, 'agents', 'new'), join(HOME, 'worktrees'), HOME, USER_HOME, join(repo, '..', '.timon', 'agents', 'new')]) {
-    assert.match((await run(repo, ['worktree', 'add', '-b', `b${++n}`, folder, 'side'])).stderr, /^git refused: /, folder);
+    assert.match((await run(repo, ['worktree', 'add', '--no-checkout', '-b', `b${++n}`, folder, 'side'])).stderr, /^git refused: /, folder);
     assert.match((await run(repo, ['worktree', 'remove', '--force', folder])).stderr, /^git refused: /, folder);
   }
   assert.equal(picture(), kept);
   if (process.platform !== 'win32') {
     symlinkSync(join(HOME, 'agents'), join(USER_HOME, 'way-in'));
-    assert.match((await run(repo, ['worktree', 'add', '--detach', join(USER_HOME, 'way-in', 'new'), 'side'])).stderr, /^git refused: /);
+    assert.match((await run(repo, ['worktree', 'add', '--no-checkout', '--detach', join(USER_HOME, 'way-in', 'new'), 'side'])).stderr, /^git refused: /);
   }
 });
 
@@ -679,7 +679,8 @@ test('ordinary repositories work as before: worktrees, merges, commits, submodul
   };
   const repo = repository();
   const tree = join(HOME, 'worktrees', 'task-1');
-  await ok(repo, 'worktree', 'add', '-b', 'task', tree, 'main');
+  await ok(repo, 'worktree', 'add', '--no-checkout', '-b', 'task', tree, 'main');
+  await ok(tree, 'reset', '--hard');
   writeFileSync(join(tree, 'new.txt'), 'new\n');
   assert.equal(await ok(tree, 'status', '--porcelain'), '?? new.txt');
   await ok(tree, 'add', '--all');
@@ -695,7 +696,8 @@ test('ordinary repositories work as before: worktrees, merges, commits, submodul
   assert.equal(await ok(join(repo, 'sub dir'), 'diff', '--cached', '--name-only'), 'sub dir/a.txt');
   await ok(join(repo, 'sub dir'), 'commit', '-q', '-m', 'a');
   // A series' checkout is one level deeper; a repository of the workspace is a project like another.
-  await ok(repo, 'worktree', 'add', '--detach', '--', join(HOME, 'series-worktrees', 's1', 'checkout'), 'refs/heads/main');
+  await ok(repo, 'worktree', 'add', '--no-checkout', '--detach', '--', join(HOME, 'series-worktrees', 's1', 'checkout'), 'refs/heads/main');
+  await ok(join(HOME, 'series-worktrees', 's1', 'checkout'), 'reset', '--hard');
   await ok(join(HOME, 'series-worktrees', 's1', 'checkout'), 'checkout', '-q', '--detach', 'side');
   await ok(repository(join(HOME, 'workspace', 'home')), 'checkout', 'side');
   await ok(repo, 'worktree', 'remove', '--force', tree);
@@ -713,7 +715,8 @@ test('ordinary repositories work as before: worktrees, merges, commits, submodul
   assert.equal(await ok(lib, 'status', '--porcelain'), '');
   assert.match(await ok(main, 'submodule', 'status', '--recursive'), / lib /);
   const libTree = join(HOME, 'worktrees', 'task-lib');
-  await ok(lib, 'worktree', 'add', '-b', 'task-lib', libTree, 'main');
+  await ok(lib, 'worktree', 'add', '--no-checkout', '-b', 'task-lib', libTree, 'main');
+  await ok(libTree, 'reset', '--hard');
   await ok(libTree, 'merge', '--no-edit', 'mine');
   assert.equal(readFileSync(join(libTree, 'f.txt'), 'utf8'), 'side\n');
 });

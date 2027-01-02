@@ -35,7 +35,7 @@
  * repositories).
  */
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, type Dirent } from 'node:fs';
-import { basename, dirname, join, parse, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { sameFolder, timonHomeTreeWritable, timonHomeWritable } from '../timon-home-files.js';
 import { gitWorkDir, parseCall, type GitConfigEntry } from './git-neutral.js';
 import type { ExecResult } from './types.js';
@@ -316,6 +316,45 @@ function lfsMayBeElsewhere(root: string, entries: readonly GitConfigEntry[]): bo
   }
 }
 
+/**
+ * Why `git worktree` must not run, or null. It starts a git in another
+ * worktree, under the configuration of that one, and only the folders
+ * `worktreeFolders` names were read beforehand.
+ *
+ * `add`: nothing can be read in a worktree that does not exist, so git writes
+ * no file there (`--no-checkout`). A later git still updates its refs there,
+ * which may run a hook of the configuration: what would make that configuration
+ * another one is refused. `config.worktree` is copied, so a relative include in
+ * it changes meaning; `includeIf` is refused for every command.
+ *
+ * `remove`: git first takes its argument for the END of a worktree's path, and
+ * those paths are files a mission writes. Another one it may pick is refused.
+ */
+function* worktreeProblem(
+  args: readonly string[],
+  location: readonly string[],
+  entries: readonly GitConfigEntry[],
+): Generator<string[], string | { failed: ExecResult } | null, ExecResult> {
+  const { commandIndex } = parseCall(args);
+  const action = args[commandIndex + 1];
+  if (action === 'add') {
+    if (args[commandIndex + 2] !== '--no-checkout') return 'the files of a new worktree are written by a second call, once its settings can be read';
+    if (entries.some((entry) => entry.scope === 'worktree' && entry.key === 'include.path')) {
+      return 'the settings of this worktree include another file (config.worktree), which a new worktree would not find in the same place';
+    }
+  }
+  if (action !== 'remove') return null;
+  const [folder] = worktreeFolders(args);
+  if (folder === undefined) return null;
+  const spelled = (path: string) => path.replaceAll('\\', '/').toLowerCase();
+  if (!isAbsolute(folder) || spelled(folder).split('/').includes('..')) return `a worktree is removed by its full path, not "${folder}"`;
+  const list = yield [...location, 'worktree', 'list', '--porcelain'];
+  if (list.code !== 0) return { failed: list };
+  // Every line, whatever it starts with: a path may hold a line break.
+  const other = list.stdout.split('\n').some((line) => spelled(line).endsWith(`/${spelled(folder)}`));
+  return other ? `another worktree of this repository has a path that ends with "${folder}", and git would take one for the other` : null;
+}
+
 export type GitPlace =
   /** The call may run, with these variables. */
   | { env: Record<string, string> }
@@ -378,6 +417,11 @@ export function* gitPlace(
     lfsAway = lfsMayBeElsewhere(root, entries ?? []);
   }
 
+  if (command === 'worktree') {
+    const problem = yield* worktreeProblem(args, location, entries ?? []);
+    if (typeof problem === 'string') return { refused: `git refused: ${problem}` };
+    if (problem) return problem;
+  }
   for (const folder of worktreeFolders(args)) {
     if (!timonHomeWritable(landing(resolve(from, folder)))) {
       return { refused: `git refused: "${folder}" cannot be a worktree, ${OWN_DATA}` };
@@ -397,6 +441,9 @@ export function* gitPlace(
       const stray = strayPlace(dir, seen);
       if (stray) return { refused: `git refused: ${stray}` };
     }
+    // Git finds the repository of a worktree as `../..` from its folder there.
+    const worktrees = join(commonDir, 'worktrees');
+    if (command === 'worktree' && landing(worktrees) !== worktrees) return { refused: 'git refused: "worktrees" in the git directory is a link, so a worktree would belong to another repository' };
     if (entries?.some((entry) => entry.key.startsWith('filter.lfs.'))) {
       const set = entries.filter((entry) => entry.key === 'lfs.storage' && entry.value).map((entry) => entry.value!);
       // Git LFS tidies the path before it follows it, the system does not.

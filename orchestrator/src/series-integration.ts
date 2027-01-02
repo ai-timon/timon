@@ -28,7 +28,7 @@ import { isFenceSegment, SERIES_WORKTREES_ENTRY } from './host/isolation.js';
 import { TIMON_HOME } from './paths.js';
 import { checkPlanBranch, landingSetting, planBranchName, planProject } from './plan-landing.js';
 import { integrationBaseRef } from './project-integration.js';
-import { isGitRepo, prepareWorktreeDependencies } from './worktree.js';
+import { addWorktree, discardUnfinishedWorktree, isGitRepo, prepareWorktreeDependencies } from './worktree.js';
 
 const exec = execFileHost;
 
@@ -153,7 +153,7 @@ async function readyForBranch(path: string, branch: string, others: readonly str
 async function pilotWorktree(repo: string, seriesId: string, branch: string, others: readonly string[]): Promise<string | { busy: string }> {
   const path = seriesWorktreePath(SERIES_WORKTREES_ROOT, seriesId);
   if (!path) throw new Error('the series worktree path is not a directory');
-  if (existsSync(path) && (await isGitRepo(path))) {
+  if (existsSync(path) && (await isGitRepo(path)) && !(await discardUnfinishedWorktree(repo, path, SERIES_WORKTREES_ROOT))) {
     const earlier = await readyForBranch(path, branch, others);
     if (earlier) return { busy: earlier };
     await prepareWorktreeDependencies(repo, path);
@@ -163,7 +163,7 @@ async function pilotWorktree(repo: string, seriesId: string, branch: string, oth
   // A folder removed by hand leaves its entry in git, which would refuse the
   // path: prune only drops entries whose folder is gone.
   await exec('git', ['-C', repo, 'worktree', 'prune'], { timeout: 15_000 });
-  await exec('git', ['-C', repo, 'worktree', 'add', '--detach', '--', path, `refs/heads/${branch}`], { timeout: 30_000 });
+  await addWorktree(repo, path, ['--detach', '--', path, `refs/heads/${branch}`], { root: SERIES_WORKTREES_ROOT });
   await prepareWorktreeDependencies(repo, path);
   return path;
 }
