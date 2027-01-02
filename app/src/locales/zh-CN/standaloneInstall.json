@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "应用",
+      "rowTitle": "独立应用",
+      "rowOffer": "以 {name} 的名称在独立窗口中打开",
+      "row": {
+        "browser": "已安装：请从桌面应用添加启动图标",
+        "unsupported": "已安装：从 Timon 在独立窗口中打开",
+        "none": "已安装到你的账户，但不在这台电脑上",
+        "installed": "已安装在这台电脑上",
+        "missing": "这台电脑上缺少它的启动图标",
+        "mobile": "已安装：请从它的窗口添加到这部手机的主屏幕"
+      },
+      "unavailable": "插件关闭期间不可用",
+      "installOpen": "安装为应用",
+      "manage": "管理应用"
+    }
+  }
+}

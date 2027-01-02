@@ -99,7 +99,7 @@ With several accounts, a restricted role sees a card of the chat's columns only 
 
 ## Install a page as an app
 
-A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the Start menu, the applications menu or the Dock. The **Settings** tab of its page then shows an **App** row; **Install** opens a dialog where you choose the app's name and logo, drawn by an agent or imported, with a preview at every size. Once it is installed, **Manage** on the same row opens it, updates its name or logo, repairs its launcher or uninstalls it. The desktop app is needed to install one; a browser can only open an installed app in a tab. See [Install a plugin as an app](standalone-apps.md).
+A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the Start menu, the applications menu or the Dock. Its page then shows an **App** row at the top of the **Overview**; **Install as an app**, there or in the **⋯** menu, opens a dialog where you choose the app's name and logo, drawn by an agent or imported, with a preview at every size. Once it is installed, **Manage the app**, in the same places, opens it, updates its name or logo, repairs its launcher or uninstalls it. The desktop app is needed to install one; a browser can only open an installed app in a tab. See [Install a plugin as an app](standalone-apps.md).
 
 ## Review a plugin permission request
 

@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "rowTitle": "Eigenständige App",
+      "rowOffer": "Öffnet sich im eigenen Fenster, als {name}",
+      "row": {
+        "browser": "Installiert: Der Starter wird über die Desktop-App hinzugefügt",
+        "unsupported": "Installiert: öffnet sich aus Timon im eigenen Fenster",
+        "none": "In deinem Konto installiert, nicht auf diesem Computer",
+        "installed": "Auf diesem Computer installiert",
+        "missing": "Der Starter fehlt auf diesem Computer",
+        "mobile": "Installiert: Füge sie aus ihrem Fenster zum Startbildschirm dieses Telefons hinzu"
+      },
+      "unavailable": "Nicht verfügbar, solange das Plugin ausgeschaltet ist",
+      "installOpen": "Als App installieren",
+      "manage": "App verwalten"
+    }
+  }
+}

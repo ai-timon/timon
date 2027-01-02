@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "앱",
+      "rowTitle": "독립 실행형 앱",
+      "rowOffer": "{name}(으)로 별도 창에서 열립니다",
+      "row": {
+        "browser": "설치됨: 실행 아이콘은 데스크톱 앱에서 추가합니다",
+        "unsupported": "설치됨: Timon에서 별도 창으로 열립니다",
+        "none": "계정에는 설치되었지만 이 컴퓨터에는 없습니다",
+        "installed": "이 컴퓨터에 설치됨",
+        "missing": "이 컴퓨터에 실행 아이콘이 없습니다",
+        "mobile": "설치됨: 앱 창에서 이 휴대폰의 홈 화면에 추가하세요"
+      },
+      "unavailable": "플러그인이 꺼져 있는 동안 사용할 수 없습니다",
+      "installOpen": "앱으로 설치",
+      "manage": "앱 관리"
+    }
+  }
+}
