@@ -17,7 +17,7 @@ const rows = (id: string) => dbApi.listEvents(id).map((e) => ({ type: e.type, pa
 
 test('a request past the 20 000 characters is refused by a code of its own, which the app can word', async () => {
   const origin = conversation();
-  assert.equal((await compare(origin, PAIRS, 'é'.repeat(20_000))).status, 201);
+  assert.equal((await compare(origin, PAIRS, '\u00e9'.repeat(20_000))).status, 201);
   const r = await compare(origin, PAIRS, 'x'.repeat(20_001));
   assert.equal(r.status, 400);
   const { code, params } = r.json as { code?: string; params?: unknown };
