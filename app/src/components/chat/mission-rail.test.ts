@@ -171,7 +171,7 @@ test('days follow the activity, pins come first, and the next page adds to the l
     await ui.click(ui.host.querySelector('[data-missions-more]'));
     await ui.until(() => !!ui.row('m-old'), 'the next page');
     assert.equal(ui.order().at(-1), 'day:m-old');
-    assert.equal(ui.host.querySelector('[data-missions-more]'), null, 'nothing more to read');
+    assert.ok(!ui.host.querySelector('[data-missions-more]'), 'nothing more to read');
   } finally { await ui.close(); }
 });
 
@@ -226,7 +226,7 @@ test('a line at rest is its title and its time; a second one only says what is o
   ] } } }));
   try {
     await ui.until(() => ui.order().length === 2, 'the rows');
-    assert.equal(ui.row('m-1')!.querySelector('[data-secondary]'), null);
+    assert.ok(!ui.row('m-1')!.querySelector('[data-secondary]'));
     const second = ui.row('m-2')!.querySelector('[data-secondary]')!;
     assert.match(second.textContent ?? '', /3 tasks · 1 failed/);
     assert.equal(ui.row('m-2')!.querySelectorAll('[data-secondary]').length, 1);
