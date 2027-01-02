@@ -10,6 +10,11 @@
     "groupWaiting": "응답 대기 중",
     "groupAtHand": "지금 쓰는 중",
     "groupNoProject": "프로젝트 없음",
+    "searchHint": "TIM 또는 프로젝트 이름으로 검색해 보세요.",
+    "sent": "{name}에게 보냈습니다",
+    "answered": "{name}에게 답변을 보냈습니다",
+    "notSent": "보내지 못했습니다. Timon이 응답하지 않습니다. 작성한 내용은 그대로 남아 있습니다.",
+    "informed": "참고용이며 답장은 필요 없습니다:",
     "tabs": "열린 탭",
     "stack": {
       "questions": "질문 {count}개",

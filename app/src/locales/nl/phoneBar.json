@@ -10,6 +10,11 @@
     "groupWaiting": "Wachten op je",
     "groupAtHand": "Bij de hand",
     "groupNoProject": "Geen project",
+    "searchHint": "Probeer de naam van een TIM of een project.",
+    "sent": "Verzonden naar {name}",
+    "answered": "{name} heeft je antwoord",
+    "notSent": "Niet verzonden: Timon reageert niet. Je tekst blijft bewaard.",
+    "informed": "Ter informatie, antwoord is niet nodig:",
     "tabs": "Open tabbladen",
     "stack": {
       "questions": "{count, plural, one {# vraag} other {# vragen}}",

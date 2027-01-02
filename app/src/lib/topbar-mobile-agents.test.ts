@@ -47,7 +47,11 @@ async function renderTopBar(
   beside: () => React.ReactNode = () => null,
   pathname = '/chat',
   /** What the daemon holds, and what it is asked: `saved` and `opened` are filled as the person goes. */
-  world: { active?: Array<Record<string, unknown>>; agents?: unknown[]; projects?: unknown[]; saved?: string[]; opened?: string[] } = {},
+  world: {
+    active?: Array<Record<string, unknown>>; agents?: unknown[]; projects?: unknown[]; saved?: string[]; opened?: string[];
+    /** What is sent to an agent, or asked about one, and the daemon's answer. */
+    answer?: (url: string, body: unknown) => Response | Promise<Response> | undefined;
+  } = {},
 ) {
   await withDom(async (dom, React) => {
     (dom.window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -57,6 +61,8 @@ async function renderTopBar(
     const agents = world.active ?? [{ name: 'timon.main', state: 'thinking', mission_id: 'm1', at: Date.now(), pending_count: 0, project: null }];
     globalThis.fetch = (async (input: string, init?: RequestInit) => {
       const url = String(input);
+      const answer = world.answer?.(url, init?.body ? JSON.parse(String(init.body)) : undefined);
+      if (answer) return answer;
       if (url.startsWith('/api/ui/layout') && init?.method && init.method !== 'GET') { world.saved?.push(String(init.body)); return Response.json({ ok: true }); }
       if (url === '/api/ui/agents' && world.agents) return Response.json({ agents: world.agents });
       if (url === '/api/ui/projects' && world.projects) return Response.json({ projects: world.projects });
@@ -138,12 +144,15 @@ test('a page without a conversation has the logotype, and the agents in the corn
     const spot = wheel()!.querySelector<HTMLElement>('[data-phone-agent="timon.main"]')!;
     assert.match(spot.textContent!, /timon$/, 'by its project');
     assert.match(spot.getAttribute('aria-label')!, /main.*Working/, 'its whole name and what it does');
-    assert.equal(wheel()!.querySelectorAll('[data-wheel-aim="search"], [data-wheel-aim="new"], [data-wheel-add]').length, 0, 'nothing that leads nowhere');
+    assert.equal(wheel()!.querySelectorAll('[data-wheel-aim="new"], [data-wheel-add]').length, 0, 'nothing that leads nowhere');
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     assert.equal(wheel(), null);
     await act(async () => { button.click(); });
     await act(async () => { wheel()!.querySelector<HTMLElement>('[data-phone-agent="timon.main"]')!.click(); });
     assert.equal(wheel(), null);
+    assert.deepEqual(world.opened, [], 'the page stays');
+    assert.ok(document.activeElement === find('[role="dialog"] textarea'), 'ready to write');
+    await act(async () => { find('[aria-label="Open the conversation"]').click(); });
     assert.deepEqual(world.opened, ['/chat?agent=timon.main&mission=m1'], 'its conversation');
   }, undefined, '/missions', world);
 });
@@ -174,8 +183,117 @@ test('the wheel opens on the agents at hand, with the projects around them', asy
     assert.match(find('[data-kit-wheel] [role="dialog"]').textContent!, /No TIM here yet/);
     await press('[role="tab"][aria-label="Atlas"]');
     await press('[data-phone-agent="plum"]');
+    await press('[aria-label="Open the conversation"]');
     assert.deepEqual(world.opened, ['/chat?agent=plum'], 'one at rest has no mission to open');
   }, undefined, '/missions', world);
+});
+
+const box = () => document.querySelector<HTMLElement>('[role="dialog"]:not([inert])[aria-label^="Ask "]');
+const type = (act: typeof import('react')['act'], selector: string, text: string) => act(async () => {
+  const field = find(selector) as HTMLTextAreaElement;
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, text);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+});
+const button = (name: string) => Array.from(box()!.querySelectorAll('button')).find((el) => el.textContent === name)!;
+
+test('a message leaves for the conversation of the agent, once, and a failure keeps its text', async () => {
+  const sent: Array<[string, unknown]> = [];
+  let release: (answer: Response) => void = () => {};
+  const world = {
+    ...ATLAS, active: [at('moss', 'idle', 'nova')], opened: [] as string[],
+    answer: (url: string, body: unknown) => {
+      if (!url.endsWith('/send')) return undefined;
+      sent.push([url, body]);
+      return new Promise<Response>((done) => { release = done; });
+    },
+  };
+  await renderTopBar(false, async (_host, act) => {
+    const press = (what: string) => act(async () => { find(what).click(); });
+    await press('[data-phone-thumb]');
+    await press('[data-phone-agent="moss"]');
+    await type(act, '[role="dialog"] textarea', 'Hello');
+    const ask = button('Ask');
+    await act(async () => { ask.click(); ask.click(); });
+    assert.deepEqual(sent, [['/api/ui/missions/m-moss/send', { input: 'Hello\n' }]], 'a double tap sends once');
+    assert.ok(ask.disabled || ask.getAttribute('aria-busy') === 'true' || ask.getAttribute('aria-disabled') === 'true', 'it says it is leaving');
+    await act(async () => { release(Response.json({ error: 'broken' }, { status: 500 })); });
+    await waitUntil(act, () => !!box()!.querySelector('[role="alert"]'), 'the failure to be said');
+    assert.equal((find('[role="dialog"] textarea') as HTMLTextAreaElement).value, 'Hello');
+    await act(async () => { button('Retry').click(); });
+    await act(async () => { release(Response.json({ ok: true })); });
+    await waitUntil(act, () => !box(), 'the box to close once it is sent');
+    assert.equal(sent.length, 2);
+    assert.deepEqual(world.opened, [], 'the page never changed');
+    await press('[data-phone-thumb]');
+    await press('[data-phone-agent="moss"]');
+    assert.equal((find('[role="dialog"] textarea') as HTMLTextAreaElement).value, '', 'nothing left to send');
+  }, undefined, '/missions', world);
+});
+
+test('an agent that waits: its question is answered in the box, a permission opens its conversation', async () => {
+  const resolved: unknown[] = [];
+  const pending: Record<string, unknown> = {
+    'm-sable': { id: 'q1', tool_name: 'ask_user', input: { questions: [{ question: 'Which photo?', options: [{ label: 'Lake' }, { label: 'Forest' }] }] } },
+    'm-moss': { id: 'p1', tool_name: 'Bash', input: { command: 'ls' } },
+  };
+  const world = {
+    ...ATLAS, active: [at('moss', 'needs_action', 'nova'), at('sable', 'needs_action', 'zinc')], opened: [] as string[],
+    answer: (url: string, body: unknown) => {
+      if (url.startsWith('/api/ui/permissions?')) return Response.json({ pending: [pending[new URLSearchParams(url.split('?')[1]).get('mission_id')!]].filter(Boolean) });
+      if (!url.endsWith('/resolve')) return undefined;
+      resolved.push([url, (body as { updatedInput: unknown }).updatedInput]);
+      return Response.json({ ok: true });
+    },
+  };
+  await renderTopBar(false, async (_host, act) => {
+    const press = (what: string) => act(async () => { find(what).click(); });
+    await press('[data-phone-thumb]');
+    await press('[role="tab"][aria-label="Waiting for you"]');
+    assert.deepEqual(wheelNames().sort(), ['moss', 'sable']);
+    await press('[data-phone-agent="sable"]');
+    await waitUntil(act, () => !!box(), 'the question');
+    assert.match(box()!.textContent!, /Which photo\?/);
+    await act(async () => { box()!.querySelectorAll<HTMLElement>('input[type="radio"]')[1]!.click(); });
+    await act(async () => { button('Send').click(); });
+    await waitUntil(act, () => !box(), 'the box to close once it is answered');
+    assert.deepEqual(resolved, [['/api/ui/permissions/q1/resolve', { answers: { 'Which photo?': 'Forest' } }]]);
+    assert.deepEqual(world.opened, []);
+
+    await press('[data-phone-thumb]');
+    await press('[data-phone-agent="moss"]');
+    await waitUntil(act, () => world.opened.length > 0, 'its conversation');
+    assert.deepEqual(world.opened, ['/chat?agent=moss&mission=m-moss']);
+    assert.ok(!box());
+    assert.equal(resolved.length, 1, 'nothing was allowed from here');
+  }, undefined, '/missions', world);
+});
+
+test('one that waits but was hidden is neither counted nor in the ring of those that wait', async () => {
+  const world = { ...ATLAS, active: [at('moss', 'needs_action', 'nova'), at('sable', 'needs_action', 'zinc')] };
+  await renderTopBar(false, async (_host, act) => {
+    const { updateClosedTabs } = await import('./strip-closed');
+    await act(async () => { updateClosedTabs((closed) => ({ ...closed, moss: { at: Date.now() + 1000, missions: ['m-moss'] } })); });
+    await waitUntil(act, () => find('[data-phone-waiting]')?.textContent === '1', 'the count of the others');
+    await act(async () => { find('[data-phone-thumb]').click(); });
+    await act(async () => { find('[role="tab"][aria-label="Waiting for you"]').click(); });
+    assert.deepEqual(wheelNames(), ['sable']);
+  }, undefined, '/missions', world);
+});
+
+test('the search finds an agent of any project by its name, and opens the same box', async () => {
+  await renderTopBar(false, async (_host, act) => {
+    const press = (what: string) => act(async () => { find(what).click(); });
+    await press('[data-phone-thumb]');
+    await press('[data-wheel-aim="search"]');
+    const options = () => Array.from(document.querySelectorAll('[role="option"]')).map((el) => el.textContent);
+    assert.equal(options().length, 1, 'those at hand before anything is typed');
+    await type(act, 'input[role="combobox"]', 'plu');
+    assert.match(options().join(), /plum.*Atlas/);
+    await press('[role="option"]');
+    assert.ok(!document.querySelector('input[role="combobox"]'), 'the search leaves');
+    assert.equal(box()?.getAttribute('aria-label'), 'Ask plum');
+    assert.ok(document.activeElement === find('[role="dialog"] textarea'), 'the focus goes to the message');
+  }, undefined, '/missions', { ...ATLAS, active: [at('moss', 'idle', 'nova')] });
 });
 
 test('with nobody at hand the button still leads to the projects, and opens on the first that has agents', async () => {
@@ -307,16 +425,17 @@ test('the agents of the chat card on screen are on the wheel, and give the bar b
   let turnTo: (card: 'chat' | 'missions') => void = () => {};
   const face = { image: null, glyphe: 'N', couleur: '#336699' };
   const Cards = () => {
+    const [added, setAdded] = useState(false);
     const [card, setCard] = useState<'chat' | 'missions'>('chat');
     turnTo = setCard;
     usePhoneConversation(card === 'chat' ? { agent: 'nova', label: 'Nova', project: null, title: '' } : null);
     usePhoneTabs({ count: 2, shown: card === 'chat' ? 'Assistant' : 'Missions', position: card === 'chat' ? 0 : 1 });
     return card === 'chat' ? createElement(PhoneBarAgents, {
       onContextMenu: (name: string) => { menus.push(name); },
-      agents: [{ name: 'sable', label: 'Shopkeeper', visage: face }, { name: 'nova', label: 'Nova', visage: face }],
+      agents: [{ name: 'sable', label: 'Shopkeeper', visage: face }, { name: 'nova', label: 'Nova', visage: face }, ...(added ? [{ name: 'plum', label: 'plum', visage: face }] : [])],
       active: 'nova',
       onSelect: (name: string) => { picked.push(name); },
-      after: createElement('button', { 'data-add': '' }, '+'),
+      after: createElement('button', { 'data-add': '', onClick: () => setAdded(true) }, '+'),
       children: createElement('p', { 'data-own-row': '' }),
     }) : null;
   };
@@ -330,8 +449,10 @@ test('the agents of the chat card on screen are on the wheel, and give the bar b
     assert.deepEqual(wheel(), ['timon.main', 'nova', 'sable'], 'the agents at hand, then the rest of the card');
     assert.ok(!document.querySelector('[data-own-row]'), 'no second row of agents in the card');
     assert.equal(find('[data-phone-agent="sable"]').getAttribute('title'), 'Shopkeeper', 'by its nickname on the card');
+    await press('[role="tab"][aria-label="No project"]');
     await press('[data-kit-wheel] [data-wheel-add] [data-add]');
-    assert.equal(wheel().length, 3, 'the + of the card is on the wheel, which stays open');
+    assert.equal(find('[role="tab"][aria-selected="true"]').getAttribute('aria-label'), 'At hand', 'the + of the card is on the wheel, which goes back to where it adds');
+    assert.deepEqual(wheelNames(), ['timon.main', 'nova', 'sable', 'plum']);
     await act(async () => {
       find('[data-phone-agent="sable"]').dispatchEvent(new (window as unknown as { MouseEvent: typeof MouseEvent }).MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 9 }));
     });

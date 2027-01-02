@@ -6,21 +6,25 @@
  * pinned ones and those in a conversation with the person) behind its face in
  * the corner of the thumb. A tap there opens a wheel (`phone-wheel.tsx`) of them
  * all, the ones that wait first: four in sight, the thumb turns it to the next.
- * Around them, a ring of the projects (`wheelGroups`) leads to every other agent.
+ * Around them, a ring of the projects (`wheelGroups`) leads to every other agent,
+ * and a search finds one by name. A tap on an agent opens a box to write to it,
+ * or to answer what it asks (`ask-agent.tsx`), over the page on screen.
  *
  * With `card`, the agents of the chat card on screen that are not at hand come
  * after them, with its "+": the wheel is the only row of agents the card has on
  * a phone. All of the card's agents change its conversation, and keep the face,
- * the name and the menu they have there; the others lead to their chat.
+ * the name and the menu they have there.
  */
 
 // Explicit import: the test compilation turns JSX into `React.createElement` (tsconfig `jsx: preserve`).
-import React, { startTransition, useState, type ReactNode } from 'react';
+import React, { startTransition, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Pin, PinOff, Star, Users, X } from 'lucide-react';
 import { AgentHead, glyphOf, showsMascot, useAgentIdentities } from '@/components/agent-avatar';
 import { FaceAgent } from '@/components/agent-face';
+import { AskAgent } from '@/components/ask-agent';
 import { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
+import { CommandPalette } from '@/components/kit/overlays/command-palette';
 import type { AgentState } from '@/components/kit/product/agent-head';
 import type { WheelAgent, WheelProject } from '@/components/kit/product/agent-wheel';
 import { PhoneFace, PhonePill, type PhoneFaceSize } from '@/components/phone-pill';
@@ -31,6 +35,7 @@ import { useStripClosed } from '@/hooks/use-strip-closed';
 import { useStripRow } from '@/hooks/use-strip-row';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
 import type { ActiveAgent, ActiveState } from '@/lib/agent-state';
+import { pendingQuestion, type PendingQuestion } from '@/lib/ask-agent';
 import { chatHref } from '@/lib/chat-island-params';
 import { openChat } from '@/lib/chat-navigation';
 import { t } from '@/lib/i18n';
@@ -75,6 +80,16 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   const [menu, setMenu] = useState<{ agent: ActiveAgent; x: number; y: number } | null>(null);
   /** What the wheel held when it opened (`keptGroups`); `null` while it is closed. */
   const [kept, setKept] = useState<readonly WheelGroup[] | null>(null);
+  /** The place of the outer ring the person turned to; `null` for the one the wheel opens on. */
+  const [turnedTo, setTurnedTo] = useState<string | null>(null);
+  const [cardSize, setCardSize] = useState(0);
+  /** Whom the box is for. It outlives `asking`, for the box to leave with its name. */
+  const [asked, setAsked] = useState<{ agent: string; question: PendingQuestion | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  /** The search: `null` once it led to someone, whose box must not wait for it to leave. */
+  const [searching, setSearching] = useState<boolean | null>(null);
+  /** The last agent picked: what an earlier one waits for may be read after it. */
+  const picked = useRef(0);
   if (hidden) return null;
 
   const pins = parsePinnedTabs(row);
@@ -107,10 +122,12 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
     return <PhoneFace color={identity.accent} bare={showsMascot(identity)} size={size} state={entry.state} ring={ring}><AgentHead identity={identity} px={PX[size]} live={live} /></PhoneFace>;
   };
 
-  const count = (agents: readonly ActiveAgent[], state: ActiveState) => agents.filter((entry) => entry.state === state).length;
+  // The same ones on the button's number and in the wheel; one the person hid is in neither.
+  const waiting = entries.filter((entry) => entry.state === 'needs_action');
+  const working = others.filter((entry) => entry.state === 'thinking').length;
   const summary = [
-    count(others, 'needs_action') > 0 && t('phoneBar.agentsWaiting', { count: count(others, 'needs_action') }),
-    count(others, 'thinking') > 0 && t('phoneBar.agentsWorking', { count: count(others, 'thinking') }),
+    waiting.length > 0 && t('phoneBar.agentsWaiting', { count: waiting.length }),
+    working > 0 && t('phoneBar.agentsWorking', { count: working }),
   ].filter(Boolean).join(' · ');
 
   /**
@@ -150,9 +167,12 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   const place = corner ?? hosts.corner;
   const plate = corner ? 'ring-muted' : 'ring-popover';
 
-  const now = wheelGroups({ atHand: [...entries, ...cardRest], configured, active, projects, labelOf: nameOf });
+  const now = wheelGroups({ waiting, atHand: [...entries, ...cardRest], configured, active, projects, labelOf: nameOf });
   const isOpen = open === 'wheel';
-  if (isOpen !== (kept !== null)) setKept(isOpen ? now : null);
+  if (isOpen !== (kept !== null)) { setKept(isOpen ? now : null); setTurnedTo(null); }
+  // The card's "+" added one: back to where it appears.
+  const size = card?.agents.length ?? 0;
+  if (size !== cardSize) { setCardSize(size); if (size > cardSize) setTurnedTo(null); }
   const groups = isOpen && kept ? keptGroups(now, kept) : now;
   const entryOf = (agent: string) => groups.flatMap((group) => group.agents).find((entry) => entry.name === agent);
 
@@ -163,18 +183,36 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
   });
   const ringOf = ({ id, agents }: WheelGroup): WheelProject => {
     const on = { id, agents: agents.map(wheelAgent) };
-    if (id === WHEEL_WAITING) return { ...on, name: t('phoneBar.groupWaiting'), color: 'var(--kit-warning)', icon: <Bell /> };
+    if (id === WHEEL_WAITING) return { ...on, name: t('phoneBar.groupWaiting'), icon: <Bell /> };
     if (id === WHEEL_AT_HAND) return { ...on, name: t('phoneBar.groupAtHand'), icon: <Star /> };
     if (id === WHEEL_NO_PROJECT) return { ...on, name: t('phoneBar.groupNoProject'), icon: <Users /> };
     const project = projects.get(id);
     return { ...on, name: project?.name || id, color: project?.color, icon: project?.icon ? <ProjectLogo icon={project.icon} size="lg" /> : undefined };
   };
+  // The conversation on screen stays painted until the next one is ready.
+  const openConversation = (agent: string, mission: string): void => startTransition(() => openChat(chatHref(agent, mission), router));
+  const ask = (agent: string, question: PendingQuestion | null): void => { setAsked({ agent, question }); setAsking(true); };
+  /** Opens the box on an agent. What one that waits needs is read first: a permission is only decided in its conversation. */
+  const reach = (agent: string): void => {
+    const turn = ++picked.current;
+    const entry = entryOf(agent);
+    if (entry?.state !== 'needs_action') { ask(agent, null); return; }
+    void pendingQuestion(entry.mission_id).then((question) => {
+      if (turn !== picked.current) return;
+      if (question !== 'decision') { ask(agent, question); return; }
+      setAsking(false);
+      openConversation(agent, entry.mission_id);
+    });
+  };
   const onChoose = ({ name: agent }: { name: string }): void => {
     if (agent === current) return;
-    if (card && onCard.has(agent)) { card.onSelect(agent); return; }
-    // The conversation on screen stays painted until the next one is ready.
-    startTransition(() => openChat(chatHref(agent, entryOf(agent)?.mission_id), router));
+    if (card && onCard.has(agent)) card.onSelect(agent);
+    else reach(agent);
   };
+  /** Every agent once, those of a project together. */
+  const everyone = () => groups.filter(({ id }) => id !== WHEEL_WAITING && id !== WHEEL_AT_HAND)
+    .flatMap(({ id, agents }) => agents.map((entry) => ({ entry, project: id === WHEEL_NO_PROJECT ? undefined : projects.get(id)?.name || id })));
+  const atHand = new Set([...entries, ...cardRest].map((entry) => entry.name));
   const onMenu = ({ name: agent }: { name: string }, at: { x: number; y: number }): void => {
     const entry = entryOf(agent);
     if (card && onCard.has(agent)) card.onContextMenu?.(agent, { clientX: at.x, clientY: at.y });
@@ -191,8 +229,7 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
           place={place}
           floating={!corner}
           hand={hand}
-          // The agent on screen says its own state with its dot: the number is the others'.
-          waiting={count(others, 'needs_action')}
+          waiting={waiting.length}
           label={[t('phoneBar.atHand'), summary].filter(Boolean).join(' — ')}
           face={shown ? faceOf(shown, 'md', plate)
             : others.length === 0 ? <Users aria-hidden className="size-5 text-muted-foreground" />
@@ -208,13 +245,51 @@ export function PhoneAgents({ card, hidden = false }: { card?: PhoneCardAgents; 
               )}
           agents={others.map(wheelAgent)}
           projects={groups.map(ringOf)}
-          project={(groups.find((group) => group.id === WHEEL_AT_HAND) ?? groups.find((group) => group.agents.length > 0))?.id}
+          project={turnedTo ?? (groups.find((group) => group.id === WHEEL_AT_HAND) ?? groups.find((group) => group.agents.length > 0))?.id}
+          onProject={setTurnedTo}
           chosen={current ?? undefined}
           // Its state is a sign of the wheel's. Still at rest: many moving faces would cost the page its frames.
           renderHead={(agent) => faceOf({ name: agent.name, state: 'idle' }, 'wheel', undefined, agent.state !== 'idle')}
           add={card?.after}
           onChoose={onChoose}
+          onShowAll={() => setSearching(true)}
           onMenu={onMenu}
+        />
+      )}
+      {searching !== null && (
+        <CommandPalette
+          open={searching}
+          onOpenChange={setSearching}
+          shortcut={false}
+          placeholder={t('kitConversation.search')}
+          emptyHint={t('phoneBar.searchHint')}
+          results={everyone().map(({ entry, project }) => ({
+            id: entry.name,
+            group: 'agents',
+            label: nameOf(entry.name),
+            detail: project,
+            // Nothing typed yet: those at hand, or everyone when nobody is.
+            recent: atHand.size === 0 || atHand.has(entry.name),
+            icon: faceOf(entry, 'sm', 'ring-popover', false),
+            run: () => { setSearching(null); onChoose(entry); },
+          }))}
+        />
+      )}
+      {asked && (
+        <AskAgent
+          agent={asked.agent}
+          question={asked.question}
+          missionId={entryOf(asked.agent)?.mission_id ?? ''}
+          open={asking}
+          recipients={everyone().map(({ entry }) => ({
+            id: entry.name,
+            name: nameOf(entry.name),
+            head: faceOf({ name: entry.name, state: 'idle' }, 'sm', undefined, false),
+            state: wheelAgent(entry).state,
+          }))}
+          onRecipient={reach}
+          onClose={() => setAsking(false)}
+          onOpenConversation={openConversation}
         />
       )}
       {menu && open === 'wheel' && (
