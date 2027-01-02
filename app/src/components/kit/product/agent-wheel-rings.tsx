@@ -20,7 +20,7 @@ const DWELL_MS = 140;
 const FOLD_MS = 120;
 
 /** The wheel with its ring of projects around the one of the TIMs (`AgentWheel` with `projects`). */
-export function WheelRings({ agents, projects = [], project: opensOn, variant = 'right-handed', chosen, shortcut, onChoose, onShowAll, onNew, onMenu,
+export function WheelRings({ agents, projects = [], project: opensOn, variant = 'right-handed', chosen, shortcut, onChoose, onShowAll, onNew, add, onMenu,
   renderHead = headOf, anchor, open: controlled, onOpenChange, className, ...props }: AgentWheelProps) {
   const id = `wheel${useId().replace(/\W/g, '')}`;
   const reduced = usePrefersReducedMotion();
@@ -65,7 +65,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
     if (on.kind === 'agent' && !agent) return;
     close();
     if (agent) onChoose(agent);
-    else if (on.kind === 'search') onShowAll();
+    else if (on.kind === 'search') onShowAll?.();
     else onNew?.(project.id);
   };
 
@@ -109,6 +109,6 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
       </div>, document.body)}
     {(open || closing) && at && <OpenWheel id={id} label={label} button={at} hand={hand} projects={projects} project={project}
       reduced={reduced} chosen={chosen} aim={aim} byKey={byKey} closing={closing} head={renderHead}
-      onAim={take} onActivate={activate} onClose={close} onNew={!!onNew} onMenu={onMenu} />}
+      onAim={take} onActivate={activate} onClose={close} onSearch={!!onShowAll} onNew={!!onNew} add={add} onMenu={onMenu} />}
   </>;
 }

@@ -7,7 +7,9 @@
     "agentsWorking": "{count}개 작업 중",
     "agentsWaiting": "{count, plural, other {#개 응답 대기 중}}",
     "atHand": "지금 쓰는 에이전트",
-    "closeWheel": "닫기",
+    "groupWaiting": "응답 대기 중",
+    "groupAtHand": "지금 쓰는 중",
+    "groupNoProject": "프로젝트 없음",
     "tabs": "열린 탭",
     "stack": {
       "questions": "질문 {count}개",

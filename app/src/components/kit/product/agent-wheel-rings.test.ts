@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { act, createElement as h } from 'react';
+import { act, createElement as h, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { mount, type Mounted } from '../test-support';
 import { AgentWheel, type AgentWheelProps, type WheelProject } from './agent-wheel';
 
@@ -115,6 +116,48 @@ test('the two satellites, the scrim, and a project without a TIM', async () => {
   await page.unmount();
 });
 
+test('without a list to open there is no search; a "+" of the page stays, and so does what it opens', async () => {
+  const typed: string[] = [];
+  const Add = () => {
+    const [on, setOn] = useState(false);
+    return h('span', null, h('button', { id: 'add', onClick: () => setOn(true) }, '+'),
+      on && createPortal(h('input', { id: 'find', onKeyDown: (event: { key: string }) => { typed.push(event.key); } }), document.body));
+  };
+  const page = await wheel({ onShowAll: undefined, onNew: undefined, add: h(Add), agents: PROJECTS[0]!.agents });
+  await page.click(page.fab());
+  assert.equal(page.document.querySelectorAll('[data-wheel-aim="search"], [data-wheel-aim="new"]').length, 0);
+  await page.key('/');
+  assert.equal(page.open(), true, 'no search to go to');
+  await page.click(page.on('#add'));
+  const find = page.on('#find');
+  find.focus();
+  let kept = false;
+  find.addEventListener('keydown', (event) => { queueMicrotask(() => { kept = !event.defaultPrevented; }); });
+  await page.key('m');
+  await page.key('ArrowLeft');
+  assert.deepEqual(typed, ['m', 'ArrowLeft']);
+  assert.equal(kept, true, 'its keys are its own');
+  assert.equal(page.project(), 'Atlas');
+  assert.equal(page.aimed(), 'Sable', 'the letter aimed at nobody');
+  await page.click(find);
+  assert.equal(page.open(), true);
+  await page.unmount();
+});
+
+test('the ring opens on its first TIMs, even when the chosen one is further on', async () => {
+  const many = Array.from({ length: 9 }, (_, index) => tim(`t${index}`));
+  const page = await wheel({ projects: [{ id: 'all', name: 'All', agents: many }], chosen: 't6' });
+  const fab = page.fab();
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointerup', fab);
+  await page.echo(fab);
+  await wait(900);
+  const shown = many.map(({ name }) => name).filter((name) => page.on(`li:has(> div > [data-phone-agent="${name}"])`).style.opacity === '1');
+  assert.deepEqual(shown, ['t0', 't1', 't2', 't3']);
+  assert.equal(page.on('[aria-selected="true"][role="option"]').getAttribute('title'), 't6');
+  await page.unmount();
+});
+
 test('a project taken with the finger changes the TIMs, and those of the last one leave', async () => {
   const page = await wheel();
   await page.click(page.fab());
@@ -196,7 +239,8 @@ test('a mouse that leaves the button fast stays captured, and a press never lift
   fab.setPointerCapture = (id) => { captured.push(id); };
   await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
   assert.deepEqual(captured, [1], 'before any move');
-  // No pointerup: the next press of the same pointer is a tap like any other.
+  // No pointerup: the next press of the same pointer is a tap like any other, however late.
+  await wait(480);
   await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
   await page.pointer('pointerup', fab, { pointerType: 'mouse' });
   await page.echo(fab);

@@ -7,7 +7,9 @@
     "agentsWorking": "{count} 件が作業中",
     "agentsWaiting": "{count, plural, other {# 件が確認待ち}}",
     "atHand": "手元のエージェント",
-    "closeWheel": "閉じる",
+    "groupWaiting": "確認待ち",
+    "groupAtHand": "手元",
+    "groupNoProject": "プロジェクトなし",
     "tabs": "開いているタブ",
     "stack": {
       "questions": "質問 {count} 件",

@@ -7,7 +7,9 @@
     "agentsWorking": "{count} at work",
     "agentsWaiting": "{count, plural, one {# needs you} other {# need you}}",
     "atHand": "Agents at hand",
-    "closeWheel": "Close",
+    "groupWaiting": "Waiting for you",
+    "groupAtHand": "At hand",
+    "groupNoProject": "No project",
     "tabs": "Open tabs",
     "stack": {
       "questions": "{count, plural, one {# question} other {# questions}}",

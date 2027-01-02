@@ -200,7 +200,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |
 | `AgentHead`, `AgentTab` | `name`, `state`, `variant`, or `look` for a mascot drawn by Timon / `agent`, `selected`, `duration`, `waiting` |
-| `AgentWheel` | `agents`, `onChoose`, `onShowAll`, `variant` (`right-handed`, `left-handed`), `chosen`; for a second ring, `projects` (`id`, `name`, `color`, `icon`, `agents`, each with a `detail`) and what it adds: `project`, `onNew`, `onMenu`, `renderHead`, `anchor`, `open`, `onOpenChange` |
+| `AgentWheel` | `agents`, `onChoose`, `onShowAll`, `variant` (`right-handed`, `left-handed`), `chosen`; for a second ring, `projects` (`id`, `name`, `color`, `icon`, `agents`, each with a `detail`) and what it adds: `project`, `onNew` or `add`, `onMenu`, `renderHead`, `anchor`, `open`, `onOpenChange` |
 | `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists who needs the user |
 | `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onSeeAll`, `onClose`; `variant="sheet"` inside a `Sheet` |
 | `KanbanColumn`, `KanbanCard` | `name`, `dot`, `count` / `title`, `kind`, `agent`, `state`, `actions` |
@@ -213,7 +213,9 @@ one chosen. A tap opens it; a finger may also press, slide to a project, rest on
 it and lift on a TIM. Both rings turn when they hold more than they show (four
 TIMs, five projects). Give `anchor` the element of a button of your page to open
 the wheel around it instead of the floating one, and leave its clicks to the
-wheel. Without `projects` the wheel has one ring, and ignores the rest of that list.
+wheel. `add` puts a **+** of your own in the place of the one of `onNew`. Without
+`onShowAll` there is no search. Without `projects` the wheel has one ring, and
+ignores the rest of that list.
 
 To show an overlay open in a guide or a preview, add `inline` to `Dialog`,
 `Sheet`, `Drawer`, `Popover`, `Menu`, `ContextMenu`, `Tooltip`, `Toast`,
