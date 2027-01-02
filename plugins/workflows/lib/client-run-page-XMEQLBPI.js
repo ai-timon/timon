@@ -7,7 +7,7 @@ import {
   index,
   nodeTypeLabel,
   useCanvasStyles
-} from "/api/ui/plugin-bundles/workflows/client-chunk-UFNJUT6Y.js";
+} from "/api/ui/plugin-bundles/workflows/client-chunk-4EVLEOPJ.js";
 import {
   formatDuration,
   formatRelative,

@@ -37,7 +37,8 @@ type Press = {
 };
 type Run = { from: number; target: number; start: number; ms: number; thrown: boolean };
 
-const still = (): boolean =>
+/** The person asks for less motion. */
+export const still = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What is painted elsewhere (the list the "+" opens) still sends its React events up here. */

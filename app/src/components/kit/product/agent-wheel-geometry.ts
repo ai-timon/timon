@@ -53,6 +53,31 @@ export function wheelCentre(button: Point, view: { width: number; height: number
   };
 }
 
+/**
+ * Where a person put the button: on which side, and how far down the window its
+ * middle is (0 to 1), which a window of another size still understands.
+ * `null`: in its own corner.
+ */
+export type WheelPlace = { hand: WheelHand; height: number | null };
+
+/** Nearer the foot of the window than this, a button covers its own corner: it goes back into it (px). */
+const CORNER = 104;
+
+/**
+ * The middle of a button put at `y`: never so high that its open wheel would
+ * leave the window. `null`: in its own corner, the only place of a low window.
+ */
+export function wheelHeight(y: number, viewHeight: number): number | null {
+  const at = Math.max(y, WHEEL_REACH);
+  return at > viewHeight - CORNER ? null : at;
+}
+
+/** The place nearest to where a button was let go: the wheel opens from an edge, never from the middle. */
+export function wheelDrop(at: Point, view: { width: number; height: number }): WheelPlace {
+  const y = wheelHeight(at.y, view.height);
+  return { hand: at.x < view.width / 2 ? 'left' : 'right', height: y === null ? null : y / view.height };
+}
+
 /** An arc around the centre from one angle to another, as an SVG path. */
 export function wheelArc(radius: number, from: number, to: number, hand: WheelHand): string {
   const start = wheelPoint(from, radius, hand);

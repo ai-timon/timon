@@ -3,7 +3,7 @@ import {
 } from "/api/ui/plugin-bundles/terminal-web/client-chunk-X4U6Z6TZ.js";
 import {
   TerminalView
-} from "/api/ui/plugin-bundles/terminal-web/client-chunk-AUNPGIQN.js";
+} from "/api/ui/plugin-bundles/terminal-web/client-chunk-LOQSTQLC.js";
 import {
   cwdLabel,
   newTerminalTab,

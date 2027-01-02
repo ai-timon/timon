@@ -2,7 +2,8 @@
 
 /**
  * The button of the agents in the corner of the thumb, on a phone. It sits in
- * the composer on screen, or floats at the same place on a page without one; it
+ * the composer on screen, or floats at the same place on a page without one,
+ * where a finger that rests on it may take it elsewhere along either edge; it
  * opens the library's wheel (`kit/product/agent-wheel.tsx`) around itself. What
  * both show and do is `components/phone-agents.tsx`'s.
  */
@@ -11,12 +12,14 @@
 import React, { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AgentWheel, type AgentWheelProps } from '@/components/kit/product/agent-wheel';
+import { WHEEL_LIFTED } from '@/components/kit/product/agent-wheel-carry';
+import { useWheelHeight } from '@/components/kit/product/agent-wheel-view';
 import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
-import type { PhoneHand } from '@/lib/phone-hand';
+import { setPhonePlace, usePhoneHeight, type PhoneHand } from '@/lib/phone-hand';
 import { cn } from '@/lib/utils';
 import { writingField } from '@/lib/writing-field';
 
-/** On `<html>`, the hand's side: `globals.css` then keeps the corner of the page free. */
+/** On `<html>`, the hand's side, while the button is in its corner: `globals.css` then keeps it free. */
 const FLOAT_ATTRIBUTE = 'data-phone-float';
 
 /** Whether a field has the focus, while `on`. */
@@ -52,12 +55,13 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, ...whe
   const open = usePhoneBar().open === 'wheel';
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const writing = useWriting(floating);
+  const inCorner = useWheelHeight(usePhoneHeight()) === null && floating;
 
   useLayoutEffect(() => {
-    if (!floating) return;
+    if (!inCorner) return;
     document.documentElement.setAttribute(FLOAT_ATTRIBUTE, hand);
     return () => { document.documentElement.removeAttribute(FLOAT_ATTRIBUTE); };
-  }, [floating, hand]);
+  }, [inCorner, hand]);
 
   // Left with the page: it must not come back open with the next one.
   useEffect(() => () => { setPhonePanel(null); }, []);
@@ -75,8 +79,9 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, ...whe
           aria-haspopup="dialog"
           aria-expanded={open}
           className={cn(
-            'relative grid touch-manipulation select-none place-items-center rounded-full outline-none transition-[background-color,opacity] [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-ring',
+            'relative grid touch-manipulation select-none place-items-center rounded-full outline-none transition-[background-color,opacity,transform] [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-ring',
             floating ? 'size-12 bg-popover shadow-elev-3 hover:bg-muted' : 'size-11 bg-foreground/[0.07] hover:bg-foreground/[0.12]',
+            WHEEL_LIFTED,
             // The open wheel has its own way out, and moves off the edge of the screen.
             open && 'opacity-0',
             // The keyboard's page is short, and the field may well be right under it.
@@ -99,6 +104,7 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, ...whe
         anchor={button}
         open={open}
         onOpenChange={(next) => setPhonePanel(next ? 'wheel' : null)}
+        onMove={floating ? setPhonePlace : undefined}
       />
     </>
   );

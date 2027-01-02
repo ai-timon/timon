@@ -556,6 +556,8 @@
     "hand": "Hand",
     "handRight": "Rechts",
     "handLeft": "Links",
+    "agentsButton": "Agenten-Schaltfläche",
+    "putBack": "Zurücksetzen",
     "themeLayoutTitle": "Design und Layout",
     "tintNative": "Native Grautöne",
     "tintLightTitle": "Tönung im hellen Modus",

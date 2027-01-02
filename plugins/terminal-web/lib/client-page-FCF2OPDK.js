@@ -1,6 +1,6 @@
 import {
   TerminalView
-} from "/api/ui/plugin-bundles/terminal-web/client-chunk-AUNPGIQN.js";
+} from "/api/ui/plugin-bundles/terminal-web/client-chunk-LOQSTQLC.js";
 import {
   Columns2,
   LoaderCircle,
