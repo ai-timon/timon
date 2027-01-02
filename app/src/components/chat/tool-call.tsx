@@ -14,7 +14,7 @@
  * reached, never what it says.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { toolLabel } from '@/lib/tool-label';
 import { cn } from '@/lib/utils';
@@ -41,6 +41,8 @@ export type ToolCallProps = {
   /** The result was read from a Google account: drawn in its own block, which
    *  replaces the content with the expiry marker once it is gone. */
   google?: GoogleContentMark;
+  /** The images the call opened, under its result. */
+  pictures?: ReactNode;
 };
 
 /** What a stacked chip needs of its call: no HTML. The body is built by `body`,
@@ -49,7 +51,7 @@ export type ToolCallProps = {
 export type StackedToolCall = Pick<ToolCallProps, 'name' | 'title' | 'icon' | 'intent' | 'interrupted' | 'google'> & {
   id: string;
   result?: { isError: boolean };
-  body: () => Pick<ToolCallProps, 'headHtml' | 'result'>;
+  body: () => Pick<ToolCallProps, 'headHtml' | 'result' | 'pictures'>;
 };
 
 /** Over without an answer: the call says it was cut short, never that it runs. */
@@ -89,18 +91,19 @@ function ToolBadge({ interrupted, result, google }: Pick<StackedToolCall, 'inter
   return null;
 }
 
-function ToolBody({ headHtml, result, google }: Pick<ToolCallProps, 'headHtml' | 'result' | 'google'>) {
+function ToolBody({ headHtml, result, google, pictures }: Pick<ToolCallProps, 'headHtml' | 'result' | 'google' | 'pictures'>) {
   return (
     <div className="tool-block-body">
       <div dangerouslySetInnerHTML={{ __html: headHtml }} />
       {result && (google
         ? <GoogleToolResult mark={google} resultHtml={result.html} />
         : <div dangerouslySetInnerHTML={{ __html: result.html }} />)}
+      {pictures}
     </div>
   );
 }
 
-export function ToolCall({ name, title, icon: Icon, headHtml, result, interrupted, google, mode = 'dropdown' }: ToolCallProps & {
+export function ToolCall({ name, title, icon: Icon, headHtml, result, interrupted, google, pictures, mode = 'dropdown' }: ToolCallProps & {
   mode?: ToolCallsMode;
 }) {
   return (
@@ -113,7 +116,7 @@ export function ToolCall({ name, title, icon: Icon, headHtml, result, interrupte
         <span className="tool-summary-name">{toolLabel(name, title)}</span>
         <ToolBadge interrupted={interrupted} result={result} google={google} />
       </summary>
-      <ToolBody headHtml={headHtml} result={result} google={google} />
+      <ToolBody headHtml={headHtml} result={result} google={google} pictures={pictures} />
     </details>
   );
 }
