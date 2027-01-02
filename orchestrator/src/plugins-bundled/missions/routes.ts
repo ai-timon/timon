@@ -52,6 +52,7 @@ import { forkTitleFor, missionNameOf } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
+import { discardCopyOf } from '../../compare-copies.js';
 import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSessions } from '../../mission-purge.js';
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
@@ -1887,22 +1888,24 @@ export function registerRoutes(
       res.status(409).json(apiError('mission_running', 'stop the mission before deleting it'));
       return;
     }
-    const purge = (id: string, agent: string) => {
+    const purge = async (id: string, agent: string) => {
       const sessions = missionSessionIds(id);
+      const row = dbApi.getMission(id);
       const removed = purgeMissionRows(id);
-      if (!removed) return null;
+      if (!removed || !row) return null;
       expirePendingForMission(id);
       forgetMissionMedia(id);
       const files = purgeMissionSessions(sessions);
-      return { removed, left: purgeMissionFiles(id, agent).length + files.left, sessions: files.removed };
+      const left = purgeMissionFiles(id, agent).length + files.left;
+      return { removed, left: left + (await discardCopyOf(row) ? 0 : 1), sessions: files.removed };
     };
-    const done = purge(mission.id, mission.agent_name);
+    const done = await purge(mission.id, mission.agent_name);
     if (!done) {
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
     }
     for (const one of compared) {
-      const also = purge(one.id, one.agent_name);
+      const also = await purge(one.id, one.agent_name);
       done.left += also?.left ?? 0;
       done.sessions += also?.sessions ?? 0;
     }

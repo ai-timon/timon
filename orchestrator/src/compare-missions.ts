@@ -4,9 +4,11 @@
  * conversation they come from, never conversations: every list of missions leaves
  * them out with `notComparedSql`, and only the comparison's own routes show them.
  *
- * Imports a type alone: `db.ts` reads this module.
+ * Imports no module that opens the database: `db.ts` reads this one.
  */
+import { join, relative, resolve, sep } from 'node:path';
 import type { SwitchContextMode } from './agent.js';
+import { TIMON_HOME } from './paths.js';
 
 /** `source.channel` of a compared mission. The daemon alone sets it: a request naming it is refused. */
 export const COMPARE_CHANNEL = 'compare';
@@ -26,7 +28,44 @@ export type CompareMark = {
   through: number;
   /** This answer is the one kept in the conversation. */
   kept?: true;
+  /** Set when the model does the work, in a copy of the project of its own; absent when it only answers. */
+  work?: CompareWork;
 };
+
+/** `answer`: each model answers, read-only. `work`: each model works in its own copy of the project. */
+export type CompareMode = 'answer' | 'work';
+
+/** Where the copy of a working candidate comes from. Its folder and its branch follow from the mission's id. */
+export type CompareWork = {
+  /** The git directory of the project, shared with the copy. */
+  repo: string;
+  /** The commit the copy was made from. */
+  base: string;
+};
+
+/** The permission mode of a working candidate at every turn: it edits its copy, and asks for the rest. */
+export const COMPARE_WORK_MODE = 'acceptEdits';
+
+const COPY_PREFIX = 'compare-';
+const COPY_NAME = /^compare-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+
+/** Name of a candidate's copy among the worktrees of Timon. */
+export const compareCopyName = (missionId: string): string => `${COPY_PREFIX}${missionId}`;
+export const compareCopyBranch = (missionId: string): string => `timon/compare/${missionId}`;
+
+/** The candidate a folder of the worktrees root is named after, or `null`. */
+export function compareCopyMission(name: string): string | null {
+  return COPY_NAME.exec(name)?.[1] ?? null;
+}
+
+/**
+ * Whether `cwd` is a candidate's copy, or a folder of it. A task's worktree is
+ * given the main checkout to write, to commit and to merge into; a copy never is.
+ */
+export function inCompareCopy(cwd: string): boolean {
+  const inside = relative(join(TIMON_HOME, 'worktrees'), resolve(cwd));
+  return compareCopyMission(inside.split(sep)[0] ?? '') !== null;
+}
 
 export function isCompareMission(mission: { source_channel: string | null }): boolean {
   return mission.source_channel === COMPARE_CHANNEL;
@@ -44,4 +83,9 @@ export function compareMarkOf(mission: { source_channel: string | null; source_m
   } catch {
     return null;
   }
+}
+
+/** The copy a compared mission works in, or `null` when it only answers. Read from the channel the daemon alone sets. */
+export function compareWorkOf(mission: { source_channel: string | null; source_meta: string | null }): CompareWork | null {
+  return compareMarkOf(mission)?.work ?? null;
 }

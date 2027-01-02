@@ -1,6 +1,6 @@
 import { localLlmLevers, withLocalLlmLevers } from './local-llm.js';
 import { daemonMessage } from './daemon-message.js';
-import { COMPARE_CHANNEL, isCompareMission } from './compare-missions.js';
+import { COMPARE_CHANNEL, COMPARE_WORK_MODE, compareWorkOf, inCompareCopy, isCompareMission } from './compare-missions.js';
 import type { DispatchHold } from './dispatch-wait.js';
 import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
@@ -149,7 +149,7 @@ import { conversionBackendRefusal, conversionMissionById, conversionToolCardRefu
 import {
   isReadOnlySource, readOnlySource, READ_ONLY_PERMISSION_MODE, READ_ONLY_WEB_TOOLS, readOnlyBackendRefusal,
   scopedReadOnlySpawn, scopedReadOnlyLaunch, scopedReadOnlyPrompt,
-  comparedBackendRefusal, comparedOnReaders, nativeReadersSpawn, NATIVE_READERS_CLI_MODE,
+  comparedBackendRefusal, comparedOnReaders, comparedWorkRefusal, nativeReadersSpawn, NATIVE_READERS_CLI_MODE,
 } from './read-only-mission.js';
 import { metaCarriesRemoteOrigin, sourceMetaWithRemoteOrigin, type RemoteOrigin } from './remote-origin.js';
 import { remoteRunsConfined } from './remote-execution.js';
@@ -2575,7 +2575,9 @@ export function missionFenceTarget(input: {
   cwd: string | null;
   mcpServers: readonly string[];
 }): Partial<FenceTarget> {
-  const git = input.cwd ? worktreeGitDirs(input.cwd, homedir()) : { dirs: [], refused: null };
+  // A compared model's copy is a worktree too, whose git directory would open the main checkout with it.
+  const copy = input.cwd !== null && inCompareCopy(input.cwd);
+  const git = input.cwd && !copy ? worktreeGitDirs(input.cwd, homedir()) : { dirs: [], refused: null };
   if (git.refused) console.warn(`[agent] mission ${input.missionId.slice(0, 8)}: git directory not opened to the fence: ${git.refused}`);
   const commandLines = input.mcpServers.flatMap((id) => {
     try {
@@ -2597,7 +2599,7 @@ export function missionFenceTarget(input: {
     project: input.project || undefined,
     pilotSeriesId: pilotSeriesOf(input.missionId),
     // The pull-request worktrees of its projects' repositories: the write judge counts them as its ground too.
-    seriesWorktrees: missionSeriesWorktrees([input.project, projectFromCwd(input.cwd)]),
+    seriesWorktrees: copy ? [] : missionSeriesWorktrees([input.project, projectFromCwd(input.cwd)]),
     // An account's folder, or the host's sign-in kept by Timon (`host-sign-in.ts`).
     account: credentialAccountOf(input.backend) ?? undefined,
     providerPlugin: backendOwnerPlugin(input.backend) ?? undefined,
@@ -2616,7 +2618,7 @@ export function missionFenceTarget(input: {
     // checked again at this launch. The task's project counts here as it does
     // for the backend: a folder the CLI is told of must not be refused by its
     // fence. `project` above stays the agent's, it opens more than folders.
-    extraDirs: missionExtraDirs(input.agentName, input.project || projectOfTask(taskIdOfMission(dbApi.getMission(input.missionId)))),
+    extraDirs: copy ? [] : missionExtraDirs(input.agentName, input.project || projectOfTask(taskIdOfMission(dbApi.getMission(input.missionId)))),
   };
 }
 
@@ -2871,6 +2873,8 @@ async function spawnMissionProcess(
   });
   // A native build started in place of its npm launcher (C1 `npmNative`) gets what the launcher gave it.
   const procEnv = withNpmNativeEnv(launchEnv, backendBin) ?? launchEnv;
+  // At work in a copy and nobody to ask: the `timon` command must not reach the board either.
+  if (spawnOpts.timonMcp === false && cwd && inCompareCopy(cwd)) delete procEnv.TIMON_API_TOKEN;
   // What the CLI starts inherits this mark, so that it can be found and ended with the mission
   // (`endMissionLeftovers`). A systemd scope already does that; Windows has no environment to read,
   // its CLI runs in a kill-on-close Job Object instead (`jobRun` below, #523).
@@ -3094,6 +3098,9 @@ async function spawnTurn(args: {
   const readOnlyMission = readOnlySource(missionRow?.source_meta);
   const readOnlyCommands = scopedReadOnlyLaunch(missionRow);
   if (readOnlyMission) cfg.permission_mode = READ_ONLY_PERMISSION_MODE;
+  // A model of a comparison doing the work in its copy of the project: held to it at every turn too.
+  const copyWork = missionRow ? compareWorkOf(missionRow) : null;
+  if (copyWork) cfg.permission_mode = COMPARE_WORK_MODE;
   // Its conversation is its own: the agent's latest session belongs to another person, or, under
   // a plugin's shared owner (`plugin:<id>`), to another peer's job. Only the session this mission
   // itself started is resumed, whatever the caller passed.
@@ -3185,6 +3192,14 @@ async function spawnTurn(args: {
     // The browser's server too: it could do nothing here (no token), but a compared model answers with no MCP at all.
     if (missionRow && isCompareMission(missionRow)) delete cfg.browser_profile_id;
   }
+  // Its copy is all it may change: a server of the agent's writes where it likes, and a task put on
+  // the board, which asks no card, would end up merged into the original.
+  if (copyWork) {
+    cfg.mcp_servers = [];
+    cfg.computer_use = 'off';
+    cfg.disallowed_tools = [...new Set([...(cfg.disallowed_tools ?? []), 'mcp__timon'])];
+    delete cfg.browser_profile_id;
+  }
   // Least-privilege for EXTERNAL claude.ai connectors (Gmail, Drive, a
   // notes connector…) on TASK missions. These connectors are enabled-by-default on
   // the claude CLI side and can ONLY be cut via excluded_mcp_servers; the
@@ -3197,18 +3212,18 @@ async function spawnTurn(args: {
   // TIMON_VAULT_MCP_SERVER. Opt-in per role: to give another connector to
   // the librarian/researcher, add its id to that role's mcp_servers. Gated on task_id: only task workers are restricted; the
   // orchestrator (wake/chat) keeps its config intact.
-  if (missionTaskId || readOnlyTools || readOnlyMission) {
+  if (missionTaskId || readOnlyTools || readOnlyMission || copyWork) {
     const wanted = new Set(cfg.mcp_servers ?? []);
     // No always-on connector for a conversion either (TODO #471): a notes connector can write, and a
     // `bypassPermissions` or `auto` agent would let an injection read in the recording do it.
     const externalsToExclude = externalConnectorsToCut(listMcp(), {
-      wanted, kept: configuredVaultMcpServer(), readOnly: readOnlyTools || Boolean(readOnlyMission),
+      wanted, kept: configuredVaultMcpServer(), readOnly: readOnlyTools || Boolean(readOnlyMission) || copyWork !== null,
     });
     const notes = blockedNotesConnector();
     if (notes) console.warn(`[spawn] the notes connector "${notes}" is an account connector of claude.ai, which are blocked: this launch runs without it (Marketplace → MCP connectors to allow them)`);
     if (externalsToExclude.length) {
       cfg.excluded_mcp_servers = [...new Set([...(cfg.excluded_mcp_servers ?? []), ...externalsToExclude])];
-      const what = missionTaskId ? `task ${missionTaskId.slice(0, 8)}` : `${readOnlyMission ? 'read-only mission' : 'conversion'} ${missionId.slice(0, 8)}`;
+      const what = missionTaskId ? `task ${missionTaskId.slice(0, 8)}` : `${readOnlyMission ? 'read-only mission' : copyWork ? 'compared mission' : 'conversion'} ${missionId.slice(0, 8)}`;
       console.log(`[spawn] ${what} (${agentName}): ${externalsToExclude.length} external connector(s) excluded [${externalsToExclude.join(', ')}]`);
     }
   }
@@ -3221,7 +3236,8 @@ async function spawnTurn(args: {
   // per-spawn extras. This way a skill (e.g. timon-task) carries its own
   // permission prerequisites without duplicating them on every agent.
   // A read-only mission keeps none: a pre-allowed write tool must not outlive the `plan` mode.
-  if (readOnlyMission) cfg.allowed_tools = [];
+  // Nor one at work in its copy: a shell granted in advance would run there without asking the person.
+  if (readOnlyMission || copyWork) cfg.allowed_tools = [];
   else {
     const grants = missionGrants(agentName, cfg, forcedSkills, missionRow?.extra_allowed_tools, taskProject);
     if (grants.length) cfg.allowed_tools = [...new Set([...(cfg.allowed_tools ?? []), ...grants])];
@@ -3239,6 +3255,8 @@ async function spawnTurn(args: {
   const readOnlyRefusal = !readOnlyMission ? null
     : compared ? comparedBackendRefusal(backend.name) : readOnlyBackendRefusal(backend.name, Boolean(readOnlyCommands));
   if (readOnlyRefusal) throw new Error(readOnlyRefusal);
+  const copyRefusal = copyWork ? comparedWorkRefusal(backend.name) : null;
+  if (copyRefusal) throw new Error(copyRefusal);
   // A compared model must be the one that answers, which Claude Code's plan mode does not promise:
   // decided here, at every turn, from the channel only the daemon sets.
   const readersOnly = compared && comparedOnReaders(backend);
@@ -3294,10 +3312,12 @@ async function spawnTurn(args: {
     // A mission that reads no file is handed no folder either (its CLI still gets the `TMPDIR`).
     ...(tmpDir && !readOnlyTools && !readOnlyCommands && !readersOnly ? { tmpDir } : {}),
     // Nor does a read-only mission get the agent's extra folders: its working directory is its ground.
-    ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, projectForMission(cfg, taskProject), missionId)),
+    ...(readOnlyTools || readOnlyMission || copyWork ? {} : extraDirsOpt(agentName, projectForMission(cfg, taskProject), missionId)),
     // A backend that cannot use Timon's MCP servers is not handed them.
     // Nor a read-only mission: Timon's own tools write through the API.
-    ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
+    // At work in a copy, a CLI that asks keeps them for its cards, the board refused by name above.
+    ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission && !(copyWork && backend.permissionModel !== 'mcp-bridge')
+      ? {} : { timonMcp: false }),
     ...(readOnlyTools || readOnlyCommands || readersOnly ? { readOnlyTools: true } : {}),
     // The preamble already leaves the global instructions out of a read-only mission; its CLI must not
     // load them (nor its own memory, hooks and settings) by itself for text nobody vouches for to echo.
@@ -3341,7 +3361,8 @@ async function spawnTurn(args: {
     uploadScope: launched?.uploadScope ?? null,
     writeScope: {
       cwd: cfg.cwd ?? null,
-      projects: scopeProjects(missionTaskId, cfg.project, agentCwd, cfg.cwd ?? null),
+      // A copy's original is not its ground.
+      projects: copyWork ? [] : scopeProjects(missionTaskId, cfg.project, agentCwd, cfg.cwd ?? null),
       extraDirs: spawnOpts.extraDirs ?? [],
       seriesId: pilotSeriesOf(missionId) ?? null,
       tmpDir: missionTmpPath(TIMON_HOME, missionId),
@@ -6030,10 +6051,11 @@ export function missionWriteScope(missionId: string): WriteScope | null {
   // From the mission's folder, like the launch: an agent's own folder does not
   // decide for a task that runs in a worktree of another project.
   const project = projectForMission({ project: cfg.project, cwd: cwd ?? undefined }, projectOfTask(taskIdOfMission(mission)));
+  const copyWork = compareWorkOf(mission);
   return {
     cwd,
-    projects: scopeProjects(mission.task_id, cfg.project, cfg.cwd ?? null, cwd),
-    extraDirs: missionExtraDirs(mission.agent_name, project),
+    projects: copyWork ? [] : scopeProjects(mission.task_id, cfg.project, cfg.cwd ?? null, cwd),
+    extraDirs: copyWork ? [] : missionExtraDirs(mission.agent_name, project),
     seriesId: pilotSeriesOf(missionId) ?? null,
     tmpDir: missionTmpPath(TIMON_HOME, missionId),
   };
@@ -6267,6 +6289,15 @@ const AUTONOMOUS_CHANNELS = new Set([
 export function isAutonomousMission(m: { source_channel: string | null; task_id: string | null }): boolean {
   if (m.task_id) return true; // any dispatched task mission
   return !!m.source_channel && AUTONOMOUS_CHANNELS.has(m.source_channel);
+}
+
+/**
+ * Whether nobody answers what the mission asks. A compared model at work in its
+ * copy gives its slot back like any machine's mission, but the person who sent
+ * the request follows it and answers its cards.
+ */
+export function missionUnattended(m: Pick<MissionRow, 'source_channel' | 'source_meta' | 'task_id'>): boolean {
+  return isAutonomousMission(m) && !compareWorkOf(m);
 }
 
 /** A wake, routine or sub-mission a person wrote in (`missions.user_engaged`):

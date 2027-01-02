@@ -37,7 +37,7 @@ import { combineGithubSteps, freezeSteps, githubPolicyText, parseFrozenSteps, ty
 import type { PipelineDefinition } from './pipeline-definition.js';
 import { missionOverrideAuthority, pipelineLlmRefusal } from './users/privileged-overrides.js';
 import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
-import { getTurnState, respawnWithResume, sendToAgent, isAutonomousMission } from './agent.js';
+import { getTurnState, respawnWithResume, sendToAgent, missionUnattended } from './agent.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage } from './daemon-message.js';
 import { closePushFor, createNotification } from './notifications.js';
@@ -1165,7 +1165,7 @@ export function userQuestionRefusal(input: RequestInput): string | null {
   const questions = (input.input as { questions?: unknown } | undefined)?.questions;
   if (!Array.isArray(questions)) return null; // a typed form, judged elsewhere
   const m = dbApi.getMission(input.mission_id);
-  if (!m || !isAutonomousMission(m)) return null;
+  if (!m || !missionUnattended(m)) return null;
   const referent = questionReferent(m, input.mission_id);
   const target = referent
     ? `Send your question to ${referent}, who spawned this mission${m.task_id ? ' / pilots its Kanban series' : ''}, `
@@ -1412,7 +1412,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   // Known before the card goes out: the UI shows the countdown from the
   // request event itself, a replay included.
   const m = dbApi.getMission(input.mission_id);
-  const autonomous = !!m && isAutonomousMission(m);
+  const autonomous = !!m && missionUnattended(m);
   const timeoutMs = input.personOnly ? Math.max(0, input.personOnly.expiresAt - Date.now()) : cardTimeoutMs(
     input.tool_name, autonomous, autonomous ? projectCardTimeoutMs(missionProjectSlug(input.mission_id)) : null,
   );

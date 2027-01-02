@@ -58,7 +58,9 @@ const host = getHost();
 const originalSpawn = host.spawn;
 /** The options each backend was asked to launch with. */
 export const pending: BuildSpawnOpts[] = [];
-host.spawn = ((_cmd: string, args: string[], options?: { env?: NodeJS.ProcessEnv }) => {
+host.spawn = ((cmd: string, args: string[], options?: { env?: NodeJS.ProcessEnv }) => {
+  // The copies of the project are made by the real git.
+  if (cmd === 'git') return originalSpawn.call(host, cmd, args, options as never);
   const child = new EventEmitter() as Child;
   Object.assign(child, { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 4242, exitCode: null, signalCode: null });
   child.kill = (() => {

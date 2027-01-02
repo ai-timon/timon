@@ -9,6 +9,7 @@
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { inCompareCopy } from '../compare-missions.js';
 import { getHost } from '../host/index.js';
 
 /** Git directories to make writable so that the agent can commit.
@@ -38,6 +39,8 @@ import { getHost } from '../host/index.js';
  *  The orchestrator runs in host mode, outside the sandbox: this `rev-parse`
  *  runs unhindered. */
 export function gitWritableRoots(cwd: string): string[] {
+  // A compared model commits nothing and never reaches the checkout its copy was made from.
+  if (inCompareCopy(cwd)) return [];
   let raw: string;
   try {
     const r = getHost().exec(
