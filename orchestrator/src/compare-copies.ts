@@ -1,8 +1,8 @@
 /**
  * The copies of a comparison whose models do the work: one git worktree per
  * candidate, cut from the last commit of the agent's folder, on a branch of its
- * own. The person's files are never written: what a candidate may write is its
- * copy alone (`inCompareCopy`, `missionWriteScope`).
+ * own. A candidate works there, and its copy is all Timon opens to it in writing
+ * (`inCompareCopy`, `missionWriteScope`); past it, its CLI's judge decides.
  *
  * A copy lives as long as its mission: the cleanup of the worktrees leaves it
  * (`worktree-gc.ts`), and deleting the mission for good removes it. Its name and
@@ -94,7 +94,7 @@ export async function discardCopyOf(mission: { id: string; source_channel: strin
 export function copyDirective(source: CopySource): string {
   return '\n\n## Your copy of the project\n\n'
     + 'You work in a copy of the project made for you, in your current folder. Change files there only: '
-    + 'a write anywhere else, the original project included, is refused. '
+    + 'never write anywhere else, the original project included. '
     + 'Leave your changes in the files, do not commit them. Timon\'s own tools (board, missions) are not available here.'
     + sharedDependenciesDirective(source.root);
 }

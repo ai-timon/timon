@@ -204,9 +204,9 @@ Nothing starts if one choice is refused (400): fewer than two models or more tha
 
 #### Letting each model do the work
 
-Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. No model writes in your project or in another copy: your files change only when you keep a result. Without `mode`, or with `"answer"`, the models answer read-only as above.
+Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. Its work reaches your project when you keep it. Without `mode`, or with `"answer"`, the models answer read-only as above.
 
-Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits it freely, and a write outside its copy is refused. For a command, it depends on the provider: one that asks before acting, such as Claude, sends you its permission requests like any mission of yours, while one with a sandbox of its own, such as Codex, runs its commands inside its copy without asking. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
+Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits its copy and is told to write nowhere else. It runs in [`auto` mode](agents.md#permission-modes-on-codex-github-copilot-and-grok), like any agent in that mode: the provider's own judge lets through what it finds safe, commands included. What is doubtful is asked to you when the provider can ask, as Claude does; with Codex, its automatic review decides. A provider without a judge, or whose judge cannot run on this machine, works in `acceptEdits` instead. Where [mission isolation](mission-isolation.md) does not apply, as on Windows, a write outside the copy depends on the provider's judge and sandbox. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
 
 Installed packages (`node_modules`) are not copied: they are links to those of your project. Each model is told not to install or rebuild packages in its copy, since that would change yours.
 

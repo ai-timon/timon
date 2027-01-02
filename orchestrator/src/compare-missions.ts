@@ -49,8 +49,11 @@ export type CompareWork = {
   base: string;
 };
 
-/** The permission mode of a working candidate at every turn: it edits its copy, and asks for the rest. */
-export const COMPARE_WORK_MODE = 'acceptEdits';
+/**
+ * The permission mode of a working candidate at every turn: its CLI's own judge decides, as for an
+ * agent in its worktree. A backend without one runs in `AUTO_MODE_FALLBACK` (`resolvedPermissionModeFor`).
+ */
+export const COMPARE_WORK_MODE = 'auto';
 
 const COPY_PREFIX = 'compare-';
 const COPY_NAME = /^compare-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;

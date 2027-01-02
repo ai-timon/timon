@@ -21,6 +21,7 @@ const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
 const { dbApi } = await import('../../db.js');
 const agent = await import('../../agent.js');
 const { backendNames } = await import('../../backends/index.js');
+const { resolvedPermissionModeFor } = await import('../../backends/catalog.js');
 const { gitWritableRoots } = await import('../../backends/provider-git.js');
 const { compareCopyBranch, compareCopyName } = await import('../../compare-missions.js');
 const { forgetProjectRoots, outsideProjectPaths } = await import('../../cross-project-writes.js');
@@ -29,6 +30,7 @@ const { missionPermissionState } = await import('../../mission-permission-mode.j
 const { listPending, resolvePermission } = await import('../../permissions.js');
 const { writeMeta } = await import('../../projects.js');
 const { comparedWorkRefusal } = await import('../../read-only-mission.js');
+const { missionFenceApplies } = await import('../../resources.js');
 const { setSetting } = await import('../../settings.js');
 const { RESTRICTED } = await import('../../users/privileged-overrides.js');
 const { createWorktree } = await import('../../worktree.js');
@@ -47,7 +49,11 @@ test('each model works in a copy of its own, on its own branch, from the last co
     assert.equal(opts.cfg.cwd, copyOf(id));
     assert.equal(git(copyOf(id), 'rev-parse', '--abbrev-ref', 'HEAD'), compareCopyBranch(id));
     assert.equal(git(copyOf(id), 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'));
-    assert.equal(opts.cfg.permission_mode, 'acceptEdits');
+    const mode = resolvedPermissionModeFor(row.backend_override!, 'auto', missionFenceApplies());
+    assert.equal(opts.cfg.permission_mode, mode);
+    // Without its automatic review, Codex can neither write in the copy nor run a command there.
+    if (row.backend_override === 'codex') assert.equal(args.includes('approvals_reviewer="auto_review"'), mode === 'auto');
+    else assert.equal(mode, 'auto');
     assert.equal(opts.readOnlyTools, undefined, 'not a read-only mission');
     assert.deepEqual(opts.cfg.allowed_tools ?? [], [], 'the agent\'s grants stay behind');
     assert.deepEqual(opts.cfg.mcp_servers ?? [], []);
@@ -186,7 +192,7 @@ test('opening a conversation runs no git: only who offers the work asks whether 
 
 test('a backend does the work only where something keeps it in its copy', () => {
   for (const fenced of [true, false]) {
-    assert.equal(comparedWorkRefusal('claude', fenced), null, 'it asks: the write guard holds it');
+    assert.equal(comparedWorkRefusal('claude', fenced), null, 'it has a judge, and asks');
     assert.equal(comparedWorkRefusal('codex', fenced), null, 'its own sandbox holds it');
   }
   assert.equal(comparedWorkRefusal('grok', true), null);
@@ -321,7 +327,7 @@ test('a restart loses neither the copy nor its state, and the model stays in it 
   dbApi.setMissionPermissionModeOverride(one, 'bypassPermissions');
   launches.length = 0;
   await agent.respawnWithResume(one, 'Go on.');
-  assert.equal(launches[0]!.opts.cfg.permission_mode, 'acceptEdits');
+  assert.equal(launches[0]!.opts.cfg.permission_mode, 'auto');
   assert.equal(launches[0]!.opts.cfg.cwd, copyOf(one));
 });
 

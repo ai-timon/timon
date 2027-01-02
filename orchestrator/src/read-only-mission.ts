@@ -40,11 +40,11 @@ import { backendRunsReadOnlyTools, isProductBackend } from './backends/registry.
 import { backendCapabilities, nestedSandboxOf } from './backends/capabilities.js';
 import { promptlessPermissionMode, supportedPermissionModesOf } from './backends/catalog.js';
 import { baseBackendId } from './backends/instance-id.js';
+import { AUTO_MODE_FALLBACK } from './backends/permission-models.js';
 import type { Backend, PermissionModel, SpawnResult } from './backends/types.js';
 import type { ProviderScratchDir } from './backends/scratch-dir.js';
 import { openMissionScratch } from './backends/provider-scratch.js';
 import type { LaunchSeal } from './backends/launch-seal.js';
-import { COMPARE_WORK_MODE } from './compare-missions.js';
 import { config } from './config/load.js';
 import { isInside, realOrResolved } from './cross-project-writes.js';
 import { getHost } from './host/index.js';
@@ -184,9 +184,10 @@ export function comparedBackendRefusal(id: string): string | null {
 
 /**
  * Why backend `id` cannot do the work of a comparison in its copy of the project, or null when it
- * can. What counts is whether something keeps its writes in that copy: the cards and the write guard
+ * can. What counts is whether something watches its writes out of that copy: the judge and the cards
  * of a CLI that asks (`mcp-bridge`), else the sandbox the provider declares for its CLI
  * (`nestedSandbox.level`), else Timon's fence, which a machine may not have. `fenced`: for tests.
+ * A backend without a judge of its own still has to edit without one: `AUTO_MODE_FALLBACK`.
  */
 export function comparedWorkRefusal(id: string, fenced?: boolean): string | null {
   let backend: ReturnType<typeof getBackend>;
@@ -201,7 +202,7 @@ export function comparedWorkRefusal(id: string, fenced?: boolean): string | null
   const supported = supportedPermissionModesOf(name);
   const held = permissionModel === 'mcp-bridge'
     || (permissionModel === 'sandbox' && (nestedSandboxOf(name)?.level !== undefined || (fenced ?? missionFenceApplies())));
-  return held && (!supported || supported.includes(COMPARE_WORK_MODE))
+  return held && (!supported || supported.includes(AUTO_MODE_FALLBACK))
     ? null
     : `backend ${name} cannot be kept in its copy of the project on this machine`;
 }
