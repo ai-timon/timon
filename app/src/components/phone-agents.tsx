@@ -24,7 +24,7 @@ import { useMenuPress } from '@/components/chat/chat-column-menu';
 import { ChatLink } from '@/components/chat/chat-link';
 import { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 import { PhoneFace, PhonePill, type PhoneFaceSize } from '@/components/phone-pill';
-import { PhoneWheel, writingField } from '@/components/phone-wheel';
+import { PhoneWheel } from '@/components/phone-wheel';
 import { useStripClosed } from '@/hooks/use-strip-closed';
 import { useStripRow } from '@/hooks/use-strip-row';
 import { activeAgentsNow, useActiveAgents } from '@/lib/active-agents';
@@ -38,6 +38,7 @@ import { usePhoneHand } from '@/lib/phone-hand';
 import { closeTab, updateClosedTabs } from '@/lib/strip-closed';
 import { parsePinnedTabs, setPinnedTab, withPinnedTabs } from '@/lib/strip-tabs';
 import { cn } from '@/lib/utils';
+import { writingField } from '@/lib/writing-field';
 
 /** One agent of a chat card. `label` is the nickname it has there, or its identifier. */
 export type PhoneBarAgent = { name: string; label: string; visage: Visage };

@@ -135,7 +135,7 @@ answered, the card leaves `waiting` and takes its place in the conversation.
 | The application bar | `TopBar` | |
 | The menu of pages, and the phone's bottom bar | `VerticalNav`, `NavItem` | |
 | The TIMs of the top bar | `AgentTab`, grouped by `AgentTabList` | |
-| The TIMs of the phone's home, or one picked by thumb | `HomeAgents`, `AgentWheel` | |
+| The TIMs of the phone's home, or one picked by thumb, project by project if need be | `HomeAgents`, `AgentWheel` | |
 | The brand | `Logo` | A redrawn mark |
 | A welcome scene, and a name or figure on it | `HorizonScene`, `ScenePlaque` | On a work screen |
 
@@ -200,12 +200,20 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |
 | `AgentHead`, `AgentTab` | `name`, `state`, `variant`, or `look` for a mascot drawn by Timon / `agent`, `selected`, `duration`, `waiting` |
-| `AgentWheel`, `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists on the home who needs the user |
+| `AgentWheel` | `agents`, `onChoose`, `onShowAll`, `variant` (`right-handed`, `left-handed`), `chosen`; for a second ring, `projects` (`id`, `name`, `color`, `icon`, `agents`, each with a `detail`) and what it adds: `project`, `onNew`, `onMenu`, `renderHead`, `anchor`, `open`, `onOpenChange` |
+| `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists who needs the user |
 | `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onSeeAll`, `onClose`; `variant="sheet"` inside a `Sheet` |
 | `KanbanColumn`, `KanbanCard` | `name`, `dot`, `count` / `title`, `kind`, `agent`, `state`, `actions` |
 | `QuotaRings`, `QuotaPanel` | `providers` (`name`, `mark`, `fiveHours`, `sevenDays`, `history`, `note`) / `variant`, `onRefresh` |
 | `HorizonScene`, `ScenePlaque` | `variant`, `agents`, `greeting` or `heading` / children, `dot`, `state` or `figure` |
 | `BrainPage` | `notes`, `now`, `rules`, `dreams`, `mapStyle`, `onDecision`, `onOpenNote`, `renderSheet` |
+
+With `projects`, `AgentWheel` puts the projects on a ring around the TIMs of the
+one chosen. A tap opens it; a finger may also press, slide to a project, rest on
+it and lift on a TIM. Both rings turn when they hold more than they show (four
+TIMs, five projects). Give `anchor` the element of a button of your page to open
+the wheel around it instead of the floating one, and leave its clicks to the
+wheel. Without `projects` the wheel has one ring, and ignores the rest of that list.
 
 To show an overlay open in a guide or a preview, add `inline` to `Dialog`,
 `Sheet`, `Drawer`, `Popover`, `Menu`, `ContextMenu`, `Tooltip`, `Toast`,

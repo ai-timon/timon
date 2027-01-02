@@ -88,22 +88,26 @@ export const WHEEL_EDGE = 244;
 /** The widest a name may be under its face (px), the `max-w` of `SPOT_NAME`: wider, two names would touch. */
 export const WHEEL_NAME_WIDTH = 68;
 
+/** One ring of a wheel: how many it shows, how far apart (degrees), how far from the centre (px). */
+export type WheelRing = { shown: number; step: number; radius: number };
+export const PHONE_RING: WheelRing = { shown: WHEEL_SHOWN, step: WHEEL_STEP, radius: WHEEL_RADIUS };
+
 const mod = (value: number, by: number): number => ((value % by) + by) % by;
 
 /**
  * Where an agent stands once the wheel has turned by `turn` places: 0 to 3 in
  * sight from the top down, -1 and 4 just out of it, where all the others wait.
  */
-export function wheelPlace(index: number, turn: number, count: number): number {
-  return count <= WHEEL_SHOWN ? index : Math.min(mod(index - turn + 1, count) - 1, WHEEL_SHOWN);
+export function wheelPlace(index: number, turn: number, count: number, shown = WHEEL_SHOWN): number {
+  return count <= shown ? index : Math.min(mod(index - turn + 1, count) - 1, shown);
 }
 
 /** How many places to turn, the short way, for an agent to be in sight. */
-export function wheelReach(index: number, turn: number, count: number): number {
-  if (count <= WHEEL_SHOWN) return 0;
+export function wheelReach(index: number, turn: number, count: number, shown = WHEEL_SHOWN): number {
+  if (count <= shown) return 0;
   const place = mod(index - turn, count);
-  if (place < WHEEL_SHOWN) return 0;
-  const on = place - (WHEEL_SHOWN - 1);
+  if (place < shown) return 0;
+  const on = place - (shown - 1);
   const back = count - place;
   return on <= back ? on : -back;
 }
@@ -112,8 +116,8 @@ export function wheelReach(index: number, turn: number, count: number): number {
  * The turn that leaves the first agent in sight where it is when the list
  * changes; when that one left, the next that stayed takes its place.
  */
-export function wheelTurnKept(before: readonly string[], after: readonly string[], turn: number): number {
-  if (after.length <= WHEEL_SHOWN) return 0;
+export function wheelTurnKept(before: readonly string[], after: readonly string[], turn: number, shown = WHEEL_SHOWN): number {
+  if (after.length <= shown) return 0;
   if (before.length === 0) return turn;
   const front = Math.round(turn);
   for (let step = 0; step < before.length; step += 1) {
@@ -123,14 +127,22 @@ export function wheelTurnKept(before: readonly string[], after: readonly string[
   return 0;
 }
 
-/** The middle of the face at a place, from the centre of the button, away from the hand. Fewer than four stay together, around the middle of the four places. */
-export function wheelSpot(place: number, count: number, hand: 'right' | 'left'): { x: number; y: number; opacity: number } {
-  const middle = WHEEL_TOP - (WHEEL_STEP * (WHEEL_SHOWN - 1)) / 2;
-  const first = middle + (WHEEL_STEP * (Math.min(count, WHEEL_SHOWN) - 1)) / 2;
-  const angle = ((first - WHEEL_STEP * place) * Math.PI) / 180;
-  return {
-    x: (hand === 'left' ? 1 : -1) * WHEEL_RADIUS * Math.cos(angle),
-    y: -WHEEL_RADIUS * Math.sin(angle),
-    opacity: Math.max(0, 1 - Math.max(0, -place, place - (WHEEL_SHOWN - 1))),
-  };
+export type WheelSpot = { x: number; y: number; opacity: number };
+
+/** A point of a ring from the centre of the button: 0° beside it, away from the hand, 90° straight above. */
+export function wheelPoint(degrees: number, radius: number, hand: 'right' | 'left'): { x: number; y: number } {
+  const angle = (degrees * Math.PI) / 180;
+  return { x: (hand === 'left' ? 1 : -1) * radius * Math.cos(angle), y: -radius * Math.sin(angle) };
+}
+
+/** How much of a place is in sight: all of it, or what is left of it on its way out. */
+export function wheelSight(place: number, shown: number): number {
+  return Math.max(0, 1 - Math.max(0, -place, place - (shown - 1)));
+}
+
+/** The middle of the face at a place, from the centre of the button, away from the hand. Fewer than a full ring stay together, around the middle of its places. */
+export function wheelSpot(place: number, count: number, hand: 'right' | 'left', { shown, step, radius }: WheelRing = PHONE_RING): WheelSpot {
+  const middle = WHEEL_TOP - (step * (shown - 1)) / 2;
+  const first = middle + (step * (Math.min(count, shown) - 1)) / 2;
+  return { ...wheelPoint(first - step * place, radius, hand), opacity: wheelSight(place, shown) };
 }

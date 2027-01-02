@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * The turn of a phone's wheel of agents (`phone-wheel.tsx`): the thumb drags it
+ * The turn of a wheel of agents (`phone-wheel.tsx`, and each ring of the
+ * library's `kit/product/agent-wheel-open.tsx`): the thumb drags it
  * around the centre of its button, it runs on when thrown and always stops with
  * an agent in each place. The faces are placed by hand, not by React: a render
  * per frame would cost the phone its frames.
@@ -9,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { LONG_PRESS_MS } from '@/components/chat/chat-column-menu';
-import { WHEEL_SHOWN, WHEEL_STEP, wheelPlace, wheelReach, wheelSpot, wheelTurnKept } from '@/lib/phone-agents';
+import { PHONE_RING, wheelPlace, wheelReach, wheelSpot, wheelTurnKept, type WheelRing, type WheelSpot } from '@/lib/phone-agents';
 import type { PhoneHand } from '@/lib/phone-hand';
 
 /** Below it a touch is a tap or a long press: the drift `useMenuPress` allows (px). */
@@ -43,14 +44,23 @@ const still = (): boolean =>
 const within = (event: { currentTarget: Element; target: EventTarget }): boolean =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 
-export function useWheelTurn({ list, centre, hand, keys }: {
+export function useWheelTurn({ list, centre, hand, keys, ring = PHONE_RING, spots, glide = false, onTurn }: {
   /** Its children are the agents, at the centre of the wheel until they are placed. */
-  list: RefObject<HTMLUListElement | null>;
+  list: RefObject<HTMLElement | null>;
   centre: { x: number; y: number };
   hand: PhoneHand;
   /** The agents, in order. */
   keys: readonly string[];
+  ring?: WheelRing;
+  /** Where each one stands, for a ring whose places are not all the same size. */
+  spots?: (turn: number) => readonly WheelSpot[];
+  /** The list has a CSS transition, which makes every move that neither the finger nor a throw makes. */
+  glide?: boolean;
+  /** After each time they are placed. `moving`: by the finger or a throw, so no transition may run. */
+  onTurn?: (turn: number, moving: boolean) => void;
 }) {
+  const { shown, step: degrees } = ring;
+  const moving = useRef(false);
   const turn = useRef(0);
   const run = useRef<Run | null>(null);
   const frame = useRef(0);
@@ -60,14 +70,17 @@ export function useWheelTurn({ list, centre, hand, keys }: {
   const deaf = useRef(false);
   const before = useRef<readonly string[] | null>(null);
   const count = keys.length;
-  const now = useRef({ centre, hand, count });
-  now.current = { centre, hand, count };
+  const now = useRef({ centre, hand, count, ring, spots, onTurn });
+  now.current = { centre, hand, count, ring, spots, onTurn };
 
   const paint = useCallback(() => {
-    const { hand: side, count: total } = now.current;
+    const { hand: side, count: total, ring: on, spots: places, onTurn: told } = now.current;
+    told?.(turn.current, moving.current);
+    const own = places?.(turn.current);
     Array.from(list.current?.children ?? []).forEach((el, index) => {
       if (!(el instanceof HTMLElement)) return;
-      const spot = wheelSpot(wheelPlace(index, turn.current, total), total, side);
+      const spot = own ? own[index] : wheelSpot(wheelPlace(index, turn.current, total, on.shown), total, side, on);
+      if (!spot) return;
       el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
       el.style.opacity = String(spot.opacity);
       el.style.pointerEvents = spot.opacity < 0.5 ? 'none' : '';
@@ -81,7 +94,8 @@ export function useWheelTurn({ list, centre, hand, keys }: {
 
   const goTo = useCallback((target: number, ms: number, thrown = false) => {
     stop();
-    if (still()) { turn.current = target; paint(); return; }
+    moving.current = thrown;
+    if (still() || (glide && !thrown)) { moving.current = false; turn.current = target; paint(); return; }
     run.current = { from: turn.current, target, start: performance.now(), ms, thrown };
     const tick = () => {
       const going = run.current;
@@ -91,20 +105,26 @@ export function useWheelTurn({ list, centre, hand, keys }: {
       turn.current = done ? going.target : going.target - left;
       // Its last crawl no longer looks like a turn: a tap then opens an agent.
       if (Math.abs(left) < 0.15) going.thrown = false;
+      if (done) moving.current = false;
       paint();
       if (done) run.current = null;
       else frame.current = window.requestAnimationFrame(tick);
     };
     frame.current = window.requestAnimationFrame(tick);
-  }, [paint, stop]);
+  }, [glide, paint, stop]);
 
   useEffect(() => () => { stop(); before.current = null; }, [stop]);
 
   const reveal = useCallback((index: number) => {
     const from = Math.round(run.current?.target ?? turn.current);
-    const by = wheelReach(index, from, now.current.count);
+    const by = wheelReach(index, from, now.current.count, shown);
     if (by !== 0) goTo(from + by, SETTLE_MS);
-  }, [goTo]);
+  }, [goTo, shown]);
+
+  /** By whole places, for a mouse wheel. */
+  const turnBy = useCallback((places: number) => {
+    if (now.current.count > shown) goTo(Math.round(run.current?.target ?? turn.current) + places, SETTLE_MS);
+  }, [goTo, shown]);
 
   const names = keys.join('\n');
   useLayoutEffect(() => {
@@ -112,13 +132,13 @@ export function useWheelTurn({ list, centre, hand, keys }: {
     before.current = keys;
     if (old === null) {
       // It rolls into place: it says that it turns, and where to.
-      if (count > WHEEL_SHOWN && !still()) { turn.current = -0.6; goTo(0, 160); }
+      if (count > shown && !glide && !still()) { turn.current = -0.6; goTo(0, 160); }
       return;
     }
-    const kept = wheelTurnKept(old, keys, turn.current);
+    const kept = wheelTurnKept(old, keys, turn.current, shown);
     if (run.current) {
       run.current.from += kept - turn.current;
-      run.current.target = count > WHEEL_SHOWN ? run.current.target + kept - turn.current : 0;
+      run.current.target = count > shown ? run.current.target + kept - turn.current : 0;
     }
     turn.current = kept;
     // Added with the "+", which has the focus back: the person looks for it.
@@ -154,15 +174,16 @@ export function useWheelTurn({ list, centre, hand, keys }: {
       if (held.onAgent && event.timeStamp - held.at >= LONG_PRESS_MS) { press.current = null; settle(); return; }
       held.turning = true;
       deaf.current = true;
+      moving.current = true;
       // The agent under the finger may leave the list before the finger does.
       event.currentTarget.setPointerCapture?.(event.pointerId);
-    } else if (total > WHEEL_SHOWN) {
+    } else if (total > shown) {
       const away = side === 'left' ? 1 : -1;
       const from = { x: away * (held.x - at.x), y: at.y - held.y };
       const to = { x: away * (event.clientX - at.x), y: at.y - event.clientY };
       if (Math.min(Math.hypot(from.x, from.y), Math.hypot(to.x, to.y)) > HUB) {
         const angle = Math.atan2(from.x * to.y - from.y * to.x, from.x * to.x + from.y * to.y);
-        turn.current += (angle * 180) / Math.PI / WHEEL_STEP;
+        turn.current += (angle * 180) / Math.PI / degrees;
         paint();
       }
       held.trail = [...held.trail.filter((step) => event.timeStamp - step.at <= TRAIL_MS), { at: event.timeStamp, turn: turn.current }];
@@ -176,7 +197,7 @@ export function useWheelTurn({ list, centre, hand, keys }: {
     if (!held || held.id !== event.pointerId) return;
     press.current = null;
     if (deaf.current) deafUntil.current = Date.now() + CLICK_MS;
-    if (now.current.count <= WHEEL_SHOWN) return;
+    if (now.current.count <= shown) { moving.current = false; return; }
     const first = held.trail.find((step) => event.timeStamp - step.at <= TRAIL_MS);
     const last = held.trail.at(-1);
     const speed = !cancelled && first && last && last.at > first.at ? (last.turn - first.turn) / (last.at - first.at) : 0;
@@ -187,6 +208,7 @@ export function useWheelTurn({ list, centre, hand, keys }: {
 
   return {
     reveal,
+    turnBy,
     handlers: {
       onPointerDown,
       onPointerMove,

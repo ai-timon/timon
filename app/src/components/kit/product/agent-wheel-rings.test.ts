@@ -1,0 +1,303 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { act, createElement as h } from 'react';
+import { mount, type Mounted } from '../test-support';
+import { AgentWheel, type AgentWheelProps, type WheelProject } from './agent-wheel';
+
+const tim = (name: string, state: 'idle' | 'working' | 'waiting' | 'done' = 'idle', detail?: string) => ({ name, state, detail });
+const PROJECTS: WheelProject[] = [
+  { id: 'atlas', name: 'Atlas', color: '#3b82f6', agents: [tim('Sable', 'waiting', 'Which photo?'), tim('Maple', 'working'), tim('Indigo')] },
+  { id: 'nova', name: 'Nova', agents: [tim('Moss', 'done'), tim('Plum')] },
+  { id: 'void', name: 'Void', agents: [] },
+];
+const wait = (ms: number) => act(() => new Promise((done) => { setTimeout(done, ms); }));
+
+async function wheel(props: Partial<AgentWheelProps> = {}) {
+  const calls: string[] = [];
+  const element = (more: Partial<AgentWheelProps> = {}) => h(AgentWheel, {
+    agents: [...PROJECTS[0]!.agents], projects: PROJECTS,
+    onChoose: (agent) => calls.push(agent.name), onShowAll: () => calls.push('search'), onNew: (project) => calls.push(`new in ${project}`),
+    ...props, ...more,
+  });
+  const page = await mount(element());
+  const { document } = page;
+  /** Where the finger is, jsdom having no layout. */
+  let under: Element | null = null;
+  document.elementFromPoint = () => under;
+  const fab = () => page.get('button[aria-haspopup="dialog"]');
+  const pointer = (type: string, target: Element, at: { x?: number; y?: number; over?: Element | null; pointerType?: string } = {}) => act(async () => {
+    under = at.over ?? null;
+    const { PointerEvent } = document.defaultView! as unknown as { PointerEvent: typeof globalThis.PointerEvent };
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: at.x ?? 0, clientY: at.y ?? 0, pointerType: at.pointerType ?? 'touch' }));
+  });
+  /** The click the browser makes once the finger is up. */
+  const echo = (target: Element) => act(async () => { target.dispatchEvent(new (document.defaultView as unknown as { MouseEvent: typeof MouseEvent }).MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); });
+  const open = () => document.querySelector('[data-kit-wheel]:not([inert]) [role="dialog"]') !== null;
+  const names = () => Array.from(document.querySelectorAll('[role="listbox"] > :not([aria-hidden]) [role="option"]')).map((el) => el.getAttribute('title'));
+  const on = (selector: string) => page.get(selector);
+  const project = () => page.get('[role="tab"][aria-selected="true"]').getAttribute('aria-label');
+  const aimed = () => {
+    const id = page.get('[role="listbox"]').getAttribute('aria-activedescendant');
+    return id && document.getElementById(id)?.getAttribute('title');
+  };
+  return { ...page, calls, element, fab, pointer, echo, open, names, on, project, aimed };
+}
+const tab = (page: Mounted, name: string) => page.get(`[role="tab"][aria-label="${name}"]`);
+
+test('everything by keyboard: open, go through the TIMs and the projects, choose, and get the focus back', async () => {
+  const page = await wheel();
+  page.fab().focus();
+  await page.click(page.fab());
+  assert.ok(page.document.activeElement === page.get('[role="listbox"]'));
+  assert.equal(page.fab().getAttribute('aria-expanded'), 'true');
+  assert.equal(page.aimed(), 'Sable', 'the first TIM');
+  assert.match(page.get('[role="option"]').getAttribute('aria-label')!, /^Sable, Waiting/);
+  await page.key('ArrowDown');
+  assert.equal(page.aimed(), 'Maple');
+  await page.key('i');
+  assert.equal(page.aimed(), 'Indigo', 'a letter goes to a name');
+  await page.key('ArrowDown');
+  assert.equal(page.aimed(), 'Sable', 'round again');
+  // Away from the right hand is the next project.
+  await page.key('ArrowLeft');
+  assert.equal(page.project(), 'Nova');
+  assert.deepEqual(page.names(), ['Moss', 'Plum']);
+  assert.equal(page.get('[aria-live="polite"]').textContent, 'Nova, 2 TIMs');
+  assert.ok(page.document.activeElement === page.get('[role="listbox"]'), 'the focus stays');
+  await page.key('ArrowDown');
+  await page.key('Enter');
+  assert.deepEqual(page.calls, ['Moss']);
+  assert.equal(page.open(), false);
+  assert.ok(page.document.activeElement === page.fab());
+  await page.unmount();
+});
+
+test('the left hand mirrors the arrows; Tab stays in the wheel; Escape and the cross close it', async () => {
+  const page = await wheel({ variant: 'left-handed' });
+  page.fab().focus();
+  await page.click(page.fab());
+  await page.key('ArrowRight');
+  assert.equal(page.project(), 'Nova');
+  const seen = new Set<string | null>();
+  for (let step = 0; step < 5; step += 1) {
+    await page.key('Tab');
+    const el = page.document.activeElement!;
+    assert.ok(page.get('[role="dialog"]').contains(el));
+    seen.add(el.getAttribute('aria-label'));
+  }
+  assert.deepEqual([...seen].sort(), ['Close', 'New TIM', 'Nova', 'Search for a TIM'].sort(), 'and the list, named after its project');
+  await page.key('Escape');
+  assert.equal(page.open(), false);
+  assert.ok(page.document.activeElement === page.fab());
+  await page.click(page.fab());
+  await page.click(page.get('[data-kit-wheel] button[aria-label="Close"]'));
+  assert.equal(page.open(), false);
+  assert.deepEqual(page.calls, []);
+  await page.unmount();
+});
+
+test('the two satellites, the scrim, and a project without a TIM', async () => {
+  const page = await wheel({ project: 'void' });
+  await page.click(page.fab());
+  assert.equal(page.project(), 'Void');
+  assert.deepEqual(page.names(), []);
+  assert.match(page.get('[role="dialog"]').textContent!, /No TIM here yet/);
+  await page.key('ArrowDown');
+  await page.key('Enter');
+  assert.equal(page.open(), true, 'nobody to choose');
+  await page.click(page.on('[data-wheel-aim="new"]'));
+  await page.click(page.fab());
+  await page.key('/');
+  assert.deepEqual(page.calls, ['new in void', 'search']);
+  await page.click(page.fab());
+  await page.click(page.on('[data-kit-wheel] > [aria-hidden="true"]'));
+  assert.equal(page.open(), false);
+  await page.unmount();
+});
+
+test('a project taken with the finger changes the TIMs, and those of the last one leave', async () => {
+  const page = await wheel();
+  await page.click(page.fab());
+  await page.click(tab(page, 'Nova'));
+  assert.deepEqual(page.names(), ['Moss', 'Plum']);
+  assert.equal(page.document.querySelectorAll('[role="listbox"] > [inert]').length, 1, 'the others are on their way out');
+  await wait(300);
+  assert.equal(page.document.querySelectorAll('[role="listbox"] > [inert]').length, 0);
+  await page.click(page.on('[data-phone-agent="Plum"]'));
+  assert.deepEqual(page.calls, ['Plum']);
+  await page.unmount();
+});
+
+test('press, slide to a project, rest on it, lift on a TIM', async () => {
+  const page = await wheel();
+  const fab = page.fab();
+  await page.pointer('pointerdown', fab);
+  assert.equal(page.open(), false, 'not as soon as it is pressed');
+  await page.pointer('pointermove', fab, { x: 4 });
+  assert.equal(page.open(), false, 'nor for a finger that trembles');
+  await page.pointer('pointermove', fab, { x: 20 });
+  assert.equal(page.open(), true);
+  await page.pointer('pointermove', fab, { x: 60, over: tab(page, 'Nova') });
+  assert.equal(page.project(), 'Atlas', 'passing over a project does not choose it');
+  await wait(200);
+  assert.equal(page.project(), 'Nova');
+  const plum = page.on('[data-phone-agent="Plum"]');
+  await page.pointer('pointermove', fab, { x: 90, over: plum });
+  assert.equal(page.aimed(), 'Plum');
+  await page.pointer('pointerup', fab, { x: 90, over: plum });
+  await page.echo(fab);
+  assert.deepEqual(page.calls, ['Plum']);
+  assert.equal(page.open(), false, 'the click that follows does not open it again');
+  await page.unmount();
+});
+
+test('lifting over nothing leaves it open; lifting over a satellite takes it', async () => {
+  const page = await wheel();
+  const fab = page.fab();
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointermove', fab, { x: 30 });
+  await page.pointer('pointerup', fab, { x: 30 });
+  await page.echo(fab);
+  assert.equal(page.open(), true);
+  await page.key('Escape');
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointermove', fab, { x: 30 });
+  await page.pointer('pointerup', fab, { x: 50, over: page.on('[data-wheel-aim="search"]') });
+  assert.deepEqual(page.calls, ['search']);
+  await page.unmount();
+});
+
+test('a tap opens when the finger lifts; a finger that rests first opens nothing, moving or lifting', async () => {
+  const page = await wheel();
+  const fab = page.fab();
+  await page.pointer('pointerdown', fab);
+  await wait(480);
+  await page.pointer('pointerup', fab);
+  await page.echo(fab);
+  assert.equal(page.open(), false, 'a long press');
+  await page.pointer('pointerdown', fab);
+  await wait(480);
+  await page.pointer('pointermove', fab, { x: 60 });
+  await page.pointer('pointerup', fab, { x: 60 });
+  await page.echo(fab);
+  assert.equal(page.open(), false, 'a long press, then a slide');
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointerup', fab);
+  await page.echo(fab);
+  assert.equal(page.open(), true, 'a tap');
+  assert.equal(page.aimed(), null, 'a finger aims at nobody');
+  await page.unmount();
+});
+
+test('a mouse that leaves the button fast stays captured, and a press never lifted does not spoil the next one', async () => {
+  const page = await wheel();
+  const fab = page.fab();
+  const captured: number[] = [];
+  fab.setPointerCapture = (id) => { captured.push(id); };
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  assert.deepEqual(captured, [1], 'before any move');
+  // No pointerup: the next press of the same pointer is a tap like any other.
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  await page.pointer('pointerup', fab, { pointerType: 'mouse' });
+  await page.echo(fab);
+  assert.equal(page.open(), true);
+  await page.key('Escape');
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  await page.pointer('lostpointercapture', fab, { pointerType: 'mouse' });
+  await page.pointer('pointermove', fab, { x: 20, pointerType: 'mouse' });
+  assert.equal(page.open(), false, 'the capture lost, the press is over');
+  // The face under a finger hands its capture over to the button.
+  await page.pointer('pointerdown', fab.firstElementChild!);
+  await page.pointer('lostpointercapture', fab.firstElementChild!);
+  await page.pointer('pointermove', fab, { x: 20 });
+  assert.equal(page.open(), true, 'the finger still slides');
+  await page.unmount();
+});
+
+test('the button of the page opens it, a field being written in keeps the focus', async () => {
+  const changes: boolean[] = [];
+  const page = await wheel({ anchor: null, onOpenChange: (open) => { changes.push(open); } });
+  assert.equal(page.document.querySelectorAll('button').length, 0, 'no button of its own');
+  const button = page.document.createElement('button');
+  const field = page.document.createElement('textarea');
+  page.document.body.append(button, field);
+  await page.render(page.element({ anchor: button }));
+  field.focus();
+  await page.pointer('pointerdown', button);
+  await page.pointer('pointerup', button);
+  await page.echo(button);
+  assert.equal(page.open(), true);
+  assert.ok(page.document.activeElement === field);
+  await page.key('Escape');
+  assert.equal(page.open(), false);
+  assert.ok(page.document.activeElement === field);
+  await page.click(button);
+  assert.ok(page.document.activeElement === page.get('[role="listbox"]'), 'from the keyboard, the wheel takes it');
+  await page.key('Escape');
+  assert.ok(page.document.activeElement === button);
+  assert.deepEqual(changes, [true, false, true, false]);
+  await page.unmount();
+});
+
+test('the page may hold it open, draw the heads and open menus; a menu takes Escape first', async () => {
+  const menus: string[] = [];
+  const page = await wheel({ open: true, renderHead: (agent) => h('b', null, `head of ${agent.name}`), onMenu: (agent) => { menus.push(agent.name); } });
+  assert.equal(page.open(), true);
+  assert.match(page.on('[data-phone-agent="Maple"]').textContent!, /head of Maple/);
+  await page.key('ArrowDown');
+  await page.key('F10', { shiftKey: true });
+  assert.deepEqual(menus, ['Sable']);
+  const menu = page.document.createElement('div');
+  menu.setAttribute('role', 'menu');
+  page.document.body.append(menu);
+  const asked: boolean[] = [];
+  await page.render(page.element({ open: true, onOpenChange: (open) => { asked.push(open); } }));
+  await page.key('Escape');
+  assert.deepEqual(asked, []);
+  menu.remove();
+  await page.key('Escape');
+  assert.deepEqual(asked, [false], 'it asks, the page decides');
+  assert.equal(page.open(), true);
+  await page.unmount();
+});
+
+test('without a project, the TIMs alone: no outer ring, no tab, no light', async () => {
+  const page = await wheel({ projects: [] });
+  const bare = () => {
+    assert.equal(page.document.querySelectorAll('[role="tab"], [role="tablist"], [data-wheel-follow]').length, 0);
+    assert.deepEqual(page.names(), ['Sable', 'Maple', 'Indigo']);
+  };
+  await page.click(page.fab());
+  bare();
+  await page.key('ArrowLeft');
+  assert.equal(page.open(), true, 'no project to go to');
+  await page.key('ArrowDown');
+  await page.key('Enter');
+  await page.click(page.fab());
+  await page.click(page.on('[data-wheel-aim="new"]'));
+  await page.click(page.fab());
+  await page.click(page.on('[data-phone-agent="Indigo"]'));
+  assert.deepEqual(page.calls, ['Maple', 'new in ', 'Indigo']);
+  // The last project goes while the wheel is open.
+  await page.render(page.element({ projects: PROJECTS }));
+  await page.click(page.fab());
+  await page.render(page.element({ projects: [] }));
+  bare();
+  assert.equal(page.get('[aria-live="polite"]').textContent, '');
+  await page.unmount();
+});
+
+test('100 TIMs, 40 projects, or none at all', async () => {
+  const many = Array.from({ length: 40 }, (_, index) => ({ id: `p${index}`, name: `Project ${index}`, agents: Array.from({ length: index === 0 ? 100 : 1 }, (_, at) => tim(`t${index}-${at}`)) }));
+  const page = await wheel({ projects: many });
+  await page.click(page.fab());
+  const shown = (selector: string) => Array.from(page.document.querySelectorAll<HTMLElement>(selector)).filter((el) => Number(el.style.opacity) > 0.9).length;
+  assert.equal(page.names().length, 100);
+  assert.equal(shown('[role="tab"]'), 5);
+  await page.key('ArrowRight');
+  assert.equal(page.project(), 'Project 39', 'the last one, the short way');
+  assert.equal(tab(page, 'Project 39').style.opacity, '1', 'and in sight');
+  await page.render(page.element({ projects: [], agents: [] }));
+  assert.match(page.get('[role="dialog"]').textContent!, /No TIM here yet/);
+  await page.unmount();
+});

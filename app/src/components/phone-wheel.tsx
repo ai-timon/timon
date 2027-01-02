@@ -16,6 +16,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { phonePanelId } from '@/components/phone-panel';
+import { useWheelCentre, type WheelPoint } from '@/components/use-wheel-centre';
 import { useWheelTurn } from '@/components/use-wheel-turn';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
@@ -23,16 +24,10 @@ import { WHEEL_EDGE } from '@/lib/phone-agents';
 import { setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
 import type { PhoneHand } from '@/lib/phone-hand';
 import { cn } from '@/lib/utils';
+import { writingField } from '@/lib/writing-field';
 
 /** On `<html>`, the hand's side: `globals.css` then keeps the corner of the page free. */
 const FLOAT_ATTRIBUTE = 'data-phone-float';
-const EDITABLE = 'textarea, select, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="button"], [type="range"], [type="color"])';
-
-/** The field the person writes in, whose keyboard may be up. */
-export function writingField(): HTMLElement | null {
-  const el = document.activeElement;
-  return el instanceof HTMLElement && el.matches(EDITABLE) ? el : null;
-}
 
 /** Whether a field has the focus, while `on`. */
 function useWriting(on: boolean): boolean {
@@ -51,30 +46,6 @@ function useWriting(on: boolean): boolean {
     };
   }, [on]);
   return writing;
-}
-
-type Point = { x: number; y: number };
-
-/** The centre of the button while the wheel is open; the keyboard coming or going moves it. */
-function useCentre(button: RefObject<HTMLElement | null>, open: boolean): Point | null {
-  const [at, setAt] = useState<Point | null>(null);
-  useLayoutEffect(() => {
-    if (!open) { setAt(null); return; }
-    const read = () => {
-      const box = button.current?.getBoundingClientRect();
-      if (box) setAt({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
-    };
-    // Once the page has taken its new height.
-    const later = () => { requestAnimationFrame(read); };
-    read();
-    window.addEventListener('resize', later);
-    window.visualViewport?.addEventListener('resize', later);
-    return () => {
-      window.removeEventListener('resize', later);
-      window.visualViewport?.removeEventListener('resize', later);
-    };
-  }, [button, open]);
-  return at;
 }
 
 /** Leaves the focus, and the keyboard with it, to the field being written in. What the "+" opens sends its events up here too, and has a field of its own. */
@@ -100,7 +71,7 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, items,
 }): ReactNode {
   const open = usePhoneBar().open === 'wheel';
   const button = useRef<HTMLButtonElement>(null);
-  const at = useCentre(button, open);
+  const at = useWheelCentre(button, open);
   /** Opened from the keyboard: its first agent takes the focus. */
   const byKey = useRef(false);
   const writing = useWriting(floating);
@@ -155,7 +126,7 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, items,
 
 /** Mounted while open: it always opens on its first agents. */
 function OpenWheel({ centre, hand, label, items, after, opener, byKey }: {
-  centre: Point;
+  centre: WheelPoint;
   hand: PhoneHand;
   label: string;
   items: readonly WheelItem[];

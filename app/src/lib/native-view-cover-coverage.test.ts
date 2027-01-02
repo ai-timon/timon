@@ -49,6 +49,7 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',
   'components/islands/widget-card-island.tsx': 'a widget left its column as a tile, painted inside the place of its island',
+  'components/kit/product/agent-wheel-rings.tsx': 'the button of the closed wheel, there for good; agent-wheel-open.tsx poses the marker',
   'components/widget-host/column-view.tsx': 'a Column strip portalled into the chrome of its own island',
 };
 
