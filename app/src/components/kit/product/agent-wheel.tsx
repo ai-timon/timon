@@ -32,6 +32,8 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   projects?: readonly WheelProject[];
   /** The project it opens on, by its id; the first one by default. */
   project?: string;
+  /** For a page that keeps the project on screen itself: `project` is then the one shown, at any time. */
+  onProject?: (project: string) => void;
   /** Shows the "+", with the id of the project on screen (`''` when `projects` is empty). */
   onNew?: (project: string) => void;
   /** A "+" of the page's own, in place of that one: it leaves the wheel open, for what it adds to come in. */
@@ -61,7 +63,7 @@ export function AgentWheel(props: AgentWheelProps) {
 
 function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className,
   // Without `projects` these mean nothing, and must not reach the page.
-  projects: _projects, project: _project, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
+  projects: _projects, project: _project, onProject: _onProject, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
   ...props }: AgentWheelProps) {
   const id = useId();
   const fab = useRef<HTMLButtonElement>(null);

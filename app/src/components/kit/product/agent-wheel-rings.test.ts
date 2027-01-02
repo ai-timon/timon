@@ -305,6 +305,19 @@ test('the page may hold it open, draw the heads and open menus; a menu takes Esc
   await page.unmount();
 });
 
+test('the page may keep the project on screen, and change it while the wheel is open', async () => {
+  const asked: string[] = [];
+  const onProject = (project: string) => { asked.push(project); };
+  const page = await wheel({ project: 'atlas', onProject });
+  await page.click(page.fab());
+  await page.click(tab(page, 'Nova'));
+  assert.deepEqual(asked, ['nova']);
+  assert.equal(page.project(), 'Atlas', 'it asks, the page decides');
+  await page.render(page.element({ project: 'nova', onProject }));
+  assert.deepEqual(page.names(), ['Moss', 'Plum']);
+  await page.unmount();
+});
+
 test('without a project, the TIMs alone: no outer ring, no tab, no light', async () => {
   const page = await wheel({ projects: [] });
   const bare = () => {
