@@ -188,7 +188,7 @@ function eventPayload(row: UiDocumentRow): Record<string, unknown> {
 
 function publish(missionId: string, type: string, payload: Record<string, unknown>): void {
   const row = dbApi.insertEvent(missionId, type, payload);
-  bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload });
+  bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload, id: row.id });
 }
 
 export type CreateRefusal =
