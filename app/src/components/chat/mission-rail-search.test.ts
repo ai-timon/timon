@@ -49,9 +49,16 @@ test('a day picked in the calendar of the filter searches without a word, and it
     await ui.click(document.querySelector('[data-mission-by-date]'));
     const today = () => ui.all('button', document).find((node) => node.textContent?.trim() === 'Today');
     await ui.until(() => !!today(), 'the calendar');
-    assert.ok(document.querySelector('[role="grid"]'));
+    const panel = () => document.querySelector('[data-mission-filter]');
+    assert.ok(panel()!.querySelector('[role="grid"]'), 'in the menu itself, not in a box beside it');
     await ui.until(() => ui.asked('/missions/days').length > 0, 'the days that had missions');
+    await ui.click(panel()!.querySelector('[data-mission-filter-back]'));
+    await ui.until(() => !!panel()!.querySelector('[data-mission-view="archives"]'), 'the choices again');
+    assert.equal(document.activeElement, panel()!.querySelector('[data-mission-by-date]'));
+    await ui.click(panel()!.querySelector('[data-mission-by-date]'));
+    await ui.until(() => !!today(), 'the calendar again');
     await ui.click(today());
+    await ui.until(() => !panel(), 'the menu to uncover the results');
     await ui.until(() => ui.all('[data-mission-search-row]').length === 1, 'the results');
     assert.ok(ui.host.querySelector('[data-filter-dot]'), 'the filter says that one is on');
     const url = new URL(ui.asked('/missions/find')[0]!.url, 'http://localhost');

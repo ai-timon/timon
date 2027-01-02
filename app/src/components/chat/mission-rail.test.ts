@@ -113,6 +113,77 @@ test('a group unfolds onto what it holds, and the choice is kept', async () => {
   } finally { await ui.close(); }
 });
 
+const sorted = () => {
+  const member = conversation('m-1', 'Pick a payment provider', { at: NOW - 2 * DAY });
+  return daemon({
+    pages: { '': { conversations: [member, conversation('m-2', 'Gift ideas'), conversation('m-3', 'Carriers', { at: NOW - DAY, pinned_at: 5 })] } },
+    groups: { groups: [group('jobs:shop', 'Online shop')], memberships: { 'm-1': [{ group: 'jobs:shop', via: 'mission' }] } },
+  });
+};
+const stored = (ui: Awaited<ReturnType<typeof openRail>>, text: string) =>
+  ui.until(() => ui.calls.some((call) => call.method !== 'GET' && JSON.stringify(call.body).includes(text)), `${text} to be stored`);
+
+test('the heading of the pins and of the workstreams folds its section, and the choice is kept', async () => {
+  const ui = await openRail(sorted());
+  const heading = (name: string) => ui.section(name)?.querySelector('h3 > button');
+  try {
+    await ui.until(() => !!heading('pinned') && !!heading('groups'), 'the two sections');
+    for (const name of ['pinned', 'groups']) {
+      assert.equal(heading(name)!.getAttribute('aria-expanded'), 'true', `${name}: unfolded at first`);
+      assert.equal(heading(name)!.querySelectorAll('svg').length, 2, 'its picto and the chevron');
+    }
+    await ui.click(heading('pinned'));
+    await ui.until(() => !ui.row('m-3'), 'the pins to fold');
+    assert.equal(heading('pinned')!.getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(ui.order(), ['day:m-2'], 'folded, the section does not give its missions back');
+    await stored(ui, '"folded":["pinned"]');
+    await ui.click(heading('groups'));
+    await ui.until(() => !ui.host.querySelector('[data-mission-folder]'), 'the workstreams to fold');
+    assert.ok(heading('groups'), 'the heading stays');
+    assert.ok(!ui.host.querySelector('[data-filter-dot]'), 'a fold is no filter');
+    await ui.click(heading('pinned'));
+    await ui.until(() => !!ui.row('m-3', 'pinned'), 'the pins again');
+  } finally { await ui.close(); }
+});
+
+test('the sections of the pins and of the workstreams can be left out: their missions go back to their day', async () => {
+  const ui = await openRail(sorted());
+  const toggle = (label: RegExp) => ui.all('[role="menuitemcheckbox"]', document).find((node) => label.test(node.textContent ?? ''));
+  try {
+    await ui.until(() => ui.order().join() === 'pinned:m-3,day:m-2', 'the rows');
+    await ui.filter();
+    assert.deepEqual([toggle(/Workstreams/), toggle(/Pinned/)].map((node) => node?.getAttribute('aria-checked')), ['true', 'true']);
+    await ui.click(toggle(/Workstreams/));
+    await ui.until(() => ui.order().join() === 'pinned:m-3,day:m-2,day:m-1', 'the member back in the list');
+    assert.equal(ui.section('groups'), null);
+    await ui.click(toggle(/Pinned/));
+    await ui.until(() => ui.order().join() === 'day:m-2,day:m-3,day:m-1', 'the pin back at its day');
+    assert.ok(ui.row('m-3')!.querySelector('[data-mission-pinned]'), 'still marked as pinned');
+    await stored(ui, '"showPinned":false,"showGroups":false');
+    assert.ok(ui.host.querySelector('[data-filter-dot]'));
+  } finally { await ui.close(); }
+});
+
+test('a curve ties each line to the one it unfolds from, at every level', async () => {
+  const member = conversation('m-1', 'Launch', { works: { total: 2, working: 1 } });
+  const ui = await openRail(daemon({
+    pages: { '': { conversations: [member, conversation('m-2', 'Gift ideas')] } },
+    groups: { groups: [group('jobs:shop', 'Online shop')], memberships: { 'm-1': [{ group: 'jobs:shop', via: 'mission' }] } },
+    contents: { 'jobs:shop': { conversations: [member] } },
+    works: { 'm-1': [work('w-1', 'Keep the basket', 'working'), work('w-2', 'Shipping costs', 'done')] },
+  }), { currentMissionId: 'm-1', openConversationId: 'm-1' });
+  const branches = (node: Element | null) => node?.querySelectorAll('[data-mission-branch]').length;
+  try {
+    await ui.until(() => !!ui.row('m-1', 'group'), 'the member');
+    await ui.click(ui.row('m-1')!.querySelector('[data-mission-works-toggle]'));
+    await ui.until(() => !!ui.host.querySelector('[data-mission-work="w-1"]'), 'the works');
+    assert.equal(branches(ui.row('m-1')), 1);
+    assert.equal(branches(ui.host.querySelector('[data-mission-work="w-1"]')), 1);
+    assert.equal(branches(ui.host.querySelector('[data-mission-folder-content]')), 3, 'the finished works, behind their button, have one too');
+    assert.equal(branches(ui.row('m-2')), 0, 'nothing ties a line of the list itself');
+  } finally { await ui.close(); }
+});
+
 test('the group of the open mission unfolds by itself', async () => {
   const member = conversation('m-1', 'Pick a payment provider');
   const ui = await openRail(daemon({

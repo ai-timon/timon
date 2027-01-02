@@ -87,7 +87,7 @@ export function MissionSearchField({ search, onChange, onSubmit, actions }: {
 }): ReactElement {
   const field = useRef<HTMLDivElement>(null);
   return (
-    <div ref={field} className="min-w-0 flex-1">
+    <div ref={field} data-mission-search-field="" className="min-w-0 flex-1">
       <Input
         type="search"
         icon={<Search />}
@@ -116,7 +116,11 @@ export function MissionSearchField({ search, onChange, onSubmit, actions }: {
 }
 
 /** A day in one click, a period in two; a dot under the days that had missions. */
-export function PeriodPicker({ value, onChange }: { value: CalendarPeriod | null; onChange: (period: CalendarPeriod) => void }): ReactElement {
+export function PeriodPicker({ value, onChange }: {
+  value: CalendarPeriod | null;
+  /** `inOneGo`: a shortcut, where a day of the calendar may be the first half of a period. */
+  onChange: (period: CalendarPeriod, inOneGo: boolean) => void;
+}): ReactElement {
   const [days, setDays] = useState<readonly string[]>([]);
   const month = useRef('');
   const load = useCallback((shown: string) => {
@@ -129,18 +133,18 @@ export function PeriodPicker({ value, onChange }: { value: CalendarPeriod | null
       .catch(() => {});
   }, []);
   return (
-    <div className="flex w-72 max-w-full flex-col gap-3 max-sm:w-full">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5">
         {periodShortcuts().map(({ key, period }) => {
           const chosen = value?.from === period.from && value.to === period.to;
           return (
-            <Button key={key} size="sm" variant={chosen ? 'primary' : 'secondary'} aria-pressed={chosen} onClick={() => onChange(period)}>
+            <Button key={key} size="sm" variant={chosen ? 'primary' : 'secondary'} aria-pressed={chosen} onClick={() => onChange(period, true)}>
               {t(`missionSearch.period.${key}`)}
             </Button>
           );
         })}
       </div>
-      <Calendar aria-label={t('missionSearch.byDate')} value={value} onValueChange={onChange} activeDays={days} activeLabel={t('missionSearch.activeDay')}
+      <Calendar aria-label={t('missionSearch.byDate')} value={value} onValueChange={(period) => onChange(period, false)} activeDays={days} activeLabel={t('missionSearch.activeDay')}
         max={dayOf(Date.now())} onMonthChange={load} />
     </div>
   );

@@ -13,7 +13,7 @@
  * runs it, where and how it started is read on its avatar.
  */
 
-import { createContext, useContext, useId, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useId, useState, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react';
 import { MoreHorizontal, Pin, PinOff, Square } from 'lucide-react';
 import { ActiveAgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
 import { Button, IconButton } from '@/components/kit/actions';
@@ -30,7 +30,7 @@ import { missionDisplayTitle } from '@/lib/mission-title';
 import { Slot, SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { MISSION_ROW_SLOT } from '@/lib/plugin-host/slots';
 import { humanSpeaker } from './human-speaker';
-import { Chevron, LineFold, MissionLine, Tone, UNDER_TITLE, type LineTone } from './mission-line';
+import { Branch, Chevron, LineFold, MissionLine, Tone, Tree, useInTree, type LineTone } from './mission-line';
 import { MissionPinnedMark } from './mission-marks';
 import { MissionRowProvider, useMissionRow, type MissionRowValue } from './mission-row-context';
 import type { MissionSummary } from './chat-types';
@@ -148,6 +148,9 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
   const line = useId();
   const renaming = host.renaming?.line === line;
   const replaced = useSlotEntries(MISSION_ROW_SLOT).some((entry) => !entry.fallback);
+  const branch = useInTree();
+  // A plugin's line says nothing of where its head is.
+  const reach = replaced ? 'none' : 'two-lines';
 
   const title = missionDisplayTitle(mission, t('missionRail.emptyTitle'));
   const agentName = mission.agent_name ?? host.agentId;
@@ -188,6 +191,7 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
         {renaming ? host.renaming?.field : (
           <>
             <div className="relative flex min-w-0 flex-1 items-center">
+              {replaced && branch && <Branch />}
               <div className="min-w-0 flex-1">
                 <MissionRowProvider value={value}>
                   <ProductPartsContext.Provider value={{
@@ -209,17 +213,15 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
       </div>
       {/* A plugin paints the line alone: what unfolds stays in reach under it. */}
       {replaced && fold && <div className="flex min-w-0 px-2 pb-1 text-kit-small text-kit-muted-foreground">{fold}</div>}
-      {works > 0 && open && <Works id={panel} mission={mission} />}
+      {works > 0 && open && <Works id={panel} mission={mission} head={host.showAvatar && !run} reach={reach} />}
       {runs && open && (
-        <div id={panel} className={host.showAvatar ? UNDER_TITLE : NESTED}>{runs.map((one) => <MissionRow key={one.id} mission={one} run where={where} />)}</div>
+        <Tree id={panel} head={host.showAvatar} reach={reach}>{runs.map((one) => <MissionRow key={one.id} mission={one} run where={where} />)}</Tree>
       )}
     </div>
   );
 }
 
 const NO_WORKS = { total: 0, waiting: 0, working: 0, failed: 0 };
-/** Under a line without an avatar. */
-const NESTED = 'ps-3';
 
 /** The product's line, the fallback of `mission.row`. */
 export function ProductMissionRow(): ReactElement | null {
@@ -283,14 +285,14 @@ function WorksLabel({ works: { total, failed } }: { works: ConversationSummary['
   return <>{t('missionList.works', { count: total })}{failed > 0 && <>{' · '}<Tone tone="failed">{t('missionList.failedCount', { count: failed })}</Tone></>}</>;
 }
 
-function Works({ id, mission }: { id: string; mission: ListedMission }): ReactElement {
+function Works({ id, mission, ...tree }: { id: string; mission: ListedMission } & Pick<ComponentProps<typeof Tree>, 'head' | 'reach'>): ReactElement {
   const host = useHost();
   const { works, failed } = useWorks(mission.id, true, host.version);
-  return (
-    <div id={id} className={host.showAvatar ? UNDER_TITLE : NESTED} aria-busy={works === null && !failed}>
-      {works ? <WorkList works={works} home={mission.project ?? host.project} />
-        : <p className="px-2 py-1.5 text-kit-small text-kit-muted-foreground" role="status">{t(failed ? 'missionList.worksFailed' : 'missionList.worksLoading')}</p>}
-    </div>
+  // No thread yet: it would lead to nothing.
+  return works ? <Tree id={id} {...tree}><WorkList works={works} home={mission.project ?? host.project} /></Tree> : (
+    <Tree id={id} head={tree.head} aria-busy={!failed}>
+      <p className="px-2 py-1.5 text-kit-small text-kit-muted-foreground" role="status">{t(failed ? 'missionList.worksFailed' : 'missionList.worksLoading')}</p>
+    </Tree>
   );
 }
 
@@ -305,8 +307,18 @@ export function WorkList({ works, home }: { works: readonly (WorkRow | GroupWork
     <>
       {open.map((work) => <WorkLine key={work.id} work={work} home={home} />)}
       {shown ? finished.map((work) => <WorkLine key={work.id} work={work} home={home} />)
-        : finished.length > 0 && <Button variant="ghost" size="sm" className="px-2 text-kit-small font-medium" onClick={() => setAll(true)}>{t('missionList.finished', { count: finished.length })}</Button>}
+        : finished.length > 0 && <MoreBranch onClick={() => setAll(true)}>{t('missionList.finished', { count: finished.length })}</MoreBranch>}
     </>
+  );
+}
+
+/** The last branch of a tree that does not show all it holds. */
+export function MoreBranch({ onClick, children }: { onClick: () => void; children: ReactNode }): ReactElement {
+  return (
+    <div className="flex items-center">
+      <Branch />
+      <Button variant="ghost" size="sm" className="px-2 text-kit-small font-medium" onClick={onClick}>{children}</Button>
+    </div>
   );
 }
 

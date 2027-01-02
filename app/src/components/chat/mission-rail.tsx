@@ -1,32 +1,28 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { CalendarDays, Check, Filter, SquarePen } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { SquarePen } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 
 import { useAgentIdentities } from '@/components/agent-avatar';
 import { Button, IconButton } from '@/components/kit/actions';
 import { Skeleton } from '@/components/kit/display';
-import { Popover } from '@/components/kit/overlays';
 import { useWidgetAttention } from '@/components/widget-host/widget-self';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { t } from '@/lib/i18n';
 import { archivedMissionsQuery } from '@/lib/mission-archive';
 import { buildMissionList, groupsOf } from '@/lib/mission-list';
-import { MISSION_RAIL_DISPLAY_SCOPE, missionRailDisplayChanged, readMissionRailDisplay, writeMissionRailDisplay, type MissionRailDisplay } from '@/lib/mission-rail-display';
+import { MISSION_RAIL_DISPLAY_SCOPE, missionRailDisplayChanged, readMissionRailDisplay, writeMissionRailDisplay, type MissionRailDisplay, type OptionalSection } from '@/lib/mission-rail-display';
 import { NO_SEARCH, isSearching, missionSearchUrl, shownResults, type MissionSearch, type MissionSearchResult } from '@/lib/mission-rail-search';
-import { NativeViewCover } from '@/lib/native-view-cover';
 import type { MissionSummary } from './chat-types';
+import { Choice, FilterGroup, FilterMenu, Toggle } from './mission-filter-menu';
 import { MissionRow, MissionRowHostProvider, type ListedMission, type MissionRowHost } from './mission-row';
-import { MissionSearchField, MissionSearchResults, PeriodPicker, useMissionSearch } from './mission-search';
+import { MissionSearchField, MissionSearchResults, useMissionSearch } from './mission-search';
 import { MissionSections } from './mission-sections';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { useMissionGestures } from './use-mission-gestures';
 import { useMissionList, type MissionListScope } from './use-mission-list';
-
-const CHECK_ITEM = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none focus:bg-muted data-[disabled]:opacity-50';
-const MENU_LABEL = 'px-2 py-1 text-[10.5px] font-medium text-muted-foreground';
 
 /**
  * The missions, as a panel the client half of `@timon/missions` places in a
@@ -96,10 +92,16 @@ export const MissionRail = memo(function MissionRail({
 
   const scope = useMemo<MissionListScope>(() => (everything ? { project: null, agent: null } : { project, agent: agentId }), [everything, project, agentId]);
   const isOpen = (group: string) => display.openGroups.includes(group) || (holding.includes(group) && !foldedHere.has(group));
-  const openGroups = [...new Set([...display.openGroups, ...holding])].filter(isOpen);
+  const { showPinned, showGroups, folded } = display;
+  const openGroups = showGroups && !folded.includes('groups') ? [...new Set([...display.openGroups, ...holding])].filter(isOpen) : [];
   const reads = useMissionList(scope, { onlyAgent, byHand: display.mineOnly, openGroups, paused: archives });
   const { rows, groups, contents, routines } = reads;
-  const view = useMemo(() => buildMissionList({ rows, groups, contents, scope, routines }), [rows, groups, contents, scope, routines]);
+  const view = useMemo(() => buildMissionList({ rows, groups, contents, scope, routines, pinnedApart: showPinned, groupsApart: showGroups }),
+    [rows, groups, contents, scope, routines, showPinned, showGroups]);
+  const foldSection = (section: OptionalSection) => {
+    const fold = !folded.includes(section);
+    setDisplay((row) => ({ folded: [...row.folded.filter((other) => other !== section), ...(fold ? [section] : [])] }));
+  };
 
   const openGroupIds = openConversationId ? groupsOf(openConversationId, groups).map((group) => group.id).join('\n') : '';
   useEffect(() => { setHolding(openGroupIds ? openGroupIds.split('\n') : []); }, [openGroupIds]);
@@ -172,27 +174,29 @@ export const MissionRail = memo(function MissionRail({
 
   const filter = (
     <FilterMenu key="filter" filtered={filtered} search={search} onSearch={setSearch}>
-      <Dropdown.Group>
-        <Dropdown.Label className={MENU_LABEL}>{t('missionRail.view')}</Dropdown.Label>
+      <FilterGroup label={t('missionRail.view')}>
         <Dropdown.RadioGroup value={archives ? 'archives' : 'current'} onValueChange={(value) => setArchives(value === 'archives')}>
           <Choice value="current" label={t('missionRail.viewCurrent')} mark={{ 'data-mission-view': 'current' }} />
           <Choice value="archives" label={t('missionRail.viewArchives')} mark={{ 'data-mission-view': 'archives' }} />
         </Dropdown.RadioGroup>
-      </Dropdown.Group>
+      </FilterGroup>
       {!archives && agents.length > 1 && (
-        <Dropdown.Group>
-          <Dropdown.Label className={MENU_LABEL}>{t('missionList.agent')}</Dropdown.Label>
+        <FilterGroup label={t('missionList.agent')}>
           <Dropdown.RadioGroup value={onlyAgent ?? ''} onValueChange={(value) => setOnlyAgent(value || null)}>
             <Choice value="" label={t('missionList.allAgents')} />
             {agents.map((name) => <Choice key={name} value={name} label={identityOf(name).label} />)}
           </Dropdown.RadioGroup>
-        </Dropdown.Group>
+        </FilterGroup>
       )}
-      <Dropdown.Group>
-        <Dropdown.Label className={MENU_LABEL}>{t('missionRail.display')}</Dropdown.Label>
+      <FilterGroup label={t('missionRail.display')}>
+        {/* Nothing to show or hide without a plugin that keeps groups. */}
+        {(groups.groups.length > 0 || !showGroups) && (
+          <Toggle label={t('missionList.groups')} checked={showGroups} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ showGroups: on }))} />
+        )}
+        <Toggle label={t('missionList.pinnedConversations')} checked={showPinned} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ showPinned: on }))} />
         <Toggle label={t('missionRail.automated')} checked={!display.mineOnly} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ mineOnly: !on }))} />
         <Toggle label={t('missionRail.avatar')} checked={display.showAvatar} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ showAvatar: on }))} />
-      </Dropdown.Group>
+      </FilterGroup>
     </FilterMenu>
   );
   const create = onNew && (
@@ -227,10 +231,11 @@ export const MissionRail = memo(function MissionRail({
             <div role="status" aria-label={t('missionRail.listLoading')} className="flex flex-col gap-2 px-2 py-1">
               {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-9 w-full" />)}
             </div>
-          ) : rows.length === 0 && view.groups.length === 0 ? (
+          ) : rows.length === 0 && view.groups.length === 0 && view.waiting.length === 0 ? (
             <Empty text={t(display.mineOnly ? 'missionOrigin.noneByHand' : 'missionRail.noMissions')} />
           ) : (
-            <MissionSections view={view} groups={groups} contents={contents} isOpen={isOpen} onToggle={toggleGroup}
+            <MissionSections view={view} groups={groups} groupsFailing={showGroups && groups.failing.length > 0} contents={contents}
+              folded={folded} onFold={foldSection} isOpen={isOpen} onToggle={toggleGroup}
               onSeeAll={(group) => setSearch({ ...NO_SEARCH, group: { id: group.id, title: group.title } })}
               hasMore={reads.hasMore} loadingMore={reads.loadingMore} moreFailed={reads.moreFailed} onMore={reads.loadMore} />
           )}
@@ -239,53 +244,6 @@ export const MissionRail = memo(function MissionRail({
     </div>
   );
 });
-
-/** The filters, and the calendar one of them opens in place of the menu. */
-function FilterMenu({ filtered, search, onSearch, children }: {
-  filtered: boolean;
-  search: MissionSearch;
-  onSearch: (next: MissionSearch) => void;
-  children: ReactNode;
-}): ReactElement {
-  const [menu, setMenu] = useState(false);
-  const [calendar, setCalendar] = useState(false);
-  const toCalendar = useRef(false);
-  return (
-    <Dropdown.Root open={menu} onOpenChange={setMenu}>
-      {/* The button opens the menu: the calendar only hangs from it. */}
-      <Popover context open={calendar} onOpenChange={setCalendar} title={t('missionSearch.byDate')}
-        triggerEvents={{ 'aria-haspopup': 'menu', 'aria-expanded': menu, 'aria-controls': undefined }}
-        trigger={(
-          <Dropdown.Trigger asChild>
-            <IconButton size="sm" aria-label={t('missionRail.filter')} icon={(
-              <span className="relative flex">
-                <Filter />
-                {filtered && <span data-filter-dot className="absolute -end-1 -top-1 size-1.5 rounded-full bg-kit-primary" />}
-              </span>
-            )} />
-          </Dropdown.Trigger>
-        )}>
-        <PeriodPicker value={search.period} onChange={(period) => onSearch({ ...search, period })} />
-      </Popover>
-      <Dropdown.Portal>
-        <Dropdown.Content sideOffset={6} align="end" onCloseAutoFocus={(event) => {
-          // Opened once the menu has let go of the focus, which it would take back from the calendar.
-          if (!toCalendar.current) return;
-          toCalendar.current = false;
-          event.preventDefault();
-          setCalendar(true);
-        }} className="z-50 flex max-h-[min(28rem,80vh)] min-w-48 flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-elev-2">
-          <NativeViewCover />
-          <Dropdown.Item data-mission-by-date="" onSelect={() => { toCalendar.current = true; }} className={CHECK_ITEM}>
-            <CalendarDays aria-hidden="true" className="size-3" />
-            {t('missionSearch.byDate')}
-          </Dropdown.Item>
-          {children}
-        </Dropdown.Content>
-      </Dropdown.Portal>
-    </Dropdown.Root>
-  );
-}
 
 /** What the menu of a search result needs of the mission it found. */
 function foundMission(result: MissionSearchResult, archivedNow: Readonly<Record<string, boolean>>): ListedMission {
@@ -299,24 +257,3 @@ function Empty({ text }: { text: string }): ReactElement {
   return <p className="px-2 py-3 text-kit-small text-kit-muted-foreground">{text}</p>;
 }
 
-function Tick(): ReactElement {
-  return <span className="grid w-3 place-items-center"><Dropdown.ItemIndicator><Check className="size-3" /></Dropdown.ItemIndicator></span>;
-}
-
-function Choice({ value, label, mark }: { value: string; label: string; mark?: Record<string, string> }): ReactElement {
-  return (
-    <Dropdown.RadioItem value={value} {...mark} onSelect={(event) => event.preventDefault()} className={CHECK_ITEM}>
-      <Tick />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-    </Dropdown.RadioItem>
-  );
-}
-
-function Toggle({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }): ReactElement {
-  return (
-    <Dropdown.CheckboxItem checked={checked} disabled={disabled} onSelect={(event) => event.preventDefault()} onCheckedChange={(on) => onChange(on === true)} className={CHECK_ITEM}>
-      <Tick />
-      {label}
-    </Dropdown.CheckboxItem>
-  );
-}
