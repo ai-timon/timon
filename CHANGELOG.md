@@ -44,6 +44,575 @@ ask for it. Electron builds are made far more often than that — one is
 regularly produced just to check that everything holds — and those carry no
 bump. Until a release is called, everything accumulates in `changes/`.
 
+## [0.1.19] — 2027-01-02
+
+### Highlights
+- Voice conversations are now a floating sphere that follows you from page to page, and you can drag and resize it.
+- A plugin marketplace with a verified consent sheet before each install, and updates. Its online catalog opens to beta testers first.
+- Write your own Kanban pipelines, the steps that follow a code task, with a library of reusable steps.
+- Workstreams keep your ongoing goals in view: progress, next step, what is blocked and what waits for you.
+- Agents can see Timon's own windows, guide you and click there, off by default.
+- Claude, ChatGPT, Cursor and other AI apps can use Timon's tools with one address and your approval, off by default.
+- Add a blank widget to your cockpit and ask an agent to fill it with a report, a table or a chart that stays live.
+- The missions list finds a mission by day, period or title.
+- A new optional dictation engine, TinyASR (experimental), writes as you speak, offline.
+
+### Added
+- The two widget columns of the Agents page move like tiles too: drag a column by the line just above it.
+- Agents know which page you are on: ask one to rearrange "this page", in the chat or during a voice call, and it works on the page on your screen. During a call, the card to apply comes to you wherever you are.
+- Add a **Blank widget** to your cockpit and ask any agent to fill it with a report, a table or a chart: the page stays there, and its figures on your missions, tasks, tokens and quotas update live, without an agent and without spending a token.
+- The built-in browser now opens from the cockpit too, for the agent you are talking to there, with the browser button of the top bar.
+- Installing a plugin from Timon's catalog first checks that the download is exactly the plugin the signed catalog announces, then shows a consent sheet with its publisher, its trust level (Official, Verified or Community), the checks it passed and the permissions it asks for in plain words. A Community plugin is marked unverified (checked automatically and signed, but not reviewed by a person), and when it asks for a sensitive permission you must accept that permission explicitly, with a box in the app or `--accept-unreviewed` in the terminal.
+- Type `/btw` and a question in the chat to ask about the conversation while the agent keeps working: the answer shows in a panel above the message box, and nothing is added to the conversation.
+- A Pasted card in the chat now has an "Insert into the message" button that puts its text into the message box at the cursor, where it can be read and edited; where the browser allows it (Chrome does), Ctrl+Z (Cmd+Z on macOS) takes it out again.
+- `timon project remove <slug>` removes a project from a terminal; when the project still has agents, `--agents detach|delete|move` (with `--to <slug>` for a move) says what becomes of them.
+- A tile you move or minimize leaves an empty space instead of stretching its neighbours, and so does one you remove from the cockpit: drop another tile or the sun of a voice conversation there, or close the space with its cross.
+- On the cockpit and the chat page, when the gaps of two rows are aligned, each column has its own height: drag the part of the line under a tile and only its column moves. In the same way, two columns at the same height give each row its own width. Drag the point where the gaps cross to move the whole lines.
+- On the cockpit and the chat page, a height or a width you drag sticks to 25, 33, 50, 67 and 75 % and to the edges of the tiles in the other columns or rows, with a faint line when they are level; they stay level when the window is resized. Hold Alt to drag freely.
+- On a phone, swipe the cockpit left or right to go to the next or previous widget, in the order of its tabs; dots in the top bar show where you are.
+- The new **Column** widget holds several columns of widgets in one place, on any page: stack the widgets you want in each column, and switch between columns with the dashes above it. Its controls show when you point at the line of those dashes.
+- Open the agent's 15 latest conversations from the message box when the Missions widget is out of reach.
+- Agents that use the computer can now see Timon's own windows, guide you and click there: a superadmin chooses Off (default), Protected access or Full access in Settings › Security & data › Computer use in Timon.
+- **Marketplace → MCP connectors** has 191 more official connectors, 211 in all, from developer tools and databases to mail, finance, marketing, research and automation.
+- You can now write your own Kanban pipelines, the steps that follow a code task: on the Pipelines page, its own entry in the side menu after Kanban, from an empty pipeline whose steps you pick one by one or from a duplicate of a built-in, where "Replace with…" swaps a step for another type while keeping its place and arrows, or with `timon task pipeline` (agents read pipelines with the `kanban_pipeline_list` and `kanban_pipeline_get` tools and propose new ones), each step with its own instructions, models, review rounds and the output its agent must hand over before the chain goes on, and the pipeline with its Integration (as the project, directly in the target, on a branch merged into the target at the end, or on a branch kept), so that each pipeline of a plan lands its work on its own branch. Pick one in the New task form, or for a whole job or one group in the Kanban planner, whose model rows, presets and "What will happen" summary follow it; changing pipelines needs the new "Create, update and delete Kanban pipelines" permission, which agents never get. A project can adjust the settings of a pipeline's steps for itself only (instructions, contract, models…, never the arrows, the agent type or the integration), from "Pipelines for this project" in its settings, where each changed setting is marked and resets in one click: its tasks start on the adjusted pipeline, and an adjustment a later change of the pipeline no longer fits is kept and reported, its tasks blocked with the reason until it is fixed. A project can also name a default pipeline, from "Default pipeline" in its settings (which shows its steps and the agents that would run it there) or `timon project update --default-pipeline`: its new tasks, the New task form and the planner's blocs nobody named start in it, the pilot or you can still pick another, the Pipelines page says which projects use a pipeline by default, and a default that can no longer be used is skipped with the reason.
+- **Discord** plugin, off by default: talk to an agent in direct messages, channels and threads, with your own bot or the Timon app, and choose who may talk to it.
+- In the chat, click an image waiting in the message box to see it large with its file name before sending it; it can be zoomed and dragged, like the images already sent.
+- Type `/goal` and what you want in a conversation: the agent goes back to work after each turn until another model finds the proof that the goal is met, and a button in the message box shows where it stands.
+- A Hermes agent whose gateway runs on the same machine as Timon now knows the id of the mission it is answering, so it can name it to the `timon` command. No token is sent, and a gateway on another machine does not receive the id.
+- When a provider counts its models in separate quotas, as Antigravity does for Gemini and for Claude and GPT, running out of one now moves the work to a model of the other instead of stopping or leaving the provider. You can also choose such a model as the fallback of a task or a series, and the message that met the limit is sent again on the new model.
+- On the cockpit and the chat page, a widget or an island can now be dropped between two others, one above the other or side by side: bring it to the gap between them and the highlighted area shows where it goes in, in that column or row only.
+- Attach the Chantiers plugin's timon_jobs server to your orchestrator to ask it about active and recent work, progress, blockers and pending decisions across projects without waking other agents.
+- When a Kanban chain stops after three reviews that request changes, `timon task continue TASK_ID` runs one more repair round from the latest review, on the same branch and with its dependent tasks still attached.
+- A step of your own Kanban pipeline can be run by a person instead of an agent: the chain's owner or a named account is notified, sees "Waiting for your answer" on the step's card or at the top of their board, and fills in the step's form there or straight from the notification, even without access to the chain's tasks; their answer decides where the chain goes, with an optional deadline that sends it on when nobody answers in time.
+- A Kanban pipeline of your own can now order its steps freely: a part may hold several steps of one kind (two reviews in a row), any of a step's ways out may lead back to an earlier step, each loop stopping at the round and visit limits of its steps (shown on the canvas, beside the arrows back) and then handing the job to its pilot, and a doc step may come before the terminal step or be it; saving checks that every step can be reached and that the chain can still end. Pipelines saved and jobs started before keep running as they were written.
+- A Kanban pipeline of your own can open the job's pull request on GitHub, after your approval if you choose, then wait for its checks, its review and its merge, repairing failed checks or requested changes on its own if you choose; such a pipeline lands the job through a pull request even in a project that merges locally.
+- An agent can now propose a Kanban pipeline or a step template as a card in its conversation, with a preview of the steps and, for a change, what differs; you create it, open it in the editor, or dismiss it, and nothing is stored before you decide.
+- A step of your own Kanban pipeline can wait for your approval ("Approved by you"): its task reads "Waiting for your approval" and its chain stops until you approve it or request changes from the task on the board, your comment going to the next round.
+- In the Kanban pipeline editor, a step no longer has a kind to choose: you pick the agent type that runs it (any agent role, with a link to the roles page) or a person, then what it does to the repository and how it passes, each explained in one line; a step saved with a post or a named agent keeps running as written and offers to convert to its agent type, the canvas "+" lists every step template by its icon and ends with "Create a new step type…", which brings you back with the new step inserted, the pipeline's name and actions sit in one bar over the canvas and the inspector, and the whole editor is now in French too.
+- Kanban pipelines can now reuse steps from a step library: write a step once as a versioned template (or duplicate the built-in code, review, merge and doc steps) in the new Steps tab of the Pipelines page, with `timon task step` (agents read the library with the `kanban_step_list` and `kanban_step_get` tools and propose new steps), then insert it with the "+" of any pipeline's canvas, where the step may still set its own instructions and models. A step is its own type: its template names the agent type that runs it (any agent role, your own included; the least busy agent of that type in the project takes it), what it does to the repository (nothing, read the chain's work, write it, or land it) and how it passes (its contract, a decision on one of its fields, or your approval). A pipeline may start with any step, a person's included, and one with no step that touches the repository runs in a project without Git.
+- The agent wheel of the plugin UI kit can show a second ring, with the projects around the agents of the one chosen, open around a button of the page, and let the user move that button along the edges of the screen.
+- The list row of the plugin UI kit can show its texts on two lines, and has a quieter second level for what belongs to the row above it.
+- The settings row of the plugin UI kit can also hold a field, a button, a read-only value or a link to another page, and show an error.
+- `timon plugin search`, `info`, `install`, `outdated`, `update` and `rollback` search the plugin marketplace and install or update its plugins from a terminal, after the same checks and confirmation as the Marketplace page, and agents can search it and read a plugin's page without ever installing one.
+- **Marketplace → Discover** shows Timon's plugin catalog on a mosaic of large cards (plugins put forward, Timon Mail and Growth Studio with their logo and a capture of their screen, connectors, AI subscriptions, skills, voice and categories), filled even when the catalog cannot be read, and the last skills written; a plugin put forward opens its page, where you install or open it; the search finds catalog and installed plugins and can draft a request for your main agent, and publishers have their own page.
+- With an active licence, **Marketplace → Discover** also lists the plugins reserved to that licence, such as those offered to beta testers first, and installs and updates them like any other. They appear within a minute of activating the licence.
+- Timon checks the plugins you installed from the marketplace for newer versions at startup, every 6 hours and when you click **Check for updates** in **Marketplace → Installed**, sends one notification for each batch it finds, and never offers a version it cannot run or applies one that asks for new permissions without your consent.
+- A marketplace plugin Timon revokes stops within the hour, or as soon as you click **Check for updates**, keeps its data, shows the reason in red, and comes back by itself if the revocation is lifted; one notification lists the plugins revoked and how to uninstall them.
+- Timon now sends a notification when the MCP servers it runs for your missions reach 75% of their limit, before new missions start without them. It names the current count, the limit and the setting that raises it (`TIMON_MCP_BRIDGE_MAX`).
+- Agents can rename a mission, or clear its name, with the new `mission_rename` tool. The name they give is kept like one you typed: Timon's generated titles never replace it.
+- An MCP server can be given to all of Timon instead of agent by agent: every agent gets it, those you create later included, except one that excludes it.
+- A memory rule can be limited to the missions you take part in, with `timon memory rule add --attended-only` or `attended_only` in the agents' `memory_rule_add` tool: Kanban tasks, routines, triggers and delegated missions never receive it. Rules without the option still reach every mission.
+- `timon memory rule rm <id> --dry-run`, and `dry_run` in the agents' `memory_rule_rm` tool, show which agents would start a fresh conversation if a memory rule were deleted, without deleting it.
+- `timon memory rule update <id>`, and the agents' `memory_rule_update` tool, change the text, kind or tier of a memory rule in place; with `--keep-conversations`, fixing a typo or a date no longer makes the agents it reached start a fresh conversation.
+- Plugins can connect an agent to a messaging service without a public address: it follows a conversation, reads the files sent, asks its questions there, and writes on its own in the places you opened. You choose who may talk to it.
+- Agents can send images and videos with messaging replies. If a file cannot be delivered, the conversation gets a short notice.
+- An agent working for another one can report its job as done, blocked or waiting for a decision, with a short summary (`mission_report`, `timon mission report`). A job that goes quiet without a conclusion is reported once too.
+- Reading a mission's status (`mission_status`, `timon status`) now says how full its context window is: the tokens in use, the size of the window and the percentage, so an agent can hand over before it runs out of room.
+- Put a conversation in a workstream, or take it out, from its menu in the missions list.
+- The search of the missions list finds missions by day or period, from a calendar in its filter menu, with or without words.
+- The search of the Missions list also finds a mission by its title, or by the title of its task.
+- Follow your agents and answer them from the Timon mobile app: turn on **Settings → Devices & network → Mobile app**, then connect your iPhone or Android phone with a QR code, through Timon's end-to-end encrypted relay, Tailscale, or a relay of your own on Cloudflare. It is off by default. It replaces the Remote phone plugin, whose phones must be connected again.
+- Timon detects a local Ollama installation and lists its models separately from Ollama Cloud. Running a local model requires the Codex CLI.
+- On a phone, the floating button of your agents can be moved: press and hold it, then drag it up or down either edge of the screen. In its corner, the page keeps its last lines and its own buttons clear of it.
+- The Kanban planner card ends with a labelled message to the agent and a "Reply" button inside it that sends your message and your notes on the blocs that are not ready back to the agent without launching anything, even when no bloc is ready; the card then says nothing was launched and shows what went back. Cancel and Launch now sit once, under the blocs, and a bloc proposed on a pipeline your account does not have says so instead of silently following another one.
+- Plugin API 38: a manifest can describe its plugin for its page (long title, summary, categories, keywords, website, repository and support links) and give its banner a `palette`, and plugins can redraw the Marketplace page, the catalog's pages and those of connectors and skills through new slots (`plugins.tile`, `plugins.row`, `plugins.install`, `plugins.empty`, `plugins.bento`, `plugins.types`, `plugins.cover`, `plugins.pro`, `items.tile`, `items.row`, `items.page`, `skills.holders`, `skills.recipients`, `marketplace.card`, `marketplace.page` and `marketplace.plugin.section`).
+- Plugins can now answer their own commands in the chat: type `/` to see them next to your skills.
+- Plugin API 39: a plugin can define a contract that other plugins implement (`ctx.contracts`, and `implements` in the manifest), then list them and call the one that was chosen, so a new implementer works without an update of the plugin that calls it. Only signed plugins can implement a contract, and an account can only reach the ones it is allowed to use.
+- A plugin's page now lists the skills and connectors it brings to your agents, each of them says which plugin provides it, and turning off or uninstalling a plugin names what your agents lose.
+- Plugins can feed your blank widgets with live figures of their own, such as the statistics of a video channel; the card tells you when a plugin stops answering and how old the last value is.
+- Plugin authors can use 64 new components from `@timon/ui` with light and dark themes and phone layouts, browse them all in the gallery example and pick one with the new "Which component for which need" guide.
+- Plugin API 40 adds the `job_settled` event: a plugin hears once when a whole job is over, blocked or waiting for a person, rather than at each of its steps.
+- Plugins can add their own steps and checks to Kanban pipelines, manage the pipelines they own and follow the approvals waiting on your tasks: their steps appear under "From plugins" in the pipeline editor, run once a job's parts are done, and make the job wait, never fall back on a built-in step, while their plugin is disabled.
+- Plugins: the `mcp.lead` slot adds a section at the top of the MCP connectors' Discover page, above the catalog (API 42).
+- Plugins can say what your missions are for: Timon finds the missions behind each of their goals, through the tasks too. The Chantiers plugin does it for your workstreams.
+- Plugins can replace the line of a mission in every missions list with the `mission.row` slot and `useMissionRow()`.
+- A superadmin can give one plugin its own mission limit, or remove its limit, from the Permissions tab of the plugin's page in Marketplace; it applies at once.
+- Plugin, connector and skill pages open on a banner: the picture a plugin declares, else the colours of its icon as it is drawn.
+- A plugin can name the plugins and Timon modules it needs, each with the oldest version that will do (`requires` in its manifest). It waits, with its data, while one is missing or switched off, and starts once it runs.
+- A plugin you added can be uninstalled from the bottom of its settings: Timon first lists what goes and what is withdrawn, keeps the plugin's data and settings for a reinstall, and switches off the routines and triggers it created.
+- Plugin API 40 lets a plugin follow work across the missions, tasks and projects its account can see (`ctx.missions.lineage`, `ctx.kanban.lineage`). It can hear when a delegated mission reports or stops without a word. Reading the agent's explanation of the outcome requires `missions:transcript`.
+- In **Marketplace**, **Installed** shows first what needs a look (with the reason) and what has an update, with an **Update all** button that applies only the updates asking for nothing new, then lists your connected MCP connectors and your skills (six of the global, project and plugin ones at most, the rest one click away), and **Timon modules**, linked at the bottom of **Installed**, are grouped by use, say why one is not running and are described in plain words.
+- `timon pr open` and the `pr_open` agent tool, run again on a job whose pull request is already open, now push the commits its branch gained since to that pull request, never forced, instead of refusing.
+- `timon project-todo add` and `update` accept `--urgency` and `--progress` to tag an idea, and `timon project-todo list` filters on the same two tags.
+- Claude, ChatGPT, Cursor and other AI apps can use Timon's tools with one address and your approval: off by default, the administrator turns it on at the top of Marketplace → MCP connectors. For Claude and ChatGPT, one more button opens that address to the internet through Tailscale; the interface keeps its address and stays on your tailnet.
+- A plugin shipped with Timon can now be uninstalled, and reinstalled later without a network, with its data and settings. An update of Timon does not bring it back by itself.
+- When an agent sets up a routine in a conversation, a card shows what it does, when and with which agent: click **Turn on** and it runs, without going to the Triggers page.
+- Talk to an agent from Slack: in a direct message, by mentioning it in a channel, and in the thread that follows, with buttons for its questions and files both ways. Switch on the Slack plugin in the Marketplace, then connect your own Slack app; the Timon app will be offered there once it is available.
+- `timon task get` now shows how many times a blocked task was retried by hand (`manual_retry_count`) and when it last was (`last_manual_retry_at`). Tasks created before this version show an unknown count (`null`) rather than zero.
+- `timon task get`, `timon worktree info` and the matching agent tools accept a shortened task id of 8 characters or more, and say so when several of your tasks share it.
+- In a private chat with your own Telegram bot, the cards your agent shows now arrive as Telegram widgets you can tap, and your choice goes back to the agent; in a group or through the Timon app, you read the card's title.
+- **Marketplace → Timon Pro** presents the plugins that need a paid licence, starting with Multi-user: their pages can be read without one, an active licence downloads them from the app, the command line and updates, and a refused download says whether to activate, renew or look at the plans.
+- In TIMs, drag a TIM to put it where you want in its section, or take it off the list from its menu. A TIM you remove keeps working, and waits at the bottom of the list for you to add it back.
+- Dictation has a new optional engine, TinyASR (experimental): choose it in the Voice settings and download English or French (about 35 MB each), and it writes as you speak, offline, in the desktop app and in the browser.
+- Mistral Vibe now has a usage gauge: the share of your Vibe plan used this month, and this week when Mistral reports it, with when each resets (Vibe 3.2.5 or later).
+- In a voice conversation, the voice reads the agent's questions one at a time, fills in the form with your spoken answers and sends it once you say yes. Permissions, yes or no questions and choices that cannot be undone still wait for you on the screen.
+- With several ChatGPT accounts, you can choose the one your voice conversations use, and another of your accounts takes over if its limit is reached, at the start of a call or during it.
+- A voice conversation is a sphere that floats over Timon from its first second and stays in place when you open another page: drag it anywhere, resize it with the wheel or two fingers, and point at it to see who you are talking to, mute the microphone or hang up. The first call asks once what may leave this computer.
+- At the start of a voice conversation, Timon's log now says whether the first two replies were received and played, to find out why a first reply may not be heard. It holds measurements only, never anything said.
+- During a voice conversation, the voice tells you when a job started from it is finished, blocked or waiting for you. Say "stop telling me" to turn that off until the end of the call.
+- In a voice conversation, ask for a page of Timon and it opens without a click; when the agent suggests one, the voice asks first and a spoken yes opens it.
+- Plugin authors can provide voice call engines, text-to-speech engines and a custom call bubble.
+- The sphere of a voice call can change its look: keep Sun or choose one of eleven animated orbs in Settings › Voice › Calls, and plugins can add their own.
+- WhatsApp plugin, off by default: scan a code to talk to an agent from your phone, with files, buttons and reactions. It uses the Timon app on WhatsApp's official API, and its settings say when that app is not available yet.
+- **Hide header**, in the menu of a widget, a stack or a docked island, puts its whole header away, title included: point at its top edge or reach it with the keyboard to see it again, and use the same menu to keep it on screen.
+- A widget can leave its column and become a tile of the page: drag it by its title near an edge of a tile, onto a title bar or against a border of the page. Drag the tile back over the column to stack it with a widget as a tab, or to place it above or below one; closing the tile also puts it back in its column.
+- A workflow can now run a Kanban pipeline with the new **Pipeline** block: it starts the pipeline on the board in the project you choose, waits for the chain to end, and goes on by `done` or `failed` with the outcome, the merged commit and what the last step handed over.
+- An agent can close a Chantiers workstream when you ask it to, or once every milestone is validated with its proof, and reopen it; Timon records which agent closed it and from which conversation.
+- The Chantiers plugin, on by default, adds a cockpit card for your ongoing goals across projects: progress by milestone, the next step, what is blocked and what waits for you, with no limit on how many are active at once. An agent you choose keeps them up to date and proposes their delivery for you to confirm.
+- The Workstreams card shows each active goal in one row, with its progress, its milestones and moving dots while a mission runs. Select the row to read the next step, the missions, the milestones and the linked work.
+
+### Fixed
+- An agent downloaded as a zip made on macOS now starts instead of failing with a permission error, and a download that cannot be read from disk shows an installation error instead of stopping Timon.
+- Installing an agent whose archive holds file names with accents or other non-English letters no longer fails on Windows, and no longer leaves misnamed files on macOS and Linux.
+- When Timon checks an ACP agent, for instance to list its models, and the agent's process ends abnormally or fails to stop cleanly, the check now fails at once and no longer leaves that process running.
+- A download of an agent from the registry that is refused before it starts no longer deletes the file already in place, and a file the disk wrote only in part is no longer accepted as verified.
+- When an agent such as Qwen Code fails a turn with an internal error, the conversation now shows the cause the agent gave (a time limit, a prompt too large) instead of only "Internal error".
+- When Timon stops an agent such as opencode or Hermes because it went silent in the middle of a turn, the agent that delegated the work is now told so, instead of waiting on a task that no longer moves.
+- Agents asked to rearrange a chat page now recognise its mission list and its other side cards, and a refused layout says which part was refused and why.
+- The menu of an agent no longer offers "Show in TIMs" when the TIMs page is switched off.
+- Agents can read the tiled cockpit and side columns, and propose splits, widget stacks and filled Columns on your pages.
+- Deleting or restoring an agent while one of its files is locked no longer leaves a half-copied agent that blocks the next restore, and the trash no longer lists agents it cannot bring back.
+- An Antigravity account that runs out of quota stays paused until its quota is really back, instead of being used again a few minutes later because of an older quota reading.
+- Antigravity agents now respect their denied tools for file edits in the project, MCP tools and web searches, even when Bypass permissions is set to approve everything inside Antigravity. Denying `Bash` no longer blocks their MCP tools, such as closing a Kanban task.
+- When one model group of an Antigravity account runs out of quota, its other models keep working, including those offered with a reasoning effort such as "(High)". A message or a model switch refused because of that group now says when it reopens.
+- The Antigravity quota gauge shows a model group nobody has used yet as fully available instead of unavailable, and automatic model selection counts its full quota.
+- Antigravity shows as connected at once again on a machine without a system keychain, such as a headless Linux server, when `agy` 1.6.2 or later saved your sign-in as a file.
+- On Windows, the shortcut of an installed app now opens that app even when its launch command includes a folder path with a space and a trailing backslash.
+- A configuration that sets `app.listen.host` without a port keeps the web app on port 3100 instead of moving it to 3000, the daemon's port.
+- On Linux, a restart of the AppImage that was cancelled no longer sometimes opens Timon again.
+- A question from an agent worded exactly like a built-in JavaScript name, such as "toString" or "constructor", no longer breaks its answer form.
+- Attaching a file with an unsupported extension such as `notes.constructor` to a task or an idea now shows the list of accepted types instead of an internal error.
+- A file attached to a task or an idea no longer keeps a stray dot or space before its extension when its long name is shortened, nor a name Windows reserves for a device, such as `con .foo.png`.
+- Setting an agent's picture from a file now works when the name of the file or of its folder starts with two dots, such as `..avatar.png`, instead of claiming that the picture is outside the working directory.
+- A working provider is no longer set aside for a while after a few quick failed turns that had read their prompt from the cache or reported an invalid duration.
+- On Windows, the nightly backup no longer fails and loses its finished archive when an antivirus or the search indexer briefly holds the new file.
+- Claude missions using global Amazon Bedrock inference profiles now show an estimated cost when the provider has not reported a total.
+- Checking the same text several times against a pattern that uses the `g` or `y` flag now gives the same answer every time.
+- Downloading a file from the built-in browser no longer keeps memory in use after the download ends, and a download cancelled before it starts no longer reads the file.
+- A browser sequence whose expectation gives a text, an element or a timeout without a condition is now refused with an explanation, instead of passing without checking it.
+- In a web browser, several Timon tabs or windows no longer leave pages loading for ever.
+- During a voice call, a sound such as "[clears throat]" or "[background noise]" whose transcription is cut off midway is no longer taken for something you said.
+- When Timon refuses a spoken request during a voice call and says why, you now read and hear that reason instead of "Delivery not confirmed".
+- Opening a page or following a link during a voice call, on a plugin page for instance, no longer forces you to hang up to see it. If a page can only open by reloading Timon, you are asked first.
+- After you answer a card in a conversation, what Timon tells the agent about it shows as one folded line in your language, no longer as a message in English.
+- A job done by an agent shared between projects is now recognised as landed once its branch is merged, even when another project has a branch of the same name. Its TO DO idea used to stay open and its documentation task was never created.
+- Messages sent to a webhook channel with an empty `event_id` are no longer dropped as duplicates of the first one.
+- A file attached to a chat whose name starts with a space followed by a dot is no longer saved as a hidden file.
+- Two files with the same name attached to one chat message both reach the agent, instead of the last one replacing the other. On Windows, a file whose name is reserved by the system, such as `NUL.txt`, can be attached too.
+- On a phone with the keyboard open, the whole message box stays on screen, its model, attachment, voice and send buttons included, even while delegated missions are listed above it.
+- An agent's 3D mascot no longer covers the start of its name in the header of its chat.
+- When a chat is reopened, the context gauge keeps the window size reported under the model's own name, even if another variant shortens to the same name.
+- In a web browser, leaving a conversation right after sending a message no longer changes the address of the page you went to, nor ends up leaving pages loading for ever.
+- A link to a page of Timon in a message now opens that page at once, instead of reloading the whole app.
+- The top bar marks failed missions as **failed**. The chat model button shows the model’s name when available and its identifier on hover.
+- Opening an agent's chat no longer lands on another agent's conversation picked there earlier, when only a browser window sat beside the chat.
+- On a phone, the message field of an agent's chat keeps the same margin on the left and on the right, even when the page also holds other tiles.
+- While an agent writes its answer, scrolling up in the conversation, even a little (wheel, keyboard, scrollbar or swipe), keeps the view where you leave it instead of pulling it back to the bottom; back at the end, or with the jump-to-latest button, it follows the answer again.
+- The strips stacked above the message field now fade evenly from the field up to the top one, and a one-line strip is no longer cut short above the next.
+- A chat link to a task now opens the mission that ran the task, finished missions included, instead of the latest conversation of its agent.
+- Typing in a long conversation no longer lags, and an idle chat window uses less processor time.
+- While an agent thinks or runs a tool, the chat now says so in your language instead of always in English.
+- A browser set with `TIMON_CHROME_PATH` is no longer shown as Microsoft Edge or Chromium because of the folder it sits in, and on Linux the sign-in browser now follows the order of the folders in your `PATH`.
+- A Chrome tool call still running when the agent's CLI closes its connection now returns its answer instead of being lost.
+- On Windows, opening a closed Chrome profile now works when the browser's launcher name contains spaces, such as "Google Chrome for Testing".
+- When the Chrome extension on another computer drops a request before Timon handles it, Timon no longer runs it anyway, and live connections that end no longer leave memory in use.
+- `timon agent import --json` now prints a single valid JSON document, and an import that fails or that you interrupt at the question no longer leaves its archive waiting in Timon.
+- `timon agent create` and `timon agent update` no longer take piped text as the system prompt when the command also names a setting such as `--model`, so a script, a CI job or an `ssh` session keeps the prompt and the rest of its commands; add `--prompt-stdin` to send the prompt on stdin.
+- `timon plugin install --json` and `timon plugin update --json` now print only the JSON document on standard output, with the consent details on standard error, and `install --json` exits with code 1 when the plugin was installed but could not be loaded.
+- On an installed server whose configuration file names no daemon port, `timon upgrade`, `timon update` and the other commands reach the background service on its own port, and updating or reinstalling the service no longer moves it to port 3000.
+- Timon recognizes CLI versions with a leading `v` and warns you when a version is unsupported.
+- "Update available" on the provider cards now orders prerelease versions of an AI CLI correctly: `rc.10` is newer than `rc.2`.
+- The cockpit no longer takes several seconds to appear with the workstreams card on it when Timon holds a long history of conversations and tasks.
+- Compacting a long Codex conversation now gets the whole summariser timeout you set, even above 10 minutes. If it stops early, a compaction Codex already saved counts as done; otherwise the message says whether it timed out, after how long, and whether the outcome is uncertain.
+- In a conversation already started on Codex, a message with only an image and no text now reaches the agent instead of stopping at once with "No prompt provided via stdin."
+- A task planned on Codex (or another provider) that is signed out now moves to the model pool or its fallback instead of failing three times as a crash. With no fallback available, it waits with the reason shown and starts again once you sign in.
+- Renaming a column no longer makes iOS zoom into the name field.
+- Column controls wait until you rest on a dash for one second or right-click it. Island and widget tab rows have balanced padding and a hover scrollbar that leaves the tabs in place.
+- Updating a Community plugin whose new version asks for a sensitive permission now requires you to accept that permission, as at install, with the box on the consent sheet or `timon plugin update --accept-unreviewed`.
+- A message typed while a chat is still opening is no longer lost from the saved drafts when the browser's storage is full.
+- On Windows, an agent using the computer that waits for an application to come to the front now recognises it with or without `.exe` in its name.
+- An agent that controls your computer can now press the backslash key, alone or in a shortcut such as `Ctrl+\`, instead of being told the key is unsupported.
+- On macOS without Cua Driver, an agent's click no longer gets lost now and then while being reported as done.
+- On a Mac with several displays, an agent that controls your computer now clicks, drags and scrolls on the display it is looking at instead of the main one. A literal space is also accepted as the space key, alone or in a shortcut, on every system.
+- Windows: when an agent opens an application by its full path, the computer use journal now keeps only the application's file name, no longer the whole path with your Windows user name in it.
+- On Windows, computer use now recognises an allowed Microsoft Store app such as Paint by its process name even when Windows writes the app's id in a different case.
+- When you resolve a pull request conflict, a line of the file that starts with eight or more `<`, `|` or `>` characters is no longer shown or counted as a conflict marker.
+- A model's context window can be typed or pasted with commas between thousands, such as `128,000` or `1,048,576`, and `1,024k` is no longer saved as 1,024 tokens.
+- On Windows, the desktop app restarts itself again when its cookie store gets stuck hours after a first automatic restart, instead of staying frozen until you restart it by hand.
+- Computer use works again with Cua Driver 0.82 and newer: the setup card no longer says that the driver does not answer, and window captures, double clicks and the agent's cursor go through it. Older versions from 0.73.7 keep working as before.
+- After going back to an older version, choosing to continue with the current data no longer fails when the data folder is missing, and prerelease versions that differ only by leading zeros (`rc.01` and `rc.1`) are treated as the same version.
+- Deleting an agent's old raw facts no longer leaves a `.retention-tmp` file in its memory folder when the disk is full or the file disappears during the cleanup.
+- The calendar of the date picker is in Chinese when the interface is.
+- The date and time field no longer turns a date that does not exist, such as 31 February, into another day, and no longer accepts an impossible time such as 25:99.
+- Stopping a conversation on a remote agent while it is still connecting no longer opens a connection for nothing or leaves one open in the background.
+- An agent that delegates a job gets one report after the last result, even if you redirect the work or write in the conversation meanwhile. Replies to new turns you start yourself stay in your conversation.
+- When you ask a delegated mission for extra work, its answer stays in your conversation. The automatic report also omits the answer if Timon cannot tell who requested a task or a retry.
+- On Linux and macOS, your main agent can now read the demo project it has just created.
+- Closing or quitting the desktop app during a voice call now asks whether to hang up, instead of warning about unsaved changes.
+- The desktop app now opens when the configuration file sets an IPv6 listen address such as `::1`, and falls back to the default port when the configured one is above 65535.
+- The desktop window can be moved again by the top bar, beside the logo, when the agent tabs fill the bar.
+- Voice dictation in the browser now writes the text on Android tablets, instead of staying on "Listening…"; on tablets, the sound level animation is off while you dictate, as on phones.
+- Hiding, renaming or reordering a model that a provider such as Pi, opencode or Hermes lists by itself no longer marks it as **New** or moves it to the top of the list.
+- Right after Timon restarts, the models of Antigravity, Hermes, Pi and other providers that list their own models stay available, instead of being missing or refused until the provider answers again.
+- On Windows, the Docker widget finds a project's containers again when Docker writes the project folder with other slashes or capitals, and a UDP port no longer shows up as a web link that opens nothing.
+- Reading one section of the documentation with `timon docs read --heading` or the agents' `docs_read` tool no longer cuts it short at a nested code example, no longer lists lines of code as headings, and reports a heading made only of spaces or `#` as not found instead of returning the first section.
+- `timon docs read --heading` and the agents' documentation tools now find a section that follows a line starting with inline code, and a documentation search no longer ranks a page higher because of a comment in a code example.
+- Dreaming runs once per local night in every time zone, and no longer ignores a section of your directives that happens to start and end with a parenthesis.
+- A model its provider no longer offers now leaves the model picker, even if you had reordered or renamed the provider's models. Models you added by hand stay.
+- Behind a company proxy, the hosts you list in only one of `NO_PROXY` and `no_proxy` are now reached directly, instead of being sent through the proxy by Timon and its agents.
+- When a provider runs out of quota and no model was chosen, the automatic fallback now picks a model of the same level as that provider's default model, instead of dropping to a mid-level one.
+- The cleanup of old trace spans now always finishes, even when it is given an invalid batch size.
+- On Windows, a provider plugin that looks for its program in a folder written with a drive letter, such as `C:/` or `C:/Tools/bin`, now searches that exact folder.
+- In a workflow condition, `contains` and `matches` no longer come out true on a missing or empty value, and `and` / `or` no longer fail the run because of a part that cannot change the result.
+- A mission that tries to list `~/.timon` or to read another agent's folder is told that the protection is working, no longer that Timon has a defect, and reading a saved log that quotes such a refusal no longer raises the notice.
+- Previewing an Excel or PowerPoint file written by a Windows tool that stores its internal paths with backslashes now shows its content instead of an error or blank slides.
+- The file preview no longer reports some valid Word, Excel and PowerPoint files as corrupt because of the comment stored at the end of the file.
+- Deleting, renaming or moving a folder now closes the tabs of the files it held even when its path uses Windows backslashes or ends with a slash.
+- Your first TIM now starts the conversation after setup on a fresh installation.
+- The first launch now uses the same accent colour as the light Timon theme.
+- In your first conversation, the question card now sits against the message box, at the same width, and no longer covers it.
+- Pull request descriptions and comments that contain HTML now show characters such as `&` and `<` instead of codes like `&amp;`, and their table cells and paragraphs no longer run together.
+- A pull request's page now shows the date of a commit written with a time zone offset instead of leaving it out, and an unexpected profile picture address no longer makes the page fail to load.
+- In French, the question cards and the notices of a conversation now address you the same way as the rest of the interface.
+- On Windows, Timon now recognises your GitHub Enterprise host when the GitHub CLI's `hosts.yml` was saved with a byte order mark, and a project's GitHub account is no longer overridden by a token variable written in lowercase, such as `gh_token`.
+- An agent working in a subfolder of a repository's main checkout is no longer shown as being in a worktree named ".git".
+- Git information no longer stays stuck on an old value after an unexpected error while it was being read.
+- The cross-project summary given to orchestrator agents no longer counts archived and paused projects as dormant. Objectives you have written are no longer ignored by dreams and project scoring when the "(to fill in)" line is still at the end of the file.
+- Plugins that use your Google account no longer fail now and then on a valid answer from Gmail, Calendar or Drive.
+- A plugin you let use a Google account is told when you disconnect that account, and loses its access to it. It is also told when the emails and files it read are due for deletion.
+- Agents that report to each other in a loop no longer all disappear from the agents graph when several of them are folded: one stays visible, with the button to unfold the others.
+- In the Agents graph, the initials and captions of a name keep each accent with its letter, however the accent was typed.
+- A custom Grok model declared in `~/.grok/config.toml` now works in Timon missions, instead of being refused as an unknown model.
+- The mission of a task you created yourself no longer appears under an unrelated mission of the project's orchestrator: it stands on its own in the missions list, with its review and its merge under it.
+- A right click on the header of an island, a pop-up, a cockpit tile or a widget opens its menu where you clicked, instead of at the end of the header.
+- With a Hermes gateway, an approval request that arrives with an empty request id now shows its Allow/Deny card, and an answer already streamed is no longer lost when the gateway ends the turn with a blank final output.
+- Pressing Stop while a message is being sent to a busy or unavailable Hermes gateway now ends the answer as soon as the gateway replies, instead of waiting for the next attempt.
+- Importing agents from Hermes no longer fails when a profile has a very long name with a dash or an underscore near the 60th character.
+- A hidden header that comes back from the top edge stays out while the pointer is on it or its menu is open, so its buttons can be clicked.
+- A plugin that asks for zero messages of a Chrome side panel conversation's history now gets none, instead of the whole conversation.
+- A second Timon started on a data folder already in use now always stops, even when the file describing the running one holds a damaged start time.
+- On Windows, a CommonJS plugin edited while Timon runs no longer keeps its old code after a reload when its folder path is spelled with a different letter case.
+- A blank widget filled by an agent, and the HTML cards in a conversation, scroll with Timon's thin scrollbar instead of the browser's own.
+- In a conversation, a file opened or edited on Windows is now named by its file name instead of its full path, and a command run through `docker exec` or `docker compose exec` is described by what it does (runs tests, looks at the repository) whatever flags precede the container.
+- Timon now opens in the language your browser prefers when the browser writes its language weights with a capital `Q` or with spaces around the equals sign, and no longer picks a language it excludes.
+- A conversation that was only waiting for your next message when Timon restarted is no longer marked as crashed. Conversations cut in the middle of a turn still say so.
+- On the cockpit and the chat page, the point where four widgets meet can be dragged in every direction, diagonals included, and all four resize together. It moved only up and down or only sideways.
+- When an agent proposes an island, a parameter named like a built-in JavaScript property (`constructor`, `toString`) is now checked like any other: refused when the content type does not declare it, and no longer reported as invalid when it is optional and left out.
+- Opening a grid layout on a popup is now refused with a message, instead of appearing to succeed without creating the grid and moving the focus to another island.
+- A folder the isolation settings let missions write is now recognised when it is listed through a link: Timon no longer runs a program found there under the folder's real path.
+- On Windows, when the helper that keeps a mission's background commands together stops right after starting, the mission's next turn now starts a new one instead of relying on the stopped one until the mission ends.
+- The Chantiers plugin's job overview shows blocked tasks before queued tasks so a long queue no longer hides blockers.
+- Mirrored tickets and suspended accounts no longer delay Kanban updates. A blocked task brings along earlier results from its batch even when the batch has no pilot mission.
+- On the Kanban board, a low-priority task that a more urgent one depends on now starts at the urgent task's priority instead of waiting at the end of the queue, and the agent piloting a task of priority 4 or 5 is told once when that task has waited on its dependencies for 15 minutes (`TIMON_PRIORITY_WAIT_ALERT_MS`).
+- When Timon stops git for printing too much while it prepares a task's worktree, the task no longer says that git reported no progress, nor advises raising the time limit.
+- On Windows, a line of agent output exactly as long as the size limit is no longer dropped because of its line ending.
+- The last message or result of an agent is no longer lost when its command-line tool exits without ending its output with a line break.
+- When the web app stops unexpectedly, the error output Timon reports with it stays short, even if the last line was very long and never finished.
+- On Linux, a standalone app whose process stops just as Timon finishes waiting for it now opens its window in Timon instead of showing nothing.
+- On Linux, uninstalling the desktop app no longer refuses to remove the background service when the path of your data folder contains accented or other non-English characters.
+- On Windows, when the port Timon needs is already taken by a program listening on IPv6, the message now names that program instead of saying the owner is unknown.
+- Repeated dictations with the local speech engine no longer leave finished sessions in memory.
+- After a restart on a day with a lot of logs, the newest log lines are again listed first and are no longer deleted before older ones.
+- The diagnostic report no longer leaves out a complete log line that follows a blank line where its excerpt of a large log begins.
+- On macOS, computer use now refuses a malformed window id instead of bringing the wrong window forward.
+- Live updates from another of your machines are no longer cut in two when the network splits them at a line ending, and an oversized one is now always refused.
+- On a Mac with the App Store version of Tailscale, the Web interface tab no longer says Tailscale is stopped while it is connected.
+- Clicking a checkbox in a Markdown task list now ticks the right one when the text also contains code blocks or a line starting with inline code in triple backticks.
+- A plugin update from the catalog now fails at once when the download server answers with a redirect that gives no address, instead of requesting the same archive several times first.
+- The full 3D mascot appears on high-density screens without having to zoom or resize the window.
+- When you add or edit an MCP connector, a value whose placeholder you removed from the address or the command is no longer asked for, and an argument with quotes inside it is no longer cut in two.
+- Adding an MCP server from an install script now finds the server when the script calls `claude`, `codex` or `npx` by a Windows path or with an extension such as `.exe` or `.cmd`.
+- A tool call to an MCP server that has environment variables no longer hangs forever when that server stops or closes its input: the agent gets an error at once, and the server starts again at the next call.
+- Codex and Grok agents now start with all their MCP servers when two server names differ only by punctuation or spaces, such as `acme.docs` and `acme_docs`.
+- A plugin screenshot in the marketplace no longer goes missing for 15 minutes when the same image was first refused as too large for an icon.
+- Cleaning up existing memory rules no longer archives both of two duplicates merged into each other, and a core rule that is archived, demoted or moved frees its place for another one in the same run.
+- Importing agents' existing memory files no longer stops at a line that holds no entry, and entries dated with a number keep their date instead of taking the time of the import.
+- The nightly memory curation keeps a core rule core when it replaces it at the limit, no longer links a rule to a replaced one that does not exist, and, like project scoring, runs once per local night in every time zone.
+- The memory proposals still load when one of them was damaged by a manual edit, and a proposal whose count was left empty now shows 1 instead of 0.
+- A message you write or say while the agent waits for an answer to a question now reaches it at once, and the question is set aside. In a voice conversation, the answers you had already given go with it.
+- In Slack and Discord, code that contains a run of several backticks no longer breaks out of its code block. A long answer with a line that starts with inline code is no longer cut into messages wrapped in stray code blocks.
+- When the connection to the messaging relay drops just as Telegram, Slack, Discord or WhatsApp sends something, the request now fails cleanly as a lost connection and no longer lingers in the background for up to two minutes.
+- Compacting a conversation now always says how it ended, and opens the new conversation when there is one, even if it finishes or fails almost at once.
+- A mission stopped before the end of its turn shows its cost again with Claude Opus 5.6 and Sonnet 5.6. A Claude model newer than your version of Timon gets an estimate from the latest known price of its family.
+- An agent that belongs to a team can again send a follow-up message to a mission of its team with `mission_send` or `timon send`, instead of being told that the agent does not exist. Missions of other teams stay out of its reach.
+- Automatic conversation titles keep the closing quote or backtick of a quoted word at their end, and no longer start with a leftover "Title:".
+- A model you deleted from a provider no longer comes back in the model list, and clearing a context window you typed by hand goes back to the detected one.
+- Moving a tab or a widget to another place no longer replaces a page beside it with “This document left its page”: the tab that stays takes the place, and both pages are shown.
+- With detailed cookie logging on (`TIMON_BROWSER_COOKIE_LOG=1`), the built-in browser no longer fails to open a profile that holds a cookie with an invalid or extremely distant expiry date.
+- Opening Timon no longer flashes "No layout mounted — enable ui-layout" while the page loads.
+- Connecting an MCP server whose sign-in only accepts apps with a client secret, such as Figma, no longer fails when Timon registers itself, and the connection keeps renewing afterwards.
+- When a provider answers a sign-in renewal with an unexpected reply, Timon now says that the reply is not valid instead of showing an internal error, and two sign-ins saved at the same instant no longer interfere with each other.
+- The agent’s name stays readable on hover and keeps keyboard focus while you customise the mascot. The panel also has a clear title when the name is blank.
+- If your session expires while you’re setting up your first agent, Timon prompts you to sign in again so you can finish creating it.
+- On the setup's AI list, installing or signing in to an AI always shows what is happening: the install under way or why it failed, the command to run, and opencode is ready to select as soon as it is installed.
+- During setup, **Back** no longer bounces off the account screen once your account exists, and a screen taller than the window scrolls from its title.
+- When you set Timon up again on a machine that already has projects, the projects folder is now suggested even if one of them sits in a folder whose name starts with two dots, such as `..archive`.
+- You can change the permission mode in the agent editor when using a free OpenCode model. Bypass allows commands without approval.
+- An agent on a free opencode model is no longer moved to another free model without a word: if the model is gone the mission stops before sending anything, and a used-up free quota says so.
+- An agent running on opencode asks you its questions without an Allow / Deny card first.
+- macOS and Linux: with opencode 2.x, a shell command in an isolated mission starts at once instead of waiting up to a minute.
+- Installing or updating OpenCode from Timon uses version 1.19.6 on Windows, macOS and Linux and leaves a newer 1.x copy or an OpenCode 2.x installation alone.
+- Testing an OpenRouter provider no longer reports an invalid key as accepted, and says so when the key is a management key, which cannot run a model.
+- When a service refuses a message sent by a plugin, the plugin's next message in the same thread now leaves right away instead of up to 30 seconds later. A plugin that sets its own API key header no longer sends that header with two values.
+- When the daemon listens on port 80 or 443 and is published on your tailnet, the device pairing screen and `timon device pair` now show the address to pair with instead of saying there is none.
+- On Windows, an export now makes paths under your user folder portable even when they are written with forward slashes or different casing, and a path typed as `~\folder` is now recognised as being in your user folder.
+- The API now tells the pending messages that call for a turn of a mission's agent (`pending_deliverable`) from the ones that only wait to be read (`pending_informational`), so unread notes no longer hide a request that was never delivered.
+- Questions and permission requests from agents now reach Timon when `TIMON_ORCH_URL` is an `https://` address, and one that waits through many reconnections no longer triggers a listener leak warning.
+- On a phone, the entries of the menu are no longer squeezed together: they all have the same comfortable height, and the menu scrolls.
+- On a phone, swiping from one column or widget to the next no longer competes with the browser's Back gesture, and works with a slanted thumb or from close to the edge of the screen.
+- On a phone, the notification bell and the menu button stay on screen when several AI subscriptions show their usage in the top bar.
+- `timon plugin add` without a terminal and without `--yes` now exits with an error saying nothing was installed, instead of reporting success.
+- The archive of a plugin that runs here from your own folder now installs even at the same version, and leaves the folder's files as they are.
+- `timon plugin check` now reports a `browser` entry in `package.json` whose file is not in the package. Without npm, it also reads `**/` in `files` as whole folders, so `lib/**/index.js` no longer covers `lib/not-index.js`.
+- `timon plugin check` no longer copies the whole `node_modules` folder of a plugin whose `bundleDependencies` list is empty.
+- The sheet shown before a plugin installs now names what the plugin may do in plain words instead of permission codes, and closing it from the keyboard brings you back where you were.
+- `timon plugin add`, `install` and `update` no longer warn that a plugin runs in the daemon when it has no daemon part.
+- A plugin's reaction to an event now always acts as the plugin itself, never as the person whose action caused the event, so what it starts counts against the plugin's mission limit.
+- The menu entry of the `plugin-hello` example now looks and behaves like Timon's own: it has an icon, folds with the side menu, opens its own page and can be moved or hidden.
+- Starting a mission or sending a message yourself from a plugin's page no longer counts against that plugin's hourly mission limit, which now only covers what the plugin starts on its own.
+- Installing a plugin as an app, or managing and removing that app, is now offered at the top of the plugin's **Overview** and in its **…** menu, even when the plugin is turned off or uninstalled.
+- Removing a plugin now withdraws the access you had given it to your Google accounts: a plugin installed again under the same name has to ask you.
+- Installing a plugin published under another package name with the same id as an installed one now says that it replaces it and what will be withdrawn, instead of silently taking over at the next reload; `timon plugin add` refuses the second package.
+- A secret a plugin keeps for itself is now masked in transcripts, reports and notifications, like the other secrets.
+- Installing a plugin whose archive contains accented or other non-ASCII file names no longer fails or gives files a wrong or shortened name.
+- The texts of the built-in plugins that still showed in English are now translated in every language of the interface: Agents page cards, triggers, workflows, Google connector, machine sharing, vault graph, Git publishing, built-in browser, Chrome extension, LLM quotas, agent import, GitHub issues, Hermes gateway and the company page.
+- The Marketplace pages name the places a plugin fits into instead of internal names, show an icon beside each permission, keep the description of a revoked plugin and are translated further, including the checks on the install sheet and the package descriptions.
+- A standalone app whose PNG logo is cut short no longer gets a home-screen icon with missing or wrong pixels: the damaged logo is refused as an icon.
+- A panel opened next to an icon that is partly scrolled out of view no longer runs past the edge of the window, so all of its content stays reachable.
+- A chat or a terminal open as a popup stays visible and usable while Settings is open, so you can follow an agent's instructions and answer it without closing the window.
+- In a project that lands through pull requests, a task given to an agent shared between projects now starts on its integration branch instead of being blocked, and its pull request can be opened.
+- Opening a pull request no longer refuses a branch that only deletes files your `.gitignore` covers. Adding or modifying such a file is still refused.
+- Opening a job's pull request now works when its agent is shared between projects, works in another folder, or is replaced by the agent of a pipeline step. It used to be refused as if Timon had never created the branch.
+- Timon can push new commits to a job's open pull request again after someone else committed to it, once their commit is merged into the job's branch.
+- An idle mission is now released when only a language server started through `cmd /c` on Windows, or through `node` with options such as `--max-old-space-size 4096`, is still running under it.
+- Changing the agent or model of a project role no longer removes the MCP servers attached to that role. `timon project set-role` also takes `--mcp-servers` to replace or clear them.
+- In the Projects view of the Agents page, a workspace whose short name is a word such as `constructor` is no longer always folded until you unfold it by hand.
+- When Timon checks again, the model picker reflects tools you installed or removed without a restart.
+- While an AI CLI installs, its console no longer drops lines, error messages included, that the installer ends with a colour reset or a line-erase code.
+- Provider cards show the full version of an AI CLI whose pre-release name contains a hyphen (such as `0.115.0-alpha-1`), and no longer miss an available update when the latest version is published that way or with a leading `v`.
+- When a turn Timon retried ends on another error, the chat's retry line now says how many Timon retries were made.
+- Opening a pull request is refused when a commit of the branch added a file your `.gitignore` covers, even if a later commit removed it; the answer names the file and the commits.
+- When only one group of models of a subscription runs out of quota (Gemini models in Antigravity, for example), its tasks and orchestrator now move to their fallback, and that group is used again as soon as its quota reopens. The other models of the subscription stay available, also right after Timon restarts.
+- Tasks requeued after a usage limit no longer send the orchestrator an outdated request to unblock them.
+- Qwen Code agents no longer offer the model the tools you disallowed, and no longer send extra follow-up suggestion and memory requests after every answer.
+- The temporary folder of a finished mission is now removed even when the agent left read-only folders in it, so it no longer takes up disk space for good.
+- A Kanban task whose agent stopped after tool calls were refused no longer ends up in Done with its work unfinished: it is blocked, and the reason names the refused tools.
+- When a plugin installed under a folder whose name contains parentheses, such as `Program Files (x86)`, leaves an error unhandled, the log and the notification now name that plugin instead of blaming the daemon.
+- An AI app connected through remote access is now offered Timon's icon; an app that picks the icon from the domain of the address can still show Tailscale's.
+- When Timon listens on port 80, or is published through an HTTPS target on port 443, the MCP page now finds its Tailscale address; on port 80, opening it to the internet is no longer refused either.
+- When installing an update on a remote machine breaks off unexpectedly, for example because the downloaded installer was deleted, Timon now shows the failure and lets you download and install again, instead of answering that an update is already in progress until its service restarts.
+- A request one agent sends to another that is waiting for your answer on a card is now delivered once you answer, instead of being dropped without notice after two hours.
+- In a browser, Timon no longer asks you to restart the daemon right after a first setup that needs no restart; when one is needed, the banner waits until your agent's welcome is over.
+- On Linux, restarting Timon no longer leaves it unavailable for up to three minutes when a program started by a mission refuses to stop.
+- A review whose verdict is `approved_with_changes` or `pass_after_fix` is no longer taken for an approval. The findings and suggested fixes of a review now reach the coding agent even when the reviewer puts them in a code block or adds text after them.
+- The mission of a routine or a trigger no longer appears under an unrelated mission of the same agent: it stands on its own in the missions list, with the work it starts under it.
+- Past missions of routines and triggers that were listed under an unrelated mission, and in its workstream, now stand on their own.
+- A routine you turn off no longer keeps the date of its next run; turning it back on plans a new one.
+- A routine set on a project now opens its Kanban tasks in that project, with the MCP servers of the project's roles, instead of leaving them without a project.
+- A nightly backup that hangs is now stopped after 30 minutes and tried again, instead of silently blocking every later backup until Timon restarts. A routine that could not open its task, or has never run, no longer shows a last run that did not happen.
+- In the chat, a running command now shows above the message box on its own, without sending a message first, and with Claude a command left running in the background stays there until it ends.
+- An agent working in Bypass can switch a script trigger back on, or rename it, without being refused, when its script is still approved and your account may run scripts on the host. Triggers called by a webhook stay yours to change.
+- Rotating the vault key keeps the new key in your system keychain when that is where the key lives, instead of moving it to a file in your Timon folder or, with an empty vault, silently going back to the old key at the next start.
+- On Linux, installing the background service now also adds to its `PATH` the folder of an agent CLI found only under one of its alternative names, such as `hermes` for Hermes.
+- Conversations on Antigravity, opencode, Hermes and Pi now get a generated title from their own backend, even when it is the only one installed. Their models can also be chosen in **Settings → Missions → Execution → Conversation titles**.
+- An agent shared by several projects now receives the memory rules of the project whose Kanban task it runs, and what it learns there is saved under that project.
+- An agent shared by several projects now gets the skills and the extra folders of the project whose Kanban task it runs. Outside a task, it still gets no project's.
+- A task given to an agent shared between projects can now have its worktree created and removed by hand (removed even after its agent was deleted), and follows the branch or pull request planned for its job. A merge by such an agent that deletes other tasks' files is now caught and sent back for repair.
+- The desktop app's language tracking can ignore a language choice made on another machine when it knows its own host; the app does not supply that host at startup yet.
+- Adding an MCP server from a pasted command or an install script now reads variables set to an empty value the way a shell does, and joins quoted lines continued with a backslash when the text has Windows line endings.
+- Signing in to an AI no longer says it was cancelled when you cancelled nothing. If a sign-in stops, Timon says why: another window stopped it, it was started again elsewhere, or it could not start.
+- A signed plugin is no longer refused as modified on a computer set to Czech, Danish, Estonian or another language that sorts letters its own way.
+- Attaching a skill to an agent, or detaching one, no longer stops the missions that agent is running: they keep going and use the change from their next message.
+- A skill without a description in its header is now described by the whole first paragraph of its instructions, not only its first line.
+- The Skills page no longer shows a comment from a skill's header as its title, nor a lone `>` or `|-` as its description: it shows the skill's own heading and first paragraph.
+- A skill whose name or description starts or ends with a quoted word keeps its quotation marks in the skill list, and a description written as an indented YAML block no longer shows up as `>2` or `|2-`.
+- Text typed after a slash command now reaches the command exactly as written, even when it contains a dollar sign, such as `$$100`, `$1` or `$&`.
+- Local dictation no longer drops hyphenated words or punctuation marks it mistook for a repeated phrase.
+- Adding a local speech model whose weights are in a separate data file now says at once that disk space is missing, instead of filling the disk and failing partway through the copy.
+- During a long local dictation, provisional text no longer appears too early, sometimes in the wrong language, when you pause briefly just after a long passage and then speak again.
+- A pipeline step no longer refuses to close because its closing comment is very long: the comment is shortened when it stands in for a missing summary. The 64 KB limit on a step's output now also holds for text in Cyrillic, Chinese and other non-Latin scripts.
+- Stopping a mission that still has open Kanban tasks now says which ones it leaves behind, and their results go to a new mission that takes over instead of reopening the one you stopped.
+- A long tool input or output that is shortened in a mission's trace no longer ends with a broken character when the cut falls on an emoji.
+- Voice dictation no longer loses a word that starts or ends like the one before it ("cat", then "caterpillar"), nor the words that follow a repeated "don't" or "well-known".
+- Once you allow, paste or report a command from one card, the identical cards waiting in other conversations close as already run, so one click cannot run it twice.
+- A tab lent to an agent from Chrome stays lent when another paired browser that lends nothing has the same conversation open, and a browser connection that just broke no longer keeps the agent's commands from reaching the lent tab.
+- Making this machine reachable over Tailscale no longer reports a failure when Timon's daemon listens on port 80, and an address already published for it is reused.
+- Connecting Tailscale no longer stays stuck on waiting for the sign-in when the Tailscale command is terminated from outside Timon: the card now shows the failure, and you can try again.
+- Scheduling a task with a timestamp too large or too small to be a real date is now refused with a clear message instead of failing with an internal error.
+- In a task's window, a folded blocked reason no longer shows the top of a sixth line under its five.
+- A weekly routine created from a journey shown in Chrome now runs on the right day when its time zone differs from the computer's, and a long journey name no longer gives a skill id with a stray hyphen.
+- An agent in a team can now only open, steer, stop or change missions of its team, of the agent that launched it and of the agent it reports to, as was already the case when it sends them a message.
+- A long reply sent to Telegram no longer fails or shows broken characters when an emoji falls where the message is split in two.
+- When Timon could not keep one of several Telegram messages received together, it now asks Telegram again from that message on, instead of reading again the ones it had already handled.
+- An interface error on the sign-in, invitation or email confirmation pages no longer triggers a usage statistics request that Timon refuses with a 401 error.
+- `timon service install` now also warns about a Timon home inside the system temporary folder when the name of its folder there starts with two dots, such as `..timon-test`.
+- The background process that keeps your web terminals open now always closes a connection that sends it an oversized message, instead of sometimes accepting it.
+- Reopening a web terminal with a long history no longer shows a broken character at the top when the history was cut in the middle of an emoji.
+- When the connection to a built-in terminal fails while it is open, the terminal now closes cleanly instead of receiving a stray error response in its stream.
+- The chat now shows the text of a tool's answer instead of raw JSON when the MCP server writes the fields of its answer in alphabetical order.
+- An event trigger with a filter no longer misses the events it is meant for on a busy install: only events that pass its filter count towards its rate limit.
+- A trigger that groups calls no longer runs later than its ceiling: a call arriving just before it, or a quiet period longer than the ceiling, used to delay the run past that limit.
+- The journal of a trigger on a busy source keeps its real runs, errors and refusals: calls ignored by the filter no longer push them out.
+- When a trigger's script prints a secret inside JSON text, or a secret that contains another one, the journal and the failure alert now show `[secret NAME]` instead of all or part of its value. A script that cannot start no longer shows a secret's value in its error either.
+- A webhook sent by a trigger while another one is still being delivered now leaves right after it, instead of waiting up to 30 seconds. Webhooks that Timon gave up on are now cleared from its database after 7 days, like delivered ones.
+- Closing or reloading a Timon window while it receives live updates now ends that connection cleanly, without an internal stream error.
+- The highlights in the update window now show code names such as `__init__` with their underscores, and no longer drop a lone `*` or `_` that is not a matching pair.
+- On Linux, an AppImage update that fails while the new version is being copied, for example because the disk is full, no longer deletes the previous version kept to go back to.
+- Updating a server whose `sudo` is sudo-rs (the default since Ubuntu 25.10), or one that answers in another language than English, now shows the command to run when a password is needed, instead of only saying the installation failed.
+- The Claude and Codex quota gauges recover on their own when a request gets stuck after the computer sleeps or the VPN switches, instead of staying blocked until Timon restarts.
+- In the Vault page's disc view, links to notes whose file name ends in `.MD` now show, and Timon keeps running when a vault folder is removed, unmounted or can no longer be watched.
+- In the vault, a note's tags and links are no longer merged into one when one of them contains an apostrophe, and commented-out lines at the top of a note no longer show up as properties.
+- A voice conversation cut by the voice service now says so, or says that your usage limit is reached and when you can call again, instead of "The voice engine stopped working". A passing error of the service no longer hangs up.
+- During a voice conversation, notification sounds now stay off in every open Timon window of yours: an app installed from Timon, such as a mail app, or a browser next to the desktop app no longer chimes when a mission ends.
+- A voice conversation and dictation no longer use the microphone at the same time: starting a conversation stops the dictation and keeps what it wrote. Notification sounds also stay off until the conversation ends.
+- A long voice call that reconnects many times no longer holds on to a little more memory at each reconnection.
+- When no part of the window is free, a voice call no longer opens in the bottom right corner, over the message box on a phone, if another place is covered no more than that corner.
+- If the connection drops during a voice request, Timon checks the conversation without resending the request and warns you if it cannot confirm delivery.
+- The voice no longer promises to come back with an answer that never comes: it says when the agent is busy, when something waits on the screen and when a request was not delivered.
+- Voice settings now distinguish the Voice calls and Dictation cards from the window background and show which ChatGPT account Automatic will try first.
+- When an agent sends another agent a message written as JSON without a `body` field, the recipient now reads its content instead of only a header line.
+- A mission opened to wake an agent is now named after the mission it belongs to, or after the message it received when that mission has no title, instead of showing "You have 1 message(s) waiting in your inbox..." in the missions list.
+- A page watch now reads accented and non-Latin text correctly on sites that put quotes around the page's encoding, such as `charset="windows-1251"`, instead of showing garbled characters.
+- A page watch with a "below" price such as `1,000` or `1,299.99` now alerts at the right amount, and a watch on an element with an empty attribute (`[data-state=""]`) no longer reads another element where that attribute has a value.
+- The WebUI settings no longer show Timon as open to the network when its listen address is a local one written as `[::1]`, `LOCALHOST` or with extra spaces.
+- Push notifications pick up VAPID keys that are added, replaced or removed while Timon is running, without a restart.
+- Webhooks from services that send a base64 signature in a `t=...,v1=...` header are now accepted; they were refused as unsigned when the signature ended in `=`.
+- A tab left open while Timon was reset no longer stays on "The conversation stopped": it opens the welcome of the new install.
+- The first conversation no longer says your assistant cannot use Timon when your own answer mentions an error such as "403".
+- A missing file or a failed web page during the welcome no longer makes Timon say that your assistant cannot use Timon.
+- Reloading the welcome no longer sometimes brings back an earlier setup screen instead of the conversation.
+- The first conversation no longer shows the first result twice, nor an internal message in English when you retry after a usage limit.
+- **No borders** and **Transparent background** now apply to every widget, including the agent chat and Tasks, which kept their outline.
+- An app can no longer be given a name Windows reserves for a device when spaces come before the extension, such as `CON .txt`: Timon now refuses it, as it already did for `CON.txt`.
+- On Windows, when the user folder has an accented character in its name, dictation no longer tries the same models folder twice or picks one from a path without a drive letter.
+- Windows: the Install Cua Driver and Update Cua Driver buttons of the Computer use setup card work again, instead of always ending on "Cua Driver could not be set up".
+- On Windows, an agent waiting for a build or a test suite it started in the background is no longer stopped as idle while that work is still running.
+- On Windows, when an update from the app ends without an error but leaves the previous version in place, Timon now says so when it reopens and tells you what to do.
+- A workflow now checks its maximum cost as soon as an agent step finishes: a run over its limit stops there instead of starting the next step or ending as completed, and its tokens and cost are up to date at once.
+- A workflow agent node that waits for an explicit signal now fails as soon as its turn errors or its mission ends without closing it, and its turns count toward the run's cost and cost limit, retried attempts included.
+- When a web service called by a workflow's **HTTP request** node sends back a secret from the request headers, the run now shows `[secret NAME]` instead of all or part of its value, however short the secret is and even in a long error message.
+- In a workflow, an **HTTP request** node whose body is left empty no longer announces a JSON body, so services that refuse an empty one stop answering `400 Bad Request` to a `DELETE` or a `POST` without a body.
+- A workflow's **HTTP request** node set to `GET` or `HEAD` no longer fails when its body field was left empty; workflows already saved that way run without any edit.
+- A pipeline or an agent with a long name can be imported as a workflow more than once, instead of failing with a database error the second time.
+- A secret granted to a script or HTTP step of a workflow stays granted after Timon restarts; deleting the workflow revokes it.
+- When the program of a workflow's **Script** node prints a secret it was given, the run now shows `[secret NAME]` instead of its value, however short the secret is. A secret with quotes, backslashes or line breaks is also hidden when the program, or the service called by an **HTTP request** node, writes it inside JSON text.
+- A workflow started by a business event now runs when its filter field is left empty, instead of failing on every event. An event that is skipped no longer counts as the trigger's last run.
+- The agent that coordinates a workflow run can now close one of the run's agent steps itself, instead of being refused.
+- A workflow condition or filter can now hold an escaped quote in single-quoted text, such as `'it\'s'` or `'say \"hi\"'`, instead of failing when it is saved or run.
+- In a workflow, templates and conditions can now read one item of a list by its position, such as `{{nodes.agent-1.output.tags.0}}`. A name that is not in the data, such as `toString`, now gives an empty text instead of "undefined", and `exists` no longer reports it as present.
+- A workflow webhook first published without authentication now gets its secret when you republish it with a signed scheme, instead of refusing every call. A schedule with an unknown time zone is refused when you publish the workflow, with a message naming the node.
+- Listing the workstreams no longer freezes Timon when one conversation has started a very large number of missions.
+- Leftover task folders are cleaned up properly when the Timon home sits inside a Git repository, such as a dotfiles repository, and the cleanup summary in the log also counts leftover worktrees still waiting for their integration branch to land.
+- The working copies and branches of finished, merged tasks are now cleaned up when the agent that did the work is shared between projects or has been deleted since. They used to stay on disk until you removed them by hand.
+- The Excel preview no longer drops the cells of files that write their references in lowercase, and no longer shows some plain numbers as dates.
+
+### Changed
+- A command or an agent tool whose plugin is turned off or uninstalled now names the plugin and gives the command that brings it back.
+- **The connectors of your claude.ai account are now blocked by default**, on new and existing installs: no agent loads Gmail, Asana, Box and the others unless you allow them. They have left the list of connectors for one line at the bottom of **Marketplace → MCP connectors**, where you can allow them or remove them from Timon; the same setting is on the Anthropic provider page. Each agent's own choices are kept and apply again once allowed.
+- The browser profile shared by your agents without a project is now listed as "Agents without a project", and their browser always opens on it, even while you are looking at a project.
+- The cards and strips above the message field no longer have outlines: each one, its buttons and its fields stand out by their background alone.
+- In the chat, several images or videos an agent shows in a row now form one pack you browse in place, with the arrows or a swipe, and a click opens the one you are looking at over the whole window, where you can zoom in with the buttons, the mouse wheel, the keyboard or two fingers, move around it, and download it.
+- On a phone, swipe a conversation right or left to reach the columns beside it, one page per column; the thin dots under the top bar show where you are, can be tapped, and open the column's menu when held.
+- Chats and the Agents workspace, including Projects, use independent **Column** widgets beside the page. Move, resize or close a Column from its controls and add it again from the widget catalog. The widgets are also accessible in narrow windows and on phones.
+- The bands stacked above the message field are now solid, in the field's own hue, and each one going up is clearly closer to the page's colour.
+- The cards and strips above the message field now share the theme's own hue; one that needs you, or a subagent that failed, shows it with a light colour that fades out across its header.
+- The cockpit is now a single grid of flat tiles, right sidebar included: each widget is resized in width and height, moved, stacked in tabs or opened as a popup, like the islands of the chat page. Your current arrangement is kept.
+- The buttons at the top right of a tile or a widget stay hidden, on every page, until you point at its header, reach it with the keyboard, or press and hold it on a touch screen.
+- Tiles now move the same way on every page, from the cockpit to the chat of a project: dropped on the title bar or the upper half of another, a tile stacks with it as a tab; on its lower half, the two swap; near one of its edges, it splits it in two; against the border of the page, it takes the full width or height. A drag opens a popup only while you hold Alt, or use the arrow in the title of the tile.
+- A widget shows its own icon beside its title at all times, as the terminal and the browser do, instead of the four-square icon every cockpit tile shared.
+- The left and right columns of a page are resized one at a time; hold Ctrl (Cmd on a Mac) to move both in mirror when the page has three columns.
+- An agent's computer use is now one choice for the whole computer (Off, Read, or Read and write) instead of a list of applications, and nothing asks you to confirm while it works. Agents that had allowed applications are set to Read: choose Read and write yourself in the agent's Permissions to let them click and type again. Password managers stay closed.
+- **MCP connectors** have their own pages in **Marketplace**: a home, a **Connected** list that says which server needs you and repairs it, and a page per connector with its agents and known tools. Connecting now asks who can use it.
+- **Marketplace → MCP connectors** has two tabs: **Discover** shows only what you can still add, and **My connectors** sorts yours into what needs you, what works in Timon and what comes from Claude, with the services' logos.
+- A cockpit whose widgets you never arranged now opens with your main agent's chat on the left, your workstreams above your recent missions in the middle, and the clock, notifications and task queue on the right; a project's chat opens with its missions on the left and its files and TO DO as two tabs on the right. The Git, Docker and MCP widgets are in the widget window, and pages you arranged stay as they are.
+- In the Files widget, Timon's own data folder now opens only its working folders, plus the files of agents, skills and projects as read-only.
+- Your first agent's opening question is on screen as soon as its page opens, with no AI to wait for. Your answer is kept if the AI cannot start, and sent once it is ready.
+- Your first agent's first result shows up as it is written, from its first words, instead of all at once at the end.
+- Timon no longer runs Git in a repository whose own `.git/config` loads a file under a condition (`includeIf`): a message says why, and the same setting in your `~/.gitconfig` works as before.
+- Timon now only reads a repository whose own `.git/config` includes another file (`include.path`) and leaves changes there to Git in a terminal; it runs no Git command that reads settings when that `config` is a symbolic link. A message says why, and the same include in your `~/.gitconfig` works as before.
+- In the Git widgets, a repository whose folder contains Timon's own data folder, or that keeps its files in another folder, no longer switches branch: a message says why, and Git in a terminal still does it.
+- Headers no longer have a six-dot drag handle: drag the header or its title, and use Move in the menu from the keyboard. Something docked shows only its menu and close button; Minimize is now a popup's only.
+- Moving a tile of the cockpit or an island of the chat page to the top or bottom now offers two places: right against the window's border it takes the whole width, a little further in only the width of the column under the pointer (the same on the sides, with the height), and the highlighted area shows which one applies.
+- The island you clicked last is no longer outlined in colour.
+- The **Issues** widget no longer keeps a line about hidden issues under its list: **Review hidden issues** is in the widget's menu, or an eye button in the header when the card stands alone.
+- On the Kanban board, a long block reason or other long status text on a task card is folded to three lines, with a button to show the rest.
+- An orchestrator is no longer woken every few minutes to read that Kanban tasks went well: while its series moves on, it is only woken for a decision or something to launch, and gets the other results at the same time, those of independent tasks included.
+- Deprecated: the legacy pipeline templates (the page now named Pipelines (legacy), `timon pipeline`, the `pipeline_*` agent tools and the plugin `ctx.pipelines`) now say that Kanban pipelines replace them; they keep working as before, and the pipelines a team pack brings are still such templates.
+- The Marketplace is now at `/marketplace`: addresses under `/plugins` lead to the same page there, and saved layouts, menu order and role permissions are kept. An agent asking to take you to a page that does not exist is now refused.
+- In **Marketplace → Installed**, a plugin that does not run, because it was revoked or needs another version of Timon for example, now has its **Update** button on its row when a newer version exists.
+- Adding an **MCP server** is now one field: paste an address, a command (`curl` included, even an install script, which Timon reads without running it) or a configuration block, say who can use it, and Timon checks the server and lists its tools before you finish. Connecting a service and editing a server got the same new windows.
+- A conversation you open gets its generated title as soon as the agent starts on your first message, instead of at the end of its first reply. If writing the title fails, Timon tries once more instead of leaving the conversation without one.
+- The missions list shows one row per conversation, with its tasks folded under it, sorted by workstream and by day. What waits for your answer always comes first, even inside a folded workstream.
+- The missions list is more compact: one line per mission, a second one only when it waits, works, failed or started tasks, one row per routine, and the filter and the new mission button inside the search field.
+- In the missions list, the Pinned and Workstreams sections fold from their heading or can be left out from the filter menu, a thin line ties tasks to their conversation, and the calendar opens inside the wider filter menu.
+- The Jobs widget of the Git stack is now called My PRs, so it is no longer confused with the workstreams overview.
+- The account screen shows the terms of use and the minimum password length before you create your account.
+- Choose what your first agent does, name it and pick its shape and colour on one screen. Switching between the five presets keeps the name and look you chose.
+- Setup now takes five short screens: welcome, account, AI, who you use Timon for (optional, with the partner program application for agencies) and agent.
+- Setup shows Claude, ChatGPT, GitHub Copilot and Google Gemini first, plus any other AI already on your computer; **See more** opens the rest, Ollama included. Only an AI that is really connected is selected for you, and your choice becomes your main agent's AI. If that AI does not answer, or reaches its usage limit during the welcome, the welcome says why and offers **Try again** or **Choose another AI**: Timon no longer switches to another one by itself.
+- New installations default to running during your login session. You can change this in Settings › System › Installation.
+- Widgets, stacks, islands and popups now share one header, with the menu and the close button at its top right, and one menu: a widget can be opened as a popup from it, and **Appearance** (no borders, transparent background, hide title) is a submenu that islands and popups have too.
+- The default model of opencode is now DeepSeek V4.1 Flash, in place of Muse Spark 1.3.
+- On a free opencode model, an agent now stays in its working folder and shows an Allow/Deny card before a command, a web page or an MCP tool. It searches by file name and reads files individually so that file permissions apply.
+- The orchestrator role is now yours alone to give, from the Agents page.
+- On a phone, your agents are under your thumb: a button in the bottom corner, inside the message box when there is one, opens a wheel with the agents that wait for you first, then the others at hand, which your thumb turns round and round. A second ring around them holds your projects, each with its own agents, so every agent is within reach, and a magnifier finds one by name. Tap an agent to write to it, or to answer its question, without leaving the page. Send is now at the top right of the message box, the top bar keeps the agent you are talking to with its whole name, and **Settings → Interface → General** has a left-handed mode.
+- On a phone, the conversation takes most of the screen: one bar at the top, a message box that stays on one line until you write, and one line that sums up what waits above it, which opens by itself for a new question.
+- `timon plugin check` now reports a shipped file whose path or link leads outside the plugin folder as an error, and never reads it.
+- A plugin file dropped or picked in Marketplace opens as a full plugin page, with its banner, screenshots, README and changelog, everything it asks for in one section, and whose signature it bears.
+- Every plugin now has one page instead of a popup, with **Overview** (screenshots, description and where it appears in Timon), **Settings**, **Permissions** (sensitive ones first, with the sites it contacts) and **Versions** tabs; its header holds one main action, with **Turn off** and **Uninstall** behind **⋯**, or **Turn on** alone when the plugin is off.
+- The **Plugins** menu entry is now **Marketplace**, with a store icon. Plugins, connectors and skills now share this one page, filtered by type (Applications, MCP connectors, Skills, AI providers, Appearance) and by subject, such as Development or Payments, or by origin for skills; all three stand together as cards with one action each, one search at the top right of every page, reached with Ctrl+F or Ctrl+K (Cmd on a Mac), covers them and narrows **Installed**, **Connected** and **Timon modules** in place, and each view has its own address; the Capabilities menu entry is gone and old links still lead to their place; on a phone or a narrow window the head of the page holds on two lines, with the filters and the install of a plugin file in panels that come up from the bottom, and the first line slides away while you scroll down; a plugin's `.tgz` or `.zip` can be dragged from the computer onto any part of the page, or into the **Install a file** window, to open its install sheet.
+- A popup always shows its menu, minimize and close buttons, without having to point at its header.
+- Dragging a popup now only moves it: it stays where you release it, even over another widget. Hold **Shift** while dragging to dock it, as its header reminds you, or choose **Dock to the workspace** in its menu.
+- A project's panel now has a Pipelines section right after Agents, holding its default pipeline and its "Adjustments for this project" row, which also says whether the default pipeline runs adjusted in this project; plugins can place their own project rows in a section of their own the same way (plugin API 37).
+- Every question, permission and command an agent waits on now stays stacked right above the message box, even the next day, and each one folds to one line on its own.
+- The Kanban and its code pipeline, Brain, browser annotations, browser recording, the built-in browser, the Chrome extension's side panel, the chat's Files, Skills and MCP cards, the cockpit's agent chats, the Company org chart, computer use, Docker, documents in the chat, dreams, Git, Google for agents, grepai, local dictation, machines, memory, the notification centre, the official connectors, the Projects card with the activity and token figures of the projects, the Projects view of the Agents page, reading answers aloud, the resource limits, routines, Telegram, both terminals, the TIMs page, the Timon daemon card, TODO outcomes, triggers, the usage statistics, voice calls, Web Push and workflows are now plugins you can uninstall and reinstall. Uninstalling the Projects card never removes a project. Your settings, your data and the place of their widgets and menu entries are kept.
+- The Video factory card and its database setting are gone. A layout or configuration that still names them loads as before, without the card.
+- The bar shown while resizing two areas fades out at both ends.
+- The Kanban planner now starts from blocs of tasks the agent proposes, each card showing its reason and tasks above a row with a Pipeline menu (a pipeline, this mission, a new mission, or "Not ready, we talk again" with your answer to what is missing), the avatars of the agents (or the person) who will run that pipeline in the project, each naming its steps and models on hover, and at the far right a Customise button whose panel holds two tabs, Models and Integration, the latter saying how the pipeline's work reaches the project (directly in the target, on a branch merged at the end, or on a branch kept) and changeable for this series in place of the former Advanced section; the button reads Customised, with a dot, once the bloc carries a change; Launch sends the ready blocs only and counts the tasks and missions that leave, the card then shows what left and where, and the agent plans the held blocs again as the next round of the same series.
+- The General, Appearance, Notifications, Voice, Capacity, Night work and Agents pages of Settings are easier to read: short rows grouped by subject, day and night ceilings side by side, readable units, and the technical settings folded at the end of the page.
+- The remaining pages of Settings are easier to read and fit a phone: devices and network, integrations, tools, AI models, security and data, system, and your account. Vault secrets and provider forms open inside Settings instead of in a window over it.
+- Settings opens as a window you can move, dock beside the page or fold, with a new navigation, one page per category, a search that leads to the setting itself, and one bar that saves everything you typed.
+- Skills in **Marketplace** are now cards filed by origin (Timon, Global, Project, Plugins), showing which agents hold each one, and each skill has its own page: the instructions as the agent reads them, the tools it asks for, and who can use it. Giving a skill to agents takes one dialog, and the confirmation before deleting one names the skill and the agents that will lose it.
+- Telegram is now set up in the settings of its plugin: connect your own bot, choose who may talk to your agent, and use groups, topics, buttons and files. A bot that already answered keeps working after the update, without anything to do; with Docker Compose, remove the old `telegram-poll` container and switch the plugin on.
+- Island and column stacks use the same pill-shaped tabs, with full titles, horizontal scrolling, drag reordering, and island controls in the tab menu.
+- When usage statistics are on, installing or removing a plugin from Timon's catalog is counted by the plugin's catalog name and version only, without your installation's random identifier; a plugin installed from a file or a folder is still never named.
+- During a voice conversation, the returns of missions, tasks and other agents no longer take the agent's turn before what you say next: they wait until you hang up. The agent is also told to hand long work to a mission or a task instead of doing it during the call.
+- **Voice calls** is a new plugin of Timon, installed and turned on with this version: GPT-Live voice conversations need it, and your GPT-Live setting stays as it was.
+- In a voice conversation, the voice is your agent: it answers to the agent's name, its spoken lines appear under that name and picture, and what it says about an answer that is written in the chat no longer gets a bubble of its own.
+- Settings → Voice brings dictation and voice calls together, and the speech models of dictation are managed on a page of their own inside Settings, with an arrow to go back.
+- The sphere of a voice call shows a microphone only while yours is muted; point at the sphere or tap it to mute, unmute or hang up.
+- Every warning in the app now uses the same yellow, set by the theme, so the plugin install window no longer mixes several; it is darker in light mode, where some warnings were hard to read.
+- After setup, your first TIM asks one question that fits what you chose it for, with three ready-made choices or your own words, then starts right away: a plan of your week, a look at your project, a small web page, a digest with its sources or a first text.
+- In the Timon light theme, cards, panels, menus, dialogs and fields are now white on a beige page, and hovering a white row turns it light beige. The copper accent is a shade deeper, so it reads better as text.
+- **TIM-0034** — The Windows installer and the app are now code-signed, with **Timon** as their publisher.
+- An agent that has the Chantiers workstream tools is now told when to use them: link work as soon as it starts it, then update the next step and the milestones reached each time that work reports back.
+
+### Known issues
+- A Kanban task that depends on a `code` task which never gets a merge (no changes to review, or no reviewer) waits indefinitely; remove that dependency to release it.
+- An agent's island card applied to a page other than the one on screen removes the tabs it replaces, but a replaced terminal keeps running: end it from the Terminal page.
+- Chat: pressing Escape to close a dialog while dictating also cancels the dictation and puts the message back as it was before you clicked the mic.
+- Linux: a Hermes agent stops with "Gateway could not start" in a fenced mission; an exception that allows Unix sockets for its agent lets it answer, but then opens every Unix socket of your session to that mission.
+- If your organisation disables third-party MCP servers in Copilot, agents on Copilot cannot use Timon's tools and fall back to the `timon` command.
+- macOS: with mission isolation on, a Claude sign-in made in a terminal without a long-lived token can end up revoked ("OAuth token revoked") once missions have run; create the long-lived token or sign in from Claude's page in the app.
+- macOS: while Timon runs with no session open, Git over HTTPS and `gh` fail in missions; Git over SSH works.
+- Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+- opencode and Hermes have not yet been tried on a tester's own account, so a first mission (Hermes especially) may still fail.
+- Except on its free models, opencode decides its own tool permissions: Timon shows no Allow/Deny card for it and cannot restrict what it does. The agent editor says so.
+- Opening the model list of opencode or Hermes leaves one empty session per agent in that agent's own history.
+- Pi has not been tried with a tester's own model provider yet, so a first mission may fail.
+- A Qwen Code mission does not say when Qwen Code stops waiting for a slow model and sends the same request again: it only shows as running. With a slow local model, raise the request time limit in Qwen Code's own settings (`generationConfig.timeout`).
+- **Sign in with Chrome** copies cookies only: a site that keeps its sign-in in the page's own storage (many apps built on Firebase) is not signed in by it.
+- **Sign in with Chrome** copies the sign-in into the built-in browser; whether Google keeps it valid there over time has not been verified, and a password or 2FA step has not been tried. Run it again if the session is lost.
+- Uninstalling Timon leaves behind the launchers of the plugin pages installed as apps: uninstall the apps from their plugin's page first.
+- **TIM-0034** — The macOS installers are not code-signed: Gatekeeper warns about them or blocks them. Allow the app in **System Settings → Privacy & Security**.
+- Experimental: in a voice conversation on a phone, the voice may no longer be heard while the screen is locked. Timon keeps the screen on during the call where the browser allows it, and the agent's written answers stay in the chat.
+- Windows: a CLI installed with pnpm or yarn can keep running after Timon stops or crashes; end it from Task Manager, or install it with npm.
+- Windows: a Codex agent in auto or acceptEdits mode cannot `git commit` (Codex keeps `.git` read-only); give its code and merge tasks the bypassPermissions mode, or run them on another backend.
+- Windows: where your organisation blocks Windows PowerShell, the installer cannot update or reinstall Timon and stops on "The check that Timon is stopped in the background did not run"; it stops a new installation the same way when an earlier Timon left its background service on the computer.
+- Windows: installing a new version of the app closes the built-in terminal's shells.
+- Windows, and Linux without Landlock: missions are not fenced and can read Timon's private files; on an installation with several accounts, only superadmins can start missions there.
+- Windows: on a work or school account of a PC joined to Microsoft Entra ID, Windows may refuse to run Timon's background task; Timon then runs only while its window is open.
+
 ## [0.1.18] — 2026-12-23
 
 ### Highlights
