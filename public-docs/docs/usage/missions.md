@@ -347,7 +347,7 @@ Click a message of the list to go back to it, however old it is: it lights up fo
 
 Pinned messages are yours alone, and you find them on all your devices. They are separate from [pinned missions](#pinning-a-mission), which stay at the top of the Missions list. A conversation someone shares with you for reading has no pins, and neither do the cells of the Multichat. When you [edit a message](./edit-message.md), the pinned messages that followed it leave the list; undoing the edit brings them back. Deleting a mission deletes its pinned messages with it.
 
-Through the API, `GET /api/missions/<id>/message-pins` lists them for the signed-in account. `POST /api/missions/<id>/messages/<event id>/pin` and `POST /api/missions/<id>/messages/<event id>/unpin`, with an empty JSON body, pin and unpin a message. As with pinned missions, an anonymous request is refused (401), and so is an agent's or the command line's (403).
+Through the API, `GET /api/missions/<id>/message-pins` lists them for the signed-in account; the `text` of a picture sent alone is empty. `POST /api/missions/<id>/messages/<event id>/pin` and `POST /api/missions/<id>/messages/<event id>/unpin`, with an empty JSON body, pin and unpin a message. As with pinned missions, an anonymous request is refused (401), and so is an agent's or the command line's (403).
 
 ## Stopping an agent or a whole project
 
