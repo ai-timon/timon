@@ -1,5 +1,5 @@
 /**
- * Settings → Machines, under each machine: share THIS computer's computer use with that machine.
+ * Settings → Devices & network → Machines, under each machine: share THIS computer's computer use with that machine.
  *
  * Off by default. A person of this computer turns it on, then lists the agents of that machine that may
  * control this screen, each with the applications it may drive and a mode per application. The agent's own

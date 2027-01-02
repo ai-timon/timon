@@ -7,8 +7,8 @@ import type { ProviderOverview } from '@/lib/provider-overview';
  * A refused third-party launch raises a card (`provider-launch:<plugin>`, TODO #598) that opens
  * Settings › AI models › Providers with `?provider=<plugin>`. Mounts the real `ProvidersSettings`
  * and checks what the operator can do there: the provider's page offers the program's review, the
- * dialog shows the paths the daemon resolves at the click and authorizes nothing until confirmed,
- * and the page reads the provider again afterwards. A provider with nothing to authorize offers no
+ * form unfolded under its row (no window over Settings) shows the paths the daemon resolves at the
+ * click and authorizes nothing until confirmed, and the page reads the provider again afterwards. A provider with nothing to authorize offers no
  * such button. The daemon's refusal of anyone but a superadmin signed in to the app is covered by
  * `provider-routes.test.ts`.
  */
@@ -107,8 +107,8 @@ test('the refused launch card lands on the provider page, whose Program section 
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
   const program = () => document.querySelector('[data-provider-section="program"]');
   const reviewButton = () => Array.from(program()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Review and authorize');
-  const dialog = () => document.querySelector('[role="dialog"]');
-  const confirm = () => Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Allow these programs');
+  const form = () => program()?.querySelector('[data-program="acme-agent"] [data-authorize-form]') ?? null;
+  const confirm = () => Array.from(form()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Allow these programs');
   const click = (el: Element) => React.act(async () => {
     el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   });
@@ -117,17 +117,27 @@ test('the refused launch card lands on the provider page, whose Program section 
     await render('settings=models%2Fbackends&provider=acme');
     await until(() => reviewButton() !== undefined, 'the Program section to offer the review');
     assert.equal(document.querySelector('h3')?.textContent, 'Acme agent');
-    assert.equal(dialog(), null, 'arriving opens nothing by itself');
+    assert.equal(form(), null, 'arriving opens nothing by itself');
 
+    reviewButton()!.focus();
     await click(reviewButton()!);
-    await until(() => confirm() !== undefined, 'the authorization dialog');
-    assert.match(dialog()!.textContent ?? '', /Acme agent/);
-    assert.ok((dialog()!.textContent ?? '').includes(moved), 'the dialog shows the path the daemon resolved');
+    await until(() => confirm() !== undefined, 'the authorization form under the row');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'no window over Settings');
+    assert.match(form()!.textContent ?? '', /Acme agent/);
+    assert.ok((form()!.textContent ?? '').includes(moved), 'the form shows the path the daemon resolved');
+    assert.equal(document.activeElement, form(), 'the form takes the focus, not its confirm button');
     assert.equal(posts.length, 0, 'opening the review authorizes nothing');
+
+    await React.act(async () => { form()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    assert.equal(form(), null, 'Escape folds it');
+    assert.equal(document.activeElement, reviewButton(), 'the focus goes back to the button that opened it');
+    assert.equal(posts.length, 0, 'folding it authorizes nothing');
+    await click(reviewButton()!);
+    await until(() => confirm() !== undefined, 'the form again');
 
     const readsBefore = overviewReads;
     await click(confirm()!);
-    await until(() => posts.length === 1 && dialog() === null, 'the authorization to be sent and the dialog closed');
+    await until(() => posts.length === 1 && form() === null, 'the authorization to be sent and the form closed');
     assert.deepEqual(posts[0], { url: '/api/ui/providers/acme/authorize', body: { paths: [moved] } });
     await until(() => overviewReads > readsBefore && reviewButton() === undefined, 'the page to read the provider again');
 

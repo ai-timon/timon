@@ -266,7 +266,7 @@ export function remoteAccountLabel(machine: Pick<FleetMachine, 'remote_user'>): 
   return machine.remote_user.name?.trim() || machine.remote_user.email?.trim() || null;
 }
 
-/** `Settings → Plugins → Machines`: where the fleet is managed, as the dialog labels it. */
+/** `Settings → Devices & network → Machines`: where the fleet is managed, as the dialog labels it. */
 export function machinesSettingsPath(): string {
-  return `${settingsPath('plugins')} → ${t('machines.title')}`;
+  return settingsPath('network', 'machines');
 }

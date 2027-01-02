@@ -6,8 +6,9 @@
  *   as soon as that read ends, so a slow daemon slows the screen down but never
  *   leaves it staler than one interval.
  * - Paused while nobody can see the page: the window hidden, or the Settings
- *   window open over it. A read in flight is then dropped (its signal aborts)
- *   and the first read on return is immediate.
+ *   dialog open over it (not its island, which leaves the page in use). A read
+ *   in flight is then dropped (its signal aborts) and the first read on return
+ *   is immediate.
  *
  * Only background reads of lists opt into this. Mutations, permissions,
  * streams, saves and the work the daemon does stay as they are.

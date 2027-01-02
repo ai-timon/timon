@@ -180,7 +180,7 @@ A complete plugin, with the local chat server it listens to, is in [`examples/pl
 
 - Timon calls `listen` for each enabled connection, and stops it when the connection or the plugin is turned off, changed or removed: `context.signal` aborts, then the function you returned is called. Return only once nothing reads the service any more, otherwise a second reader could take its messages.
 - `timeoutMs` bounds the opening, not the life of the listener.
-- `sink.status('connecting')` while you reconnect on your own. `sink.status('error', reason)`, or an exception from `listen`, ends the listener; Timon opens it again after 1 second, then longer and longer, up to 5 minutes. The reason is shown in **Settings → Secrets → Connections**, with the vault's values masked: never put a credential in it.
+- `sink.status('connecting')` while you reconnect on your own. `sink.status('error', reason)`, or an exception from `listen`, ends the listener; Timon opens it again after 1 second, then longer and longer, up to 5 minutes. The reason is shown in **Settings → Integrations → Connections**, with the vault's values masked: never put a credential in it.
 
 #### Handing over a message
 
@@ -373,7 +373,7 @@ const { counts, receipts } = await ctx.connections.receipts(connection.id, { sta
 // receipts: [{ id, externalId, stage, status, attempts, lastError, missionId, preview, createdAt, nextAt, failedAt }]
 ```
 
-- **Read-only.** Replaying or discarding a message stays in **Settings → Secrets → Connections**, done by a signed-in person: a replay starts a mission under the account's identity, which plugin code may not decide.
+- **Read-only.** Replaying or discarding a message stays in **Settings → Integrations → Connections**, done by a signed-in person: a replay starts a mission under the account's identity, which plugin code may not decide.
 - **Only your connection, of the current account**: in a request, the signed-in user's; in a background job, your plugin's own. Another account's connection, even for an administrator, answers `Connection not found`, like one that does not exist. Per-user connections ([Per-user connections](connections.md)) have no messages and are not concerned.
 - **Bounded.** `receipts` lists only messages retrying or failed, failed first, newest first. `status` is `'failed'` or `'retrying'`; `limit` goes from 1 to 200, 50 by default. Any other option is refused. `counts` counts every message not delivered yet, whatever the limit.
 - **What you get of a message** is a 200-character preview of its text and the reason of its last failure, both with the vault's values masked, including a value added since the failure. Never the full message, the reply, the reply context nor the delivery checkpoint.

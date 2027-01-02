@@ -29,7 +29,9 @@ import type {
 import type { PluginBrowserSession } from './browser.js';
 import type { PluginCaller, PluginUser, PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './core.js';
 import type { PluginAccountProvider, PluginPermissionSource } from './accounts.js';
+import type { PluginChatCommands } from './chat-commands.js';
 import type { PluginDataSources } from './data-sources.js';
+import type { PluginModels } from './models.js';
 import type { PluginDocHit } from './docs.js';
 import type { PluginEdition } from './edition.js';
 import type {
@@ -59,13 +61,14 @@ import type {
 } from './memory.js';
 import type {
   PluginMissionEventKind, PluginMissionEventMap, PluginMissionFork, PluginMissionForkInput,
-  PluginMissionSearchFilter, PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSummary,
+  PluginMissionSearchFilter, PluginMissionSearchResult, PluginMissionSendOptions, PluginMissionSendResult, PluginMissionSummary,
   PluginStopReport, PluginStopScope, PluginTraceOptions, PluginMcpToken, PluginMcpTokenInput,
   PluginMissionInput,
 } from './missions.js';
 import type {
   PluginMissionLineage, PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions,
 } from './lineage.js';
+import type { PluginMissionGroups } from './mission-groups.js';
 import type { PluginModuleInfo } from './modules.js';
 import type { PluginPermission, PluginPermissions } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
@@ -138,6 +141,29 @@ export type PluginContext = {
    * `ctx.secrets`), whose `read` runs outside any request.
    */
   dataSources: PluginDataSources;
+  /**
+   * What the missions of an account are for (API 45), permission
+   * `mission-groups:provide`. The plugin names its groups and the work of each;
+   * Timon finds the missions behind that work, also through their tasks, and
+   * shows them together. The plugin learns nothing about them.
+   */
+  missionGroups: PluginMissionGroups;
+  /**
+   * Slash commands answered by the plugin (API 45), permission
+   * `chat:commands:register` (sensitive: the plugin reads what a person types
+   * after the command and decides what the agent receives). A command is listed
+   * in the `/` menu of everyone who may use the plugin, on every backend.
+   */
+  chatCommands: PluginChatCommands;
+  /**
+   * One question to a model, with no tool and no conversation (API 45),
+   * permission `models:ask`: to judge, sort or summarise a text. It spends the
+   * machine's AI subscriptions, so it takes the operator's approval for starting
+   * missions (`pluginPolicy.spawn`), and a limit of its own when no person waits
+   * for it (`pluginPolicy.models`). In a request, the caller's account also needs
+   * `missions:spawn`. Errors are `PluginModelFailure`.
+   */
+  models: PluginModels;
   connections: PluginConnections;
   readonly id: string;
   readonly version: string;
@@ -240,8 +266,12 @@ export type PluginContext = {
     spawn(input: PluginMissionInput): Promise<string>;
     get(id: string): Promise<unknown>;
     list(opts?: { limit?: number; agents?: string[]; status?: string }): Promise<unknown[]>;
-    /** Follow-up turn on a mission, as `plugin:<id>` (the chat shows who spoke). A dead process is resumed in place. */
-    send(missionId: string, text: string): Promise<PluginMissionSendResult>;
+    /**
+     * Follow-up turn on a mission, as `plugin:<id>` (the chat shows who spoke). A
+     * dead process is resumed in place. `opts.fallback` (API 45) lets the
+     * conversation continue on its next backend instead of failing on a quota.
+     */
+    send(missionId: string, text: string, opts?: PluginMissionSendOptions): Promise<PluginMissionSendResult>;
     /** Terminates a running mission. */
     kill(missionId: string): Promise<{ outcome: 'killed' | 'closed' }>;
     /** Compressed transcript, `missions:transcript`. */

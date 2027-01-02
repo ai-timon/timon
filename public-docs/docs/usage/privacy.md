@@ -89,10 +89,10 @@ That identifier is not the only one, though. Like any server, the statistics ser
 
 Any one of these stops all sending:
 
-- **Settings → System → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
+- **Settings → Security & data → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
 - In `timon.config.json`: `"telemetry": { "enabled": false }`. This wins over the setting in the app.
 - The environment variable `TIMON_TELEMETRY=0`. This wins over everything else, and nothing is sent at all, not even the last message.
-- Turning off the **Usage statistics** plugin (`telemetry`) in **Settings → Plugins**, or uninstalling it. Either way, nothing is sent at all. With the plugin turned off, the **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button. With the plugin uninstalled, the row is gone; your choice is kept if you install it again.
+- Turning off the **Usage statistics** plugin (`telemetry`) in **Settings → Plugins**, or uninstalling it. Either way, nothing is sent at all. With the plugin turned off, the **Share anonymous usage statistics** row stays in **Settings → Security & data → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button. With the plugin uninstalled, the row is gone; your choice is kept if you install it again.
 
 A value that is neither a clear yes nor a clear no (`"telemetry": { "enabled": "maybe" }`) is read as **off**. When the configuration file or the environment decides, the row in Settings says which one and offers no button; changing it from the app answers where to change it.
 
@@ -162,7 +162,7 @@ Everything below stays in the Timon folder (`~/.timon`, or `%USERPROFILE%\.timon
 | Files attached in chat | the Timon folder | 30 days after the mission ends (**Chat attachments kept after a mission ends**) |
 | Mission timelines | the database | 90 days (`TIMON_TRACE_SPANS_RETENTION_DAYS`) |
 | Logs and copies of the prompts sent to agents | `tmp/` | 14 days (`TIMON_LOG_RETENTION_DAYS`) |
-| Backups | `backups/` | see [Backups and the agent trash](settings.md#backups-and-the-agent-trash-system) |
+| Backups | `backups/` | see [Backups and the agent trash](settings.md#backups-and-the-agent-trash) |
 
 The command-line programs of your AI providers (Claude Code, Codex…) also keep their own history in their own folders, under their own rules: Timon does not manage those.
 
@@ -172,7 +172,7 @@ When you delete a memory rule, its text goes too: the memory journal keeps that 
 
 ### Keeping less
 
-Open **Settings › System › Privacy**. The **Kept on this computer** card has one row for each kind of history, with how long it is kept; **Change** sets the number of days, and the row's **…** menu offers **Keep everything** and **Back to the default**. Timon deletes what is past the limit once a day.
+Open **Settings › Security & data › Privacy**. The **Kept on this computer** card has one row for each kind of history, with how long it is kept; **Change** sets the number of days, and the row's **…** menu offers **Keep everything** and **Back to the default**. Timon deletes what is past the limit once a day.
 
 - **Mission history** (`TIMON_EVENTS_RETENTION_DAYS`, **180 days** by default): when a mission has had no activity for that many days, its messages, tool calls and outputs are deleted for good, archived history included, along with their text in the history search. A whole mission goes at once: a conversation you came back to keeps its beginning. A mission still running, or one an open Kanban task or a running workflow still needs, keeps its whole history. The mission stays in the list with its title, first message and summary, but its conversation can no longer be read and its timeline can no longer be rebuilt: opening it says the history was deleted and after how many days. If you write in it again, the new messages follow a line saying the earlier ones were deleted.
 - **Raw memory facts** (`TIMON_LEARNINGS_RETENTION_DAYS`, **kept** by default): facts older than that many days are deleted for good, from the database and from each agent's `learnings.jsonl` files. Memory rules are not affected.
@@ -187,5 +187,5 @@ An environment variable of the same name wins over both, and the row then says s
 
 ### Erasing everything
 
-- An agent's memory: delete the agent, then empty it from the trash (**Settings › System › Backups & trash**). Its memory rules and memory files go with it; the raw facts it noted stay with its project until `TIMON_LEARNINGS_RETENTION_DAYS` removes them.
+- An agent's memory: delete the agent, then empty it from the trash (**Settings › Security & data › Backups & trash**). Its memory rules and memory files go with it; the raw facts it noted stay with its project until `TIMON_LEARNINGS_RETENTION_DAYS` removes them.
 - Everything: quit Timon and delete the Timon folder. Your backups are in it too, unless you moved them elsewhere.

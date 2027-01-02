@@ -91,7 +91,7 @@ A reverse proxy with a certificate (Caddy, nginx) or a Cloudflare Tunnel works t
 
 With the **Machines** plugin, the Timon you already use on your computer (desktop app, browser or phone app) switches to the server in the same window, and back. Nothing is merged: each machine keeps its own agents, projects, settings and missions.
 
-The interface on your computer talks to the server's **daemon**, so the daemon also needs an HTTPS address on your tailnet. The simplest way: on the server, in **Settings → Access & network → Devices** → **Authorize a new device**, choose **Make this machine reachable** ([Connected devices](../usage/connected-devices.md#make-this-machine-reachable)); the card then shows the address. On a server with no desktop, Timon cannot show a password prompt to install Tailscale or let your account manage it: the card gives the commands to run over SSH (`curl -fsSL https://tailscale.com/install.sh | sudo sh`, then `sudo tailscale set --operator=$USER`), and **Sign in to Tailscale** shows the sign-in link to open on any computer. By hand, publish it on a second HTTPS port (replace `3000` with the daemon port of your installation, shown in the *Daemon listener* row of **Settings → Access & network → Web interface → Technical details**):
+The interface on your computer talks to the server's **daemon**, so the daemon also needs an HTTPS address on your tailnet. The simplest way: on the server, in **Settings → Devices & network → Devices** → **Authorize a new device**, choose **Make this machine reachable** ([Connected devices](../usage/connected-devices.md#make-this-machine-reachable)); the card then shows the address. On a server with no desktop, Timon cannot show a password prompt to install Tailscale or let your account manage it: the card gives the commands to run over SSH (`curl -fsSL https://tailscale.com/install.sh | sudo sh`, then `sudo tailscale set --operator=$USER`), and **Sign in to Tailscale** shows the sign-in link to open on any computer. By hand, publish it on a second HTTPS port (replace `3000` with the daemon port of your installation, shown in the *Daemon listener* row of **Settings → Devices & network → Web interface → Technical details**):
 
 ```bash
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:3000
@@ -106,8 +106,8 @@ The server's address for Machines is then `https://<server>.<your-tailnet>.ts.ne
 
 Then pair the two:
 
-1. **On the server's interface** (its Tailscale address or the SSH tunnel), open **Settings → Access & network → Devices** and choose **Authorize a new device**. A one-time code appears, valid 5 minutes. Over SSH, `timon device pair` prints the same code, with the daemon address to use.
-2. **On your computer**, turn on **Machines** in **Marketplace**, then open **Settings → Plugins → Machines** → **Add a machine**: enter the server's address and the code.
+1. **On the server's interface** (its Tailscale address or the SSH tunnel), open **Settings → Devices & network → Devices** and choose **Authorize a new device**. A one-time code appears, valid 5 minutes. Over SSH, `timon device pair` prints the same code, with the daemon address to use.
+2. **On your computer**, turn on **Machines** in **Marketplace**, then open **Settings → Devices & network → Machines** → **Add a machine**: enter the server's address and the code.
 3. Pick the server at the foot of the navigation menu. The whole interface becomes the server's; **This computer** in the same menu brings you back.
 
 Everything about pairing, switching and what a paired device may do is in [Machines](../usage/machines.md) and [Connected devices](../usage/connected-devices.md).

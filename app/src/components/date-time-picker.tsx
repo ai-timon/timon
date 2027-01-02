@@ -12,9 +12,9 @@
 
 import { useId, useMemo, useRef, useState } from 'react';
 import { DayPicker, type ChevronProps } from 'react-day-picker';
-import { de, enUS, es, fr, it, ja, ko, nl, pl, pt, ptBR, type Locale as CalendarLocale } from 'react-day-picker/locale';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
+import { calendarLocale } from '@/lib/calendar-locale';
 import { getLocale, t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 import { cn } from '@/lib/utils';
@@ -23,20 +23,6 @@ import { DEFAULT_TIME, joinLocalValue, splitLocalValue } from '@/lib/date-time-v
 function Chevron({ orientation, className }: ChevronProps) {
   const Icon = orientation === 'left' ? ChevronLeft : ChevronRight;
   return <Icon className={cn('size-4', className)} aria-hidden />;
-}
-
-/**
- * The calendar's month and weekday names and first day of the week come from
- * its own locale objects, not from `Intl`: one per language the product ships
- * or plans to. A language without one gets the calendar of its primary
- * language (`pt-PT` → `pt`), else English.
- */
-const CALENDAR_LOCALES: Readonly<Record<string, CalendarLocale>> = {
-  en: enUS, de, es, fr, it, ja, ko, nl, pl, pt, 'pt-BR': ptBR,
-};
-
-export function calendarLocale(tag: string): CalendarLocale {
-  return CALENDAR_LOCALES[tag] ?? CALENDAR_LOCALES[tag.split('-')[0] ?? ''] ?? enUS;
 }
 
 export function DateTimePicker({ id, value, onChange, placeholder, className, triggerClassName, disablePast = true }: {

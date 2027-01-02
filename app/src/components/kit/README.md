@@ -38,6 +38,17 @@ out of `@timon/ui`, whose exports are promises to plugins.
 | Folder | Family | Components |
 |---|---|---|
 | `settings/` | Settings windows | SettingsNav, PageHeader, AnchorNav, ScrollFade, SettingsSection, Disclosure, NumberField, Stepper, ColorPicker, ChoiceGrid, InlineConfirm, SaveBar |
+| `tracking/` | Work over time | Calendar, ProgressRing |
+
+| Need | Use | Give it |
+|---|---|---|
+| Pick a day or a period, and see which days had something | `Calendar` | `aria-label`, `value` (`{ from, to }` in `YYYY-MM-DD`, or `null`), `onValueChange`, `activeDays` and `activeLabel` for the dots, `max` for the last day, `onMonthChange` to load the days of the month on screen |
+| How far something has come, where a `Progress` bar does not fit | `ProgressRing`, as the `head` of a `ListRow` for example | `label`, `value`, `max`, `valueText` |
+
+`Calendar` draws the month only. Put it in a `Popover`, in a `Sheet` on a phone,
+with `Button size="sm"` above it for shortcuts ("Yesterday"): the month follows
+a `value` set from outside. A row hides its `head` from screen readers, so write
+the progress in its `subtitle` too.
 
 `SettingsSection` draws the only line of the library, between two rows of one
 group. `ui-style-rules.test.ts` allows it there and nowhere else.

@@ -445,7 +445,7 @@ test('a path of the Timon home the CLI is told to use and the fence refuses stop
   assert.equal(refusal.mechanism, 'landlock');
   assert.deepEqual(refusal.setting, { category: 'system', tab: 'security' });
   assert.match(caught.message, /mission fence \(Landlock\)/);
-  assert.match(caught.message, /Settings › System › Security/);
+  assert.match(caught.message, /Settings › Security & data/);
   // The thread carries the same object, for its notice and an access card.
   const event = dbApi.listEvents(refusal.missionId).find((e) => e.type === 'fence_refused');
   assert.ok(event, 'a fence_refused event is recorded on the mission');

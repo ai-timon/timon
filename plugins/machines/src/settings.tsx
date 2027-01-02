@@ -1,5 +1,5 @@
 /**
- * Settings → Machines, the plugin's own category (`settings.section`): pair
+ * Settings → Devices & network → Machines, the plugin's own pane (`settings.section`): pair
  * another Timon machine with a one-time code, see its state and version,
  * rename it, check it, switch to it, take it out of the fleet.
  *

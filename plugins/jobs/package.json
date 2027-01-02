@@ -13,14 +13,14 @@
   },
   "timon": {
     "id": "jobs",
-    "apiVersion": 40,
+    "apiVersion": 45,
     "categories": ["development"],
     "kind": ["behavior", "widget"],
     "label": "Chantiers",
     "description": "Follow your ongoing goals across projects: their progress, the next step and what waits for you.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "todos:read", "mcp-servers:write", "storage:sql", "realtime:publish"],
+    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "todos:read", "mcp-servers:write", "storage:sql", "realtime:publish", "mission-groups:provide"],
     "migrations": "lib/migrations",
     "system": ["kit"],
     "client": {

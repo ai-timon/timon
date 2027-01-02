@@ -14,9 +14,10 @@
  * be tested without a DOM.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { SettingsSubpageView } from '@/components/settings/settings-pane';
 import { t } from '@/lib/i18n';
 import { sharedGet } from '@/lib/shared-read';
 import {
@@ -48,15 +49,17 @@ import { FolderSelect, SecretFolders, SecretItems } from './secret-list';
 import { SecretSheet, valueTitle } from './secret-sheet';
 import { useRun } from './use-run';
 import { ValueDialog } from './value-dialog';
+import { VaultPages } from './vault-frame';
+import { VaultRow, VaultSettingsList } from './vault-settings-list';
 
 type Project = { slug: string; name?: string; workspace?: string | null };
 type Agent = { name: string; project?: string | null };
 type Plugin = { id: string; label: string | null };
 
-/** `footer` ends the folders column. `compact` (Settings, a narrow column) shows
- *  one column at a time: folders and items, or the sheet of one value. It sits
- *  over another page, so it keeps what is open to itself: the page behind only
- *  gives way to the full page when asked to (`ExpandButton`). */
+/** `footer` ends the folders column. `compact` (Settings) is one row, which
+ *  opens page after page: the list, the sheet of one value, a step on it. It
+ *  sits over another page, so it keeps what is open to itself: the page behind
+ *  only gives way to the full page when asked to. */
 export function SecretsClient({ footer, compact = false }: { footer?: React.ReactNode; compact?: boolean } = {}): React.ReactElement {
   const [secrets, setSecrets] = useState<SecretSummary[]>([]);
   const [env, setEnv] = useState<VaultEnv>(EMPTY_ENV);
@@ -70,6 +73,7 @@ export function SecretsClient({ footer, compact = false }: { footer?: React.Reac
   const [condition, setCondition] = useState<{ name: string; kind?: ConditionRequest['kind']; rowId?: string } | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [listOpen, setListOpen] = useState(false);
   const [openHere, setOpenHere] = useState<{ id?: string; name?: string } | null>(null);
   const selected = compact ? openHere?.name ?? null : searchParams?.get('secret') ?? null;
   // A plugin consent card lands here (`?grant=<NAME>&plugin=<id>`, TODO #597).
@@ -164,74 +168,29 @@ export function SecretsClient({ footer, compact = false }: { footer?: React.Reac
     if (compact) setOpenHere(null);
     else router.push('/secrets');
   };
-  const root = useRef<HTMLDivElement>(null);
-  useListPlace(root, compact ? item?.row.id ?? null : null);
-
   const conditionRequest = useMemo<ConditionRequest | null>(() => {
     const target = condition ? groups.find((g) => g.name === condition.name) : undefined;
     if (!condition || !target) return null;
     return { group: target, kind: condition.kind, row: target.rows.find((r) => r.id === condition.rowId) };
   }, [condition, groups]);
 
-  // While a sheet is open, the other columns stay on a wide page and give way elsewhere.
-  const hideWide = compact ? 'hidden' : 'hidden lg:block';
-
-  return (
-    <div ref={root} className="flex h-full min-h-0 flex-col">
-      {/* Folders, items, the sheet of one value: a password manager's three columns. Narrow, the sheet replaces the rest. */}
-      {/* Stacked, the rows keep their own height: a short list leaves no gap above it. */}
-      <div className={`grid min-h-0 flex-1 content-start gap-3 ${compact ? '' : 'lg:content-normal lg:grid-cols-[13rem_minmax(0,1fr)_minmax(22rem,26rem)]'}`}>
-        {/* Settings names the page itself, and has no folder column. */}
-        <div className={compact ? 'hidden' : `min-w-0 ${item ? hideWide : ''}`}>
-          <h1 className="m-0 mb-4 px-2.5 text-[18px] font-semibold">{t('secretsPage.title')}</h1>
-          {/* Narrow, the folders are the select at the top of the list. */}
-          <div className="hidden lg:block">
-            <SecretFolders items={items} groups={folderTree} folder={folder} onFolder={setFolder} />
-          </div>
-          {footer ? <div className="mt-8 px-2.5" data-secrets-footer>{footer}</div> : null}
-        </div>
-        <div className={`min-h-0 min-w-0 overflow-auto rounded-2xl bg-card ${item ? hideWide : ''}`}>
-          <SecretItems
-            items={shown}
-            title={folderTitle}
-            query={query}
-            onQuery={setQuery}
-            selected={item?.row.id ?? null}
-            loading={loading}
-            empty={!loading && secrets.length === 0}
-            onOpen={openItem}
-            onNew={() => setCreating(true)}
-            onImport={() => setImporting(true)}
-            sentence={sentence}
-            picker={<FolderSelect items={items} groups={folderTree} folder={folder} onFolder={setFolder} />}
-            pickerOnly={compact}
-            onExpand={compact ? () => router.push('/secrets') : undefined}
-          />
-        </div>
-        <aside className={`min-h-0 min-w-0 overflow-auto rounded-2xl bg-card px-5 py-5 ${item ? '' : compact ? 'hidden' : 'hidden lg:block'}`} data-secret-panel>
-          {item ? (
-            <SecretSheet
-              item={item}
-              env={env}
-              run={run}
-              onClose={back}
-              backLabel={compact ? folderTitle : undefined}
-              onExpand={compact ? () => router.push(`/secrets?id=${encodeURIComponent(item.row.id)}`) : undefined}
-              onReplace={(row) => setReplacing({ id: row.id, name: row.name, label: valueTitle(row) })}
-              onReveal={(row) => setRevealing({ id: row.id, name: row.name })}
-              onEditAccess={(row) => setEditingId(row.id)}
-              onCondition={(request) => setCondition({ name: request.group.name, kind: request.kind, rowId: request.row?.id })}
-              onAddApart={(g) => setApart(g.name)}
-              onDeleted={back}
-            />
-          ) : (selected || selectedId) && !loading ? (
-            <p className="m-0 text-[13.5px] text-muted-foreground">{t('secretsPage.gone', { name: selected ?? '' })}</p>
-          ) : (
-            <p className="m-0 text-[13px] text-muted-foreground">{t('secretsPage.vault.pick')}</p>
-          )}
-        </aside>
-      </div>
-
+  const picker = <FolderSelect items={items} groups={folderTree} folder={folder} onFolder={setFolder} />;
+  const sheetOf = (open: VaultItem): React.ReactElement => (
+    <SecretSheet
+      item={open}
+      env={env}
+      run={run}
+      onClose={back}
+      onExpand={compact ? () => router.push(`/secrets?id=${encodeURIComponent(open.row.id)}`) : undefined}
+      onReplace={(row) => setReplacing({ id: row.id, name: row.name, label: valueTitle(row) })}
+      onReveal={(row) => setRevealing({ id: row.id, name: row.name })}
+      onEditAccess={(row) => setEditingId(row.id)}
+      onCondition={(request) => setCondition({ name: request.group.name, kind: request.kind, rowId: request.row?.id })}
+      onAddApart={(g) => setApart(g.name)}
+      onDeleted={back}
+    />
+  );
+  const steps = <>
       <NewSecretDialog
         open={creating}
         run={run}
@@ -252,16 +211,88 @@ export function SecretsClient({ footer, compact = false }: { footer?: React.Reac
       <RevealDialog secret={revealing} onClose={() => setRevealing(null)} />
       <ValueDialog
         row={rowById(editingId)}
-        title={rowById(editingId) ? valueTitle(rowById(editingId)!) : ''}
         env={env}
         run={run}
         onClose={() => setEditingId(null)}
-        onReplace={(row) => setReplacing({ id: row.id, name: row.name, label: valueTitle(row) })}
-        onReveal={(row) => setRevealing({ id: row.id, name: row.name })}
-        onDeleted={() => setEditingId(null)}
       />
       <ApartDialog group={groups.find((g) => g.name === apart) ?? null} env={env} run={run} onClose={() => setApart(null)} />
       <ConditionDialog request={conditionRequest} env={env} run={run} onClose={() => setCondition(null)} />
+  </>;
+
+  if (compact) {
+    const stepOpen = creating || importing || replacing !== null || revealing !== null || editingId !== null || apart !== null || conditionRequest !== null;
+    // Each page stays under the one it opened, hidden: its search, its folds and its place are kept.
+    return (
+      <VaultPages value={item?.row.name ?? t('secretsPage.title')}>
+        <div hidden={listOpen}><VaultRow items={items} loading={loading} onOpen={() => setListOpen(true)} /></div>
+        {listOpen ? (
+          <div hidden={item !== null || stepOpen}>
+            <SettingsSubpageView title={t('secretsPage.title')} parent={t('settingsDialog.tab.security.vault')} onBack={() => setListOpen(false)}>
+              <VaultSettingsList
+                items={shown}
+                query={query}
+                onQuery={setQuery}
+                loading={loading}
+                empty={secrets.length === 0}
+                onOpen={openItem}
+                onNew={() => setCreating(true)}
+                onImport={() => setImporting(true)}
+                onExpand={() => router.push('/secrets')}
+                sentence={sentence}
+                picker={picker}
+              />
+            </SettingsSubpageView>
+          </div>
+        ) : null}
+        {listOpen && item ? (
+          <div hidden={stepOpen}>
+            <SettingsSubpageView key={item.row.id} title={item.row.name} parent={t('secretsPage.title')} onBack={back}>{sheetOf(item)}</SettingsSubpageView>
+          </div>
+        ) : null}
+        {steps}
+      </VaultPages>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Folders, items, the sheet of one value: a password manager's three columns. Narrow, the sheet replaces the rest. */}
+      {/* Stacked, the rows keep their own height: a short list leaves no gap above it. */}
+      <div className="grid min-h-0 flex-1 content-start gap-3 lg:content-normal lg:grid-cols-[13rem_minmax(0,1fr)_minmax(22rem,26rem)]">
+        <div className={`min-w-0 ${item ? 'hidden lg:block' : ''}`}>
+          <h1 className="m-0 mb-4 px-2.5 text-[18px] font-semibold">{t('secretsPage.title')}</h1>
+          {/* Narrow, the folders are the select at the top of the list. */}
+          <div className="hidden lg:block">
+            <SecretFolders items={items} groups={folderTree} folder={folder} onFolder={setFolder} />
+          </div>
+          {footer ? <div className="mt-8 px-2.5" data-secrets-footer>{footer}</div> : null}
+        </div>
+        <div className={`min-h-0 min-w-0 overflow-auto rounded-2xl bg-card ${item ? 'hidden lg:block' : ''}`}>
+          <SecretItems
+            items={shown}
+            title={folderTitle}
+            query={query}
+            onQuery={setQuery}
+            selected={item?.row.id ?? null}
+            loading={loading}
+            empty={!loading && secrets.length === 0}
+            onOpen={openItem}
+            onNew={() => setCreating(true)}
+            onImport={() => setImporting(true)}
+            sentence={sentence}
+            picker={picker}
+          />
+        </div>
+        <aside className={`min-h-0 min-w-0 overflow-auto rounded-2xl bg-card px-5 py-5 ${item ? '' : 'hidden lg:block'}`} data-secret-panel>
+          {item ? sheetOf(item) : (selected || selectedId) && !loading ? (
+            <p className="m-0 text-[13.5px] text-muted-foreground">{t('secretsPage.gone', { name: selected ?? '' })}</p>
+          ) : (
+            <p className="m-0 text-[13px] text-muted-foreground">{t('secretsPage.vault.pick')}</p>
+          )}
+        </aside>
+      </div>
+
+      {steps}
 
       <PluginGrantDialog
         request={grantRequest}
@@ -274,39 +305,4 @@ export function SecretsClient({ footer, compact = false }: { footer?: React.Reac
       />
     </div>
   );
-}
-
-/**
- * One column at a time, the list and the sheet share the scroll of the frame
- * around them: a sheet opens at its top, and closing it gives the list back
- * where it was, with the focus on the row that was open.
- */
-function useListPlace(root: React.RefObject<HTMLDivElement | null>, openId: string | null): void {
-  const place = useRef<{ scroller: HTMLElement | null; top: number; row: HTMLElement | null } | null>(null);
-  // Read while the list is still on screen: once the sheet replaces it, the scroll is already clamped.
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const onClick = (e: MouseEvent): void => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('[data-secret-item]');
-      if (!row) return;
-      let scroller = el.parentElement;
-      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-      place.current = { scroller, top: scroller?.scrollTop ?? 0, row };
-    };
-    el.addEventListener('click', onClick, true);
-    return () => el.removeEventListener('click', onClick, true);
-  }, [root]);
-  useLayoutEffect(() => {
-    const at = place.current;
-    if (!at) return;
-    if (openId) {
-      if (at.scroller) at.scroller.scrollTop = 0;
-      root.current?.querySelector<HTMLElement>('[data-secret-back]')?.focus({ preventScroll: true });
-      return;
-    }
-    place.current = null;
-    if (at.scroller) at.scroller.scrollTop = at.top;
-    at.row?.focus({ preventScroll: true });
-  }, [root, openId]);
 }

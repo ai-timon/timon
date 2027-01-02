@@ -173,15 +173,31 @@ async function mount(options: {
     await React.act(async () => { emit({ type: 'model-state', state }); });
   };
   const settle = async () => { await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
+  /** A link row: its button covers the row and takes its name from the row's title. */
+  const openModels = async () => {
+    const title = options.locale === 'fr' ? 'Modèles vocaux' : 'Speech models';
+    const link = Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-labelledby]'))
+      .find((button) => document.getElementById(button.getAttribute('aria-labelledby')!)?.textContent === title);
+    assert.ok(link, `no "${title}" row in: ${document.body.textContent}`);
+    await React.act(async () => { link.click(); });
+  };
+  const assertCatalog = () => { assert.match(document.body.textContent ?? '', options.locale === 'fr' ? /Modèle par langue/ : /Model per language/); };
+  /** Answers the question asked on a row. */
+  const answer = async (label: string | RegExp) => {
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'))
+      .find((b) => (typeof label === 'string' ? b.textContent === label : label.test(b.textContent ?? '')));
+    assert.ok(button, `no "${label}" answer in: ${document.body.textContent}`);
+    await React.act(async () => { button.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  };
   const manage = async () => {
-    await click(options.locale === 'fr' ? 'Gérer' : 'Manage');
+    await openModels();
     await settle();
     assert.ok(!document.querySelector('[role="dialog"], #dictation-language'));
-    assert.ok(document.querySelector('#root details'));
+    assertCatalog();
   };
   const unmount = async () => { await React.act(async () => { root.unmount(); }); dom.window.close(); resetVoiceSettingsCache(); };
   return {
-    calls, fetched, click, manage, setModel, settle, unmount, updateVoiceSettings, React,
+    calls, fetched, click, answer, assertCatalog, manage, setModel, settle, unmount, updateVoiceSettings, React,
     text: () => document.body.textContent ?? '',
     stored: () => JSON.parse(dom.window.localStorage.getItem('timon.dictation.local') ?? 'null') as unknown,
   };
@@ -253,9 +269,12 @@ test('deleting a model stays on the catalog page', async () => {
   try {
     await pane.manage();
     await pane.click('Delete');
+    assert.deepEqual(pane.calls, [], 'the click only asks');
+    assert.match(pane.text(), /Delete Parakeet TDT v3 from this computer\?/);
+    await pane.answer('Delete');
     assert.deepEqual(pane.calls, [`cancel:${PARAKEET_ID}`, `delete:${PARAKEET_ID}`]);
     assert.ok(!document.querySelector('[role="dialog"]'));
-    assert.ok(document.querySelector('#root details'));
+    pane.assertCatalog();
   } finally { await pane.unmount(); }
 });
 
@@ -298,8 +317,7 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
   const pane = await mount({ locale: 'fr', cohere: 'absent' });
   try {
     await pane.manage();
-    assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\)Précis/);
-    assert.match(pane.text(), /2,9\sGo · 3,6\sGo de RAM au pic · 14 langues · Apache-2\.0/);
+    assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\)Précis · 2,9\sGo · 3,6\sGo de RAM au pic · 14 langues · Apache-2\.0/);
     assert.match(pane.text(), /Demande une langue de dictée : il ne sait pas la deviner \(pas d'Auto\)\./);
     assert.match(pane.text(), /N'affiche que le texte final\./);
     assert.match(pane.text(), /Cohere Labs, Cohere Transcribe 03-2026/);
@@ -310,12 +328,12 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
     assert.deepEqual(pane.calls, [], 'the first click only asks');
     assert.ok(!document.querySelector('[role="dialog"]'));
     assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\) pèse 2,9\sGo\. Il se télécharge une seule fois et demande jusqu'à 3,6\sGo de RAM pendant la dictée\./);
-    await pane.click('Annuler');
+    await pane.answer('Annuler');
     assert.deepEqual(pane.calls, []);
     assert.doesNotMatch(pane.text(), /pèse 2,9\sGo/);
 
     await pane.click(/^Télécharger 2,9\sGo$/);
-    await pane.click(/^Télécharger 2,9\sGo$/);
+    await pane.answer(/^Télécharger 2,9\sGo$/);
     assert.deepEqual(pane.calls, [`download:${COHERE_ID}`]);
   } finally { await pane.unmount(); }
 });

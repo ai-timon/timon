@@ -1,7 +1,6 @@
 {
   "updates": {
     "settings": {
-      "section": "버전",
       "title": "Timon {version}",
       "titleAvailable": "Timon {version} 사용 가능",
       "titleUnknown": "Timon",
@@ -25,8 +24,6 @@
       "notes": "릴리스 노트",
       "download": "이 컴퓨터용으로 다운로드",
       "allInstallers": "모든 설치 프로그램",
-      "automaticOff": "자동 확인 끄기",
-      "automaticOn": "자동 확인 켜기",
       "notices": "공지",
       "saveFailed": "설정을 저장하지 못했습니다.",
       "lockedEnv": "환경 변수 {key}가 결정합니다.",
@@ -42,7 +39,9 @@
           "stable": "베타에서 검증된 버전",
           "beta": "게시되는 즉시 새 버전"
         }
-      }
+      },
+      "automatic": "자동 확인",
+      "automaticHint": "시작할 때, 이후 6시간마다"
     }
   }
 }

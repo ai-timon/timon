@@ -1,5 +1,5 @@
 /**
- * Sharing this computer with a machine (Settings → Machines): the switch, the agents and their applications
+ * Sharing this computer with a machine (Settings → Devices & network → Machines): the switch, the agents and their applications
  * with a mode each, and the request card of an agent the policy refused (Allow / Refuse).
  */
 import assert from 'node:assert/strict';

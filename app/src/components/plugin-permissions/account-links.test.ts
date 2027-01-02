@@ -1,7 +1,7 @@
 /**
  * The three surfaces of a plugin acting for an account: the request a card
- * opens (Allow and Refuse for its holder), the account's own list with its
- * revocation, and the plugin's rights, where a superadmin sees every account's
+ * opens (Allow and Refuse for its holder), the account's own list with the page
+ * of a link, and the plugin's rights, where a superadmin sees every account's
  * links and can end them all.
  */
 import assert from 'node:assert/strict';
@@ -139,7 +139,7 @@ test('a request that is not the reader\'s, or no longer waiting, offers no answe
   assert.ok(buttonNamed(other, 'Withdraw the request'), 'but may withdraw it');
 });
 
-test('the account lists the plugins acting for it, and revokes one from its row', async (context) => {
+test('the account lists the plugins acting for it, answers a request on its page and revokes a link from its row', async (context) => {
   let links = [active, base];
   const { React, root, calls, settle } = await browser(context, (url, init) => {
     if (url === LINKS) return Response.json({ links });
@@ -147,20 +147,40 @@ test('the account lists the plugins acting for it, and revokes one from its row'
       links = [base, { ...active, status: 'revoked', revokedAt: 30, reasonCode: 'holder' }];
       return Response.json({ revoked: true, link: links[1] });
     }
+    if (url === `${LINKS}/${base.id}/decline` && init?.method === 'POST') return Response.json({ link: base });
     return undefined;
   });
-  const { AccountLinksSettings } = await import('./account-links-list');
-  await React.act(async () => root.render(React.createElement(AccountLinksSettings)));
+  const { AccountLinksSettings } = await import('./account-links-settings');
+  // The account's page holds which link is being read.
+  const Account = () => {
+    const [reading, onRead] = React.useState<string | null>(null);
+    return React.createElement(AccountLinksSettings, { reading, onRead, parent: 'My account' });
+  };
+  await React.act(async () => root.render(React.createElement(Account)));
   await settle();
-  const pane = document.querySelector<HTMLElement>('[data-account-links-settings]')!;
-  assert.ok(pane.querySelector('section[aria-label="Authorizations"]'));
-  const rows = () => Array.from(pane.querySelectorAll<HTMLElement>('[data-account-link-row]'));
+  const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-account-links-settings] [data-account-link-row]'));
   assert.deepEqual(rows().map((row) => row.dataset.status), ['pending', 'active'], 'the request to answer first');
   assert.match(rows()[0]!.textContent!, /Relay fixture.*desk-2 \/ ada.*Waiting for an answer/);
-  assert.ok(buttonNamed(rows()[0]!, 'Review the request of Relay fixture'), 'a request waiting is answered in its dialog');
-  assert.match(rows()[1]!.textContent!, /Active until.*Start missions in your name/);
+  assert.match(rows()[1]!.textContent!, /laptop.*Active until/);
+
+  await React.act(async () => rows()[0]!.querySelector('button')!.click());
+  await settle();
+  const page = document.querySelector<HTMLElement>('[data-account-link-page="request"]')!;
+  assert.match(page.textContent!, /It could.*Answer your missions’ questions.*Stop your missions/);
+  assert.match(page.textContent!, /relay-fixture.*Signed.*desk-2 \/ ada.*From another machine: desk-2/);
+  assert.match(page.textContent!, /7 days from your answer.*20 starts and 60 messages per hour, 3 missions at once/);
+  assert.match(page.querySelector('blockquote')!.textContent!, /Stop from the other desk/, 'the plugin\'s sentence is a quote');
+  assert.ok(buttonNamed(page, 'Allow'));
+  await React.act(async () => buttonNamed(page, 'Refuse')!.click());
+  await settle();
+  assert.ok(calls.some(({ url, method }) => url === `${LINKS}/${base.id}/decline` && method === 'POST'));
+  assert.equal(rows().length, 2, 'back to the list once answered');
 
   await React.act(async () => buttonNamed(rows()[1]!, 'Revoke Relay fixture')!.click());
+  await settle();
+  assert.equal(calls.some(({ url }) => url.endsWith('/revoke')), false, 'asked first, on the row');
+  assert.match(rows()[1]!.textContent!, /Relay fixture will no longer be able to act for you/);
+  await React.act(async () => buttonNamed(rows()[1]!, 'Revoke')!.click());
   await settle();
   assert.ok(calls.some(({ url, method }) => url === `${LINKS}/${active.id}/revoke` && method === 'POST'));
   assert.equal(rows()[1]!.dataset.status, 'revoked');

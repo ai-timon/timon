@@ -69,12 +69,9 @@ test('without a creator nor a project, the cross-project orchestrator is used', 
 test('a creator id that names no mission falls back to the whole project deduction', () => {
   // Forge the dangling id as a legacy row would carry it.
   const dangling = { ...task('acme.coder', 'code'), creator_mission_id: randomUUID() };
-  // No acme-lead mission yet: the phantom id is not kept as a stand-in.
+  // Neither the phantom id nor a mission of acme-lead stands in for the parent.
+  dbApi.createMission(randomUUID(), 'acme-lead', 'lead acme');
   assert.deepEqual(taskOrchestrator(dangling), { agent: 'acme-lead', missionId: null });
-
-  const lead = randomUUID();
-  dbApi.createMission(lead, 'acme-lead', 'lead acme');
-  assert.deepEqual(taskOrchestrator(dangling), { agent: 'acme-lead', missionId: lead });
 });
 
 // A coder and a reviewer made with `timon agent create`: no role was given, so
@@ -106,16 +103,12 @@ test('an orchestrator the roles.json does not pin still pilots its project, the 
 // lineage, so that mission is the orchestrator's most recent running one.
 agent('gamma-lead', { cwd: process.env.TIMON_HOME, project: 'gamma', role: 'orchestrator' });
 
-test('the mission being linked is never its own parent through the orchestrator fallback', () => {
+test('no mission of the orchestrator is guessed as the parent, neither its latest nor the one being linked', () => {
   const triage = task('gamma-lead', 'doc');
   const own = randomUUID();
   dbApi.createMission(own, 'gamma-lead', 'triage the ideas');
-  // Its only mission is the one being linked: no parent rather than itself.
+  dbApi.createMission(randomUUID(), 'gamma-lead', 'pilot gamma');
   assert.deepEqual(taskOrchestrator(triage, own), { agent: 'gamma-lead', missionId: null });
-
-  const earlier = randomUUID();
-  dbApi.createMission(earlier, 'gamma-lead', 'pilot gamma');
-  assert.deepEqual(taskOrchestrator(triage, own), { agent: 'gamma-lead', missionId: earlier });
 });
 
 test('a creator that is the mission being linked is not kept as its parent', () => {

@@ -2,7 +2,7 @@
 import { installPackageStyles, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-gpt-live]) .mt-0\\.5, :where([data-timon-in-gpt-live]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-gpt-live]) .flex, :where([data-timon-in-gpt-live]).flex {\ndisplay: flex\n}\n:where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .h-7, :where([data-timon-in-gpt-live]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-gpt-live]) .w-40, :where([data-timon-in-gpt-live]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-gpt-live]) .min-w-0, :where([data-timon-in-gpt-live]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-gpt-live]) .flex-wrap, :where([data-timon-in-gpt-live]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-gpt-live]) .items-center, :where([data-timon-in-gpt-live]).items-center {\nalign-items: center\n}\n:where([data-timon-in-gpt-live]) .justify-between, :where([data-timon-in-gpt-live]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-gpt-live]) .gap-3, :where([data-timon-in-gpt-live]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-gpt-live]) .gap-6, :where([data-timon-in-gpt-live]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-gpt-live]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-gpt-live]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-gpt-live]) .text-\\[12px\\], :where([data-timon-in-gpt-live]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-gpt-live]) .text-\\[13px\\], :where([data-timon-in-gpt-live]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-gpt-live]) .font-medium, :where([data-timon-in-gpt-live]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-gpt-live]) .leading-snug, :where([data-timon-in-gpt-live]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-gpt-live]) .text-destructive, :where([data-timon-in-gpt-live]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-gpt-live]) .text-emerald-600, :where([data-timon-in-gpt-live]).text-emerald-600 {\n--tw-text-opacity: 1;\ncolor: rgb(5 150 105 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-muted-foreground, :where([data-timon-in-gpt-live]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-gpt-live]) .text-warning, :where([data-timon-in-gpt-live]).text-warning {\ncolor: hsl(var(--warning))\n}\n:where([data-timon-in-gpt-live]) .ring, :where([data-timon-in-gpt-live]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .running, :where([data-timon-in-gpt-live]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .whitespace-normal, :where([data-timon-in-gpt-live]).whitespace-normal {\nwhite-space: normal\n}\n:where([data-timon-in-gpt-live]) .ring, :where([data-timon-in-gpt-live]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .running, :where([data-timon-in-gpt-live]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/daemon.ts
 var BEAT_MS = 5e3;
@@ -256,7 +256,7 @@ import { createTranslator } from "@timon/ui";
 
 // locales/de.json
 var de_default = {
-  enable: "Unterhaltungsmodus aktivieren",
+  enable: "GPT-Live-Gespräch",
   toggleFailed: "Die Einstellung konnte nicht geändert werden.",
   pace: "Sprechtempo",
   paceCalm: "Ruhig",
@@ -270,12 +270,13 @@ var de_default = {
   hostAccount: "Codex auf diesem Computer",
   codexSignedOut: "Codex ist nicht mit ChatGPT angemeldet.",
   codexReady: "Bereit: Ihre ChatGPT-Anmeldung wird verwendet (Codex {version}).",
-  disabled: "GPT-Live ist in den Einstellungen ausgeschaltet."
+  disabled: "GPT-Live ist in den Einstellungen ausgeschaltet.",
+  paceHint: "Ab dem nächsten Anruf"
 };
 
 // locales/en.json
 var en_default = {
-  enable: "Enable conversation mode",
+  enable: "GPT-Live conversation",
   toggleFailed: "The setting could not be changed.",
   pace: "Speaking pace",
   paceCalm: "Calm",
@@ -289,12 +290,13 @@ var en_default = {
   hostAccount: "Codex on this computer",
   codexSignedOut: "Codex is not signed in with ChatGPT.",
   codexReady: "Ready: your ChatGPT sign-in is used (Codex {version}).",
-  disabled: "GPT-Live is turned off in the settings."
+  disabled: "GPT-Live is turned off in the settings.",
+  paceHint: "From the next call"
 };
 
 // locales/es.json
 var es_default = {
-  enable: "Activar el modo conversación",
+  enable: "Conversación GPT-Live",
   toggleFailed: "No se pudo cambiar el ajuste.",
   pace: "Ritmo de la voz",
   paceCalm: "Pausado",
@@ -308,12 +310,13 @@ var es_default = {
   hostAccount: "Codex en este equipo",
   codexSignedOut: "Codex no ha iniciado sesión con ChatGPT.",
   codexReady: "Listo: se usa tu sesión de ChatGPT (Codex {version}).",
-  disabled: "GPT-Live está desactivado en los ajustes."
+  disabled: "GPT-Live está desactivado en los ajustes.",
+  paceHint: "Desde la próxima llamada"
 };
 
 // locales/fr.json
 var fr_default = {
-  enable: "Activer le mode conversation",
+  enable: "Conversation GPT-Live",
   toggleFailed: "Le réglage n'a pas pu être modifié.",
   pace: "Débit de la voix",
   paceCalm: "Calme",
@@ -327,12 +330,13 @@ var fr_default = {
   hostAccount: "Codex sur cet ordinateur",
   codexSignedOut: "Codex n’est pas connecté avec ChatGPT.",
   codexReady: "Prêt : votre connexion ChatGPT est utilisée (Codex {version}).",
-  disabled: "GPT-Live est désactivé dans les réglages."
+  disabled: "GPT-Live est désactivé dans les réglages.",
+  paceHint: "Au prochain appel"
 };
 
 // locales/it.json
 var it_default = {
-  enable: "Attiva la modalità conversazione",
+  enable: "Conversazione GPT-Live",
   toggleFailed: "Impossibile modificare l’impostazione.",
   pace: "Ritmo della voce",
   paceCalm: "Calmo",
@@ -346,12 +350,13 @@ var it_default = {
   hostAccount: "Codex su questo computer",
   codexSignedOut: "Codex non ha effettuato l’accesso con ChatGPT.",
   codexReady: "Pronto: viene usato il tuo accesso ChatGPT (Codex {version}).",
-  disabled: "GPT-Live è disattivato nelle impostazioni."
+  disabled: "GPT-Live è disattivato nelle impostazioni.",
+  paceHint: "Dalla prossima chiamata"
 };
 
 // locales/ja.json
 var ja_default = {
-  enable: "会話モードを有効にする",
+  enable: "GPT-Live 会話",
   toggleFailed: "設定を変更できませんでした。",
   pace: "話す速さ",
   paceCalm: "ゆっくり",
@@ -365,12 +370,13 @@ var ja_default = {
   hostAccount: "このコンピューターの Codex",
   codexSignedOut: "Codex が ChatGPT でサインインしていません。",
   codexReady: "準備完了：ChatGPT のサインインを使用します（Codex {version}）。",
-  disabled: "GPT-Live は設定でオフになっています。"
+  disabled: "GPT-Live は設定でオフになっています。",
+  paceHint: "次の通話から"
 };
 
 // locales/ko.json
 var ko_default = {
-  enable: "대화 모드 사용",
+  enable: "GPT-Live 대화",
   toggleFailed: "설정을 변경할 수 없습니다.",
   pace: "말하기 속도",
   paceCalm: "차분하게",
@@ -384,12 +390,13 @@ var ko_default = {
   hostAccount: "이 컴퓨터의 Codex",
   codexSignedOut: "Codex가 ChatGPT로 로그인되어 있지 않습니다.",
   codexReady: "준비 완료: ChatGPT 로그인을 사용합니다(Codex {version}).",
-  disabled: "GPT-Live가 설정에서 꺼져 있습니다."
+  disabled: "GPT-Live가 설정에서 꺼져 있습니다.",
+  paceHint: "다음 통화부터"
 };
 
 // locales/nl.json
 var nl_default = {
-  enable: "Gespreksmodus inschakelen",
+  enable: "GPT-Live-gesprek",
   toggleFailed: "De instelling kon niet worden gewijzigd.",
   pace: "Spreektempo",
   paceCalm: "Rustig",
@@ -403,12 +410,13 @@ var nl_default = {
   hostAccount: "Codex op deze computer",
   codexSignedOut: "Codex is niet aangemeld met ChatGPT.",
   codexReady: "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version}).",
-  disabled: "GPT-Live staat uit in de instellingen."
+  disabled: "GPT-Live staat uit in de instellingen.",
+  paceHint: "Vanaf het volgende gesprek"
 };
 
 // locales/pl.json
 var pl_default = {
-  enable: "Włącz tryb rozmowy",
+  enable: "Rozmowa GPT-Live",
   toggleFailed: "Nie udało się zmienić ustawienia.",
   pace: "Tempo mówienia",
   paceCalm: "Spokojne",
@@ -422,12 +430,13 @@ var pl_default = {
   hostAccount: "Codex na tym komputerze",
   codexSignedOut: "Codex nie jest zalogowany przez ChatGPT.",
   codexReady: "Gotowe: używane jest Twoje logowanie ChatGPT (Codex {version}).",
-  disabled: "GPT-Live jest wyłączony w ustawieniach."
+  disabled: "GPT-Live jest wyłączony w ustawieniach.",
+  paceHint: "Od następnej rozmowy"
 };
 
 // locales/pt-BR.json
 var pt_BR_default = {
-  enable: "Ativar o modo de conversa",
+  enable: "Conversa GPT-Live",
   toggleFailed: "Não foi possível alterar a configuração.",
   pace: "Ritmo da voz",
   paceCalm: "Calmo",
@@ -441,12 +450,13 @@ var pt_BR_default = {
   hostAccount: "Codex neste computador",
   codexSignedOut: "O Codex não está conectado com o ChatGPT.",
   codexReady: "Pronto: seu login do ChatGPT é usado (Codex {version}).",
-  disabled: "O GPT-Live está desativado nas configurações."
+  disabled: "O GPT-Live está desativado nas configurações.",
+  paceHint: "A partir da próxima chamada"
 };
 
 // locales/zh-CN.json
 var zh_CN_default = {
-  enable: "启用语音通话模式",
+  enable: "GPT-Live 对话",
   toggleFailed: "无法更改此设置。",
   pace: "语速",
   paceCalm: "舒缓",
@@ -460,7 +470,8 @@ var zh_CN_default = {
   hostAccount: "此电脑上的 Codex",
   codexSignedOut: "Codex 尚未使用 ChatGPT 登录。",
   codexReady: "已就绪：使用您的 ChatGPT 登录（Codex {version}）。",
-  disabled: "GPT-Live 已在设置中关闭。"
+  disabled: "GPT-Live 已在设置中关闭。",
+  paceHint: "从下次通话开始"
 };
 
 // src/client/strings.ts
@@ -766,7 +777,8 @@ function createEngine(api, realtime) {
 
 // src/client/settings.tsx
 import { createElement, useCallback, useEffect, useState } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@timon/ui";
+import { SettingsSection } from "@timon/system";
+import { KitPillTabs, KitSettingsRow, KitStatusDot, KitSwitch } from "@timon/ui";
 var ENABLED_KEY = "TIMON_GPT_LIVE_ENABLED";
 var PACE_KEY = "TIMON_GPT_LIVE_PACE";
 var CHANGED = "timon:call-settings-changed";
@@ -801,20 +813,39 @@ function settingsOf(api) {
     };
     const known = status !== "loading" && status !== null ? status : null;
     const line = known ? statusLine(known) : t(status === "loading" ? "codexChecking" : "codexUnavailable");
-    const tone = !known ? "text-muted-foreground" : known.state === "ready" ? "text-emerald-600" : "text-warning";
-    return /* @__PURE__ */ createElement("div", { className: "space-y-4" }, /* @__PURE__ */ createElement("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement("div", { className: "min-w-0" }, /* @__PURE__ */ createElement("p", { className: "text-[13px] font-medium leading-snug" }, t("enable")), /* @__PURE__ */ createElement("p", { role: "status", className: `mt-0.5 text-[12px] leading-snug ${tone}` }, line)), /* @__PURE__ */ createElement(
-      Switch,
+    return /* @__PURE__ */ createElement(SettingsSection, null, /* @__PURE__ */ createElement(
+      KitSettingsRow,
       {
-        checked: known?.enabled ?? false,
-        disabled: busy || !known,
-        onCheckedChange: (on) => {
+        variant: "switch",
+        title: t("enable"),
+        error: failed ? t("toggleFailed") : void 0,
+        description: /* @__PURE__ */ createElement("span", { role: "status" }, known ? /* @__PURE__ */ createElement(KitStatusDot, { state: known.state === "ready" ? "done" : "waiting", label: line, className: "whitespace-normal" }) : line),
+        control: (p) => /* @__PURE__ */ createElement(KitSwitch, { ...p, disabled: busy || !known, checked: known?.enabled ?? false, onCheckedChange: (on) => {
           void save(ENABLED_KEY, on ? "1" : "0");
-        },
-        "aria-label": t("enable")
+        } })
       }
-    )), /* @__PURE__ */ createElement("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement("p", { className: "text-[13px] font-medium leading-snug" }, t("pace")), /* @__PURE__ */ createElement(Select, { value: known?.pace ?? "normal", disabled: busy || !known, onValueChange: (value) => {
-      void save(PACE_KEY, value);
-    } }, /* @__PURE__ */ createElement(SelectTrigger, { className: "h-7 w-40 text-[12px]", "aria-label": t("pace") }, /* @__PURE__ */ createElement(SelectValue, null)), /* @__PURE__ */ createElement(SelectContent, null, /* @__PURE__ */ createElement(SelectItem, { value: "calm" }, t("paceCalm")), /* @__PURE__ */ createElement(SelectItem, { value: "normal" }, t("paceNormal")), /* @__PURE__ */ createElement(SelectItem, { value: "fast" }, t("paceFast"))))), failed && /* @__PURE__ */ createElement("p", { role: "alert", className: "text-[12px] text-destructive" }, t("toggleFailed")));
+    ), /* @__PURE__ */ createElement(
+      KitSettingsRow,
+      {
+        variant: "segmented",
+        title: t("pace"),
+        description: t("paceHint"),
+        control: ({ disabled: _never, ...p }) => /* @__PURE__ */ createElement(
+          KitPillTabs,
+          {
+            ...p,
+            size: "xs",
+            "aria-label": t("pace"),
+            "aria-disabled": busy || !known || void 0,
+            value: known?.pace ?? "normal",
+            options: [{ value: "calm", label: t("paceCalm") }, { value: "normal", label: t("paceNormal") }, { value: "fast", label: t("paceFast") }],
+            onValueChange: (value) => {
+              void save(PACE_KEY, value);
+            }
+          }
+        )
+      }
+    ));
   };
 }
 

@@ -105,6 +105,10 @@ export function definitionProblems(definition: unknown): string[] {
       if (!isFunction(session.setModel)) problems.push('`session.setModel` is declared but is not a function');
       else if (!persistent) problems.push('`session.setModel` switches the model of a live process: without `transport: stdio-persistent` there is none, the next turn is a new launch');
     }
+    if (session.aside !== undefined) {
+      if (!isFunction(session.aside)) problems.push('`session.aside` is declared but is not a function');
+      else if (!persistent) problems.push('`session.aside` asks a live process: without `transport: stdio-persistent` there is none between two turns');
+    }
     if (session.compact !== undefined) {
       const rec = isRecord(session.compact) ? session.compact : undefined;
       const hasCommand = typeof rec?.command === 'string' && rec.command.trim() !== '';

@@ -4,7 +4,7 @@ Official Timon package: lets the Timon mobile app of a phone reach this
 computer, so a person follows their agents and answers them from it.
 
 It ships with Timon and can be removed like any plugin. Its switch, in
-Settings, Access & network, Mobile app, is off by default: while it is off, no
+Settings, Devices & network, Mobile app, is off by default: while it is off, no
 relay is contacted and no notification about the agents is sent; only a test a
 phone asks for. The person's guide is
 `public-docs/docs/usage/mobile-app.md`.

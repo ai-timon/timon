@@ -21,7 +21,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
-import type { PluginManifest } from './manifest.js';
+import { spendsSubscriptions, type PluginManifest } from './manifest.js';
 import { clearPluginPermissionRequests, type PluginPolicyScope } from './permission-requests.js';
 import {
   answerPluginSpawnCard, grantedKanbanProjects, hostCovers, narrowLivePluginGrants, pluginHttpHosts, pluginSpawnGrant, setLivePluginSpawnLimit,
@@ -39,9 +39,10 @@ export class PluginPolicyGrantError extends Error {
 }
 
 export function declaresPluginPolicyScope(manifest: GrantManifest, scope: PluginPolicyScope): boolean {
+  if (scope.kind === 'missions:spawn') return spendsSubscriptions(manifest.permissions);
   if (!manifest.permissions.includes(scope.kind)) return false;
   // The manifest only asks to read the board; which projects is the operator's choice.
-  if (scope.kind === 'missions:spawn' || scope.kind === 'kanban:read:project') return true;
+  if (scope.kind === 'kanban:read:project') return true;
   return manifest.http?.hosts.some(({ host }) => host === scope.host) ?? false;
 }
 

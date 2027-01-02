@@ -38,4 +38,5 @@ export const KIT_ADDITIONS = {
     'SettingsNav', 'PageHeader', 'AnchorNav', 'ScrollFade', 'SettingsSection', 'Disclosure',
     'NumberField', 'Stepper', 'ColorPicker', 'ChoiceGrid', 'InlineConfirm', 'SaveBar',
   ],
+  tracking: ['Calendar', 'ProgressRing'],
 } as const satisfies Record<string, readonly string[]>;

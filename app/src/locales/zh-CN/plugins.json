@@ -60,8 +60,11 @@
       "limitsValue": "每小时启动 {spawns} 次、发送 {sends} 条消息，同时运行 {running} 个任务会话"
     },
     "settings": {
-      "title": "授权",
-      "empty": "没有插件代表你操作。"
+      "title": "已授权的插件",
+      "empty": "没有插件代表你操作。",
+      "revokeConfirm": "{name} 将无法再代表您操作。",
+      "answer": "您的答复",
+      "answerHint": "您可以随时撤销此访问权限。"
     },
     "rights": {
       "title": "代表账号操作",
@@ -249,6 +252,16 @@
       "agent-chat": {
         "label": "智能体聊天",
         "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
+      },
+      "goal": {
+        "label": "目标",
+        "description": "让智能体在对话中持续工作，直到你设定的目标达成并得到证明。",
+        "commands": {
+          "goal": {
+            "description": "让智能体持续工作，直到目标达成并得到证明。",
+            "hint": "<目标> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "空白小组件",
@@ -713,6 +726,9 @@
         "dictation": "提供听写引擎",
         "callSphere": "绘制语音通话球体",
         "dataSources": "为你的空白小组件提供实时数据",
+        "missionGroups": "按目标归类你的任务",
+        "chatCommands": "响应你在聊天中输入的命令",
+        "models": "使用你的订阅向 AI 模型提问",
         "forge": "读取或提议代码托管平台上的更改",
         "google": "使用你的 Google 连接",
         "approvals": "查看自身任务上等待中的审批",

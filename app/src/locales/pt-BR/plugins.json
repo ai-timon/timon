@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} inícios e {sends} mensagens por hora, {running} missões ao mesmo tempo"
     },
     "settings": {
-      "title": "Autorizações",
-      "empty": "Nenhum plugin age por você."
+      "title": "Plugins autorizados",
+      "empty": "Nenhum plugin age por você.",
+      "revokeConfirm": "{name} não poderá mais agir em seu nome.",
+      "answer": "Sua resposta",
+      "answerHint": "Você pode revogar este acesso a qualquer momento."
     },
     "rights": {
       "title": "Age por contas",
@@ -463,6 +466,9 @@
         "dictation": "Fornecer um mecanismo de ditado",
         "callSphere": "Desenhar a esfera das chamadas de voz",
         "dataSources": "Fornecer dados ao vivo aos seus widgets livres",
+        "missionGroups": "Agrupar suas missões por objetivo",
+        "chatCommands": "Responder aos comandos que você digita no chat",
+        "models": "Fazer perguntas a modelos de IA, com suas assinaturas",
         "forge": "Ler ou propor alterações em plataformas de código",
         "google": "Usar sua conexão com o Google",
         "approvals": "Ver as aprovações pendentes nas próprias tarefas",
@@ -628,6 +634,16 @@
       "agent-chat": {
         "label": "Chat do agente",
         "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
+      },
+      "goal": {
+        "label": "Meta",
+        "description": "Mantém um agente trabalhando em uma conversa até que a meta que você definiu seja atingida e comprovada.",
+        "commands": {
+          "goal": {
+            "description": "Mantém o agente trabalhando até que uma meta seja atingida e comprovada.",
+            "hint": "<meta> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Widget livre",

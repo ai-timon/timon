@@ -12,13 +12,13 @@
  */
 
 import { useState, type ReactElement } from 'react';
-import { Input } from '@/components/ui/input';
+import { Input } from '@/components/kit/actions/input';
 import type { ModelReasoning, ReasoningControl } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 import { pickControl } from '@/lib/thinking-bar';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { effectiveReasoning, parseLevels, thinkingChoiceOf, withThinkingChoice, type ModelDraft, type ThinkingChoice } from './form';
-import { FIELD, HINT } from './type-scale';
+import { HINT } from './type-scale';
 
 function controlText(control: ReasoningControl): string {
   if (control.type === 'levels') return t('backendsSettings.thinking.kinds.levels', { values: control.values.join(', ') });
@@ -64,13 +64,13 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
   const detected = effectiveReasoning({ ...model, supportedReasoningLevels: undefined, reasoningControl: undefined });
 
   return (
-    <div className={cn('space-y-2 rounded-md border border-border bg-muted/20 p-2', className)}>
+    <div className={cn('space-y-2 rounded-kit-item border border-border bg-kit-surface-2 p-2', className)}>
       <p className={HINT}>
         {t('backendsSettings.thinking.detected', {
           what: detected || saved ? reasoningText(detected) : t('backendsSettings.thinking.pending'),
         })}
       </p>
-      <div role="radiogroup" aria-label={t('backendsSettings.thinking.choice')} className="flex flex-wrap gap-0.5 rounded-md border border-border bg-background/60 p-0.5">
+      <div role="radiogroup" aria-label={t('backendsSettings.thinking.choice')} className="flex flex-wrap gap-0.5 rounded-kit-item border border-border bg-kit-surface-sunken p-0.5">
         {offered.map((option) => (
           <button
             key={option}
@@ -79,8 +79,8 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
             aria-checked={option === choice}
             onClick={() => onChange(withThinkingChoice(model, option, option === 'levels' ? { levels: parseLevels(levelsText) } : {}))}
             className={cn(
-              'rounded px-2.5 py-1 text-[11px] font-medium transition-colors',
-              option === choice ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground',
+              'rounded px-2.5 py-1 text-kit-small font-medium transition-colors',
+              option === choice ? 'bg-kit-segment-active text-kit-foreground' : 'text-kit-muted-foreground hover:text-kit-foreground',
             )}
           >
             {t(`backendsSettings.thinking.choices.${option}`)}
@@ -96,7 +96,7 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
             autoComplete="off"
             spellCheck={false}
             // code-font: effort level ids sent to the CLI
-            className={cn(FIELD, 'font-mono')}
+            className="font-mono"
             onChange={(e) => {
               setLevelsText(e.target.value);
               onChange(withThinkingChoice(model, 'levels', { levels: parseLevels(e.target.value) }));
@@ -115,7 +115,6 @@ export function ThinkingPanel({ model, saved, controls, className, onChange }: {
             aria-label={t('backendsSettings.thinking.maxLabel')}
             value={budgetMax ?? ''}
             placeholder={t('backendsSettings.thinking.maxLabel')}
-            className={FIELD}
             onChange={(e) => {
               const raw = e.target.value.trim();
               const max = raw && /^\d+$/.test(raw) ? Math.min(Number(raw), MAX_BUDGET) : undefined;

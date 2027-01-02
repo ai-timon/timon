@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Input } from '@/components/kit/actions/input';
+import { cn } from '@/components/kit/cn';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { RowStatus } from '@/components/settings/settings-pane';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 
@@ -106,39 +109,46 @@ export function PluginWebhooksPane({ pluginId, className = 'mt-8' }: {
         return (
           <ProviderSettingRow
             key={row.name}
-            title={<><span>{row.name}</span><span className="font-normal text-muted-foreground">{row.label}</span></>}
-            status={row.configured && !row.needsRegeneration ? t('pluginWebhooks.configured') : t('pluginWebhooks.notConfigured')}
-          >
-              <p className={`m-0 text-[11px] ${row.level === 'weak' ? 'text-warning' : 'text-muted-foreground'}`}>
-                {t(`pluginWebhooks.level.${row.level}`)}
-              </p>
-              {row.needsRegeneration && (
-                <p role="alert" className="m-0 text-[11px] text-warning">{row.regenerationReason === 'publisher'
-                  ? t('pluginWebhooks.needsRegenerationPublisher')
-                  : t('pluginWebhooks.needsRegeneration', { format: row.label })}</p>
+            title={<><span>{row.name}</span><span className="font-normal text-kit-muted-foreground">{row.label}</span></>}
+            status={<>
+              {row.configured && !row.needsRegeneration
+                ? <RowStatus state="done">{t('pluginWebhooks.configured')}</RowStatus>
+                : <RowStatus state="waiting">{t('pluginWebhooks.notConfigured')}</RowStatus>}
+              <span className={cn('block', row.level === 'weak' && 'text-kit-warning')}>{t(`pluginWebhooks.level.${row.level}`)}</span>
+              {row.configured && (
+                <span className="block">
+                  {row.owner ? t('pluginWebhooks.actsAs', { name: row.owner.name }) : t('pluginWebhooks.actsAsPlugin')}
+                  {!row.listening && <> · {t('pluginWebhooks.notListening')}</>}
+                </span>
               )}
-              <div className="flex min-w-0 items-center gap-1 rounded-md bg-background py-0.5 pl-2 pr-0.5">
-                {/* code-font: the address is pasted as is into the sending service. */}
-                <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{url}</code>
-                <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" title={t('pluginWebhooks.copyUrl')} aria-label={t('pluginWebhooks.copyUrl')} onClick={() => copy(url, 'pluginWebhooks.urlCopied')}>
-                  <Copy className="size-3.5" />
+            </>}
+          >
+            {row.needsRegeneration && (
+              <p role="alert" className="m-0 text-kit-small text-kit-warning">{row.regenerationReason === 'publisher'
+                ? t('pluginWebhooks.needsRegenerationPublisher')
+                : t('pluginWebhooks.needsRegeneration', { format: row.label })}</p>
+            )}
+            <div className="flex min-w-0 items-center gap-1 rounded-kit-control bg-kit-surface-sunken py-0.5 pe-1 ps-4">
+              <span dir="ltr" className="min-w-0 flex-1 select-all truncate text-kit-ui text-kit-foreground-2">{url}</span>
+              <IconButton size="sm" icon={<Copy />} className="text-kit-muted-foreground" aria-label={t('pluginWebhooks.copyUrl')} onClick={() => copy(url, 'pluginWebhooks.urlCopied')} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+              {canGenerate && (
+                <Button size="sm" disabled={busy === row.name} onClick={() => void call(row.name, 'secret')}>
+                  {row.configured && !row.needsRegeneration ? t('pluginWebhooks.regenerate') : t('pluginWebhooks.generate')}
                 </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                {canGenerate && (
-                  <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy === row.name} onClick={() => void call(row.name, 'secret')}>
-                    {row.configured && !row.needsRegeneration ? t('pluginWebhooks.regenerate') : t('pluginWebhooks.generate')}
-                  </Button>
-                )}
-                {canPaste && pasting !== row.name && (
-                  <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy === row.name} onClick={() => { setPasted(''); setPasting(row.name); }}>
-                    {t(publicKey ? 'pluginWebhooks.pastePublicKey' : 'pluginWebhooks.paste')}
-                  </Button>
-                )}
-              </div>
-              {pasting === row.name && (
-                <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => void submitPasted(event, row.name)}>
+              )}
+              {canPaste && pasting !== row.name && (
+                <Button size="sm" disabled={busy === row.name} onClick={() => { setPasted(''); setPasting(row.name); }}>
+                  {t(publicKey ? 'pluginWebhooks.pastePublicKey' : 'pluginWebhooks.paste')}
+                </Button>
+              )}
+            </div>
+            {pasting === row.name && (
+              <form className="flex flex-wrap items-center justify-end gap-2" onSubmit={(event) => void submitPasted(event, row.name)}>
+                <div className="min-w-48 flex-1">
                   <Input
+                    size="sm"
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
@@ -146,49 +156,43 @@ export function PluginWebhooksPane({ pluginId, className = 'mt-8' }: {
                     onChange={(event) => setPasted(event.target.value)}
                     aria-label={t(publicKey ? 'pluginWebhooks.publicKeyLabel' : 'pluginWebhooks.pastedLabel', { format: row.label })}
                     placeholder={t(publicKey ? 'pluginWebhooks.publicKeyPlaceholder' : 'pluginWebhooks.pastePlaceholder', { format: row.label })}
-                    className="h-8 min-w-0 flex-1 text-[12px]"
                   />
-                  <Button type="submit" size="sm" className="h-8" disabled={busy === row.name || !pasted.trim()}>{t('pluginWebhooks.save')}</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => { setPasted(''); setPasting(null); }}>{t('pluginWebhooks.cancel')}</Button>
-                </form>
-              )}
-              {row.configured && (
-                <p className="m-0 text-[11px] text-muted-foreground">
-                  {row.owner ? t('pluginWebhooks.actsAs', { name: row.owner.name }) : t('pluginWebhooks.actsAsPlugin')}
-                  {!row.listening && <> · {t('pluginWebhooks.notListening')}</>}
-                </p>
-              )}
-              {row.previousUntil !== null && (
-                <p className="m-0 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {t('pluginWebhooks.previousUntil', { date: formatDateTime(row.previousUntil) })}
-                  <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" disabled={busy === row.name} onClick={() => void call(row.name, 'revoke-previous')}>
-                    {t('pluginWebhooks.revokePrevious')}
-                  </Button>
-                </p>
-              )}
-              {fresh?.name === row.name && (
-                <div className="rounded-md bg-background p-3">
-                  <p role="alert" className="m-0 text-[12px] text-muted-foreground">
-                    {t(fresh.kind === 'secret' ? 'pluginWebhooks.once' : 'pluginWebhooks.verifyTokenOnce')}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {/* Masked, and not even in the DOM: copied from memory only. */}
-                    <span
-                      aria-label={t(fresh.kind === 'secret' ? 'pluginWebhooks.secretLabel' : 'pluginWebhooks.verifyTokenLabel')}
-                      className="w-full select-none rounded-md bg-muted/30 px-3 py-1 text-sm tracking-widest text-muted-foreground"
-                    >
-                      {'•'.repeat(24)}
-                    </span>
-                    <Button
-                      type="button" size="sm" variant="outline" className="gap-1.5"
-                      onClick={() => copy(fresh.value, fresh.kind === 'secret' ? 'pluginWebhooks.secretCopied' : 'pluginWebhooks.verifyTokenCopied')}
-                    >
-                      <Copy className="size-3.5" />{t(fresh.kind === 'secret' ? 'pluginWebhooks.copySecret' : 'pluginWebhooks.copyVerifyToken')}
-                    </Button>
-                    <Button type="button" size="sm" onClick={() => setFresh(null)}>{t('pluginWebhooks.done')}</Button>
-                  </div>
                 </div>
-              )}
+                <Button size="sm" variant="ghost" onClick={() => { setPasted(''); setPasting(null); }}>{t('pluginWebhooks.cancel')}</Button>
+                <Button type="submit" size="sm" variant="primary" disabled={busy === row.name || !pasted.trim()}>{t('pluginWebhooks.save')}</Button>
+              </form>
+            )}
+            {row.previousUntil !== null && (
+              <p className="m-0 flex flex-wrap items-center gap-2 text-kit-small text-kit-muted-foreground">
+                {t('pluginWebhooks.previousUntil', { date: formatDateTime(row.previousUntil) })}
+                <Button size="sm" variant="ghost" disabled={busy === row.name} onClick={() => void call(row.name, 'revoke-previous')}>
+                  {t('pluginWebhooks.revokePrevious')}
+                </Button>
+              </p>
+            )}
+            {fresh?.name === row.name && (
+              <div className="flex flex-col gap-3 rounded-kit-item bg-kit-surface-2 p-3">
+                <p role="alert" className="m-0 text-kit-small text-kit-foreground-2">
+                  {t(fresh.kind === 'secret' ? 'pluginWebhooks.once' : 'pluginWebhooks.verifyTokenOnce')}
+                </p>
+                {/* Masked, and not even in the DOM: copied from memory only. */}
+                <span
+                  aria-label={t(fresh.kind === 'secret' ? 'pluginWebhooks.secretLabel' : 'pluginWebhooks.verifyTokenLabel')}
+                  className="select-none overflow-hidden rounded-kit-control bg-kit-surface-sunken px-4 py-1.5 text-kit-ui tracking-widest text-kit-muted-foreground"
+                >
+                  {'•'.repeat(24)}
+                </span>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setFresh(null)}>{t('pluginWebhooks.done')}</Button>
+                  <Button
+                    size="sm" icon={<Copy />}
+                    onClick={() => copy(fresh.value, fresh.kind === 'secret' ? 'pluginWebhooks.secretCopied' : 'pluginWebhooks.verifyTokenCopied')}
+                  >
+                    {t(fresh.kind === 'secret' ? 'pluginWebhooks.copySecret' : 'pluginWebhooks.copyVerifyToken')}
+                  </Button>
+                </div>
+              </div>
+            )}
           </ProviderSettingRow>
         );
       })}

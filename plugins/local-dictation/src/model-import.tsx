@@ -1,9 +1,8 @@
 'use client';
 
 import { createElement, useState, type ReactElement } from 'react';
-import { Loader2 } from 'lucide-react';
 
-import { Button, t } from '@timon/ui';
+import { KitButton, KitInput, KitSettingsRow, t } from '@timon/ui';
 import type { ImportErrorCode, ImportRequest, ImportResult, ModelListing } from './desktop-speech';
 import { localEngine } from './local-engine';
 
@@ -110,62 +109,50 @@ export function ModelImport(): ReactElement | null {
 
   const needs = step.kind === 'needs' ? step : null;
   return (
-    <div className="space-y-3 break-words rounded-xl bg-panel p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12px] leading-snug text-muted-foreground">{t('dictation.import.trust')}</p>
-        <Button size="sm" variant="outline" disabled={step.kind === 'picking'} onClick={() => pick({})}>
-          {step.kind === 'picking' ? <Loader2 className="size-3.5 animate-spin" /> : null}
+    <KitSettingsRow variant="segmented" title={t('dictation.import.title')}
+      description={step.kind === 'done' ? <span role="status">{t('dictation.import.done', { model: step.label })}</span> : t('dictation.import.trust')}
+      error={step.kind === 'failed' ? t(importErrorKey(step.code)) : undefined}
+      control={(p) => (
+        <KitButton size="sm" aria-describedby={p['aria-describedby']} loading={step.kind === 'picking'} onClick={() => pick({})}>
           {t('dictation.import.button')}
-        </Button>
-      </div>
-      {step.kind === 'done' ? (
-        <p role="status" className="text-[12px] text-muted-foreground">{t('dictation.import.done', { model: step.label })}</p>
-      ) : null}
-      {step.kind === 'failed' ? (
-        <p role="alert" className="text-[12px] text-destructive">{t(importErrorKey(step.code))}</p>
-      ) : null}
-      {needs ? (
-        <div className="space-y-3">
+        </KitButton>
+      )}
+      below={needs ? (
+        <div className="flex flex-col gap-4 rounded-kit-item bg-kit-surface-3 p-4">
           {needs.candidates.length > 0 ? (
-            <div className="space-y-1.5">
-              <p className="text-[12px] font-medium">{t('dictation.import.whichFamily')}</p>
+            <div className="flex flex-col gap-2">
+              <p className="text-kit-ui text-kit-foreground">{t('dictation.import.whichFamily')}</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t('dictation.import.whichFamily')}>
                 {needs.candidates.map((candidate) => (
-                  <Button
+                  <KitButton
                     key={candidate}
                     size="sm"
-                    variant={family === candidate ? 'secondary' : 'ghost'}
+                    variant={family === candidate ? 'primary' : 'secondary'}
                     aria-pressed={family === candidate}
                     onClick={() => setFamily(candidate)}
                   >
                     {familyName(candidate)}
-                  </Button>
+                  </KitButton>
                 ))}
               </div>
             </div>
           ) : null}
-          <label className="block space-y-1.5">
-            <span className="block text-[12px] font-medium">{t('dictation.import.languages')}</span>
-            <input
-              value={languages}
-              onChange={(event) => { setLanguages(event.target.value); setInvalidLanguages(false); }}
-              // i18n-exempt: language codes
-              placeholder="fr, en"
-              aria-invalid={invalidLanguages}
-              className="h-8 w-full max-w-xs rounded-md bg-field/60 px-2.5 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
-            />
-            <span className={`block text-[12px] ${invalidLanguages ? 'text-destructive' : 'text-muted-foreground'}`}>
-              {t(invalidLanguages ? 'dictation.import.languagesInvalid' : 'dictation.import.languagesHint')}
-            </span>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={needs.candidates.length > 0 && !family} onClick={pickAgain}>
+          <KitInput
+            label={t('dictation.import.languages')}
+            value={languages}
+            onChange={(event) => { setLanguages(event.target.value); setInvalidLanguages(false); }}
+            // i18n-exempt: language codes
+            placeholder="fr, en"
+            help={invalidLanguages ? undefined : t('dictation.import.languagesHint')}
+            error={invalidLanguages ? t('dictation.import.languagesInvalid') : undefined}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <KitButton size="sm" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>{t('dictation.model.cancel')}</KitButton>
+            <KitButton size="sm" variant="primary" disabled={needs.candidates.length > 0 && !family} onClick={pickAgain}>
               {t('dictation.import.pickAgain')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setStep({ kind: 'idle' })}>{t('dictation.model.cancel')}</Button>
+            </KitButton>
           </div>
         </div>
-      ) : null}
-    </div>
+      ) : undefined} />
   );
 }
