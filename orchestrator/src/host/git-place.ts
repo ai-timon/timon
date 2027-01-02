@@ -103,7 +103,7 @@ function positionals(args: readonly string[], commandIndex: number, valueOptions
 }
 
 /** The folder `worktree add`, `remove`, `move`… creates, empties or writes in. */
-function worktreeFolders(args: readonly string[]): string[] {
+export function worktreeFolders(args: readonly string[]): string[] {
   const { commandIndex } = parseCall(args);
   if (args[commandIndex] !== 'worktree') return [];
   const [action, ...folders] = positionals(args, commandIndex, WORKTREE_VALUE_OPTIONS);
