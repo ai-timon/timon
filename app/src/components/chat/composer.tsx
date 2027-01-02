@@ -171,6 +171,8 @@ export type ChatComposerValue = {
   /** Sends the draft to several models at once; `false` when it was refused.
    *  Absent where their answers have no room (a multichat cell, an embedded chat). */
   compareModels?: (models: readonly ModelPick[]) => Promise<boolean>;
+  /** The draft is on its way to several models: sending waits for the answer. */
+  comparisonStarting?: boolean;
   taRef: RefObject<HTMLTextAreaElement | null>;
   threadRef: RefObject<HTMLDivElement | null>;
   fileRef: RefObject<HTMLInputElement | null>;
@@ -399,7 +401,7 @@ function ChatComposer() {
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    onPickRecentMission, phone = false, headerHost = null, compareModels,
+    onPickRecentMission, phone = false, headerHost = null, compareModels, comparisonStarting = false,
   } = c;
   /** The side where the button of the agents has its room. */
   const cornerSide = phone && c.phoneCorner ? hand : null;
@@ -415,7 +417,7 @@ function ChatComposer() {
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
   // An early draft stays in the field: nothing leaves before the conversation is known.
-  const canSend = c.sendReady !== false;
+  const canSend = c.sendReady !== false && !comparisonStarting;
   const submit = (alternate = false) => {
     if (!canSend) return;
     promptHistory.record(textWithQuotes(input, quotes));
@@ -503,7 +505,8 @@ function ChatComposer() {
     <SendButton
       onClick={() => submit()}
       disabled={!canSend || !hasDraft}
-      label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')}
+      busy={comparisonStarting}
+      label={i18n(comparisonStarting ? 'modelCompare.starting' : canSend ? 'chatPage.send' : 'chatPage.sendWhenLoaded')}
     />
   );
   const stopButton = (
@@ -1236,7 +1239,13 @@ export function composerPillClass(compact: boolean): string {
 }
 
 /** The round send button, its arrow pointing up. */
-export function SendButton({ onClick, disabled, label }: { onClick: () => void; disabled: boolean; label: string }) {
+export function SendButton({ onClick, disabled, busy = false, label }: {
+  onClick: () => void;
+  disabled: boolean;
+  /** The message is already on its way: the arrow gives way to a spinner. */
+  busy?: boolean;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -1246,7 +1255,7 @@ export function SendButton({ onClick, disabled, label }: { onClick: () => void; 
       title={label}
       className="ml-1 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_-8px_hsl(var(--primary)/0.7)] transition-[background-color,opacity] hover:bg-primary/90 disabled:pointer-events-none disabled:bg-foreground/[0.12] disabled:text-muted-foreground disabled:shadow-none"
     >
-      <ArrowUp className="size-4" strokeWidth={2.5} />
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" strokeWidth={2.5} />}
     </button>
   );
 }

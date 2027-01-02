@@ -113,6 +113,9 @@ async function openChat(options: Options = {}) {
     /** Held until resolved. */
     beforeKeep: Promise.resolve() as Promise<void>,
     uncut: null as Row[] | null,
+    /** Held until resolved: a launch that takes its time. */
+    beforePost: Promise.resolve() as Promise<void>,
+    sentElsewhere: [] as unknown[],
   };
   const view = () => ({
     group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
@@ -124,6 +127,7 @@ async function openChat(options: Options = {}) {
       if (init?.method !== 'POST') return Response.json({ backends: ['claude', 'codex'], groups: daemon.candidates.length ? [{ group: 'g1', started_at: 1 }] : [] });
       const body = JSON.parse(String(init.body)) as { message: string; models: { backend: string; model: string }[] };
       daemon.posts.push(body);
+      await daemon.beforePost;
       if (options.refusal) return Response.json(options.refusal.body, { status: options.refusal.status });
       daemon.message = body.message;
       daemon.candidates = body.models.map(({ backend, model }, i) => candidate(`c${i + 1}`, backend, model, 'waiting'));
@@ -179,6 +183,16 @@ async function openChat(options: Options = {}) {
         owner: { id: 'u-alex', name: 'Alex' }, events: daemon.rows, backend_override: 'claude', model_override: 'opus',
       });
     }
+    if (url.startsWith('/api/ui/missions/m2?')) {
+      return Response.json({
+        running: false, turn_active: false, agent_name: 'sable', access: 'control', owner: { id: 'u-alex', name: 'Alex' },
+        events: [user(1, 'Sort the photos.'), says(2, 'They are sorted.'), over(3)], backend_override: 'claude', model_override: 'opus',
+      });
+    }
+    if (url === '/api/ui/missions/m2/send') {
+      daemon.sentElsewhere.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true });
+    }
     if (url.startsWith('/api/ui/agents/')) return Response.json({ agent: { name: 'sable', backend: 'claude', model: 'opus' } });
     if (url.startsWith('/api/ui/backends/catalog')) return Response.json(CATALOG);
     if (url.startsWith('/api/ui/layout')) return Response.json({ layout: null, updatedAt: 1 });
@@ -216,7 +230,7 @@ async function openChat(options: Options = {}) {
   const Chat = ChatClient as React.FunctionComponent<Record<string, unknown>>;
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
   const root = createRoot(document.getElementById('root')!);
-  await React.act(async () => {
+  const show = (mission: string) => React.act(async () => {
     root.render(
       React.createElement(AppRouterContext.Provider, { value: router as never },
         React.createElement(PathnameContext.Provider, { value: '/chat' },
@@ -224,10 +238,11 @@ async function openChat(options: Options = {}) {
             React.createElement(WorkspaceLayoutProvider, { initial: workspace, children:
               React.createElement(ChatAppearanceProvider, { children:
                 React.createElement(WidgetHost, null, React.createElement(Chat, {
-                  forcedAgent: 'sable', forcedMission: 'm1', ...(options.compact ? { compact: true } : { inIsland: true }),
+                  forcedAgent: 'sable', forcedMission: mission, ...(options.compact ? { compact: true } : { inIsland: true }),
                 })) }) })))),
     );
   });
+  await show('m1');
   // Read once per page: again, now that the stub answers.
   await React.act(async () => { await refreshMe(); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
@@ -241,7 +256,7 @@ async function openChat(options: Options = {}) {
   };
   const field = () => document.querySelector('textarea')!;
   return {
-    daemon, until, thread, button, click, field, errors,
+    daemon, until, thread, button, click, field, errors, show,
     text: () => thread().textContent!,
     async write(box: HTMLTextAreaElement, text: string) {
       await React.act(async () => {
@@ -683,5 +698,56 @@ test('a network failure while keeping is said in the reader\'s words', async () 
     await chat.click(keepButton(chat, 1));
     await chat.until(() => chat.errors.length === 1, 'the failure');
     assert.equal(chat.errors[0], 'Cannot reach Timon. Check your connection and try again.');
+  });
+});
+
+test('Enter while the models are being started does not hand the same request to the agent', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    let release!: () => void;
+    chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.posts.length === 1, 'the launch');
+    await chat.press(chat.field(), 'Enter');
+    const sent = chat.daemon.sent.length;
+    assert.equal(sendButton(WAITING)?.disabled, true, 'the button says what it waits for');
+    release();
+    await chat.until(() => chat.cards().length === 2, 'the cards');
+    assert.equal(sent, 0, 'sent to the agent, which may change files, while a read-only comparison starts');
+    assert.ok(!sendButton(WAITING));
+  });
+});
+
+const WAITING = 'The comparison is starting: you can send once the models have your request.';
+const sendButton = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+test('a launch that fails leaves the words in the field, ready to be sent', async () => {
+  await inChat({ refusal: { status: 500, body: { error: 'no' } } }, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    await chat.compareTwo();
+    await chat.until(() => chat.errors.length === 1, 'the failure');
+    assert.equal(chat.field().value, 'Write the welcome text.');
+    await chat.press(chat.field(), 'Enter');
+    await chat.until(() => chat.daemon.sent.length === 1, 'the message');
+  });
+});
+
+test('another conversation can send while the models are being started in this one', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    let release!: () => void;
+    chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.posts.length === 1, 'the launch');
+    await chat.show('m2');
+    await chat.until(() => chat.text().includes('They are sorted.'), 'the other conversation');
+    assert.ok(!sendButton(WAITING));
+    await chat.write(chat.field(), 'Thank you.');
+    await chat.press(chat.field(), 'Enter');
+    await chat.until(() => chat.daemon.sentElsewhere.length === 1, 'the message');
+    await chat.show('m1');
+    await chat.until(() => chat.text().includes('It is ready.') && !!sendButton(WAITING), 'the wait, still there');
+    release();
+    await chat.until(() => !sendButton(WAITING), 'the end of the wait');
   });
 });

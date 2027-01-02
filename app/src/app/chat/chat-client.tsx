@@ -1796,6 +1796,12 @@ export function ChatClient({
   /** A POST /model is in flight: we freeze the selector to avoid stacking
    *  two contradictory requests on the same turn. */
   const [modelSwitching, setModelSwitching] = useState(false);
+  /** The conversations whose comparison is being started: until the models have
+   *  the request it is still in the field, and nothing leaves from there, or the
+   *  agent would get it too. */
+  const [startingComparisons, setStartingComparisons] = useState<ReadonlySet<string>>(new Set());
+  const startingComparisonsRef = useRef(startingComparisons);
+  startingComparisonsRef.current = startingComparisons;
   /** Images pasted from the clipboard (or attached via the paperclip).
    *  Stored as base64 + media type so they can be POSTed inline with the
    *  next user turn. `previewUrl` is a transient blob:// for the
@@ -3781,7 +3787,7 @@ export function ChatClient({
   openStreamLatest.current = openStream;
   const sendAsOwner = useCallback(async (missionId: string, text: string): Promise<'sent' | 'queued' | 'failed'> => {
     const mid = activeMissionId.current;
-    if (!mid || mid !== missionId) return 'failed';
+    if (!mid || mid !== missionId || startingComparisonsRef.current.has(mid)) return 'failed';
     const queue = (notice: string): 'queued' => {
       setQueue(enqueue(queuedTurns.current, { txt: text, imgs: [], files: [] }));
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice }]);
@@ -5156,7 +5162,7 @@ export function ChatClient({
   async function flushQueuedTurn(): Promise<boolean> {
     const mid = activeMissionId.current;
     const { head: next, rest } = takeHead(queuedTurns.current);
-    if (!mid || !next) return false;
+    if (!mid || !next || startingComparisonsRef.current.has(mid)) return false;
     setQueue(rest);
     try {
       const body: Record<string, unknown> = {
@@ -5225,6 +5231,7 @@ export function ChatClient({
     const mid = activeMissionId.current;
     const turn = queuedTurns.current.find((q) => q.id === id);
     if (!mid || !turn) return;
+    if (startingComparisonsRef.current.has(mid)) { toast(i18n('modelCompare.starting')); return; }
     // While a form holds the turn, an ordinary message is delivered at once, files included.
     if (!thinking || formWaits.current) {
       setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
@@ -5556,10 +5563,11 @@ export function ChatClient({
     // while the rail switches conversation: no mission is bound meanwhile.
     // And after that conversation failed to load: it is the one on screen.
     const loading = !sendReadyRef.current || bindInFlight.current !== null;
-    if (loading || bindFailed.current !== null) {
+    const comparing = startingComparisonsRef.current.has(activeMissionId.current ?? '');
+    if (loading || bindFailed.current !== null || comparing) {
       editedTurn.current = null;
       replayTurnText.current = null;
-      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded'));
+      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : comparing ? 'modelCompare.starting' : 'chatPage.sendNotLoaded'));
       return;
     }
     // Retry after the provider gave up (TODO #459): the same words again, with
@@ -6199,6 +6207,7 @@ export function ChatClient({
     const owner = draftOwner;
     const request = textWithQuotes(draft, quotes).trim();
     if (!missionId || !request) return false;
+    setStartingComparisons((now) => new Set(now).add(missionId));
     try {
       const started = await startComparison(missionId, request, models);
       // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
@@ -6214,6 +6223,8 @@ export function ChatClient({
     } catch (err) {
       toast.error((err as Error).message);
       return false;
+    } finally {
+      setStartingComparisons((now) => new Set([...now].filter((id) => id !== missionId)));
     }
   };
 
@@ -6567,6 +6578,7 @@ export function ChatClient({
     if (!missionId) return false;
     // Not before the send could follow: the thread would be cut with nothing put back.
     if (!sendReadyRef.current) { toast(i18n('chatPage.sendWhenLoaded')); return false; }
+    if (startingComparisonsRef.current.has(missionId)) { toast(i18n('modelCompare.starting')); return false; }
     const owner = draftOwnerRef.current;
     const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind`, {
       method: 'POST',
@@ -6971,6 +6983,7 @@ export function ChatClient({
               send,
               sendReady,
               ...(compares ? { compareModels } : {}),
+              comparisonStarting: startingComparisons.has(currentMissionId ?? ''),
               taRef,
               threadRef: scrollRef,
               fileRef,

@@ -164,7 +164,7 @@ Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its
 
 ### Comparing several models
 
-To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. The request leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
+To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. On a long conversation the models may take a moment to start: the send button turns and nothing can be sent until they have your request. The request then leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
 
 Each answer shows its model, its state and how long it took, and can be stopped on its own with **Stop**. A model that fails or has no quota left does not affect the others. Close the page and come back: the comparison is still there.
 
