@@ -2,9 +2,10 @@
  * Comparing models: one request sent from a conversation to two or three models,
  * each answering in a read-only mission of its own (`compare-missions.ts`).
  *
- *   POST /api/missions/:id/compare          send the request to each model
- *   GET  /api/missions/:id/compare          the backends that can answer, and the conversation's comparisons
- *   GET  /api/missions/:id/compare/:group   one comparison: each model, its state, the mission to follow
+ *   POST /api/missions/:id/compare               send the request to each model
+ *   GET  /api/missions/:id/compare               the backends that can answer, and the conversation's comparisons
+ *   GET  /api/missions/:id/compare/:group        one comparison: each model, its state, the mission to follow
+ *   POST /api/missions/:id/compare/:group/keep   one answer joins the conversation, which goes on with its model
  *
  * Authentication: an identity (401 without), then the rule of `/fork`: a
  * conversation the caller does not own answers 404, one shared with them for
@@ -12,15 +13,15 @@
  *
  * A comparison is not stored anywhere of its own: its group is the trace of its
  * missions, and each state is read from what the mission recorded. It therefore
- * reads the same after a restart. Nothing is written in the conversation. Stopping
- * one model goes through the routes that stop any mission.
+ * reads the same after a restart. Nothing is written in the conversation until an
+ * answer is kept. Stopping one model goes through the routes that stop any mission.
  */
 import { randomUUID } from 'node:crypto';
 import type { IRouter, Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  isRunning, killAgent, missionTurnActive, planSwitchContext, renderSwitchContext, spawnAgent, turnPreparing,
-  type SwitchContextMode,
+  adoptExchange, isRunning, killAgent, killAgentAndWait, missionTurnActive, planSwitchContext, renderSwitchContext,
+  spawnAgent, TurnInFlightError, turnPreparing, type SwitchContextMode,
 } from '../../agent.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { resolveLaunchBackend } from '../../backends/account-launch.js';
@@ -33,6 +34,7 @@ import { lastTurnStatus } from '../../mission-return.js';
 import { missionBackend } from '../../mission-usage-limit.js';
 import { missionInTurn } from '../../mission-wait.js';
 import { comparedBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
+import { messageTextOf } from '../../reply-to.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { buildBackendSwitchKickoff } from '../../summary.js';
 import { auditRequest } from '../../users/audit-actor.js';
@@ -50,6 +52,8 @@ const CompareBodySchema = z.object({
     model: z.string().trim().min(1).max(200),
   }).strict()).max(20),
 }).strict();
+
+const KeepBodySchema = z.object({ mission_id: z.string().trim().min(1).max(100) }).strict();
 
 type Choice = { backend: BackendName; model: string };
 
@@ -103,15 +107,25 @@ async function sharedPrompt(origin: MissionRow, message: string, choices: readon
   return { prompt, context: mode };
 }
 
+/** The last visible message of a conversation, 0 without one. A rewind and its undo move it like a new message does. */
+function lastMessageId(missionId: string): number {
+  const [last] = dbApi.scanMissionEvents(missionId, {
+    where: `type IN ('user', 'assistant')`, order: 'DESC', limit: 1, columns: 'id',
+  }) as { id: number }[];
+  return last?.id ?? 0;
+}
+
 /** Launches every model at once. One that fails to start is a failed answer; the others go on. */
 async function launchAll(origin: MissionRow, message: string, choices: readonly Choice[]): Promise<string> {
+  // Before the context is made: a summary takes time, and a message sent meanwhile is not in it.
+  const through = lastMessageId(origin.id);
   const { prompt, context } = await sharedPrompt(origin, message, choices);
   const group = randomUUID();
   const launched: Promise<unknown>[] = [];
   const ids: string[] = [];
   for (const [index, { backend, model }] of choices.entries()) {
     const missionId = randomUUID();
-    const mark: CompareMark = { group, origin: origin.id, index, context };
+    const mark: CompareMark = { group, origin: origin.id, index, context, through };
     const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta: readOnlySourceMeta({ compare: mark }) }, {
       missionId,
       explicitResume: null,
@@ -177,12 +191,17 @@ function candidateView(mission: MissionRow) {
   };
 }
 
-/** A comparison of `origin` the caller may read, or `null`. */
-function comparisonView(req: Request, origin: string, group: string) {
-  const candidates = scopedDb(viewerFromRequest(req)).listMissionsByTrace(group).flatMap((mission) => {
+/** The missions of a comparison of `origin` the caller may read, in the order asked. */
+function candidatesOf(req: Request, origin: string, group: string): { mission: MissionRow; mark: CompareMark }[] {
+  return scopedDb(viewerFromRequest(req)).listMissionsByTrace(group).flatMap((mission) => {
     const mark = compareMarkOf(mission);
     return mark?.group === group && mark.origin === origin ? [{ mission, mark }] : [];
   }).sort((a, b) => a.mark.index - b.mark.index);
+}
+
+/** A comparison of `origin` the caller may read, or `null`. */
+function comparisonView(req: Request, origin: string, group: string) {
+  const candidates = candidatesOf(req, origin, group);
   const first = candidates[0];
   if (!first) return null;
   return {
@@ -191,8 +210,80 @@ function comparisonView(req: Request, origin: string, group: string) {
     message: first.mission.mission,
     context: first.mark.context,
     started_at: first.mission.started_at,
+    /** The mission whose answer joined the conversation, `null` while none did. */
+    kept: candidates.find(({ mark }) => mark.kept)?.mission.id ?? null,
     candidates: candidates.map(({ mission }) => candidateView(mission)),
   };
+}
+
+/** What a model wrote in its last turn, every step of it, as its card showed it. */
+function answerText(missionId: string): string {
+  const rows = dbApi.scanMissionEvents(missionId, {
+    where: `type = 'result' OR (type = 'assistant' AND json_extract(payload, '$.parent_tool_use_id') IS NULL)`, order: 'ASC',
+  }) as { type: string; payload: string }[];
+  let texts: string[] = [];
+  let over = false;
+  for (const { type, payload } of rows) {
+    if (type === 'result') { over = true; continue; }
+    // A turn that was played again leaves the error of the first try behind.
+    if (over) { texts = []; over = false; }
+    texts.push(messageTextOf(type, payload));
+  }
+  return texts.filter(Boolean).join('\n\n');
+}
+
+/** Why an answer cannot be kept. */
+class KeepRefusedError extends Error {
+  constructor(readonly status: number, readonly body: ApiErrorBody) { super(body.error); }
+}
+
+/** The answer to keep, or a `KeepRefusedError`. */
+function answerToKeep(req: Request, origin: string, group: string, missionId: string) {
+  const candidates = candidatesOf(req, origin, group);
+  const chosen = candidates.find(({ mission }) => mission.id === missionId);
+  if (!chosen) throw new KeepRefusedError(404, apiError('compare_not_found', 'no such answer in a comparison of this conversation'));
+  if (candidates.some(({ mark }) => mark.kept)) {
+    throw new KeepRefusedError(409, apiError('compare_already_kept', 'an answer of this comparison was already kept'));
+  }
+  if (lastMessageId(origin) !== chosen.mark.through) {
+    throw new KeepRefusedError(409, apiError('compare_conversation_moved', 'the conversation changed since this comparison'));
+  }
+  const view = candidateView(chosen.mission);
+  if (view.state === 'waiting' || view.state === 'writing') {
+    throw new KeepRefusedError(409, apiError('compare_answer_unfinished', 'this answer is not finished'));
+  }
+  const text = view.state === 'done' ? answerText(missionId) : '';
+  if (!text) throw new KeepRefusedError(409, apiError('compare_answer_unusable', 'this model gave no complete answer'));
+  return { message: chosen.mission.mission, text, view };
+}
+
+const markKept = db.prepare(`UPDATE missions SET source_meta = json_set(source_meta, '$.compare.kept', json('true')) WHERE id = ?`);
+
+/** The request and the chosen answer join the conversation, and the models still writing are stopped. */
+async function keepAnswer(req: Request, origin: string, group: string, missionId: string): Promise<void> {
+  const { message, text, view } = answerToKeep(req, origin, group, missionId);
+  await adoptExchange(origin, {
+    backend: view.backend as BackendName,
+    model: view.model,
+    events: [
+      { type: 'user', payload: { type: 'user', message: { role: 'user', content: message } } },
+      { type: 'assistant', payload: {
+        type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] },
+        timon_compare: { group, mission_id: missionId },
+      } },
+      // Closes the turn, or the thread would wait for an answer. Its cost stays on
+      // the compared mission. No `subtype`: a success with no session would pass the
+      // backend off as one that keeps none, and the thread would not be replayed.
+      { type: 'result', payload: { type: 'result', is_error: false, ...(view.answered_model ? { model: view.answered_model } : {}) } },
+    ],
+    claim: () => {
+      answerToKeep(req, origin, group, missionId);
+      markKept.run(missionId);
+    },
+  });
+  await Promise.all(candidatesOf(req, origin, group)
+    .filter(({ mission }) => ['waiting', 'writing'].includes(candidateView(mission).state))
+    .map(({ mission }) => killAgentAndWait(mission.id, { source: 'another answer of the comparison was kept' })));
 }
 
 const comparedOf = db.prepare(
@@ -278,5 +369,31 @@ export function registerCompareRoutes(app: IRouter): void {
       return;
     }
     res.json(view);
+  });
+
+  app.post('/api/missions/:id/compare/:group/keep', async (req, res) => {
+    // Scoped by `conversation`: `scopedDb(viewer).getMission`.
+    const origin = conversation(req, res);
+    if (!origin) return;
+    const parsed = KeepBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_body', 'expected { mission_id }'));
+      return;
+    }
+    if (rejectIfAgentDenied(req, res, origin.agent_name, 'launch')) return;
+    const group = String(req.params.group ?? '');
+    try {
+      await keepAnswer(req, origin.id, group, parsed.data.mission_id);
+      auditRequest(req, 'mission.compare.keep', origin.id);
+      res.json(comparisonView(req, origin.id, group));
+    } catch (err) {
+      if (err instanceof KeepRefusedError) {
+        res.status(err.status).json(err.body);
+      } else if (err instanceof TurnInFlightError) {
+        res.status(409).json(apiError('turn_in_progress', err.message));
+      } else {
+        res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
+      }
+    }
   });
 }
