@@ -143,7 +143,9 @@ function PickerCore({
   }, [autoFocusSearch]);
 
   const providers = providersOf(catalog, filter);
-  const view = chosenView ?? initialView(catalog, value, favs.favorites, filter);
+  // The models that can be ticked depend on what they are asked to do: their provider may leave the rail.
+  const gone = !!several && chosenView?.kind === 'provider' && !providers.some(({ id }) => id === chosenView.backend);
+  const view = (gone ? null : chosenView) ?? initialView(catalog, value, favs.favorites, filter);
   const searching = query.trim().length > 0;
   const rows = useMemo(
     () => rowsFor({ catalog, view, query, value, favorites: favs.favorites, filter }),

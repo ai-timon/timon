@@ -60,6 +60,7 @@ import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu, type LlmMenuCompare, type SwitchContextChoice } from '@/components/chat/llm-menu';
 import type { ModelPick } from '@/components/model-picker';
+import type { CompareMode } from '@/lib/model-comparison';
 import { ChatAppearanceButton, useChatAppearance } from './chat-appearance-menu';
 import { SetupComposer } from './setup-composer';
 import { PendingImageStack } from './pending-image-stack';
@@ -170,7 +171,7 @@ export type ChatComposerValue = {
   sendReady?: boolean;
   /** Sends the draft to several models at once; `false` when it was refused.
    *  Absent where their answers have no room (a multichat cell, an embedded chat). */
-  compareModels?: (models: readonly ModelPick[]) => Promise<boolean>;
+  compareModels?: (models: readonly ModelPick[], mode: CompareMode) => Promise<boolean>;
   /** The draft is on its way to several models: sending waits for the answer. */
   comparisonStarting?: boolean;
   taRef: RefObject<HTMLTextAreaElement | null>;
@@ -431,9 +432,9 @@ function ChatComposer() {
           : !input.trim() && quotes.length === 0 ? i18n('modelCompare.blocked.empty')
             : null,
     starting: comparisonStarting,
-    start: async (models) => {
+    start: async (models, mode) => {
       const request = textWithQuotes(input, quotes);
-      const started = await compareModels(models);
+      const started = await compareModels(models, mode);
       if (started) promptHistory.record(request);
       return started;
     },

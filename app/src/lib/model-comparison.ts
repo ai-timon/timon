@@ -24,15 +24,31 @@ export type Candidate = {
   answered_model: string | null;
   state: CandidateState;
   duration_ms: number;
+  /** At work: what it changed in its copy, `null` once the copies are given up or when its own cannot be read. */
+  changes?: Changes | null;
 };
+
+/** `answer`: the models only answer. `work`: each changes files, in its own copy of the project. */
+export type CompareMode = 'answer' | 'work';
+
+/** `null` lines: not counted, as for a picture. */
+export type ChangedFile = { path: string; status: 'added' | 'modified' | 'deleted'; added: number | null; removed: number | null };
+
+/** `total` counts them all, `files` is cut short when there are many. */
+export type Changes = { files: ChangedFile[]; total: number; truncated: boolean };
 
 export type Comparison = {
   group: string;
   mission_id: string;
   message: string;
+  mode: CompareMode;
   started_at: number;
   /** The mission whose answer joined the conversation, `null` while none did. */
   kept: string | null;
+  /** At work: how many files of the kept result arrived in the project, `null` while none was kept. */
+  applied?: number | null;
+  /** At work: the copies are given up, nothing can be kept any more. */
+  discarded?: boolean;
   candidates: Candidate[];
 };
 
@@ -44,7 +60,8 @@ export const comparisonStreamUrl = (missionId: string, group: string): string =>
 
 /** A refusal of the daemon: its message is for the reader, its code says which one it is. */
 export class CompareError extends Error {
-  constructor(message: string, readonly code: string | null) { super(message); }
+  /** `files`: the ones it names, when it is about some of them. */
+  constructor(message: string, readonly code: string | null, readonly files: readonly string[] = []) { super(message); }
 }
 
 /** `fetch`, its failure told in the reader's words: the browser's own are English and technical. */
@@ -61,32 +78,57 @@ async function read<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await ask(url, { cache: 'no-store', ...init });
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);
-    throw new CompareError(apiErrorMessage(body, { status: res.status }), parseApiError(body)?.code ?? null);
+    const files: unknown = (body as { files?: unknown } | null)?.files;
+    throw new CompareError(
+      apiErrorMessage(body, { status: res.status }), parseApiError(body)?.code ?? null,
+      Array.isArray(files) ? files.filter((file): file is string => typeof file === 'string') : [],
+    );
   }
   return await res.json() as T;
 }
+
+const send = <T>(url: string, body: object): Promise<T> => read(url, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
 
 export async function comparableBackends(missionId: string): Promise<string[]> {
   return (await read<{ backends: string[] }>(compareUrl(missionId))).backends;
 }
 
-export async function startComparison(missionId: string, message: string, models: readonly ModelPick[]): Promise<Comparison> {
-  return read(compareUrl(missionId), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ message, models }),
-  });
+/** Whether the models can do the work here: the providers that could, and why none may now (`null` when they can). */
+export type WorkChoice = { backends: string[]; refusal: string | null };
+
+/** Asked only by who opens the choice: git reads the whole project for it. `null`: a daemon that does not offer it. */
+export async function workChoice(missionId: string): Promise<WorkChoice | null> {
+  const { work } = await read<{ work?: { available: boolean; reason: unknown; backends: string[] } }>(`${compareUrl(missionId)}?work=1`);
+  if (!work) return null;
+  const refusal = work.available ? null
+    // The daemon's own words name a provider, here there is none.
+    : work.backends.length === 0 ? t('modelCompare.work.noProvider') : apiErrorMessage(work.reason);
+  return { backends: work.backends, refusal };
+}
+
+export async function startComparison(
+  missionId: string, message: string, models: readonly ModelPick[], mode: CompareMode,
+): Promise<Comparison> {
+  return send(compareUrl(missionId), { message, models, ...(mode === 'work' ? { mode } : {}) });
 }
 
 export const readComparison = (missionId: string, group: string): Promise<Comparison> => read(groupUrl(missionId, group));
 
-/** The request and the answer of `candidate` join the conversation, which goes on with its model. */
-export async function keepAnswer({ mission_id, group }: Pick<Comparison, 'mission_id' | 'group'>, candidate: string): Promise<void> {
-  await read(`${groupUrl(mission_id, group)}/keep`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ mission_id: candidate }),
-  });
+/**
+ * The request and the answer of `candidate` join the conversation, which goes on
+ * with its model. At work, its files arrive in the project first: both, or neither.
+ */
+export function keepAnswer({ mission_id, group }: Pick<Comparison, 'mission_id' | 'group'>, candidate: string): Promise<Comparison> {
+  return send(`${groupUrl(mission_id, group)}/keep`, { mission_id: candidate });
+}
+
+/** No work is kept: the models stop and every copy goes. What they wrote stays readable. */
+export function discardCopies({ mission_id, group }: Pick<Comparison, 'mission_id' | 'group'>): Promise<Comparison> {
+  return send(`${groupUrl(mission_id, group)}/discard`, {});
 }
 
 /** Where a kept answer comes from: the mark the daemon writes on its message. */
@@ -98,13 +140,15 @@ export function readKeptFrom(raw: unknown): KeptFrom | undefined {
     ? { group: mark.group, missionId: mark.mission_id } : undefined;
 }
 
-/** The comparisons of a conversation no answer was kept from, the oldest first. */
-export async function pendingComparisons(missionId: string): Promise<Comparison[]> {
+/** The comparisons of a conversation, the oldest first. */
+export async function readComparisons(missionId: string): Promise<Comparison[]> {
   const { groups } = await read<{ groups?: { group: string }[] }>(compareUrl(missionId));
   const all = await Promise.all((groups ?? []).map(({ group }) => readComparison(missionId, group).catch(() => null)));
-  return all.filter((one): one is Comparison => one !== null && one.kept === null)
-    .sort((a, b) => a.started_at - b.started_at);
+  return all.filter((one): one is Comparison => one !== null).sort((a, b) => a.started_at - b.started_at);
 }
+
+/** What a kept result brought in the project: how many files, and which ones while this page still knows them. */
+export type KeptWork = { count: number; changes: Changes | null };
 
 export async function stopCandidate(missionId: string): Promise<void> {
   const res = await ask(`/api/ui/missions/${encodeURIComponent(missionId)}`, { method: 'DELETE' });

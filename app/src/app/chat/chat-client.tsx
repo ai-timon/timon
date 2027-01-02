@@ -200,9 +200,11 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
-import { ModelComparison, OtherAnswers } from '@/components/chat/model-comparison';
-import { usePendingComparisons } from '@/hooks/use-model-comparison';
-import { keepAnswer, placeComparisons, readKeptFrom, startComparison, type Comparison, type KeptFrom } from '@/lib/model-comparison';
+import { ModelComparison, OtherAnswers, type DrawAsk } from '@/components/chat/model-comparison';
+import { useComparisons } from '@/hooks/use-model-comparison';
+import {
+  keepAnswer, placeComparisons, readKeptFrom, startComparison, type CompareMode, type Comparison, type KeptFrom,
+} from '@/lib/model-comparison';
 import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
@@ -6111,7 +6113,9 @@ export function ChatClient({
   // The answers of several models need the page's width: no comparison in an embedded chat.
   const compares = !compact && !readOnly;
   const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
-  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null, keptGroups);
+  const {
+    pending: comparisons, show: showComparison, works: keptWorks, rememberWork,
+  } = useComparisons(compares ? currentMissionId : null, keptGroups);
   // The cards are taller than the exchange that replaces them, and its bubbles get their
   // height later: the browser moves the thread up in between, which would read as the
   // reader leaving its end. Put there first, before anything measures that move.
@@ -6124,15 +6128,18 @@ export function ChatClient({
   /** The cards leave in the render that brings the exchange: both come from the rows read here. */
   const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
     try {
-      await keepAnswer(comparison, candidate);
+      const { applied } = await keepAnswer(comparison, candidate);
+      const changes = comparison.candidates.find(({ mission_id }) => mission_id === candidate)?.changes ?? null;
+      // The list read before is the one that arrived, unless the count says otherwise.
+      if (typeof applied === 'number') rememberWork(comparison.group, { count: applied, changes: changes?.total === applied ? changes : null });
       focusKept.current = comparison.group;
     } finally {
       // Refused too: what moved the conversation is not on screen yet.
       if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
     }
-  }, []);
+  }, [rememberWork]);
   /** Sends the draft to each model. It leaves the field once they have it, never before. */
-  const compareModels = async (models: readonly ModelPick[]): Promise<boolean> => {
+  const compareModels = async (models: readonly ModelPick[], mode: CompareMode): Promise<boolean> => {
     const missionId = currentMissionId;
     const draft = composerDraft.get();
     const owner = draftOwner;
@@ -6140,7 +6147,7 @@ export function ChatClient({
     if (!missionId || !request) return false;
     setStartingComparisons((now) => new Set(now).add(missionId));
     try {
-      const started = await startComparison(missionId, request, models);
+      const started = await startComparison(missionId, request, models, mode);
       // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
       if (draftOwnerRef.current !== owner) {
         if (loadDraft(owner) === draft) saveDraft(owner, '');
@@ -6561,6 +6568,7 @@ export function ChatClient({
       key={`compare:${comparison.group}`}
       comparison={comparison}
       onKeep={place === null ? keepCompared : undefined}
+      onDiscarded={showComparison}
       onPainted={followStream}
       agentName={agent.name}
       accent={accentColor}
@@ -6755,9 +6763,11 @@ export function ChatClient({
                     key={`others:${m.id}`}
                     missionId={currentMissionId}
                     kept={m.keptFrom}
+                    work={keptWorks.get(m.keptFrom.group)}
                     focusFor={focusKept}
-                    // Its label under the text of the bubble, past the avatar's column.
+                    // Both under the text of the bubble, past the avatar's column.
                     className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
+                    workClassName={dense || etroit ? 'sm:ml-3.5' : 'sm:ml-[3.75rem]'}
                   />,
                 ] : []),
               ])}
@@ -7492,9 +7502,9 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 });
 
 /** A request sent to several models, which the conversation does not hold, and their answers. */
-const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPainted, ...bubble }: {
+const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onDiscarded, onPainted, ...bubble }: {
   comparison: Comparison;
-} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onDiscarded' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
   const { group, message, started_at } = comparison;
   const msg = useMemo<Msg>(() => ({
     id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
@@ -7502,10 +7512,27 @@ const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPa
   return (
     <>
       <Message {...bubble} msg={msg} missionId={null} />
-      <ModelComparison comparison={comparison} onKeep={onKeep} onPainted={onPainted} />
+      <ModelComparison comparison={comparison} onKeep={onKeep} onDiscarded={onDiscarded} drawAsk={drawComparedAsk} onPainted={onPainted} />
     </>
   );
 });
+
+/** What a compared model at work asks to be allowed: the card of any agent, on the card of its answer. */
+const drawComparedAsk: DrawAsk = (perm, { missionId, name }, onGone) => (
+  <PermissionCard
+    docked
+    msg={{
+      id: perm.request_id, role: 'permission', t: '', content: '',
+      // A command pasted into a terminal would run in the project, not in the copy this model works in.
+      perm: { ...perm, choices: perm.choices?.filter((choice) => choice !== 'paste') },
+    }}
+    missionId={missionId}
+    agentName={name}
+    accent=""
+    iconFallback=""
+    onGone={onGone}
+  />
+);
 
 function MessageBody({
   msg,
