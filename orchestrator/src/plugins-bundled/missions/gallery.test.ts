@@ -200,6 +200,30 @@ test('an image opened again in a turn counts once, as in the thread', async () =
   assert.equal((await gallery(c.id)).viewed.length, 5, 'another turn');
 });
 
+test('a turn Timon replays after its provider failed is still the same one', async () => {
+  const c = conversation();
+  const vase = { input: { file_path: '/shop/vase.png' } };
+  const failure = { cause: 'provider unreachable', provider_retries: 5, provider_max: 5, timon_retries: 0, timon_max: 3 };
+  const fails = (extra: Record<string, unknown>) =>
+    c.endTurn({ subtype: 'error_during_execution', is_error: true, transient_failure: failure, ...extra });
+  const viewed = async () => (await gallery(c.id)).viewed.length;
+  const replay = { timon_retry: { attempt: 1, max: 3, delay_ms: 10 } };
+  c.open(vase);
+  fails(replay);
+  c.put('user', { message: { role: 'user', content: 'Resume.' }, origin: { turn_retry: 1 } });
+  c.open(vase);
+  assert.equal(await viewed(), 1, 'replayed: opened again in the same turn');
+  // No replay left: the failure ends the turn.
+  fails({});
+  c.open(vase);
+  assert.equal(await viewed(), 2);
+  // The replay never ran: the turn ends there.
+  fails(replay);
+  c.put('turn_retry_abandoned', { reason: 'stopped by the user' });
+  c.open(vase);
+  assert.equal(await viewed(), 3);
+});
+
 test('an image the agent made then showed is only the one shown, unless showing it failed', async () => {
   const c = conversation();
   const made = { input: { file_path: '/shop/home.png' } };
