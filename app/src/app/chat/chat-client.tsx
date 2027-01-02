@@ -202,6 +202,10 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
+import { ModelComparison, OtherAnswers } from '@/components/chat/model-comparison';
+import { usePendingComparisons } from '@/hooks/use-model-comparison';
+import { keepAnswer, placeComparisons, readKeptFrom, startComparison, type Comparison, type KeptFrom } from '@/lib/model-comparison';
+import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
@@ -566,6 +570,10 @@ type Msg = {
    *  bubble then shows that sender, on the agent side, not "you". */
   origin?: MsgOrigin;
   t: string;
+  /** When it was said, or the thread cut, to place what the thread does not hold. */
+  at?: number;
+  /** An answer kept from a comparison of several models. */
+  keptFrom?: KeptFrom;
   /** trusted HTML (we sanitize when we build it): a human turn, a voice
    *  bubble. The agent's prose is NOT here but in `text`. */
   content: string;
@@ -1792,6 +1800,12 @@ export function ChatClient({
   /** A POST /model is in flight: we freeze the selector to avoid stacking
    *  two contradictory requests on the same turn. */
   const [modelSwitching, setModelSwitching] = useState(false);
+  /** The conversations whose comparison is being started: until the models have
+   *  the request it is still in the field, and nothing leaves from there, or the
+   *  agent would get it too. */
+  const [startingComparisons, setStartingComparisons] = useState<ReadonlySet<string>>(new Set());
+  const startingComparisonsRef = useRef(startingComparisons);
+  startingComparisonsRef.current = startingComparisons;
   /** Images pasted from the clipboard (or attached via the paperclip).
    *  Stored as base64 + media type so they can be POSTed inline with the
    *  next user turn. `previewUrl` is a transient blob:// for the
@@ -3782,7 +3796,7 @@ export function ChatClient({
   openStreamLatest.current = openStream;
   const sendAsOwner = useCallback(async (missionId: string, text: string): Promise<'sent' | 'queued' | 'failed'> => {
     const mid = activeMissionId.current;
-    if (!mid || mid !== missionId) return 'failed';
+    if (!mid || mid !== missionId || startingComparisonsRef.current.has(mid)) return 'failed';
     const queue = (notice: string): 'queued' => {
       setQueue(enqueue(queuedTurns.current, { txt: text, imgs: [], files: [] }));
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice }]);
@@ -4031,7 +4045,7 @@ export function ChatClient({
 
     // A rewind's marker (docs/specs/rewind.md): one row where the thread was cut.
     if (meta.type === 'rewind' || payload.type === 'rewind') {
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', rewindMark: true }]);
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), at: meta.timestamp, content: '', rewindMark: true }]);
       return;
     }
 
@@ -4763,6 +4777,7 @@ export function ChatClient({
             id: crypto.randomUUID(),
             role: 'user' as const,
             t: fmtTimeAt(segment.at),
+            at: meta.timestamp,
             tag: meta.tag,
             origin: { kind, from: segment.from, missionId: segment.missionId },
             content: segment.html,
@@ -4830,6 +4845,7 @@ export function ChatClient({
           id: crypto.randomUUID(),
           role: 'user',
           t: fmtTimeAt(meta.timestamp),
+          at: meta.timestamp,
           tag: meta.tag,
           origin: readOrigin(payload.origin),
           content: html,
@@ -4937,6 +4953,8 @@ export function ChatClient({
               id: crypto.randomUUID(),
               role: 'agent',
               t: fmtTimeAt(meta.timestamp),
+              at: meta.timestamp,
+              keptFrom: readKeptFrom(payload.timon_compare),
               content: '',
               text: textBlocks.length ? textBlocks : undefined,
               thinking: newThinking || undefined,
@@ -5165,7 +5183,7 @@ export function ChatClient({
   async function flushQueuedTurn(): Promise<boolean> {
     const mid = activeMissionId.current;
     const { head: next, rest } = takeHead(queuedTurns.current);
-    if (!mid || !next) return false;
+    if (!mid || !next || startingComparisonsRef.current.has(mid)) return false;
     setQueue(rest);
     try {
       const body: Record<string, unknown> = {
@@ -5236,6 +5254,7 @@ export function ChatClient({
     const mid = activeMissionId.current;
     const turn = queuedTurns.current.find((q) => q.id === id);
     if (!mid || !turn) return;
+    if (startingComparisonsRef.current.has(mid)) { toast(i18n('modelCompare.starting')); return; }
     // While a form holds the turn, an ordinary message is delivered at once, files included.
     if (!thinking || formWaits.current) {
       setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
@@ -5364,9 +5383,11 @@ export function ChatClient({
    * Back on screen after the stream was given up: the rows missed come from the
    * newest page, then the stream attaches again. A page that shares no row with
    * the thread means more happened than it holds, and the conversation is read
-   * anew rather than left with a hole.
+   * anew rather than left with a hole. `onlyIfRunning`: for rows written with
+   * no turn, by a conversation whose stream may have ended.
    */
-  async function resumeStream() {
+  async function resumeStream(onlyIfRunning = false) {
+    let attach = true;
     const missionId = activeMissionId.current;
     if (!missionId) {
       hiddenStream.current?.forget();
@@ -5391,11 +5412,13 @@ export function ChatClient({
         lastEventId.current = newestEventId(events) ?? lastEventId.current;
         setThinking(detail.turn_active === true || detail.turn_preparing === true);
         if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+        // An idle conversation has nothing to follow, and a stream holds a connection of the browser.
+        attach = !onlyIfRunning || ((detail.running === true || detail.turn_preparing === true) && streamIsClosed(activeStream.current));
       }
     } catch {
       // The stream's own replay catches up with what it can.
     }
-    if (!moved()) openStream(missionId);
+    if (attach && !moved()) openStream(missionId);
   }
 
   const resumeStreamLatest = useRef(resumeStream);
@@ -5564,10 +5587,11 @@ export function ChatClient({
     // while the rail switches conversation: no mission is bound meanwhile.
     // And after that conversation failed to load: it is the one on screen.
     const loading = !sendReadyRef.current || bindInFlight.current !== null;
-    if (loading || bindFailed.current !== null) {
+    const comparing = startingComparisonsRef.current.has(activeMissionId.current ?? '');
+    if (loading || bindFailed.current !== null || comparing) {
       editedTurn.current = null;
       replayTurnText.current = null;
-      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded'));
+      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : comparing ? 'modelCompare.starting' : 'chatPage.sendNotLoaded'));
       return;
     }
     // Retry after the provider gave up (TODO #459): the same words again, with
@@ -6248,6 +6272,65 @@ export function ChatClient({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, chatFocused, clearDictationTimers, stopAudioVisualiser, setInput]);
 
+  // The answers of several models need the page's width: no comparison in an embedded chat.
+  const compares = !compact && !readOnly;
+  const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
+  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null, keptGroups);
+  // The cards are taller than the exchange that replaces them, and its bubbles get their
+  // height later: the browser moves the thread up in between, which would read as the
+  // reader leaving its end. Put there first, before anything measures that move.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) pinToEnd(el);
+  }, [comparisons, pinToEnd]);
+  /** The comparison an answer was just kept from: its button took the focus away with it (`OtherAnswers`). */
+  const focusKept = useRef<string | null>(null);
+  /** The cards leave in the render that brings the exchange: both come from the rows read here. */
+  const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
+    try {
+      await keepAnswer(comparison, candidate);
+      focusKept.current = comparison.group;
+    } finally {
+      // Refused too: what moved the conversation is not on screen yet.
+      if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
+    }
+  }, []);
+  /** Sends the draft to each model. It leaves the field once they have it, never before. */
+  const compareModels = async (models: readonly ModelPick[]): Promise<boolean> => {
+    const missionId = currentMissionId;
+    const draft = composerDraft.get();
+    const owner = draftOwner;
+    const request = textWithQuotes(draft, quotes).trim();
+    if (!missionId || !request) return false;
+    // A side question or a plugin's command is not a request for the models, which
+    // would read it as words: it goes the way Enter sends it.
+    const typed = /^\/(\S+)/.exec(request)?.[1]?.toLowerCase();
+    if (btwQuestion(draft) !== null
+      || (typed && [...chatCommands, ...commandRows(chatCommands, allSkills)].some(({ id }) => id === typed))) {
+      void sendRef.current();
+      return true;
+    }
+    setStartingComparisons((now) => new Set(now).add(missionId));
+    try {
+      const started = await startComparison(missionId, request, models);
+      // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
+      if (draftOwnerRef.current !== owner) {
+        if (loadDraft(owner) === draft) saveDraft(owner, '');
+        return true;
+      }
+      if (composerDraft.get() === draft) setInput('');
+      setQuotes([]);
+      setFollow(true);
+      showComparison(started);
+      return true;
+    } catch (err) {
+      toast.error((err as Error).message);
+      return false;
+    } finally {
+      setStartingComparisons((now) => new Set([...now].filter((id) => id !== missionId)));
+    }
+  };
+
   const sendRef = useRef(send);
   sendRef.current = send;
   /** Retry button of an exhausted retry line: the last human message again,
@@ -6597,6 +6680,7 @@ export function ChatClient({
     if (!missionId) return false;
     // Not before the send could follow: the thread would be cut with nothing put back.
     if (!sendReadyRef.current) { toast(i18n('chatPage.sendWhenLoaded')); return false; }
+    if (startingComparisonsRef.current.has(missionId)) { toast(i18n('modelCompare.starting')); return false; }
     const owner = draftOwnerRef.current;
     const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind`, {
       method: 'POST',
@@ -6639,6 +6723,23 @@ export function ChatClient({
     }
     await bindMission(missionId, true);
   }, [bindMission]);
+  const comparisonsAt = useMemo(
+    () => placeComparisons(comparisons, thread.slice(threadStart), threadStart > 0 || hasOlderHistory),
+    [comparisons, thread, threadStart, hasOlderHistory],
+  );
+  const drawComparisons = (place: string | null) => comparisonsAt.get(place)?.map((comparison) => (
+    <ComparedRequest
+      key={`compare:${comparison.group}`}
+      comparison={comparison}
+      onKeep={place === null ? keepCompared : undefined}
+      onPainted={followStream}
+      agentName={agent.name}
+      accent={accentColor}
+      iconFallback={avatarFallback}
+      compact={dense || etroit}
+      owner={shownOwner}
+    />
+  ));
   const lastMsg = messages[messages.length - 1];
   // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
   const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
@@ -6786,7 +6887,8 @@ export function ChatClient({
                     : loadingOlderHistory ? i18n('chatPage.loadingOlderMessages') : i18n('chatPage.loadOlderMessages')}
                 </button>
               )}
-              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
+              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).flatMap((m) => [
+                ...(drawComparisons(m.id) ?? []),
                 // It waits above the composer: here, only the fact that it was asked.
                 waitingIds.has(m.id) ? (
                   <AskedLine
@@ -6818,8 +6920,19 @@ export function ChatClient({
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
-                />
-              ))}
+                />,
+                ...(m.keptFrom && compares && currentMissionId ? [
+                  <OtherAnswers
+                    key={`others:${m.id}`}
+                    missionId={currentMissionId}
+                    kept={m.keptFrom}
+                    focusFor={focusKept}
+                    // Its label under the text of the bubble, past the avatar's column.
+                    className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
+                  />,
+                ] : []),
+              ])}
+              {drawComparisons(null)}
               {streaming && (
                 <StreamingBubble
                   agentName={agent.name}
@@ -6981,6 +7094,8 @@ export function ChatClient({
               placeholder,
               send,
               sendReady,
+              ...(compares ? { compareModels } : {}),
+              comparisonStarting: startingComparisons.has(currentMissionId ?? ''),
               taRef,
               threadRef: scrollRef,
               fileRef,
@@ -7554,6 +7669,22 @@ const FLAT_BUBBLE_BOX =
 /** A bubble, which tells its avatar which message it belongs to (`BubbleMessageContext`). */
 const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) {
   return <BubbleMessageContext.Provider value={props.msg.id}><MessageBody {...props} /></BubbleMessageContext.Provider>;
+});
+
+/** A request sent to several models, which the conversation does not hold, and their answers. */
+const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPainted, ...bubble }: {
+  comparison: Comparison;
+} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+  const { group, message, started_at } = comparison;
+  const msg = useMemo<Msg>(() => ({
+    id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
+  }), [group, message, started_at]);
+  return (
+    <>
+      <Message {...bubble} msg={msg} missionId={null} />
+      <ModelComparison comparison={comparison} onKeep={onKeep} onPainted={onPainted} />
+    </>
+  );
 });
 
 function MessageBody({

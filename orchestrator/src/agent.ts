@@ -1,5 +1,6 @@
 import { localLlmLevers, withLocalLlmLevers } from './local-llm.js';
 import { daemonMessage } from './daemon-message.js';
+import { COMPARE_CHANNEL, isCompareMission } from './compare-missions.js';
 import type { DispatchHold } from './dispatch-wait.js';
 import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
@@ -150,7 +151,8 @@ import { applyMissionMcpServers } from './mission-mcp-servers.js';
 import { conversionBackendRefusal, conversionMissionById, conversionToolCardRefusal, isConversionSource } from './users/conversion-mission.js';
 import {
   isReadOnlySource, readOnlySource, READ_ONLY_PERMISSION_MODE, READ_ONLY_WEB_TOOLS, readOnlyBackendRefusal,
-  scopedReadOnlySpawn, scopedReadOnlyLaunch, scopedReadOnlyPrompt, type ReadOnlyMission,
+  scopedReadOnlySpawn, scopedReadOnlyLaunch, scopedReadOnlyPrompt,
+  comparedBackendRefusal, comparedOnReaders, nativeReadersSpawn, NATIVE_READERS_CLI_MODE,
 } from './read-only-mission.js';
 import { metaCarriesRemoteOrigin, sourceMetaWithRemoteOrigin, type RemoteOrigin } from './remote-origin.js';
 import { remoteRunsConfined } from './remote-execution.js';
@@ -166,7 +168,7 @@ import { withNpmNativeEnv } from './host/binary-path.js';
 import { holdMissionJob, releaseMissionJob, usableJobRun, watchJobRunLaunch } from './host/job-run.js';
 import { missionProcessDir, trackMissionProcess } from './host/mission-processes.js';
 import { endMarkedProcesses, leftoverOpsFor, markPrefix, MISSION_MARK, missionMarkPrefix, newMissionMark } from './host/mission-leftovers.js';
-import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
+import { closeLaunchSeal, openLaunchSeal, type LaunchSeal } from './backends/launch-seal.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { parkProviderScratch } from './backends/provider-scratch.js';
 import { packageCacheEnv } from './backends/package-cache-env.js';
@@ -2661,6 +2663,9 @@ function otherProjectFolders(project: string): string[] {
   }
 }
 
+/** Narrows the command a backend built to what a read-only launch may hold. */
+type LaunchRestriction = (built: SpawnResult, seal: LaunchSeal | null) => SpawnResult;
+
 /** Builds the backend's command and spawns it, confined and with the
  *  mission's environment. */
 async function launchMissionProcess(
@@ -2670,7 +2675,7 @@ async function launchMissionProcess(
   missionId: string,
   agentName: string,
   confirmSpawn = false,
-  readOnlyCommands?: Exclude<ReadOnlyMission, true>,
+  restrict?: LaunchRestriction,
 ): Promise<MissionLaunch> {
   const project = cfg.project ?? projectFromCwd(cfg.cwd) ?? undefined;
   const unguarded = runsUnguarded(cfg.permission_mode);
@@ -2710,7 +2715,7 @@ async function launchMissionProcess(
   const prepared = prepareMissionLaunch(missionId, { account, fenced });
   try {
     return await spawnMissionProcess(
-      backend, spawnOpts, cfg, missionId, agentName, seal, trust, confirmSpawn, providerUnixSockets, { confined, remote }, readOnlyCommands,
+      backend, spawnOpts, cfg, missionId, agentName, seal, trust, confirmSpawn, providerUnixSockets, { confined, remote }, restrict,
     );
   } catch (err) {
     // Whatever failed — the plugin's `buildSpawn`, the launcher, the spawn itself — the
@@ -2749,12 +2754,12 @@ async function spawnMissionProcess(
   confirmSpawn: boolean,
   providerUnixSockets: boolean,
   confinement: { confined: boolean; remote: RemoteOrigin | null },
-  readOnlyCommands?: Exclude<ReadOnlyMission, true>,
+  restrict?: LaunchRestriction,
 ): Promise<MissionLaunch> {
   const untrusted = trust === 'third-party';
   const readOnly = isReadOnlySource(dbApi.getMission(missionId)?.source_meta);
   const spec: SpawnResult = await buildSealedSpawn(backend, spawnOpts, seal,
-    readOnlyCommands && ((built) => scopedReadOnlySpawn(built, readOnlyCommands, missionId, seal, cfg.cwd)));
+    restrict && ((built) => restrict(built, seal)));
 
   // child_process.spawn (not node-pty): the CLI must not detect a TTY on
   // stdin or it falls into interactive mode. Piped stdio gives us the
@@ -3182,6 +3187,8 @@ async function spawnTurn(args: {
     cfg.computer_use = 'off';
     // The web is a way out: a fetched URL or a search query carries what the mission read.
     cfg.disallowed_tools = [...new Set([...(cfg.disallowed_tools ?? []), 'ExitPlanMode', ...READ_ONLY_WEB_TOOLS])];
+    // The browser's server too: it could do nothing here (no token), but a compared model answers with no MCP at all.
+    if (missionRow && isCompareMission(missionRow)) delete cfg.browser_profile_id;
   }
   // Least-privilege for EXTERNAL claude.ai connectors (Gmail, Drive, a
   // notes connector…) on TASK missions. These connectors are enabled-by-default on
@@ -3233,8 +3240,14 @@ async function spawnTurn(args: {
   const confinement = readOnlyTools ? conversionBackendRefusal(backend.name) : null;
   if (confinement) throw new Error(confinement);
   // Same for a read-only mission: a backend that cannot keep it read-only does not run it at all.
-  const readOnlyRefusal = readOnlyMission ? readOnlyBackendRefusal(backend.name, Boolean(readOnlyCommands)) : null;
+  const compared = Boolean(readOnlyMission && missionRow && isCompareMission(missionRow));
+  const readOnlyRefusal = !readOnlyMission ? null
+    : compared ? comparedBackendRefusal(backend.name) : readOnlyBackendRefusal(backend.name, Boolean(readOnlyCommands));
   if (readOnlyRefusal) throw new Error(readOnlyRefusal);
+  // A compared model must be the one that answers, which Claude Code's plan mode does not promise:
+  // decided here, at every turn, from the channel only the daemon sets.
+  const readersOnly = compared && comparedOnReaders(backend);
+  if (readersOnly) cfg.permission_mode = NATIVE_READERS_CLI_MODE;
   // Checked at every turn, like the backend: remote work only reads and notifies, so it never gets
   // the server that writes issues with the operator's GitHub account.
   if (readOnlyCommands && dbApi.missionRemoteOrigin(missionId)) {
@@ -3284,13 +3297,13 @@ async function spawnTurn(args: {
     missionId,
     memoryDir,
     // A mission that reads no file is handed no folder either (its CLI still gets the `TMPDIR`).
-    ...(tmpDir && !readOnlyTools && !readOnlyCommands ? { tmpDir } : {}),
+    ...(tmpDir && !readOnlyTools && !readOnlyCommands && !readersOnly ? { tmpDir } : {}),
     // Nor does a read-only mission get the agent's extra folders: its working directory is its ground.
     ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, projectForMission(cfg, taskProject), missionId)),
     // A backend that cannot use Timon's MCP servers is not handed them.
     // Nor a read-only mission: Timon's own tools write through the API.
     ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
-    ...(readOnlyTools || readOnlyCommands ? { readOnlyTools: true } : {}),
+    ...(readOnlyTools || readOnlyCommands || readersOnly ? { readOnlyTools: true } : {}),
     // The preamble already leaves the global instructions out of a read-only mission; its CLI must not
     // load them (nor its own memory, hooks and settings) by itself for text nobody vouches for to echo.
     ...(readOnlyMission ? { userContext: false } : {}),
@@ -3302,8 +3315,11 @@ async function spawnTurn(args: {
   if (reattach && !remote) throw new Error(`backend ${backend.name} has no remote session to reattach`);
   // Remote sessions never receive a mission token and skip the check in launchMissionProcess.
   if (remote) revokeEarlierMissionTokens(missionId);
+  const restrict: LaunchRestriction | undefined = readOnlyCommands
+    ? (built, seal) => scopedReadOnlySpawn(built, readOnlyCommands, missionId, seal, cfg.cwd)
+    : readersOnly ? (built, seal) => nativeReadersSpawn(built, missionId, seal) : undefined;
   const launched = remote ? null : await whileTurnPrepares(missionId, () =>
-    launchMissionProcess(backend, spawnOpts, cfg, missionId, agentName, !!args.onStarted, readOnlyCommands));
+    launchMissionProcess(backend, spawnOpts, cfg, missionId, agentName, !!args.onStarted, restrict));
   const proc = launched?.proc;
   const handle = launched ? processHandle(launched.proc) : remote!;
 
@@ -3871,7 +3887,8 @@ export type TurnSendOptions = {
   /** The message is a command of the agent (native compaction). */
   agentCommand?: boolean;
   /** A mission without a session continues from its recorded thread; only a
-   *  message written in that thread asks for it (it costs quota). */
+   *  message written in that thread asks for it (it costs quota). An answer just
+   *  kept from a comparison is replayed whoever sends (`dbApi.keptAnswerUnheard`). */
   replayContext?: boolean;
   /** False for a prompt Timon wrote for the agent alone: the thread keeps no
    *  user message nobody typed. Default true. */
@@ -4010,7 +4027,7 @@ export async function sendToAgent(
       await spawnRewoundTurn(nextTurn, rewind);
       return 'delivered';
     }
-    const replay = turn.replayContext && owesContextReplay(m, backendId);
+    const replay = dbApi.keptAnswerUnheard(missionId) || (turn.replayContext && owesContextReplay(m, backendId));
     if (turn.replayContext && !replay && !m.session_id) {
       announceSessionlessTurn(missionId, backendId, missionModel(cfg, m));
     }
@@ -4202,8 +4219,9 @@ export async function notifyMissionResourceKill(missionPrefix: string, text: str
  * point, injecting the answer.
  *
  * Returns false if the mission is still running (→ the caller must go
- * through sendToAgent) or if no session_id is available and the caller did not
- * ask to replay the recorded thread (→ fallback notify). Unlike sendToAgent, we
+ * through sendToAgent) or if no session_id is available and nothing calls for a
+ * replay of the recorded thread: neither the caller, nor a pending rewind, nor a
+ * kept answer not heard yet (→ fallback notify). Unlike sendToAgent, we
  * do NOT refuse persistent backends: a persistent claude's death is exactly the
  * case we want to replay.
  */
@@ -4222,7 +4240,9 @@ export async function respawnWithResume(
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
   const rewind = m ? dbApi.getPendingRewind(missionId) : null;
-  if (!m || (!m.session_id && !turn.replayContext && !rewind)) return false;
+  // An agent command needs a session of its own: a kept answer gives it none.
+  const replay = turn.replayContext || (!turn.agentCommand && dbApi.keptAnswerUnheard(missionId));
+  if (!m || (!m.session_id && !replay && !rewind)) return false;
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
   const cfg = loadConfig(m.agent_name);
   const backendId = m.backend_override ?? cfg.backend ?? defaultBackendName();
@@ -4659,6 +4679,8 @@ export async function planSwitchContext(
   backend: BackendName,
   choice: SwitchContextChoice,
   throughEventId?: number,
+  /** Bytes of a follow-up longer than the margin foresees. */
+  followUpBytes = 0,
 ): Promise<SwitchContextPlan> {
   // Lazy, like every other use of `summary.ts` here: that module imports
   // `agent.ts` back, and a static import would install the cycle at load.
@@ -4672,7 +4694,7 @@ export async function planSwitchContext(
   // ceiling covers the WHOLE message, not just the context.
   const margin = settingNum('TIMON_SWITCH_KICKOFF_MARGIN_BYTES');
   const hardBytes = targetMax
-    ? Math.max(1_000, targetMax - margin)
+    ? Math.max(1_000, targetMax - margin - followUpBytes)
     : Number.POSITIVE_INFINITY;
   const fitsWhole = transcriptBytes <= hardBytes;
   const base = { transcript, transcriptTokens, transcriptBytes, hardBytes, thresholdTokens, fitsWhole };
@@ -4716,6 +4738,28 @@ function clampTailToBytes(s: string, maxBytes: number): string {
 }
 
 /**
+ * The text a plan stands for: the whole thread, its summary, or its end when no
+ * summary that fits could be made. Never throws. `target` summarises when the
+ * backend of the conversation cannot.
+ */
+export async function renderSwitchContext(
+  missionId: string,
+  plan: SwitchContextPlan,
+  target: { backend: BackendName; model: string | null },
+): Promise<{ context: string; mode: SwitchContextMode }> {
+  if (plan.mode !== 'summary') return { context: plan.mode === 'transcript' ? plan.transcript : '', mode: plan.mode };
+  const { summarizeForSwitch } = await import('./summary.js');
+  // Even when auto always summarizes (threshold=0), a failed summarizer
+  // must not replay an unbounded transcript and consume the whole quota.
+  const budget = Math.min(plan.hardBytes, plan.thresholdTokens > 0 ? plan.thresholdTokens * 4 : 16_000);
+  try {
+    const { summary } = await summarizeForSwitch(missionId, target);
+    if (Buffer.byteLength(summary, 'utf8') <= budget) return { context: summary, mode: 'summary' };
+  } catch { /* the end of the thread beats no context at all */ }
+  return { context: clampTailToBytes(plan.transcript, budget), mode: 'tail' };
+}
+
+/**
  * Kickoff of a turn with no native session, built from the recorded thread and
  * announced in it (`context_recovery`). The history is this mission's, or that
  * of the mission a lost session came from when this one has none yet, and only
@@ -4733,7 +4777,7 @@ async function replayMissionContext(
   const cfg = loadConfig(mission.agent_name);
   const backend = mission.backend_override ?? cfg.backend ?? defaultBackendName();
   const model = missionModel(cfg, mission);
-  const { summarizeForSwitch, buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
+  const { buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
   let historyId = missionId;
   let plan = await planSwitchContext(missionId, backend, choice, throughEventId);
   if (plan.mode === 'none' && sourceMissionId && sourceMissionId !== missionId
@@ -4744,23 +4788,7 @@ async function replayMissionContext(
   // A summary demanded of an empty thread is no context at all: the turn goes
   // out alone, with no recovery notice announcing a loss that did not happen.
   if (plan.mode === 'none' && choice === 'summary') return null;
-  let mode: SwitchContextMode = plan.mode;
-  let context = plan.mode === 'transcript' ? plan.transcript : '';
-  // Even when auto always summarizes (threshold=0), a failed summarizer
-  // must not replay an unbounded transcript and consume the whole quota.
-  const budget = Math.min(plan.hardBytes, plan.thresholdTokens > 0 ? plan.thresholdTokens * 4 : 16_000);
-  if (mode === 'summary') {
-    try {
-      context = (await summarizeForSwitch(historyId, { backend, model })).summary;
-      if (Buffer.byteLength(context, 'utf8') > budget) {
-        context = clampTailToBytes(plan.transcript, budget);
-        mode = 'tail';
-      }
-    } catch {
-      context = clampTailToBytes(plan.transcript, budget);
-      mode = 'tail';
-    }
-  }
+  const { context, mode } = await renderSwitchContext(historyId, plan, { backend, model });
   const payload = { backend, model, context_mode: mode, context_tokens: estimateTokens(context) };
   const row = dbApi.insertEvent(missionId, 'context_recovery', payload);
   bus.publish({ kind: 'event', missionId, type: 'context_recovery', timestamp: row.timestamp, payload });
@@ -4847,6 +4875,75 @@ export function undoMissionRewind(missionId: string): number | null {
     throw new TurnInFlightError('a turn is in progress — the rewind can no longer be undone');
   }
   return dbApi.undoRewind(missionId);
+}
+
+/** An exchange to write in a conversation, and the model that goes on from it. */
+export type AdoptedExchange = {
+  backend: BackendName;
+  model: string | null;
+  events: readonly { type: 'user' | 'assistant' | 'result'; payload: object }[];
+  /** Last word of the caller, inside the transaction that writes: a throw leaves everything as it was. */
+  claim: () => void;
+};
+
+/**
+ * Writes an exchange that took place elsewhere in an idle conversation, which goes
+ * on with the model that answered. Runs no model. The session is forgotten even on
+ * the same backend: it never heard that exchange, and the next turn replays the
+ * thread, whoever opens it (`dbApi.keptAnswerUnheard`). An idle process is stopped
+ * for the same reason, as `rewindMissionTo` does.
+ * Throws `TurnInFlightError` while a turn runs or is being prepared.
+ */
+export async function adoptExchange(missionId: string, { backend, model, events, claim }: AdoptedExchange): Promise<void> {
+  const live = running.get(missionId);
+  if (live?.turnActive || turnPreparing(missionId) || turnRetryAwaited(missionId) || compactionHook?.isActive(missionId)) {
+    throw new TurnInFlightError('a turn is in progress — wait for it to finish (or stop it) first');
+  }
+  // Held like a backend switch: a message sent while the process stops waits.
+  backendSwitches.add(missionId);
+  try {
+    if (live) {
+      live.terminationIntent = 'stopped';
+      await stopProcessAndWait(live);
+    }
+    const m = dbApi.getMission(missionId);
+    if (!m) throw new Error('mission not found');
+    const cfg = loadConfig(m.agent_name);
+    const previousBackend = m.backend_override ?? cfg.backend ?? defaultBackendName();
+    const previousModel = missionModel(cfg, m);
+    // The notice an ordinary change of model leaves. `pending` also tells the next
+    // turn that what the previous backend proved of its sessions no longer holds.
+    const notice = previousBackend !== backend
+      ? [{ type: 'backend_switch', payload: {
+        type: 'backend_switch', backend, previous_backend: previousBackend, model, previous_model: previousModel,
+        context_mode: 'pending', context_tokens: 0,
+      } }]
+      : model && model !== previousModel
+        ? [{ type: 'model_switch', payload: { type: 'model_switch', model, previous_model: previousModel, status: 'next_turn', backend } }]
+        : [];
+    const written = db.transaction(() => {
+      claim();
+      const rows = [...notice, ...events].map(({ type, payload }) => ({ type, payload, row: dbApi.insertEvent(missionId, type, payload) }));
+      replaceMissionLaunch(missionId, backend, m.owner_user_id);
+      dbApi.setMissionLlmOverrides(missionId, backend, model);
+      dbApi.clearMissionSession(missionId);
+      // A cut still waiting would resume the session from before this exchange.
+      dbApi.clearPendingRewind(missionId);
+      // How the previous turn ended (a quota, a stop) says nothing of this answer.
+      dbApi.setMissionInterrupted(missionId, null);
+      return rows;
+    })();
+    // Once committed: an open thread never shows an exchange that was rolled back.
+    for (const { type, payload, row } of written) {
+      bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload, id: row.id });
+    }
+    if (previousBackend !== backend) {
+      (live?.backend ?? backendMetadata(previousBackend)).dispose?.(missionId);
+      parkProviderScratch(missionId).drop();
+    }
+  } finally {
+    backendSwitches.delete(missionId);
+  }
 }
 
 /**
@@ -6207,6 +6304,9 @@ const AUTONOMOUS_CHANNELS = new Set([
   // reap only frees the slot. A mission still waiting for delegated work
   // can resume in place when its next return arrives.
   'agent',
+  // One model's answer to a comparison: nobody writes in it, and two or three
+  // idle processes per request would hold the slots of real work.
+  COMPARE_CHANNEL,
 ]);
 
 export function isAutonomousMission(m: { source_channel: string | null; task_id: string | null }): boolean {

@@ -12,6 +12,7 @@
  * Nothing here knows a backend: the command is answered before any of them is
  * asked, so it works the same on all of them.
  */
+import { isCompareMission } from './compare-missions.js';
 import { dbApi } from './db.js';
 import { runPluginRequest, type PluginRequestIdentity } from './plugins/als.js';
 import { callIntegration } from './plugins/integration-primitives.js';
@@ -170,6 +171,9 @@ export async function runChatCommand(
   if (!caller?.person || !caller.user) return null;
   const found = commandOf(message, conversation.cwd);
   if (!found || !mayUse(found.command, caller.user.id)) return null;
+  // A compared mission only answers: no command may start work in it, such as a goal that sends it back to work.
+  const target = dbApi.getMission(conversation.missionId);
+  if (target && isCompareMission(target)) return null;
   const { command, args } = found;
   const { missionId, agent, newConversation } = conversation;
   // What `run` leaves behind inherits this identity: once the call is settled, nobody waits for it any more.

@@ -165,7 +165,7 @@ export function reportTurnEnd(missionId: string, failed: boolean): boolean {
 type ReturnCause = 'turn' | 'exit' | 'release' | 'sweep';
 
 /** What the pilot is told when no process exit says it. */
-function lastTurnStatus(m: MissionRow): MissionReturnStatus {
+export function lastTurnStatus(m: MissionRow): MissionReturnStatus {
   const cut = dbApi.lastTurnCut(m.id);
   if (cut) return cut;
   if (dbApi.lastTurnFailed(m.id)) return 'failed';

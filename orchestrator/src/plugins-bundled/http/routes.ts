@@ -16,6 +16,7 @@ import { capabilitiesPayload } from '../../kernel/capabilities.js';
 import { isRunning, liveMissionCount, loadStatus } from '../../agent.js';
 import { currentDispatchHold } from '../../dispatch-wait.js';
 import { dbApi, missionsUnbounded } from '../../db.js';
+import { isCompareMission } from '../../compare-missions.js';
 import { resourceHealth } from '../../resources.js';
 import { daemonMemory } from '../../daemon-memory.js';
 import { sseHandler } from '../../sse.js';
@@ -374,7 +375,7 @@ export function registerRoutes(app: Router): void {
     const scope = scopedDb(viewer);
     const limit = Math.min(Number(req.query.limit ?? 200), 1000);
     const rows = dbApi.listRecentEvents(limit);
-    const missions = new Map<string, { agent_name: string } | null>();
+    const missions = new Map<string, { agent_name: string; compared: boolean } | null>();
     const events: Array<{
       mission_id: string;
       agent_name: string | null;
@@ -385,9 +386,10 @@ export function registerRoutes(app: Router): void {
     for (const e of rows) {
       if (!missions.has(e.mission_id)) {
         const m = scope.getMission(e.mission_id);
-        missions.set(e.mission_id, m ? { agent_name: m.agent_name } : null);
+        missions.set(e.mission_id, m ? { agent_name: m.agent_name, compared: isCompareMission(m) } : null);
       }
       const info = missions.get(e.mission_id);
+      if (info?.compared) continue;
       // Signed-in viewer without :all: drop events whose mission is not visible.
       // Superadmin / :all / anonymous loopback keep the historical unscoped list,
       // including events whose mission row has since been deleted.

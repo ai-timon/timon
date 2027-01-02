@@ -29,11 +29,12 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Check, ChevronDown, Search, Star } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Search, Star } from 'lucide-react';
 import { AnchoredPopover, coarsePointer } from '@/components/anchored-popover';
 import { AccountStateBadge } from '@/components/account-state-badge';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { BrandMark } from '@/components/brand-mark';
+import { IconButton } from '@/components/kit/actions/icon-button';
 import { SelfPermissionsChip } from '@/components/self-permissions-badge';
 import { UnverifiedBadge } from '@/components/unverified-badge';
 import { useModelFavorites } from '@/hooks/use-model-favorites';
@@ -56,7 +57,7 @@ import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { MODEL_PICKER_SLOT } from '@/lib/plugin-host/slots';
 import type { PopoverAlign, PopoverPlacement } from '@/lib/popover-placement';
 import { cn } from '@/lib/utils';
-import { ModelPickerContextProvider, useModelPicker, type ModelPickerContextValue } from './picker-context';
+import { ModelPickerContextProvider, useModelPicker, type ModelPickerContextValue, type ModelPickerSeveral } from './picker-context';
 import {
   acceptsPick,
   initialView,
@@ -96,6 +97,8 @@ export type ModelPickerProps = {
   target?: CatalogTarget | null;
   /** Rendered under the list, above the search (the composer's thinking and context settings). */
   footer?: ReactNode;
+  /** Ticks several rows instead of holding one; `value` then only says where the list opens. */
+  several?: ModelPickerSeveral;
   /** No pick possible (rows, inherit, typed slug); stars stay usable — they are the account's, not the form's. */
   disabled?: boolean;
 };
@@ -119,6 +122,7 @@ function PickerCore({
   filter,
   targeted,
   footer,
+  several,
   disabled,
   autoFocusSearch,
   className,
@@ -197,6 +201,8 @@ function PickerCore({
     }
   };
 
+  const ticked = (row: PickerRow) => !!several?.picks.some((one) => one.backend === row.backend && one.model === row.slug);
+  const full = !!several && several.picks.length >= several.max;
   const showInherit = !!inherit && !searching;
   const showCustom = !!allowCustomSlug && !searching && !!opened;
   const empty = rows.length === 0;
@@ -237,6 +243,12 @@ function PickerCore({
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {several && (
+          <div className="flex flex-none items-center gap-1 px-1.5 pt-1.5">
+            <IconButton size="sm" aria-label={several.back.label} icon={<ArrowLeft />} onClick={several.back.onClick} />
+            <h2 className="min-w-0 truncate text-kit-ui font-semibold text-foreground">{several.title}</h2>
+          </div>
+        )}
         <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
           <span className="min-w-0 truncate">{head}</span>
           {!searching && opened && <AccountStateBadge backend={opened} className="normal-case tracking-normal" />}
@@ -295,11 +307,12 @@ function PickerCore({
               title={row.hint}
               contextWindow={row.contextWindow}
               isNew={row.isNew}
-              selected={row.selected}
-              disabled={!!disabled || !row.pickable}
+              selected={several ? ticked(row) : row.selected}
+              tickable={!!several}
+              disabled={!!disabled || !row.pickable || (full && !ticked(row))}
               pending={row.pending}
               onPick={() => pick({ backend: row.backend, model: row.slug })}
-              star={row.starrable ? { row, ready: favs.ready, onToggle: () => favs.toggle({ backend: row.backend, model: row.slug }) } : undefined}
+              star={row.starrable && !several ? { row, ready: favs.ready, onToggle: () => favs.toggle({ backend: row.backend, model: row.slug }) } : undefined}
             />
           ))}
           {pending && (
@@ -380,7 +393,7 @@ function RailButton({ label, title, active, dimmed, onClick, children }: {
   );
 }
 
-function PickerRowView({ id, label, account, detail, title, contextWindow, isNew, selected, disabled, pending, onPick, star }: {
+function PickerRowView({ id, label, account, detail, title, contextWindow, isNew, selected, tickable, disabled, pending, onPick, star }: {
   id: string;
   label: string;
   /** The account serving the row, as a badge beside the name (favourites, search). */
@@ -390,6 +403,8 @@ function PickerRowView({ id, label, account, detail, title, contextWindow, isNew
   contextWindow?: number;
   isNew?: boolean;
   selected: boolean;
+  /** One of several: a box to tick in place of the star and the mark of the one chosen. */
+  tickable?: boolean;
   disabled: boolean;
   /** Held while the catalogue loads: not offered yet, but drawn as the value, not greyed. */
   pending?: boolean;
@@ -400,22 +415,34 @@ function PickerRowView({ id, label, account, detail, title, contextWindow, isNew
     <div
       className={cn(
         'flex flex-none items-center rounded-md transition-colors',
-        selected ? 'bg-primary/10 ring-1 ring-inset ring-primary/50' : !disabled && 'hover:bg-muted/60',
+        selected && !tickable ? 'bg-primary/10 ring-1 ring-inset ring-primary/50' : !disabled && 'hover:bg-muted/60',
       )}
     >
       <button
         id={id}
         type="button"
         data-picker-row=""
-        aria-pressed={selected}
+        {...(tickable ? { role: 'checkbox', 'aria-checked': selected } : { 'aria-pressed': selected })}
         disabled={disabled}
         title={title}
         onClick={onPick}
         className={cn(
           'flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-2 pr-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
           disabled && !pending && 'cursor-not-allowed opacity-50',
+          tickable && 'gap-3 py-1.5 [@media_(pointer:coarse)]:min-h-11',
         )}
       >
+        {tickable && (
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-kit-check-size flex-none place-items-center rounded-kit-inline text-kit-primary-foreground',
+              selected ? 'bg-kit-primary' : 'bg-kit-control-off',
+            )}
+          >
+            {selected && <Check className="size-3.5" strokeWidth={2.5} />}
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1">
             <span className="truncate text-xs font-medium leading-tight text-foreground">{label}</span>
@@ -425,7 +452,7 @@ function PickerRowView({ id, label, account, detail, title, contextWindow, isNew
               </span>
             )}
           </span>
-          {detail && <span className="truncate text-[10px] leading-tight text-muted-foreground">{detail}</span>}
+          {detail && <span className={cn('truncate leading-tight text-muted-foreground', tickable ? 'text-xs' : 'text-[10px]')}>{detail}</span>}
         </span>
         {isNew && (
           <span className="flex-none rounded bg-primary/10 px-1 py-px text-[9px] font-medium text-foreground">
@@ -452,10 +479,10 @@ function PickerRowView({ id, label, account, detail, title, contextWindow, isNew
           <Star className={cn('size-3', star.row.isFavorite && 'fill-current')} aria-hidden />
         </button>
       ) : (
-        <span aria-hidden className="size-6 flex-none" />
+        <span aria-hidden className={cn('size-6 flex-none', tickable && 'hidden')} />
       )}
-      <span className="grid w-5 flex-none place-items-center">
-        {selected && <Check role="img" aria-label={t('modelPicker.selected')} className="size-3 text-primary" />}
+      <span className={cn('grid w-5 flex-none place-items-center', tickable && 'w-2')}>
+        {selected && !tickable && <Check role="img" aria-label={t('modelPicker.selected')} className="size-3 text-primary" />}
       </span>
     </div>
   );
@@ -519,6 +546,9 @@ export function ProductModelPicker(): React.ReactElement | null {
   if (!host) return null;
   return (
     <PickerCore
+      // Another list, filtered its own way: the provider and the search of the other are not kept.
+      key={host.several ? 'several' : 'one'}
+      several={host.several}
       value={host.value}
       onChange={host.onChange}
       inherit={host.inherit}
@@ -539,7 +569,7 @@ export function ProductModelPicker(): React.ReactElement | null {
  * the product's picker: a form never loses its model field.
  */
 function PickerHost({ host }: { host: ModelPickerContextValue }): React.ReactElement {
-  const claimed = useSlotEntries(MODEL_PICKER_SLOT).length > 0;
+  const claimed = useSlotEntries(MODEL_PICKER_SLOT).length > 0 && !host.several;
   return (
     <ModelPickerContextProvider value={host}>
       <CatalogTargetProvider value={host.target}>
@@ -570,6 +600,7 @@ function hostValue(
     // An empty target reads the inventory: it is no mission to speak of.
     target: catalogTargetQuery(props.target) ? props.target ?? null : null,
     footer: props.footer,
+    several: props.several,
     disabled,
     onChange: (pick) => {
       const ok = acceptsPick(catalog, pick, {

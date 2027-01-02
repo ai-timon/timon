@@ -1,0 +1,400 @@
+/**
+ * Comparing models: one request, two or three read-only missions, the same context to the byte.
+ * Real launches behind a recording host (`tests/helpers/compare-models.ts`): no CLI runs.
+ */
+import '../../test-home.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { BusEvent } from '../../bus.js';
+
+const {
+  AGENT, PAIRS, PROJECT, answer, asThePerson, call, compare, conversation, emit, launches, launchOf, other, owner, pending, read,
+} = await import('../../../tests/helpers/compare-models.js');
+type Launch = import('../../../tests/helpers/compare-models.js').Launch;
+const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
+const { db, dbApi } = await import('../../db.js');
+const { readConversations } = await import('../../mission-conversations.js');
+const { ALL_TIME, findMissionsByTitle, listActiveMissions } = await import('../../mission-find.js');
+const { bus } = await import('../../bus.js');
+const { getBackend, backendNames } = await import('../../backends/index.js');
+const { registerProfile } = await import('../../backends/registry.js');
+const agent = await import('../../agent.js');
+const { readOnlyBackendRefusal, readOnlySourceMeta, READ_ONLY_META_KEY } = await import('../../read-only-mission.js');
+const { missionWorthCapturing } = await import('../../memory-capture.js');
+const { eventFromBus } = await import('../../triggers/events.js');
+const { usageByDay } = await import('../../usage-ledger.js');
+
+const valueOf = (args: string[], flag: string) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+/** Claude Code answers as the model asked, with its file readers as its only tools. */
+function assertReadersOnly({ args, settings, mcp, opts, token }: Launch, model: string): void {
+  assert.deepEqual(args.filter((arg) => arg === '--permission-mode'), ['--permission-mode']);
+  assert.equal(valueOf(args, '--permission-mode'), 'dontAsk', 'plan mode answers with another model');
+  assert.equal(valueOf(args, '--model'), model);
+  // The whole set offered to the model: Bash, Write and Edit are absent, not refused.
+  assert.deepEqual(args.filter((arg) => arg.startsWith('--tools')), ['--tools=Read,Glob,Grep']);
+  for (const flag of ['--restricted', '--strict-mcp-config', '--setting-sources=']) assert.ok(args.includes(flag), flag);
+  for (const flag of ['--permission-prompt-tool', '--allowedTools', '--add-dir']) assert.ok(!args.includes(flag), flag);
+  assert.deepEqual(mcp, { mcpServers: {} });
+  assert.deepEqual(settings.permissions, { blockReadsOutsideWorkingDirectories: true }, 'no allow rule');
+  assert.deepEqual(opts.cfg.allowed_tools ?? [], []);
+  assert.ok(!token);
+}
+
+test('every accepted backend is launched read-only, with no MCP server, no grant and the same bytes', async () => {
+  const origin = conversation();
+  const offered = (await call<{ backends: string[] }>('GET', `/api/missions/${origin}/compare`)).json.backends;
+  assert.deepEqual([...offered].sort(), backendNames().filter((name) => readOnlyBackendRefusal(name) === null).sort(), 'no backend is lost to the stricter launch');
+  for (const name of ['claude', 'codex', 'grok', 'copilot']) assert.ok(offered.includes(name), `${name} in ${offered.join(', ')}`);
+
+  const prompts = new Set<string>();
+  for (const pairs of [PAIRS, [{ backend: 'grok', model: 'grok-test' }, { backend: 'copilot', model: 'copilot-test' }]]) {
+    const r = await compare(origin, pairs);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.context, 'transcript');
+    assert.deepEqual(r.json.candidates.map(({ backend, model }) => ({ backend, model })), pairs);
+    for (const { mission_id, backend, model, state } of r.json.candidates) {
+      assert.equal(state, 'waiting');
+      const { opts, args, config, token } = launchOf(mission_id);
+      prompts.add(opts.message);
+      assert.equal(opts.cfg.permission_mode, backend === 'claude' ? 'dontAsk' : 'plan', backend);
+      assert.equal(opts.cfg.model, model);
+      assert.equal(opts.userContext, false);
+      assert.equal(opts.resumeSession, null, 'never the session of the conversation');
+      assert.deepEqual(opts.cfg.allowed_tools ?? [], [], 'the agent\'s grants stay behind');
+      const line = args.join(' ');
+      // No server of any name; the one list that names tools (claude) belongs to servers it was not handed.
+      assert.doesNotMatch(line + config, /bypass|danger|yolo|allow-all|mcp_servers[.\]]|"mcpServers":\s*\{\s*"/i, `${backend}: ${line}\n${config}`);
+      if (backend !== 'claude') assert.ok(config, `${backend}: its configuration was read`);
+      if (backend === 'copilot') assert.ok(args.includes('--deny-tool=write') && args.includes('--deny-tool=shell'));
+      if (backend === 'grok') assert.equal(args[args.indexOf('--permission-mode') + 1], 'plan');
+      assert.ok(!token, 'no token to act on Timon with');
+      if (backend === 'claude') assertReadersOnly(launchOf(mission_id), model);
+      if (backend === 'codex') assert.match(line, /read-only/);
+      const row = dbApi.getMission(mission_id)!;
+      const meta = JSON.parse(row.source_meta!) as Record<string, unknown>;
+      assert.equal(row.source_channel, 'compare');
+      assert.equal(meta[READ_ONLY_META_KEY], true, 'the plain mark: no exception to forge');
+      assert.equal((meta.compare as { group: string }).group, r.json.group);
+    }
+  }
+  assert.equal(prompts.size, 1, 'one text for the four of them');
+  assert.match([...prompts][0]!, /The plan is ready\.[\s\S]*Which risk matters most\?$/);
+});
+
+test('a claude answer keeps its model and its readers whatever the settings files allow, at every turn and after a change of mode', async () => {
+  // The agent pre-allows Bash, Write and Edit already; so do the files of the user and of the project.
+  const allow = JSON.stringify({ permissions: { allow: ['Bash', 'Write'] } });
+  const userDir = mkdtempSync(join(tmpdir(), 'timon-compare-user-'));
+  const before = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = userDir;
+  mkdirSync(join(PROJECT, '.claude'), { recursive: true });
+  for (const dir of [userDir, join(PROJECT, '.claude')]) writeFileSync(join(dir, 'settings.json'), allow);
+  try {
+    const r = await compare(conversation(), [{ backend: 'claude', model: 'opus' }, { backend: 'claude', model: 'haiku' }]);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    for (const { mission_id, model } of r.json.candidates) assertReadersOnly(launchOf(mission_id), model);
+
+    const { mission_id } = r.json.candidates[1]!;
+    answer(mission_id);
+    for (const mode of ['bypassPermissions', 'plan', null]) {
+      dbApi.setMissionPermissionModeOverride(mission_id, mode);
+      launchOf(mission_id).child.kill();
+      await waitUntil(() => !agent.isRunning(mission_id), 'the process to end');
+      launches.length = 0;
+      await agent.respawnWithResume(mission_id, 'And then?');
+      assert.equal(launches.length, 1, String(mode));
+      assert.equal(valueOf(launches[0]!.args, '--resume'), `s-${mission_id}`);
+      assertReadersOnly(launches[0]!, 'haiku');
+    }
+  } finally {
+    if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = before;
+    rmSync(join(PROJECT, '.claude'), { recursive: true, force: true });
+    rmSync(userDir, { recursive: true, force: true });
+  }
+});
+
+test('the read-only mission of an extension stays in plan mode', async () => {
+  const missionId = randomUUID();
+  await agent.spawnAgent(AGENT, 'x', { channel: 'plugin:acme-support', meta: readOnlySourceMeta({}) }, { missionId, ownerUserId: owner.id });
+  const { args } = launchOf(missionId);
+  assert.equal(valueOf(args, '--permission-mode'), 'plan');
+  assert.deepEqual(args.filter((arg) => arg.startsWith('--tools')), []);
+});
+
+test('a long conversation is announced as a summary, the same one for each', async () => {
+  const origin = conversation(['Plan the release.', 'x'.repeat(600_000)]);
+  dbApi.setMissionSummary(origin, 'They agreed on a Tuesday release.', dbApi.getLastEventId(origin));
+  const r = await compare(origin);
+  assert.equal(r.json.context, 'summary');
+  const [a, b] = launches.map((one) => one.opts.message);
+  assert.equal(a, b);
+  assert.match(a!, /Recovery mode: summary[\s\S]*Tuesday release/);
+});
+
+test('an image sent earlier is left out, and an empty conversation sends the request alone', async () => {
+  const withImage = conversation();
+  dbApi.insertEvent(withImage, 'user', { message: { role: 'user', content: [
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'QUJD' } }, { type: 'text', text: 'Look at this.' },
+  ] } });
+  dbApi.insertEvent(withImage, 'result', { type: 'result', is_error: false, result: '' });
+  assert.equal((await compare(withImage)).status, 201);
+  assert.match(launches[0]!.opts.message, /Look at this\./);
+  assert.doesNotMatch(launches[0]!.opts.message, /QUJD/);
+  assert.equal(launches[0]!.opts.images?.length ?? 0, 0);
+
+  launches.length = 0;
+  const empty = randomUUID();
+  dbApi.createMission(empty, AGENT, '', { channel: 'chat' }, owner.id);
+  dbApi.finishMission(empty, 'completed', 0);
+  const r = await compare(empty);
+  assert.equal(r.json.context, 'none');
+  assert.deepEqual(launches.map((one) => one.opts.message), ['Which risk matters most?', 'Which risk matters most?']);
+});
+
+test('who may compare, and read a comparison: the owner alone', async () => {
+  const origin = conversation();
+  const { json } = await compare(origin);
+  launches.length = 0;
+  const body = { message: 'x', models: PAIRS };
+  const group = `/api/missions/${origin}/compare/${json.group}`;
+  for (const path of [`/api/missions/${origin}/compare`, group]) {
+    assert.equal((await call('GET', path, undefined, null)).status, 401);
+    assert.equal((await call('GET', path, undefined, other.id)).status, 404);
+  }
+  assert.equal((await call('POST', `/api/missions/${origin}/compare`, body, null)).status, 401);
+  assert.equal((await call('POST', `/api/missions/${origin}/compare`, body, other.id)).status, 404);
+  // Shared for reading: still nothing to launch, nor to read beyond the conversation.
+  dbApi.addMissionShare(origin, other.id, owner.id);
+  assert.equal((await call('POST', `/api/missions/${origin}/compare`, body, other.id)).status, 404);
+  assert.equal((await call('GET', group, undefined, other.id)).status, 404);
+  // The group of another conversation, and a comparison of a comparison.
+  assert.equal((await call('GET', `/api/missions/${conversation()}/compare/${json.group}`)).json.code, 'compare_not_found');
+  assert.equal((await compare(json.candidates[0]!.mission_id)).status, 404);
+  assert.equal(launches.length, 0);
+});
+
+test('a refused choice launches nothing', async () => {
+  const origin = conversation();
+  const count = () => (db.prepare(`SELECT COUNT(*) AS n FROM missions`).get() as { n: number }).n;
+  const before = count();
+  const [claude, codex] = PAIRS;
+  const refused = async (models: unknown, status: number, code: string) => {
+    const r = await compare(origin, models);
+    assert.deepEqual([r.status, r.json.code], [status, code], JSON.stringify(r.json));
+  };
+  await refused([claude], 400, 'compare_model_count');
+  await refused([1, 2, 3, 4].map((n) => ({ backend: 'claude', model: `m${n}` })), 400, 'compare_model_count');
+  await refused([claude, codex, claude], 400, 'compare_model_duplicate');
+  await refused([claude, { backend: 'llmtr', model: 'x' }], 400, 'compare_backend_refused');
+  await refused([claude, { backend: 'nobody', model: 'x' }], 400, 'compare_backend_refused');
+  await refused([claude, { backend: 'codex', model: 'sonnet' }], 400, 'compare_model_refused');
+  await refused([claude, { ...codex, permission_mode: 'bypassPermissions' }], 400, 'invalid_body');
+  assert.equal((await compare(origin, PAIRS, '  ')).json.code, 'invalid_body');
+  await agent.whileTurnPrepares(origin, async () => { await refused(PAIRS, 409, 'turn_in_progress'); });
+  assert.equal(count(), before);
+  assert.equal(launches.length, 0);
+});
+
+test('a launch request cannot pass its mission off as a compared one', async () => {
+  for (const source_meta of [undefined, { [READ_ONLY_META_KEY]: false }]) {
+    const r = await call('POST', '/api/missions', { agent_name: AGENT, mission: 'x', source_channel: 'compare', source_meta });
+    assert.deepEqual([r.status, r.json.code], [400, 'invalid_body']);
+  }
+  assert.equal(launches.length, 0);
+});
+
+test('each answer has its own state: done, out of quota and never moved to another model, stopped', async () => {
+  const origin = conversation();
+  const r = await compare(origin, [{ backend: 'claude', model: 'sonnet' }, { backend: 'claude', model: 'opus' }, { backend: 'codex', model: 'gpt-6.1-sol' }]);
+  const [first, dry, stopped] = r.json.candidates.map((one) => one.mission_id) as [string, string, string];
+  // A fallback the person set for the agent's own work.
+  dbApi.setSeriesFallback(dry, 'orchestrator', 'codex', 'gpt-6.1-sol');
+  emit(first, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'The' }] } });
+  assert.deepEqual((await read(r.json)).map((one) => one.state), ['writing', 'waiting', 'waiting']);
+
+  answer(first);
+  emit(dry, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.floor(Date.now() / 1000) + 3600, rateLimitType: 'five_hour' } });
+  emit(dry, { type: 'result', subtype: 'success', is_error: true, api_error_status: 429, result: 'You\'ve hit your session limit', usage: {} });
+  const stop = await call('DELETE', `/api/missions/${stopped}`);
+  assert.equal(stop.status, 200);
+  await new Promise((done) => setTimeout(done, 100));
+  const states = await read(r.json);
+  assert.deepEqual(states.map((one) => one.state), ['done', 'quota', 'stopped']);
+  assert.deepEqual(states.map((one) => one.model), ['sonnet', 'opus', 'gpt-6.1-sol'], 'nobody changed model');
+  assert.equal(launches.length, 3, 'no replacement was launched');
+  assert.ok(states.every((one) => one.ended_at !== null && one.duration_ms >= 0));
+});
+
+test('one that fails does not stop the others, and the interrupt route stops one', async () => {
+  const origin = conversation();
+  const build = getBackend('codex').buildSpawn;
+  getBackend('codex').buildSpawn = () => { throw new Error('no launch today'); };
+  try {
+    const r = await compare(origin, [PAIRS[0], PAIRS[1], { backend: 'claude', model: 'opus' }]);
+    assert.equal(r.status, 201);
+    assert.deepEqual(r.json.candidates.map((one) => one.state), ['waiting', 'failed', 'waiting']);
+    assert.equal((await call('POST', `/api/missions/${r.json.candidates[2]!.mission_id}/interrupt`)).status, 200);
+    answer(r.json.candidates[0]!.mission_id);
+    assert.deepEqual((await read(r.json)).map((one) => one.state), ['done', 'failed', 'stopped']);
+  } finally {
+    getBackend('codex').buildSpawn = build;
+  }
+});
+
+test('a comparison reads the same after the daemon restarts, and once its idle processes are released', async () => {
+  const origin = conversation();
+  const r = await compare(origin, [{ backend: 'claude', model: 'sonnet' }, { backend: 'claude', model: 'opus' }]);
+  const [done, cut] = r.json.candidates.map((one) => one.mission_id) as [string, string];
+  answer(done);
+  assert.equal(agent.isAutonomousMission(dbApi.getMission(done)!), true, 'released when idle, like any mission nobody writes in');
+  agent.forgetRunningMissionsForTest();
+  agent.sweepZombieMissions();
+  const found = await call<{ groups: { group: string }[] }>('GET', `/api/missions/${origin}/compare`);
+  assert.deepEqual(found.json.groups.map((one) => one.group), [r.json.group]);
+  const states = await read(r.json);
+  assert.deepEqual(states.map((one) => [one.mission_id, one.state]), [[done, 'done'], [cut, 'failed']]);
+});
+
+test('deleting the conversation for good takes its comparisons along', async () => {
+  const origin = conversation();
+  const ids = (await compare(origin)).json.candidates.map((one) => one.mission_id);
+  assert.equal((await asThePerson(() => call('POST', `/api/missions/${origin}/purge`, {}))).status, 200);
+  for (const id of [origin, ...ids]) assert.equal(dbApi.getMission(id), undefined);
+});
+
+test('the global stream says nothing of a compared mission, its own stream follows it', async () => {
+  const origin = conversation();
+  const { sseHandler } = await import('../../sse.js');
+  const open = (missionId?: string) => {
+    const req = Object.assign(new EventEmitter(), {
+      params: missionId ? { id: missionId } : {}, query: {}, headers: {}, socket: new EventEmitter(),
+      auth: { kind: 'session', user: dbApi.getUserById(owner.id), isSuperadmin: true, actorId: owner.id, missionId: null, permissions: ['*'] },
+    });
+    let text = '';
+    const res = Object.assign(new EventEmitter(), {
+      socket: new EventEmitter(), writableLength: 0, set() { return res; }, setHeader() { return res; }, status() { return res; },
+      json() { return res; }, flushHeaders() { /* nothing */ }, writeHead() { return res; },
+      write(chunk: string) { text += String(chunk); return true; }, end() { /* nothing */ },
+    });
+    sseHandler(req as never, res as never);
+    return { text: () => text, close: () => { req.emit('close'); res.emit('close'); } };
+  };
+  const everything = open();
+  const [one] = (await compare(origin)).json.candidates;
+  const own = open(one!.mission_id);
+  try {
+    answer(one!.mission_id, 'Spoken to its own stream.');
+    dbApi.createMission('compare-plain', AGENT, 'x', { channel: 'chat' }, owner.id);
+    bus.publish({ kind: 'turn_complete', missionId: 'compare-plain', outcome: 'completed' } as BusEvent);
+    assert.match(own.text(), /Spoken to its own stream\./);
+    assert.match(everything.text(), /compare-plain/, 'the stream is open');
+    assert.ok(!everything.text().includes(one!.mission_id));
+  } finally { everything.close(); own.close(); }
+});
+
+test('the compared missions appear in no list, and the conversation is left as it was', async () => {
+  const origin = conversation();
+  const row = JSON.stringify(dbApi.getMission(origin));
+  const events = dbApi.listEvents(origin).length;
+  const heard: BusEvent[] = [];
+  const listen = (ev: BusEvent) => { heard.push(ev); };
+  bus.on('event', listen);
+  const r = await compare(origin, PAIRS, 'A zebra question');
+  const ids = r.json.candidates.map((one) => one.mission_id);
+  answer(ids[0]!);
+  launchOf(ids[0]!).child.kill();
+  await waitUntil(() => dbApi.getMission(ids[0]!)!.status !== 'running', 'the first answer to end');
+  bus.off('event', listen);
+
+  assert.equal(JSON.stringify(dbApi.getMission(origin)), row);
+  assert.equal(dbApi.listEvents(origin).length, events);
+
+  const viewer = { id: owner.id, permissions: ['missions:read'] } as never;
+  const live = { turnActive: () => false, cards: new Map([[ids[0]!, { kind: 'permission' as const, since: 1, action_id: null }]]) };
+  for (const scope of [undefined, null, viewer]) {
+    const seen = {
+      list: dbApi.listMissions(500, undefined, undefined, scope).map((m) => m.id),
+      ofAgent: dbApi.listMissions(500, [AGENT], undefined, scope).map((m) => m.id),
+      running: dbApi.listMissions(500, undefined, 'running', scope).map((m) => m.id),
+      heads: dbApi.listMissionHeads(500, undefined, undefined, scope).map((m) => m.id),
+      byId: dbApi.listMissionRowsByIds(ids, scope).map((m) => m.id),
+      latest: dbApi.listLatestMissionCandidates(AGENT, scope).map((m) => m.id),
+      active: dbApi.listActiveMissions(0, scope).map((m) => m.id),
+      stats: dbApi.getStats(scope).activeMissions.map((m) => m.id),
+      search: dbApi.searchMissions({ q: 'zebra', viewer: scope }).map((m) => m.mission_id),
+      prefix: dbApi.findMissionsByIdPrefix({ prefix: ids[0]!.slice(0, 8), viewer: scope }).map((m) => m.mission_id),
+      conversations: readConversations(scope ?? null, live).page({}, 500).roots,
+      waiting: readConversations(scope ?? null, live).waiting({}),
+      titles: findMissionsByTitle(scope ?? null, { q: 'zebra', limit: 200, marks: { open: '', close: '' } }).map((m) => m.mission_id),
+      ofPeriod: listActiveMissions(scope ?? null, { period: ALL_TIME, limit: 500 }).map((m) => m.mission_id),
+    };
+    for (const [where, found] of Object.entries(seen)) {
+      assert.deepEqual(found.filter((id) => ids.includes(id)), [], where);
+    }
+    assert.ok(seen.list.includes(origin));
+  }
+  // The answers of the day add nothing to the agent's activity, for one account as for all.
+  const ofCompared = db.prepare(`SELECT COUNT(*) AS n FROM events WHERE mission_id IN (?, ?)`).get(...ids) as { n: number };
+  assert.ok(ofCompared.n > 0);
+  for (const scope of [null, viewer]) {
+    const counted = dbApi.getStats(scope).activityByAgent.find((one) => one.agent === AGENT)?.count;
+    const expected = db.prepare(
+      `SELECT COUNT(*) AS n FROM events e JOIN missions m ON m.id = e.mission_id
+        WHERE m.agent_name = ? AND m.source_channel <> 'compare' AND e.timestamp >= ?`,
+    ).get(AGENT, new Date().setHours(0, 0, 0, 0)) as { n: number };
+    assert.equal(counted, expected.n, 'activity by agent');
+  }
+  const recent = await call<{ events: { mission_id: string }[] }>('GET', '/api/events/recent?limit=1000');
+  assert.equal(recent.json.events.some((one) => ids.includes(one.mission_id)), false, 'recent events');
+  const newest = (db.prepare(`SELECT MAX(started_at) AS at FROM missions WHERE id IN (?, ?)`).get(...ids) as { at: number }).at;
+  db.prepare(`UPDATE missions SET started_at = ?, ended_at = ? WHERE id = ?`).run(newest + 1_000_000, newest + 1_000_000, ids[0]);
+  assert.ok(dbApi.lastActivityByAgent().find((one) => one.agent_name === AGENT)!.at < newest + 1_000_000, 'last activity');
+  for (const id of [undefined, owner.id]) {
+    assert.ok(!dbApi.getLatestSessionForAgent(AGENT, id)?.includes(ids[0]!), 'the session a new chat resumes');
+  }
+  const complete = heard.find((ev) => ev.kind === 'mission_complete' && ids.includes(ev.missionId));
+  assert.ok(complete);
+  assert.equal(eventFromBus(complete), null, 'an automation');
+  assert.equal(missionWorthCapturing(ids[0]!), false, 'the memory');
+  assert.equal(heard.some((ev) => ev.kind === 'notifications_changed'), false);
+
+  // What they cost stays counted.
+  assert.equal(dbApi.getMission(ids[0]!)!.total_cost_usd, 0.25);
+  assert.ok((usageByDay(null, 1) ?? []).length > 0);
+});
+
+// Last: a change of the registry rebuilds the backends, and drops the recording put around them above.
+test('another provider on the claude CLI answers on the same terms, or is refused when it cannot', async () => {
+  const profile = (id: string) => ({ id, dialect: 'claude', label: id, models: [], defaultModel: null, env: { ANTHROPIC_BASE_URL: 'https://models.example.test' } });
+  const undo = [
+    registerProfile('acme', profile('acme-cloud'), { trusted: true }),
+    registerProfile('acme', { ...profile('acme-plan-only'), supportedPermissionModes: ['plan', 'default'] }, { trusted: true }),
+  ];
+  const backend = getBackend('acme-cloud');
+  const build = backend.buildSpawn;
+  backend.buildSpawn = (opts) => { pending.push(opts); return build(opts); };
+  try {
+    const origin = conversation();
+    const { backends } = (await call<{ backends: string[] }>('GET', `/api/missions/${origin}/compare`)).json;
+    assert.ok(backends.includes('acme-cloud'), backends.join(', '));
+    const r = await compare(origin, [PAIRS[0], { backend: 'acme-cloud', model: 'acme-large' }]);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assertReadersOnly(launchOf(r.json.candidates[1]!.mission_id), 'acme-large');
+
+    assert.equal(readOnlyBackendRefusal('acme-plan-only'), null, 'fit for an extension, in plan mode');
+    assert.ok(!backends.includes('acme-plan-only'));
+    launches.length = 0;
+    const refused = await compare(origin, [PAIRS[0], { backend: 'acme-plan-only', model: 'x' }]);
+    assert.deepEqual([refused.status, refused.json.code], [400, 'compare_backend_refused']);
+    assert.equal(launches.length, 0);
+  } finally {
+    backend.buildSpawn = build;
+    for (const one of undo) one();
+  }
+});
