@@ -2,6 +2,7 @@
 import { processInbox, processReply } from '../lib/channels/processor';
 import { forwardOnce } from '../lib/channels/notifyForward';
 import { channelStore } from '../lib/channels/store';
+import { errorText } from '../lib/channels/error-text';
 
 let stopped = false;
 process.on('SIGTERM', () => { stopped = true; });
@@ -10,7 +11,7 @@ process.on('SIGINT', () => { stopped = true; });
 async function loop(process: () => Promise<boolean>): Promise<void> {
   while (!stopped) {
     try { if (await process()) continue; }
-    catch { console.error('[channels] queue unavailable; retrying'); }
+    catch (err) { console.error(`[channels] queue unavailable; retrying: ${errorText(err)}`); }
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
@@ -23,4 +24,4 @@ async function main(): Promise<void> {
   await Promise.all([loop(() => processInbox()), loop(() => processReply()), loop(forward)]);
   channelStore().close();
 }
-main().catch(() => { console.error('[channels] worker failed'); process.exitCode = 1; });
+main().catch((err: unknown) => { console.error(`[channels] worker failed: ${errorText(err)}`); process.exitCode = 1; });
