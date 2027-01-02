@@ -6223,6 +6223,10 @@ export function ChatClient({
       if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
     }
   }, [rememberWork]);
+  /** Deleting the copies may take time: another conversation may be on screen, with comparisons of its own. */
+  const showDiscarded = useCallback((comparison: Comparison) => {
+    if (activeMissionId.current === comparison.mission_id) showComparison(comparison);
+  }, [showComparison]);
   /** Sends the draft to each model. It leaves the field once they have it, never before. */
   const compareModels = async (models: readonly ModelPick[], mode: CompareMode): Promise<boolean> => {
     const missionId = currentMissionId;
@@ -6652,7 +6656,7 @@ export function ChatClient({
       key={`compare:${comparison.group}`}
       comparison={comparison}
       onKeep={place === null ? keepCompared : undefined}
-      onDiscarded={showComparison}
+      onDiscarded={showDiscarded}
       onPainted={followStream}
       agentName={agent.name}
       accent={accentColor}

@@ -132,7 +132,11 @@ async function openChat(options: Options = {}) {
     uncut: null as Row[] | null,
     /** Held until resolved: a launch that takes its time. */
     beforePost: Promise.resolve() as Promise<void>,
+    /** Held until resolved: models to stop and copies to delete take time. */
+    beforeDiscard: Promise.resolve() as Promise<void>,
     sentElsewhere: [] as unknown[],
+    /** The models compared in the other conversation, m2. */
+    elsewhere: [] as Fake[],
   };
   const view = () => ({
     group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
@@ -162,6 +166,7 @@ async function openChat(options: Options = {}) {
     }
     if (url === '/api/ui/missions/m1/compare/g1/discard') {
       daemon.discards += 1;
+      await daemon.beforeDiscard;
       if (daemon.refuse) return Response.json({ error: 'refused', code: daemon.refuse.code }, { status: daemon.refuse.status });
       daemon.discarded = true;
       for (const one of daemon.candidates) if (one.state === 'writing' || one.state === 'waiting') one.state = 'stopped';
@@ -213,7 +218,7 @@ async function openChat(options: Options = {}) {
     if (url.startsWith('/api/ui/auth/me')) return Response.json({ user: { id: 'u-alex', email: 'alex@example.com', name: 'Alex', status: 'active', is_superadmin: false, created_at: 1, last_login_at: null, avatar_url: null } });
     const answer = /^\/api\/ui\/missions\/(c\d)/.exec(url)?.[1];
     if (answer) {
-      const one = daemon.candidates.find(({ mission_id }) => mission_id === answer)!;
+      const one = [...daemon.candidates, ...daemon.elsewhere].find(({ mission_id }) => mission_id === answer)!;
       if (init?.method === 'DELETE') {
         daemon.stopped.push(answer);
         one.state = 'stopped';
@@ -231,6 +236,15 @@ async function openChat(options: Options = {}) {
       return Response.json({
         running: false, turn_active: false, agent_name: 'sable', access: 'control', owner: { id: 'u-alex', name: 'Alex' },
         events: [user(1, 'Sort the photos.'), says(2, 'They are sorted.'), over(3)], backend_override: 'claude', model_override: 'opus',
+      });
+    }
+    if (url === '/api/ui/missions/m2/compare') {
+      return Response.json({ backends: ['claude', 'codex'], groups: daemon.elsewhere.length ? [{ group: 'g2', started_at: 1 }] : [] });
+    }
+    if (url === '/api/ui/missions/m2/compare/g2') {
+      return Response.json({
+        group: 'g2', mission_id: 'm2', message: 'Name the album.', started_at: 1_000, kept: null,
+        mode: 'answer', applied: null, discarded: false, candidates: daemon.elsewhere.map(({ answer: _, ...one }) => one),
       });
     }
     if (url === '/api/ui/missions/m2/send') {
@@ -1100,6 +1114,31 @@ test('throwing everything away is confirmed, and leaves the answers to read', as
     assert.match(chat.text(), /Hand-made pieces\..*Colour for every day\./s);
     assert.ok(document.activeElement?.textContent?.includes('The copies were deleted'), 'the focus did not fall to the page');
     assert.ok(!chat.thread().querySelector('[role="alert"]'));
+  });
+});
+
+test('copies that take time to go leave the comparison of the conversation opened meanwhile alone', async () => {
+  await inChat({ held: worked(), atWork: true }, async (chat) => {
+    chat.daemon.elsewhere = [
+      candidate('c4', 'claude', 'opus', 'done', [says(5, 'Summer light.'), over(6)]),
+      candidate('c5', 'codex', 'gpt-6.1', 'done', [says(5, 'By the sea.'), over(6)]),
+    ];
+    await workToKeep(chat);
+    let release!: () => void;
+    chat.daemon.beforeDiscard = new Promise((resolve) => { release = resolve; });
+    await chat.click(chat.button(DISCARD));
+    await chat.until(() => chat.daemon.discards === 1, 'the request');
+    await chat.show('m2');
+    const both = () => chat.cards().length === 2 && chat.text().includes('Summer light.') && chat.text().includes('By the sea.');
+    await chat.until(both, 'the comparison of the other conversation');
+    const { reads } = chat.daemon;
+    release();
+    // The comparison is read again once the answer was handled.
+    await chat.until(() => chat.daemon.reads > reads, 'the answer');
+    assert.ok(both(), 'its cards are still there');
+    await chat.show('m1');
+    await chat.until(() => chat.text().includes('The copies were deleted.'), 'what happened in the first one');
+    assert.equal(chat.cards().length, 3);
   });
 });
 
