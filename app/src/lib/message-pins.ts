@@ -88,8 +88,9 @@ export async function setMessagePinned(missionId: string, eventId: number, pinne
     headers: { 'content-type': 'application/json' },
     body: '{}',
   }).catch(() => null);
-  if (r?.ok) await loadMessagePins(missionId);
-  else toast.error(t(pinned ? 'pinnedMessages.pinFailed' : 'pinnedMessages.unpinFailed'));
+  if (!r?.ok) toast.error(t(pinned ? 'pinnedMessages.pinFailed' : 'pinnedMessages.unpinFailed'));
+  // Refused or unanswered, what is on screen may be wrong too: the message is gone, or the answer alone was lost.
+  await loadMessagePins(missionId);
 }
 
 function subscribe(listener: () => void): () => void {

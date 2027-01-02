@@ -56,14 +56,21 @@ function workspace(tabs: IslandTab[], narrow = false) {
 async function paint(served: Served, params: IslandParams | null = { missionId: 'm1' }, page: string | null = null) {
   const { React, install } = await env;
   const calls: string[] = [];
+  /** The conversations whose pins were read, in order. */
+  const reads: string[] = [];
   install('fetch', async (url: string) => {
     if (url.endsWith('/message-pins')) {
       calls.push('read');
+      reads.push(/missions\/([^/]+)\//.exec(url)![1]!);
       if (served.status) return new Response('{}', { status: served.status });
       return Response.json({ agent_name: 'sable.main', owner: { id: 'u1', name: 'Alex', avatar_url: null }, pins: served.pins ?? [] });
     }
     const change = /\/messages\/(\d+)\/(pin|unpin)$/.exec(url);
-    if (change) { calls.push(`${change[2]} ${change[1]}`); served.pins = []; return Response.json({ ok: true }); }
+    if (change) {
+      calls.push(`${change[2]} ${change[1]}`);
+      served.pins = served.pins?.filter((pin) => (pin as typeof AGENT_PIN).event_id !== Number(change[1]));
+      return Response.json({ ok: true });
+    }
     return Response.json({ agents: [{ name: 'sable.main', display_name: 'Sable' }] });
   });
   const { forgetAllChatMissions } = await import('@/lib/chat-mission-cache');
@@ -83,15 +90,21 @@ async function paint(served: Served, params: IslandParams | null = { missionId: 
   const island = params && {
     islandId: 'i', tabId: 't', type: PINNED_MESSAGES_ISLAND_TYPE, params, setParams() {}, setTitle() {}, close() {}, focused: true, active: true, primary: true,
   };
-  await React.act(async () => {
-    root.render(React.createElement(ChatRailProvider, {
-      value: page === null ? null : { currentMissionId: page } as ChatRailValue, info: null,
-      children: React.createElement(IslandContentContext.Provider, { value: island }, React.createElement(PinnedMessages)),
-    }));
-  });
-  await settle();
+  const showPage = async (mission: string | null) => {
+    await React.act(async () => {
+      root.render(React.createElement(ChatRailProvider, {
+        value: mission === null ? null : { currentMissionId: mission } as ChatRailValue, info: null,
+        children: React.createElement(IslandContentContext.Provider, { value: island }, React.createElement(PinnedMessages)),
+      }));
+    });
+    await settle();
+  };
+  await showPage(page);
   return {
     calls,
+    reads,
+    /** The chat of the page moves to another conversation. */
+    showPage,
     text: () => document.body.textContent ?? '',
     rows: () => Array.from(document.querySelectorAll('li')).map((li) => li.textContent ?? ''),
     click: async (button: Element | null | undefined) => {
@@ -120,6 +133,55 @@ test('the cross unpins, and the empty list says what it is for', async () => {
     assert.deepEqual(panel.rows(), []);
     assert.match(panel.text(), /Pin a message to find it here in one click\./);
   } finally { await panel.done(); }
+});
+
+test('unpinned from the keyboard, the focus goes to the next cross, then the previous one, then the panel', async () => {
+  const pins = [AGENT_PIN, HUMAN_PIN, { ...HUMAN_PIN, event_id: 3 }];
+  const panel = await paint({ pins });
+  const crosses = () => Array.from(document.querySelectorAll<HTMLElement>('li button[aria-label="Unpin"]'));
+  try {
+    crosses()[1]!.focus();
+    await panel.click(crosses()[1]);
+    assert.equal(crosses().length, 2);
+    assert.equal(document.activeElement, crosses()[1], 'the row that took its place');
+    await panel.click(crosses()[1]);
+    assert.equal(document.activeElement, crosses()[0], 'none after it: the one before');
+    await panel.click(crosses()[0]);
+    assert.match(document.activeElement!.textContent!, /^Pin a message to find it here/, 'an empty list: the panel');
+  } finally { await panel.done(); }
+});
+
+test('a picture sent alone is named, and words follow their own direction', async () => {
+  const panel = await paint({ pins: [{ ...HUMAN_PIN, text: '' }, AGENT_PIN] });
+  try {
+    assert.match(panel.rows()[0]!, /^Alex.*Image$/);
+    assert.equal(document.querySelectorAll('li [dir="auto"]').length, 2);
+  } finally { await panel.done(); }
+});
+
+test('the open panel follows the page to another conversation; the one of an island\'s chat keeps its own', async () => {
+  const served: Served = { pins: [AGENT_PIN] };
+  const ofPage = await paint(served, { missionId: null }, 'm1');
+  try {
+    served.pins = [HUMAN_PIN];
+    await ofPage.showPage('m2');
+    assert.deepEqual(ofPage.reads, ['m1', 'm2']);
+    assert.match(ofPage.rows().join(), /^Alex/);
+  } finally { await ofPage.done(); }
+
+  const ofIsland = await paint({ pins: [AGENT_PIN] }, { missionId: 'm3' }, 'm1');
+  try {
+    await ofIsland.showPage('m2');
+    assert.deepEqual(ofIsland.reads, ['m3']);
+    await ofIsland.click(document.querySelector('li button'));
+  } finally { await ofIsland.done(); }
+
+  // Beside the page's panel, the button of that island opens one of its own.
+  const pagePanel: IslandTab = { id: 'pinned', content: { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: null } } };
+  const { opened, closed } = workspace([pagePanel]);
+  togglePinnedMessages({ present: true, narrow: false, tabs: [pagePanel], front: ['pinned'] }, 'm3');
+  assert.deepEqual(opened.map(({ content }) => content.params), [{ missionId: 'm3' }]);
+  assert.deepEqual(closed, []);
 });
 
 test('a conversation whose pins are refused says so; a failed read can be tried again', async () => {

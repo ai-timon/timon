@@ -7,7 +7,7 @@
  * opens (`lib/pinned-messages-island.ts`) and a widget.
  */
 
-import { useContext, useEffect, type ReactElement } from 'react';
+import { useContext, useEffect, useRef, type ReactElement } from 'react';
 import { X } from 'lucide-react';
 
 import { useChatRail } from '@/components/chat/chat-rails';
@@ -42,6 +42,22 @@ export function PinnedMessages(): ReactElement {
   const state = useMessagePins(missionId);
   useEffect(() => { if (missionId && later) void loadMessagePins(missionId); }, [missionId, later]);
 
+  // The cross that had the focus leaves with its row: the next one takes it,
+  // else the last, else the panel. A row still there has kept it.
+  const panel = useRef<HTMLDivElement>(null);
+  const unpinnedRow = useRef<number | null>(null);
+  useEffect(() => {
+    const row = unpinnedRow.current;
+    unpinnedRow.current = null;
+    if (row === null || document.activeElement !== document.body) return;
+    const crosses = panel.current?.querySelectorAll<HTMLElement>('li > button:last-child') ?? [];
+    (crosses[Math.min(row, crosses.length - 1)] ?? panel.current)?.focus();
+  }, [state]);
+  const unpin = (mission: string, eventId: number, row: number | null) => {
+    unpinnedRow.current = row;
+    void setMessagePinned(mission, eventId, false);
+  };
+
   const show = (agent: string, mission: string, eventId: number) => {
     askMessageReveal(mission, eventId);
     if (!named) { showConversationIsland(); return; }
@@ -61,31 +77,31 @@ export function PinnedMessages(): ReactElement {
       return <Note text={t('pinnedMessages.loadFailed')} action={retry} />;
     }
     if (state.pins.length === 0) return <Note text={t('pinnedMessages.empty')} />;
-    return <PinList missionId={missionId} held={state} onShow={(eventId) => show(state.agent, missionId, eventId)} />;
+    return <PinList held={state} onShow={(eventId) => show(state.agent, missionId, eventId)} onUnpin={(eventId, row) => unpin(missionId, eventId, row)} />;
   };
 
-  return <div className="h-full min-h-0 overflow-y-auto px-2 pb-4 pt-2 text-kit-foreground">{body()}</div>;
+  return <div ref={panel} tabIndex={-1} className="h-full min-h-0 overflow-y-auto px-2 pb-4 pt-2 text-kit-foreground outline-none">{body()}</div>;
 }
 
 function Note({ text, action }: { text: string; action?: ReactElement }): ReactElement {
   return <StatePanel variant="empty-compact" title={text} action={action} className="px-3 py-2" />;
 }
 
-/** The words as read in the thread: an agent writes Markdown, a person plain text. */
+/** The words as read in the thread: an agent writes Markdown, a person plain text. No words: a picture sent alone. */
 function wordsOf({ role, text }: PinnedMessage): string {
-  return (role === 'agent' && plainTextOf(mdToSafeHtml(text))) || text;
+  return (role === 'agent' && plainTextOf(mdToSafeHtml(text))) || text || t('chatMedia.image');
 }
 
-function PinList({ missionId, held, onShow }: {
-  missionId: string;
+function PinList({ held, onShow, onUnpin }: {
   held: MessagePins;
   onShow: (eventId: number) => void;
+  onUnpin: (eventId: number, row: number | null) => void;
 }): ReactElement {
   const agent = useAgentLabel(held.agent);
   const human = humanSpeaker(held.owner, actingUser(useMe()))?.name ?? '';
   return (
     <ul className="flex flex-col gap-1">
-      {held.pins.map((pin) => (
+      {held.pins.map((pin, row) => (
         <li key={pin.eventId} className="flex min-w-0 items-start gap-1">
           <button
             type="button"
@@ -102,14 +118,15 @@ function PinList({ missionId, held, onShow }: {
                 {formatRelativeTime(pin.at)}
               </time>
             </span>
-            <span className="mt-0.5 line-clamp-3 text-kit-ui text-kit-foreground [overflow-wrap:anywhere]">{wordsOf(pin)}</span>
+            <span dir="auto" className="mt-0.5 line-clamp-3 text-kit-ui text-kit-foreground [overflow-wrap:anywhere]">{wordsOf(pin)}</span>
           </button>
           <IconButton
             size="sm"
             className="mt-1"
             icon={<X />}
             aria-label={t('missionRail.unpin')}
-            onClick={() => void setMessagePinned(missionId, pin.eventId, false)}
+            // No click count: pressed from the keyboard, which needs its place back.
+            onClick={(e) => onUnpin(pin.eventId, e.detail === 0 ? row : null)}
           />
         </li>
       ))}
