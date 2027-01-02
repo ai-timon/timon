@@ -43,6 +43,8 @@ export type MissionDetails = {
   exit_code: number | null;
   source_channel: string | null;
   source_meta?: unknown;
+  children?: { id: string; agent_name: string; started_at: number; status: string }[];
+  reset?: boolean;
   running: boolean;
   turn_active?: boolean;
   events: { id: number; type: string; timestamp: number; payload: unknown }[];
@@ -69,8 +71,9 @@ export async function spawnMission(input: {
   return ((await res.json()) as { mission_id: string }).mission_id;
 }
 
-export async function getMission(id: string, apiToken?: string): Promise<MissionDetails | null> {
-  const res = await relayFetch(localTarget(), `/api/missions/${id}`, {
+export async function getMission(id: string, apiToken?: string, after?: number): Promise<MissionDetails | null> {
+  const query = after ? `?after=${after}` : '';
+  const res = await relayFetch(localTarget(), `/api/missions/${id}${query}`, {
     headers: apiToken ? { Authorization: `Bearer ${apiToken}` } : orchestratorAuthHeaders(), signal: AbortSignal.timeout(15_000),
   });
   if (res.status === 404) return null;
