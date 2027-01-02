@@ -1,0 +1,48 @@
+'use client';
+
+import type { ReactElement } from 'react';
+import { Pin } from 'lucide-react';
+
+import { Button } from '@/components/kit/actions';
+import { conversationPanelShown, PINNED_PANEL, toggleConversationPanel } from '@/lib/conversation-panels';
+import { t } from '@/lib/i18n';
+import { useIslandBus } from '@/lib/island-bus';
+import { setPhonePanel } from '@/lib/phone-bar';
+
+/**
+ * Each shows a list of the conversation beside it, or puts it away. Nothing to
+ * open them in, no button. `missionId`: the conversation it names, null to
+ * follow the page's. `sheet`: in the sheet of a phone's top bar, where each is
+ * one line of the list.
+ */
+export function ConversationPanelButtons({ missionId, pins, sheet = false }: {
+  missionId: string | null;
+  pins: boolean;
+  sheet?: boolean;
+}): ReactElement | null {
+  const bus = useIslandBus();
+  if (!bus.present) return null;
+  const buttons = [
+    { panel: PINNED_PANEL, offered: pins, icon: <Pin />, label: t('pinnedMessages.title') },
+  ];
+  return (
+    <>
+      {buttons.filter(({ offered }) => offered).map(({ panel, icon, label }) => (
+        <Button
+          key={panel.key}
+          variant={sheet ? 'ghost' : 'secondary'}
+          size={sheet ? 'md' : 'sm'}
+          className={sheet ? 'w-full justify-start px-2' : undefined}
+          icon={icon}
+          aria-pressed={conversationPanelShown(panel, bus, missionId)}
+          onClick={() => {
+            if (sheet) setPhonePanel(null);
+            toggleConversationPanel(panel, bus, missionId);
+          }}
+        >
+          {label}
+        </Button>
+      ))}
+    </>
+  );
+}

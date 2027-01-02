@@ -1,5 +1,5 @@
 /**
- * The "Pinned" button opens an island beside the chat and closes it again. Done
+ * A button of the conversation opens an island beside the chat and closes it again. Done
  * twice or twenty times, every column must get its width back.
  */
 import assert from 'node:assert/strict';
@@ -8,11 +8,11 @@ import {
   allLeaves, closeTab, collectLeaves, defaultIslandTree, HOST_ROUTE, insertAt, insertAtRoot, insertAtShare, layoutRects, readIslandTree, removeLeaf, resizeAt,
   type IslandTree,
 } from './island-tree';
-import { PINNED_MESSAGES_ISLAND_TYPE } from './pinned-messages-island';
+import { PINNED_PANEL } from './conversation-panels';
 
 const BOX = { x: 0, y: 0, width: 1380, height: 800 };
 const STAGE = { box: BOX, gap: 8, minOf: () => ({ width: 280, height: 160 }) };
-const PANEL = { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: null } };
+const PANEL = { type: PINNED_PANEL.type, params: { missionId: null } };
 
 const leafOf = (tree: IslandTree, type: string) => allLeaves(tree).find((leaf) => leaf.tabs.some((tab) => tab.content.type === type))!;
 const open = (tree: IslandTree, edge: 'left' | 'right' = 'right') => insertAtShare(tree, leafOf(tree, HOST_ROUTE).id, edge, PANEL, 0.32, STAGE).tree;

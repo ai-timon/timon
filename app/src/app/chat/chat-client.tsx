@@ -320,7 +320,7 @@ import { ChatReadOnlySlot } from '@/components/chat/read-only-chat';
 import { isOwnerOnlyCard, missionAccessOf, type MissionAccess } from '@/lib/mission-sharing';
 import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
 import { ReplyQuote, scrollToMessage } from '@/components/chat/reply-quote';
-import { PinnedMessagesButton } from '@/components/chat/pinned-messages-button';
+import { ConversationPanelButtons } from '@/components/chat/conversation-panel-buttons';
 import { loadMessagePins, useMessagePins } from '@/lib/message-pins';
 import { settleMessageReveal, useMessageReveal } from '@/lib/message-reveal';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
@@ -6741,12 +6741,12 @@ export function ChatClient({
               )}
               {showPinned && (
                 <div className="col-start-3 flex justify-end pe-2">
-                  <PinnedMessagesButton missionId={inIsland ? currentMissionId : null} />
+                  <ConversationPanelButtons pins missionId={inIsland ? currentMissionId : null} />
                 </div>
               )}
             </div>
           )}
-          {showPinned && phoneTools && createPortal(<PinnedMessagesButton sheet missionId={inIsland ? currentMissionId : null} />, phoneTools)}
+          {showPinned && phoneTools && createPortal(<ConversationPanelButtons sheet pins missionId={inIsland ? currentMissionId : null} />, phoneTools)}
           <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise

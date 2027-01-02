@@ -25,7 +25,7 @@ import { FenceGrantCard } from '@/components/chat/fence-grant-card';
 import { ElicitationCard } from '@/components/chat/elicitation-card';
 import { CHAT_ELICITATION_SLOT, CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { EGRESS_ISLAND_KEY, parseEgressIslandParams } from '@/lib/egress';
-import { PINNED_MESSAGES_ISLAND_KEY, parsePinnedMessagesParams } from '@/lib/pinned-messages-island';
+import { parseConversationPanelParams, PINNED_PANEL } from '@/lib/conversation-panels';
 import { pictoSvg } from '@/lib/picto';
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
@@ -93,14 +93,14 @@ export const coreMissionsClient: BundledClientPlugin = {
     // the island the chat's button opens. Two entries for one list, as for the
     // network above: a card only knows the page's conversation, and a chat in
     // an island of its own has another.
-    registerWidget(ctx, { key: PINNED_MESSAGES_ISLAND_KEY, widget: { title: t('pinnedMessages.title'), icon: ISLAND_ICON_PIN, description: t('pinnedMessages.description'), zone: 'chat.right.widget', height: 280, minHeight: 140 }, Component: PinnedMessages });
+    registerWidget(ctx, { key: PINNED_PANEL.key, widget: { title: t('pinnedMessages.title'), icon: ISLAND_ICON_PIN, description: t('pinnedMessages.description'), zone: 'chat.right.widget', height: 280, minHeight: 140 }, Component: PinnedMessages });
     ctx.register({
       slot: 'island.content',
-      key: PINNED_MESSAGES_ISLAND_KEY,
+      key: PINNED_PANEL.key,
       island: {
         title: t('pinnedMessages.title'),
         icon: ISLAND_ICON_PIN,
-        parseParams: parsePinnedMessagesParams,
+        parseParams: parseConversationPanelParams,
         params: {
           missionId: { type: 'string', nullable: true, maxLength: 128, description: 'Conversation whose pinned messages it lists; null follows the one the chat page shows.' },
         },
