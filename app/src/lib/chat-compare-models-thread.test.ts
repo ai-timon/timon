@@ -66,7 +66,8 @@ async function openChat(options: Options = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat?mission=m1', pretendToBeVisual: true });
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
-  const width = options.width ?? 1000;
+  let width = options.width ?? 1000;
+  const watchers = new Set<() => void>();
   dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width, height: 600, top: 0, left: 0, right: width, bottom: 600, x: 0, y: 0, toJSON() {} });
   const saved = new Map<string, PropertyDescriptor | undefined>();
   const install = (key: string, value: unknown) => {
@@ -82,7 +83,13 @@ async function openChat(options: Options = {}) {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
   install('matchMedia', matchMedia);
   (dom.window as unknown as { matchMedia: unknown }).matchMedia = matchMedia;
-  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  install('ResizeObserver', class {
+    constructor(private readonly changed: (entries: unknown[]) => void) {}
+    private readonly tell = () => this.changed([]);
+    observe() { watchers.add(this.tell); }
+    unobserve() {}
+    disconnect() { watchers.delete(this.tell); }
+  });
   install('EventSource', FakeStream);
   install('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -180,6 +187,10 @@ async function openChat(options: Options = {}) {
     stream: () => FakeStream.of('/compare/g1/stream'),
     async emit(kind: string, missionId: string, body: object) {
       await React.act(async () => { FakeStream.of('/compare/g1/stream')!.emit(kind, { kind, missionId, ...body }); });
+    },
+    async resize(next: number) {
+      width = next;
+      await React.act(async () => { for (const tell of [...watchers]) tell(); });
     },
     async openCompare() {
       await until(() => !!document.querySelector('button[aria-haspopup="dialog"]')?.textContent?.includes('Opus'), 'the model in the bar');
@@ -288,6 +299,20 @@ test('too narrow for columns: one answer at a time, behind tabs', async () => {
     assert.deepEqual(chat.shown(), ['Opus']);
     await chat.click(chat.tabs()[1]);
     assert.deepEqual(chat.shown(), ['GPT-6.1']);
+  });
+});
+
+test('a scrollbar appearing under the cards does not send them back to tabs', async () => {
+  const held = ['opus', 'sonnet', 'haiku'].map((model, i) => candidate(`c${i + 1}`, 'claude', model, 'done'));
+  await inChat({ held, width: 710 }, async (chat) => {
+    await chat.until(() => chat.cards().length === 3, 'the cards');
+    assert.equal(chat.tabs().length, 0, 'side by side');
+    await chat.resize(693);
+    assert.equal(chat.tabs().length, 0, 'still side by side');
+    await chat.resize(600);
+    assert.equal(chat.tabs().length, 3, 'too narrow');
+    await chat.resize(693);
+    assert.equal(chat.tabs().length, 3, 'tabs stay until there is room for a scrollbar too');
   });
 });
 

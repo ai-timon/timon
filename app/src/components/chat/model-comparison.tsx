@@ -4,7 +4,7 @@
  * The answers of a comparison, under the request in the thread: side by side
  * where each keeps a readable width, else one at a time behind tabs.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { Button, PillTabs } from '@/components/kit/actions';
 import { StatusDot, type Status } from '@/components/kit/display/status-dot';
@@ -19,7 +19,10 @@ import { candidateName, isOpen, readAnswer, stopCandidate, type Candidate, type 
 import { cn } from '@/lib/utils';
 
 /** Under it, a column of text is cut into too many lines to be compared. */
-const CARD_MIN_WIDTH = 240;
+const CARD_MIN_WIDTH = 220;
+/** Extra room asked before leaving the tabs: wider than a scrollbar, so one that appears under the
+ *  taller cards never sends the layout back and forth. */
+const SCROLLBAR_ROOM = 24;
 const CARD_GAP = 12;
 
 const DOT: Record<CandidateState, Status> = {
@@ -28,7 +31,7 @@ const DOT: Record<CandidateState, Status> = {
 
 export function ModelComparison({ comparison: initial, onPainted }: {
   comparison: Comparison;
-  /** New words are on screen: the page keeps the thread at its end. */
+  /** The answers changed height: the page keeps the thread at its end. */
   onPainted: () => void;
 }): ReactElement {
   const { comparison, readAt, live, refresh } = useLiveComparison(initial);
@@ -37,7 +40,10 @@ export function ModelComparison({ comparison: initial, onPainted }: {
   const { candidates } = comparison;
   const [chosen, setChosen] = useState(candidates[0]!.mission_id);
   const names = candidates.map((candidate) => candidateName(catalog, candidate));
-  const sideBySide = width >= candidates.length * (CARD_MIN_WIDTH + CARD_GAP) - CARD_GAP;
+  const [sideBySide, setSideBySide] = useState(false);
+  const cardsWidth = candidates.length * (CARD_MIN_WIDTH + CARD_GAP) - CARD_GAP;
+  const fits = width >= cardsWidth + (sideBySide ? 0 : SCROLLBAR_ROOM);
+  if (fits !== sideBySide) setSideBySide(fits);
   const open = candidates.some(isOpen);
 
   const [now, setNow] = useState(readAt);
@@ -46,7 +52,19 @@ export function ModelComparison({ comparison: initial, onPainted }: {
     const clock = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(clock);
   }, [open]);
-  useEffect(() => { onPainted(); }, [live, comparison, onPainted]);
+  // Their height, not each new word: the cards also grow once their width is known or their text is drawn.
+  const answers = useRef<HTMLDivElement>(null);
+  const tabChosen = useRef(false);
+  useEffect(() => {
+    if (!answers.current) return;
+    const grown = new ResizeObserver(() => {
+      // The reader opens another answer: it is read from its start.
+      if (tabChosen.current) tabChosen.current = false;
+      else onPainted();
+    });
+    grown.observe(answers.current);
+    return () => grown.disconnect();
+  }, [onPainted]);
 
   return (
     <div ref={measure} className="flex w-full min-w-0 flex-col gap-3" role="group" aria-label={t('modelCompare.answers')}>
@@ -55,11 +73,12 @@ export function ModelComparison({ comparison: initial, onPainted }: {
           aria-label={t('modelCompare.answers')}
           className="w-full"
           value={chosen}
-          onValueChange={setChosen}
+          onValueChange={(next) => { tabChosen.current = true; setChosen(next); }}
           options={candidates.map(({ mission_id }, i) => ({ value: mission_id, label: names[i]!.name }))}
         />
       )}
       <div
+        ref={answers}
         className="grid min-w-0"
         style={{ gap: CARD_GAP, gridTemplateColumns: sideBySide ? `repeat(${candidates.length}, minmax(0, 1fr))` : 'minmax(0, 1fr)' }}
       >
@@ -73,7 +92,6 @@ export function ModelComparison({ comparison: initial, onPainted }: {
             // Hidden, not unmounted: what it read is still there when its tab comes back.
             hidden={!sideBySide && candidate.mission_id !== chosen}
             onStopped={refresh}
-            onPainted={onPainted}
           />
         ))}
       </div>
@@ -81,7 +99,7 @@ export function ModelComparison({ comparison: initial, onPainted }: {
   );
 }
 
-function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped, onPainted }: {
+function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped }: {
   candidate: Candidate;
   name: string;
   /** The model that was chosen, when another one answered. */
@@ -90,7 +108,6 @@ function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped, 
   live: string;
   hidden: boolean;
   onStopped: () => Promise<void>;
-  onPainted: () => void;
 }): ReactElement {
   const { mission_id: missionId } = candidate;
   const open = isOpen(candidate);
@@ -102,7 +119,6 @@ function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped, 
     return readAnswer(missionId).then(setAnswer, () => setAnswer(false));
   }, [missionId]);
   useEffect(() => { if (!open) void load(); }, [open, load]);
-  useEffect(() => { onPainted(); }, [answer, onPainted]);
 
   const text = typeof answer === 'string' ? answer : live;
   const blocks = useMemo(() => (open || !text ? [] : [text]), [open, text]);
