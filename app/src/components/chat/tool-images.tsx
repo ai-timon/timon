@@ -124,7 +124,7 @@ export function ToolImagePile({ images, among = images, agent, missionId, classN
 
   return (
     // The picture lines up with the text: a bubble has only 4 px on its side on a phone.
-    <div className={cn('-ml-1 min-w-0 sm:-ml-2', focusClass, className)}>
+    <div data-image-line={live.map(toolImageFile).join(' ')} className={cn('-ml-1 min-w-0 sm:-ml-2', focusClass, className)}>
       <Button
         variant="ghost"
         icon={pictures}
