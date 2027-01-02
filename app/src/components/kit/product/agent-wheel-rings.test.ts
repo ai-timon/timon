@@ -345,3 +345,62 @@ test('100 TIMs, 40 projects, or none at all', async () => {
   assert.match(page.get('[role="dialog"]').textContent!, /No TIM here yet/);
   await page.unmount();
 });
+
+test('press, wait, then drag: the button goes where it is let go, and nothing opens', async () => {
+  const places: unknown[] = [];
+  const page = await wheel({ onMove: (place) => { places.push(place); } });
+  const fab = page.fab();
+  const { innerWidth: width, innerHeight: height } = page.document.defaultView!;
+  fab.getBoundingClientRect = () => ({ left: width - 64, top: height - 64, width: 48, height: 48 }) as DOMRect;
+  const lifted = () => fab.hasAttribute('data-wheel-lifted');
+  await page.pointer('pointerdown', fab);
+  await wait(480);
+  assert.equal(lifted(), true, 'it says that it can be moved');
+  await page.pointer('pointermove', fab, { x: -5 });
+  assert.equal(fab.style.translate, '', 'a finger that trembles moves nothing');
+  await page.pointer('pointermove', fab, { x: -width + 100, y: -300 });
+  assert.equal(fab.style.translate, `${-width + 100}px -300px`, 'under the finger');
+  await page.pointer('pointerup', fab, { x: -width + 100, y: -300 });
+  await page.echo(fab);
+  assert.deepEqual(places, [{ hand: 'left', height: (height - 340) / height }]);
+  assert.equal(fab.style.translate, '');
+  assert.equal(lifted(), false);
+  assert.equal(page.open(), false, 'neither the lift nor its click');
+  // The two other gestures are what they were.
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointermove', fab, { x: -30 });
+  assert.equal(page.open(), true, 'a slide at once opens');
+  await page.pointer('pointerup', fab, { x: -30 });
+  await page.key('Escape');
+  await page.pointer('pointerdown', fab);
+  await page.pointer('pointerup', fab);
+  await page.echo(fab);
+  assert.equal(page.open(), true, 'a tap opens');
+  assert.equal(places.length, 1);
+  await page.unmount();
+});
+
+test('a move the system takes, a long press without one, a button that left: nothing is kept', async () => {
+  const places: unknown[] = [];
+  const page = await wheel({ onMove: (place) => { places.push(place); } });
+  const fab = page.fab();
+  for (const end of ['pointercancel', 'lostpointercapture']) {
+    await page.pointer('pointerdown', fab);
+    await wait(480);
+    await page.pointer('pointermove', fab, { x: 60, y: 300 });
+    assert.notEqual(fab.style.translate, '');
+    await page.pointer(end, fab, { x: 60, y: 300 });
+    assert.equal(fab.style.translate, '', `back where it was: ${end}`);
+    assert.equal(fab.hasAttribute('data-wheel-lifted'), false);
+  }
+  await page.pointer('pointerdown', fab);
+  await wait(480);
+  await page.pointer('pointerup', fab);
+  await page.echo(fab);
+  assert.equal(page.open(), false);
+  await page.pointer('pointerdown', fab);
+  await page.unmount();
+  await new Promise((done) => { setTimeout(done, 480); });
+  assert.equal(fab.hasAttribute('data-wheel-lifted'), false, 'gone before it was lifted');
+  assert.deepEqual(places, []);
+});

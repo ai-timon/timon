@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { liftWheelButton } from './agent-wheel-carry';
+import type { WheelPlace } from './agent-wheel-geometry';
 import { aimAt, type WheelAim } from './agent-wheel-types';
 
 /** A finger that rests this long without moving asks for something else than the wheel (ms). */
@@ -10,12 +12,13 @@ const SLOP = 8;
 /** The browser makes the click up right after the finger left (ms). */
 const CLICK_MS = 400;
 
-type Press = { id: number; x: number; y: number; at: number; state: 'down' | 'sliding' | 'held' };
+type Press = { id: number; x: number; y: number; at: number; state: 'down' | 'sliding' | 'held'; carrying?: boolean };
 
 /**
  * The button of the wheel, the component's own or the caller's: a tap opens or
  * closes; a finger that slides at once opens, aims, and chooses where it lifts;
- * one that rests first does nothing here, even when it lifts.
+ * one that rests first never opens: it takes the button elsewhere, or does nothing
+ * where the page does not let it move.
  */
 export function useWheelPress(button: HTMLElement | null, on: {
   /** `byKey`: from the keyboard or a screen reader. */
@@ -23,6 +26,8 @@ export function useWheelPress(button: HTMLElement | null, on: {
   slide(aim: WheelAim | null): void;
   /** `null`: lifted over nothing, or taken by the system. */
   lift(aim: WheelAim | null): void;
+  /** The button was put elsewhere. Without it, it does not move. */
+  move?(place: WheelPlace): void;
 }) {
   const now = useRef(on);
   now.current = on;
@@ -31,26 +36,51 @@ export function useWheelPress(button: HTMLElement | null, on: {
     if (!button) return;
     let press: Press | null = null;
     let deafUntil = 0;
+    let holding: ReturnType<typeof setTimeout> | undefined;
+    let carried: ReturnType<typeof liftWheelButton> | null = null;
+    const hold = () => {
+      if (!press) return;
+      press.state = 'held';
+      if (now.current.move) carried = liftWheelButton(button);
+    };
+    const putBack = () => {
+      clearTimeout(holding);
+      carried?.cancel();
+      carried = null;
+    };
     const under = (event: PointerEvent) => aimAt(document.elementFromPoint(event.clientX, event.clientY));
     const down = (event: PointerEvent) => {
       // The same pointer pressing again never lifted as far as we saw: its old press is over.
       if ((press && press.id !== event.pointerId) || event.button !== 0) return;
       deafUntil = 0;
+      putBack();
+      holding = setTimeout(hold, HOLD_MS);
       press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, state: 'down' };
       // At once: unlike a finger, a mouse that leaves the button fast would be lost before its first move.
       button.setPointerCapture?.(event.pointerId);
     };
     const move = (event: PointerEvent) => {
       if (press?.id !== event.pointerId) return;
-      if (press.state === 'down' && Math.hypot(event.clientX - press.x, event.clientY - press.y) > SLOP) {
-        press.state = event.timeStamp - press.at < HOLD_MS ? 'sliding' : 'held';
+      const by = { x: event.clientX - press.x, y: event.clientY - press.y };
+      const moved = Math.hypot(by.x, by.y) > SLOP;
+      if (press.state === 'down' && moved) {
+        clearTimeout(holding);
+        if (event.timeStamp - press.at < HOLD_MS) press.state = 'sliding';
+        else hold();
       }
       if (press.state === 'sliding') now.current.slide(under(event));
+      else if (press.state === 'held' && (moved || press.carrying)) {
+        press.carrying = true;
+        carried?.move(by.x, by.y);
+      }
     };
     const end = (event: PointerEvent) => {
       if (press?.id !== event.pointerId) return;
       const { state, at } = press;
       press = null;
+      const { move } = now.current;
+      if (event.type === 'pointerup' && move) { carried?.drop(move); carried = null; }
+      putBack();
       if (state === 'down' && event.timeStamp - at < HOLD_MS) return;
       deafUntil = Date.now() + CLICK_MS;
       if (state === 'sliding') now.current.lift(event.type === 'pointerup' ? under(event) : null);
@@ -75,7 +105,10 @@ export function useWheelPress(button: HTMLElement | null, on: {
     button.addEventListener('click', click);
     button.addEventListener('mousedown', keepFocus);
     button.addEventListener('contextmenu', keepFocus);
+    // A finger that rests on a picture would drag it instead.
+    button.addEventListener('dragstart', keepFocus);
     return () => {
+      putBack();
       button.style.touchAction = touch;
       button.removeEventListener('pointerdown', down);
       button.removeEventListener('pointermove', move);
@@ -85,6 +118,7 @@ export function useWheelPress(button: HTMLElement | null, on: {
       button.removeEventListener('click', click);
       button.removeEventListener('mousedown', keepFocus);
       button.removeEventListener('contextmenu', keepFocus);
+      button.removeEventListener('dragstart', keepFocus);
     };
   }, [button]);
 }
