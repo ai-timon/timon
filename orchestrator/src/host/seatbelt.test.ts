@@ -161,6 +161,27 @@ test('Unix sockets are refused but the DNS resolver, unless the policy allows th
   assert.doesNotMatch(allowed, /unix-socket/);
 });
 
+test('listed Unix sockets get one exact rule each, after the general refusal', () => {
+  // Spelled by hand rather than resolved, so that it also runs on Windows.
+  const base: FencePolicy = {
+    mode: 'auto', enabled: true, ro: ['/'], rw: [WT], exec: ['/'], deny: [TH], denyUnderTimonHome: [], unixSockets: 'deny', ignored: [],
+  };
+  const gpg = `${HOME}/.gnupg/S.gpg-agent`;
+  const socketRules = (policy: FencePolicy) => renderSeatbeltProfile(policy).text.split('\n').filter((line) => line.includes('unix-socket'));
+  const denied = [
+    '(deny network-outbound (remote unix-socket))',
+    `(allow network-outbound (remote unix-socket (path-literal "${MDNS_RESPONDER_SOCKET}")))`,
+  ];
+  assert.deepEqual(socketRules(base), denied);
+  assert.deepEqual(socketRules({ ...base, unixSocketPaths: [gpg, '/opt/a "b".sock'] }), [
+    ...denied,
+    `(allow network-outbound (remote unix-socket (path-literal "${gpg}")))`,
+    '(allow network-outbound (remote unix-socket (path-literal "/opt/a \\"b\\".sock")))',
+  ]);
+  assert.deepEqual(socketRules({ ...base, unixSockets: 'allow' }), []);
+  assert.throws(() => renderSeatbeltProfile({ ...base, unixSocketPaths: ['agent.sock'] }), SeatbeltRenderError);
+});
+
 test('an unguarded mission: the home, the keychain and the sockets open, Timon\'s files and the doors out stay shut', { skip: MACOS_FIXTURES }, () => {
   const policy = policyFor({}, { unguarded: true });
   const text = renderSeatbeltProfile(policy).text;

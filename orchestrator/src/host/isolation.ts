@@ -528,6 +528,12 @@ export type FencePolicy = {
   denyUnderTimonHome: readonly string[];
   unixSockets: 'deny' | 'allow';
   /**
+   * The only sockets that stay reachable while `unixSockets` is `deny`,
+   * resolved. Apart from it so that a renderer that cannot tell one socket
+   * from another refuses them all. Set on macOS only, and never empty.
+   */
+  unixSocketPaths?: readonly string[] | undefined;
+  /**
    * Grants dropped because they would open what a mission never reaches, or lead
    * nowhere, with the reason. `config` marks a grant the configuration asked for
    * (an exception, `allow`, `readOnly`): one a person wrote and may fix.
@@ -783,9 +789,12 @@ function timonGrantProblem(timonHome: string, path: string, access: 'ro' | 'rw',
   return null;
 }
 
+/** `host.isolation.unixSockets`: every socket refused, every one open, or only the listed ones. */
+type UnixSocketAccess = TimonConfig['host']['isolation']['unixSockets'];
+
 /** The global fence values, relaxed by the project's then the agent's exception. */
 function fenceExceptions(iso: TimonConfig['host']['isolation'], target: Pick<FenceTarget, 'agent' | 'project'>): {
-  unixSockets: 'deny' | 'allow';
+  unixSockets: UnixSocketAccess;
   writable: readonly string[];
 } {
   const { agents, projects } = iso.exceptions;
@@ -797,20 +806,24 @@ function fenceExceptions(iso: TimonConfig['host']['isolation'], target: Pick<Fen
   };
 }
 
+type UnixSocketTarget = Pick<FenceTarget, 'agent' | 'project' | 'unguarded' | 'providerUnixSockets' | 'confined'>;
+
 /**
- * Whether a fenced launch of `target` refuses Unix sockets, as `resolveFence` decides
- * it: the global value relaxed by the project's then the agent's exception, and never
- * for an unguarded mission nor a launch its provider asked them for. Always for a
- * confined mission: a socket reaches a daemon that acts outside the fence. Says
+ * The Unix sockets a fenced launch of `target` is given, as `resolveFence` decides
+ * it: the global value relaxed by the project's then the agent's exception, and all
+ * of them for an unguarded mission or a launch its provider asked them for. None for
+ * a confined mission: a socket reaches a daemon that acts outside the fence. Says
  * nothing of whether the fence applies at all.
  */
-export function fenceRefusesUnixSockets(
-  config: TimonConfig,
-  target: Pick<FenceTarget, 'agent' | 'project' | 'unguarded' | 'providerUnixSockets' | 'confined'>,
-): boolean {
-  if (target.confined === true) return true;
-  if (target.unguarded || target.providerUnixSockets === true) return false;
-  return fenceExceptions(config.host.isolation, target).unixSockets === 'deny';
+export function fenceUnixSockets(config: TimonConfig, target: UnixSocketTarget): UnixSocketAccess {
+  if (target.confined === true) return 'deny';
+  if (target.unguarded || target.providerUnixSockets === true) return 'allow';
+  return fenceExceptions(config.host.isolation, target).unixSockets;
+}
+
+/** Whether that launch refuses Unix sockets, but the ones its configuration lists by path. */
+export function fenceRefusesUnixSockets(config: TimonConfig, target: UnixSocketTarget): boolean {
+  return fenceUnixSockets(config, target) !== 'allow';
 }
 
 const NO_FENCE: FencePolicy = Object.freeze({
@@ -1149,6 +1162,35 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
 
   for (const path of rw) exec.add(path);
 
+  // The listed sockets, each on the path it resolves to, the one the kernel
+  // matches. A socket that does not exist yet keeps its rule: its daemon may
+  // start after the mission.
+  const socketPaths = new Set<string>();
+  const missionWrites = [...rw].map(fold);
+  const socketProblem = (path: string): string | null => {
+    // The Linux launcher filters `socket()`, which does not say which socket will be opened.
+    if (platform !== 'darwin') return 'only the macOS fence can open a single Unix socket: every socket stays refused';
+    let resolved = parse(path).root;
+    let planted = false;
+    for (const part of relative(resolved, path).split(sep)) {
+      const next = join(resolved, part);
+      const real = resolveLinks(next) ?? next;
+      // An earlier mission could have left this link, towards Docker's socket for instance.
+      if (fold(real) !== fold(next) && missionWrites.some((root) => contains(root, fold(next)))) planted = true;
+      resolved = real;
+    }
+    if (planted) return `a link in a folder missions write leads it to ${resolved}`;
+    if (contains(foldedHome, fold(resolved))) return 'the configuration cannot open a socket of the Timon home';
+    socketPaths.add(resolved);
+    return null;
+  };
+  const sockets = fenceUnixSockets(config, target);
+  for (const raw of typeof sockets === 'string' ? [] : sockets) {
+    const path = expand(raw, home);
+    const reason = socketProblem(path);
+    if (reason) ignored.push({ path, reason, config: true });
+  }
+
   return {
     mode: iso.filesystem,
     enabled: true,
@@ -1160,7 +1202,8 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     // A socket reaches a daemon outside the fence (Docker, ssh-agent, the keychain over D-Bus):
     // an unguarded mission is trusted with all of them, as its person decided, and so is the
     // launch of a provider a person allowed to reach its keychain.
-    unixSockets: fenceRefusesUnixSockets(config, target) ? 'deny' : 'allow',
+    unixSockets: sockets === 'allow' ? 'allow' : 'deny',
+    ...(socketPaths.size > 0 ? { unixSocketPaths: [...socketPaths] } : {}),
     ignored,
     ...(unguarded ? { unguarded: true as const } : {}),
     ...(confined ? { confined: true as const } : {}),

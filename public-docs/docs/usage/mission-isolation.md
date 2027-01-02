@@ -26,7 +26,7 @@ Inside the fence, a mission:
 - cannot read or change Timon's private files: tokens and keys, the database, the configuration file, licences, browser profiles, the accounts of other backends, and the folders of other agents and missions. It keeps what it needs: its working folder and its repository, its own agent's memory, the skills, and its own temporary folder. In the desktop app, it can also read and run the files of the Timon version that is running, which start Timon's tools in the mission, but never change them. A mission on an agent installed from the ACP registry can read and run that agent's installed version, and no other agent's, but never change it;
 - cannot read your SSH and GPG keys, your AWS and Google Cloud credentials, or the sign-in of the other coding CLIs: only the backend it runs on is visible to it. A CLI installed inside one of those folders, like Codex installed by OpenAI's script under `~/.codex/packages`, still starts: the mission can read and run the installed program, never change it, and the sign-in next to it stays out of reach;
 - can read the rest of your home folder, but not write it, except a few folders you add yourself (see [Exceptions](#exceptions)). A mission therefore cannot change your shell profile, your git settings or the programs your account runs at sign-in;
-- cannot open Unix sockets: Docker, `ssh-agent` (so no `git push` over SSH from a mission), the desktop session bus and the display server are out of its reach, because each of them would run what the mission asks for outside the fence. On Linux the session bus is also the way to the system keychain, so a CLI that keeps its sign-in only there finds none in a mission: Antigravity is signed in with a command that saves its sign-in in its own folder instead ([Antigravity](antigravity.md#set-it-up)). Hermes reaches its own background process through one, so it does not answer in a fenced mission ([Hermes](hermes.md#limitations)). An exception opens them for one agent or project;
+- cannot open Unix sockets: Docker, `ssh-agent` (so no `git push` over SSH from a mission), the desktop session bus and the display server are out of its reach, because each of them would run what the mission asks for outside the fence. On Linux the session bus is also the way to the system keychain, so a CLI that keeps its sign-in only there finds none in a mission: Antigravity is signed in with a command that saves its sign-in in its own folder instead ([Antigravity](antigravity.md#set-it-up)). Hermes reaches its own background process through one, so it does not answer in a fenced mission ([Hermes](hermes.md#limitations)). An exception opens them for one agent or project, all of them or, on macOS, [a single one](#allow-a-single-unix-socket-macos);
 - keeps the network: the internet, your local network and Timon's own interface, where it acts with the permissions of the account that started it.
 
 This is the fence of a mission in every permission mode but **Bypass**. A mission in full access gets a looser one, described in [Missions in full access](#missions-in-full-access).
@@ -145,6 +145,34 @@ Some work needs more than the fence allows: a mission that builds Docker images,
 ```
 
 Every exception widens what a mission can do: allowing Unix sockets lets that mission run commands outside the fence through Docker or the session bus. `timon doctor` lists each opening in force. Prefer an exception for one agent to a setting for every mission.
+
+### Allow a single Unix socket (macOS)
+
+To sign commits with GPG, a mission needs one socket, the one of `gpg-agent`. Instead of `"allow"`, which opens Docker and the others with it, `unixSockets` takes the list of the only sockets the mission may open. It is written in `timon.config.json`, not in the app:
+
+```json
+{
+  "host": {
+    "isolation": {
+      "allow": ["~/.gnupg/pubring.kbx", "~/.gnupg/trustdb.gpg", "~/.gnupg/gpg.conf"],
+      "exceptions": {
+        "agents": { "coder": { "unixSockets": ["~/.gnupg/S.gpg-agent"] } }
+      }
+    }
+  }
+}
+```
+
+`gpgconf --list-dirs agent-socket` prints the path of yours. `allow` lets missions read your public keyring, which `gpg` needs too; your private keys stay closed. `gpg-agent` must already run outside the mission (`gpgconf --launch gpg-agent`).
+
+- Each path is absolute or starts with `~/`, names the socket itself, and holds no `.` or `..` segment. Nothing else is opened: not its folder, not another socket.
+- The most specific value applies alone, the agent's, then its project's, then `host.isolation.unixSockets`: lists are not added together.
+- A socket of Timon's data folder is never opened, nor one reached through a link in a folder missions may write, such as `/tmp`: a mission could have placed that link. The daemon log and `timon doctor` name a path left out.
+- A mission that reaches `gpg-agent` can sign anything with your key while its passphrase is cached. List only sockets whose program you trust with what the mission asks.
+- Missions of [other accounts](#missions-of-other-accounts) get no socket, listed or not, and a list refuses [missions another computer causes](#missions-another-computer-causes), as `"allow"` does.
+- In **Settings › Security**, the **Unix sockets** switch shows off for a list, and using it replaces the list. The **Exceptions** dialog keeps an agent's or a project's list unless you allow all its sockets.
+
+On Linux, the fence refuses Unix sockets when a program creates one, before it says which one it will open, so it cannot let a single one through. A list opens nothing there: every socket stays refused, and `timon doctor` says so.
 
 Timon never runs a program from a folder missions may write, since a mission could replace it with its own: never give a writable exception to the folder an AI CLI or another program is installed in. A backend whose program sits in such a folder is not started, and the error names the folder and the exception to remove. With the **Mode** set to **Off**, no folder is kept from missions, so writable exceptions no longer stop a program from running.
 

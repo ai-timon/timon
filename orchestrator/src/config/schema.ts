@@ -154,13 +154,32 @@ export const FencePathSchema = z.string().refine((p) => p.startsWith('~/') || is
 });
 
 /**
+ * One Unix socket a mission may open. It becomes an exact rule on that path,
+ * so a spelling that could name another one (`..`), a folder, or a character
+ * the profile cannot spell is refused here, not dropped at launch.
+ */
+export const UnixSocketPathSchema = FencePathSchema.refine((p) => !/[\u0000-\u001f\u007f]/.test(p)
+  && !/[\\/]$/.test(p) && !p.split(/[\\/]/).some((part) => part === '.' || part === '..'), {
+  message: 'must name a socket file, without "." or ".." segments or control characters',
+});
+
+/** `deny`, `allow` (every socket), or the only sockets missions may open. */
+export const UnixSocketsSchema = z.union([
+  z.enum(['deny', 'allow']),
+  z.array(UnixSocketPathSchema).min(1, { message: 'must list at least one socket path; write "deny" to refuse them all' }).max(64),
+], {
+  // A union only says "Invalid input": name what it takes, since the daemon refuses to start on it.
+  error: 'must be "deny", "allow", or a list of 1 to 64 socket paths',
+});
+
+/**
  * Per-agent or per-project relaxation of the fence (`host/isolation.ts`,
  * `resolveFence`): the agent's entry wins over the project's, which wins over
  * the global values. Kept in the configuration file on purpose — a mission
  * can read neither this file nor write it, so it cannot grant itself one.
  */
 export const FenceExceptionSchema = z.object({
-  unixSockets: z.enum(['deny', 'allow']).optional().describe("Overrides `host.isolation.unixSockets` for these missions."),
+  unixSockets: UnixSocketsSchema.optional().describe("Overrides `host.isolation.unixSockets` for these missions."),
   writable: z.array(FencePathSchema).default([]).describe("Extra writable paths for these missions, added to `host.isolation.writable`."),
 }).strict();
 
@@ -203,7 +222,7 @@ export const IsolationSchema = z.object({
   /** Paths of the user's home a mission may write, besides its own folders. */
   writable: z.array(FencePathSchema).default([]).describe("Extra paths missions may write; the rest of the user's home is read-only to them."),
   /** Unix sockets (Docker, ssh-agent, D-Bus, the session bus) from inside a mission. */
-  unixSockets: z.enum(['deny', 'allow']).default('deny').describe("Whether missions may open Unix sockets (Docker, ssh-agent, D-Bus)."),
+  unixSockets: UnixSocketsSchema.default('deny').describe("Whether missions may open Unix sockets (Docker, ssh-agent, D-Bus): `deny`, `allow` for all of them, or the paths of the only ones they may open. A list works on macOS only; on Linux every socket stays refused."),
   exceptions: z.object({
     agents: z.record(z.string(), FenceExceptionSchema).default({}).describe("Confinement exceptions by agent name."),
     projects: z.record(z.string(), FenceExceptionSchema).default({}).describe("Confinement exceptions by project slug."),

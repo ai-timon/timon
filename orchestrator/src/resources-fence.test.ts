@@ -1095,6 +1095,8 @@ test('a launch is told its fence refuses Unix sockets only when a ready fence re
     [isolation('auto', { exceptions: { agents: { coder: { unixSockets: 'allow' } } } }), { agent: 'coder' }, false],
     [isolation('auto', { exceptions: { agents: { coder: { unixSockets: 'allow' } } } }), { agent: 'other' }, true],
     [isolation('auto', { exceptions: { projects: { site: { unixSockets: 'allow' } } } }), { agent: 'coder', project: 'site' }, false],
+    // Single sockets listed: the others, the session bus among them, stay refused.
+    [isolation('auto', { unixSockets: ['~/.gnupg/S.gpg-agent'] }), { agent: 'coder' }, true],
     // The agent's exception wins over its project's.
     [isolation('auto', { exceptions: { projects: { site: { unixSockets: 'allow' } }, agents: { coder: { unixSockets: 'deny' } } } }), { agent: 'coder', project: 'site' }, true],
     [isolation('auto', { unixSockets: 'deny' }), { agent: 'coder', unguarded: true }, false],

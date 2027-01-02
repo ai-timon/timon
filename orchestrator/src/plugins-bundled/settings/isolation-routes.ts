@@ -20,7 +20,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { CONFIG_FILE, config, setConfig } from '../../config/load.js';
-import { FenceExceptionSchema, FencePathSchema, type TimonConfig } from '../../config/schema.js';
+import { FenceExceptionSchema, FencePathSchema, UnixSocketsSchema, type TimonConfig } from '../../config/schema.js';
 import { missionIsolationNow } from '../../doctor.js';
 import { isFenceAgent } from '../../host/isolation.js';
 import type { DoctorReport } from '../../plugins/sdk-contract/system.js';
@@ -56,7 +56,7 @@ const ExceptionMap = z.record(NameKey, ExceptionBody).refine((map) => Object.key
 
 const BodySchema = z.object({
   filesystem: z.enum(['auto', 'enforce', 'off']).optional(),
-  unixSockets: z.enum(['deny', 'allow']).optional(),
+  unixSockets: UnixSocketsSchema.optional(),
   exceptions: z.object({ agents: ExceptionMap, projects: ExceptionMap }).strict().optional(),
 }).strict().refine((body) => Object.keys(body).length > 0, { message: 'nothing to change' });
 
