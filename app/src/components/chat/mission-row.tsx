@@ -8,25 +8,29 @@
  * `WorkLine` one of these works, `GroupLine` a group of missions. What a
  * conversation's line looks like belongs to the single slot `mission.row`; the
  * gestures around it (menu, drag, the works under it) stay with the host.
+ *
+ * A line writes its title, its time, and only what is out of the ordinary. Who
+ * runs it, where and how it started is read on its avatar.
  */
 
-import { createContext, useContext, useId, useMemo, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
-import { ChevronDown, GitFork, MoreHorizontal, Pin, PinOff, Square, Target } from 'lucide-react';
+import { createContext, useContext, useId, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
+import { MoreHorizontal, Pin, PinOff, Square } from 'lucide-react';
 import { ActiveAgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
 import { Button, IconButton } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
-import { Count, ListRow, StatusDot, Tag, type Status } from '@/components/kit/display';
+import { Count } from '@/components/kit/display';
 import { ProgressRing } from '@/components/kit/tracking';
-import { MissionOriginIcon } from '@/components/mission-origin-icon';
 import { t } from '@/lib/i18n';
-import { formatDate, formatDateTime, formatTime } from '@/lib/intl';
-import { dayOf, splitWorks, waitTarget, type ConversationSummary, type GroupWorkRow, type MissionGroupRow, type MissionWait, type WorkRow } from '@/lib/mission-list';
+import { formatDateTime } from '@/lib/intl';
+import { runLabel, timeLabel } from '@/lib/mission-dates';
+import { splitWorks, waitTarget, type ConversationSummary, type GroupWorkRow, type MissionGroupRow, type MissionWait, type WorkRow } from '@/lib/mission-list';
 import { forkSourceOf } from '@/lib/mission-fork';
 import { isMissionOrigin } from '@/lib/mission-origin';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import { Slot, SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { MISSION_ROW_SLOT } from '@/lib/plugin-host/slots';
-import { HumanFace, humanSpeaker } from './human-speaker';
+import { humanSpeaker } from './human-speaker';
+import { Chevron, LineFold, MissionLine, Tone, UNDER_TITLE, type LineTone } from './mission-line';
 import { MissionPinnedMark } from './mission-marks';
 import { MissionRowProvider, useMissionRow, type MissionRowValue } from './mission-row-context';
 import type { MissionSummary } from './chat-types';
@@ -77,17 +81,20 @@ function useHost(): MissionRowHost {
   return host;
 }
 
-/** What the product's own line draws beside the words: nodes a plugin has no use for. */
-const ProductPartsContext = createContext<{ head: ReactNode; marks: ReactNode } | null>(null);
+/** What only the product's own line draws: a plugin has the same facts in `useMissionRow()`. */
+type ProductParts = {
+  head: ReactNode;
+  about: string;
+  /** Pinned, where no heading says it. */
+  pinned: boolean;
+  fold: ReactNode;
+  nested: boolean;
+};
+const ProductPartsContext = createContext<ProductParts | null>(null);
 
 export function waitLabel(waits: readonly MissionWait[]): string {
   const kind = waits[0]?.kind ?? 'question';
   return t(`missionList.wait.${kind}`);
-}
-
-/** The hour today, the date before: a day's own section needs no date. */
-function timeOf(at: number, dated: boolean): string {
-  return dated && dayOf(at) !== dayOf(Date.now()) ? formatDate(at, { day: 'numeric', month: 'short' }) : formatTime(at);
 }
 
 function stateOf(mission: ListedMission, host: MissionRowHost): { state: MissionRowValue['state']; label: string | null } {
@@ -99,27 +106,44 @@ function stateOf(mission: ListedMission, host: MissionRowHost): { state: Mission
   return mission.conversation?.state === 'failed' ? { state: 'failed', label: t('missionList.failed') } : { state: 'idle', label: null };
 }
 
-export function MissionRow({ mission, group = null, dated = false, where = 'conversation', attention = false, earlier, flat = false }: {
+/** What is not written on the line: who runs it, where, who started it, what it was forked from. */
+function aboutMission(mission: ListedMission, { agent, project, group, viewer }: { agent: string; project: string | null; group: string | null; viewer: Viewer }): string {
+  const fork = forkSourceOf(mission);
+  const owner = mission.owner && viewer && mission.owner.id !== viewer.id ? humanSpeaker(mission.owner, viewer) : null;
+  return [
+    agent, project, group,
+    owner && t('missionOrigin.ownedBy', { name: owner.name }),
+    isMissionOrigin(mission.origin) && mission.origin !== 'user' && t('missionOrigin.startedBy', { origin: t(`missionOrigin.${mission.origin}`) }),
+    fork && (fork.title ? t('missionRail.forkedFrom', { title: fork.title }) : t('missionRail.forkedFromHidden')),
+  ].filter(Boolean).join(' · ');
+}
+
+export function MissionRow({ mission, group = null, dated = false, where = 'conversation', attention = false, runs, run = false, flat = false }: {
   mission: ListedMission;
-  /** The group to name on the line, when the list is not already under it. */
+  /** The group to name, when the list is not already under it. */
   group?: string | null;
   dated?: boolean;
   /** `data-` mark of the section the line stands in. */
   where?: string;
   /** In the section of what waits: opens where the answer is given. */
   attention?: boolean;
-  /** Earlier runs of the same routine, folded under the latest. */
-  earlier?: readonly ListedMission[];
+  /** Every run of the same routine, this latest one included, folded under it. */
+  runs?: readonly ListedMission[];
+  /** One of these runs: they share a title, its date tells it apart. */
+  run?: boolean;
   /** Nothing unfolds under it. */
   flat?: boolean;
 }): ReactElement {
   const host = useHost();
-  const selected = mission.id === (host.openConversationId ?? host.currentMissionId);
+  const openId = host.openConversationId ?? host.currentMissionId;
+  const selected = mission.id === openId;
   const inWorks = selected && host.currentMissionId !== mission.id;
+  const inRuns = !selected && runs?.some((one) => one.id === openId) === true;
   const [unfolded, setUnfolded] = useState<boolean | null>(null);
-  const works = flat || !mission.conversation ? 0 : mission.conversation.works.total;
-  // The open mission is one of its works: never hidden by the fold.
-  const open = unfolded ?? (inWorks && !attention);
+  // A routine unfolds on its runs, each with its own works.
+  const works = flat || runs || !mission.conversation ? 0 : mission.conversation.works.total;
+  // The open mission is one of its works, or of its runs: never hidden by the fold.
+  const open = unfolded ?? ((inWorks && !attention) || inRuns);
   const panel = useId();
   const line = useId();
   const renaming = host.renaming?.line === line;
@@ -139,95 +163,87 @@ export function MissionRow({ mission, group = null, dated = false, where = 'conv
     host.onPick(target.id, target.action);
   };
   const value: MissionRowValue = {
-    id: mission.id, title, agent: { name: agentName, label: identity.label }, project, group,
-    state, stateLabel: label, time: timeOf(at, dated), at, selected,
+    id: mission.id, title: run ? runLabel(at) : title, agent: { name: agentName, label: identity.label }, project, group,
+    state, stateLabel: label, time: run ? '' : timeLabel(at, dated), at, selected,
     pinned: mission.pinned_at != null, archived: mission.archived === true,
     works: mission.conversation?.works ?? NO_WORKS, open: onPick,
   };
+  const fold = works > 0 || runs ? (
+    <LineFold open={open} controls={panel} onToggle={() => setUnfolded(!open)}>
+      {runs ? t('missionList.runs', { count: runs.length }) : <WorksLabel works={mission.conversation!.works} />}
+    </LineFold>
+  ) : null;
 
   return (
-    <div data-mission-group={earlier?.length || works ? mission.id : undefined}>
+    <div data-mission-group={fold ? mission.id : undefined}>
       <div
         data-mission-row={mission.id}
         data-mission-section={where}
         data-mission-state={state}
-        className={cn('group/mission relative isolate', selected && !attention && 'sticky bottom-0 top-0 z-10 rounded-kit-item bg-card')}
+        className={cn('group/mission relative isolate flex min-w-0 items-center', selected && !attention && !run && 'sticky bottom-0 top-0 z-10 rounded-kit-item bg-card')}
         onContextMenu={host.onMenu && ((event) => { event.preventDefault(); host.onMenu?.(mission, event.clientX, event.clientY, line); })}
         draggable={host.onDragStart !== undefined && !renaming}
         onDragStart={host.onDragStart && ((event) => host.onDragStart?.(event, mission, title))}
       >
         {renaming ? host.renaming?.field : (
           <>
-            <MissionRowProvider value={value}>
-              <ProductPartsContext.Provider value={{
-                head: host.showAvatar ? <ActiveAgentAvatar identity={identity} state={working ? 'thinking' : 'idle'} size="md" /> : undefined,
-                marks: <Marks mission={mission} viewer={host.viewer} />,
-              }}>
-                {replaced ? <SlotSingle name={MISSION_ROW_SLOT} /> : <ProductMissionRow />}
-              </ProductPartsContext.Provider>
-            </MissionRowProvider>
-            <RowActions mission={mission} line={line} />
+            <div className="relative flex min-w-0 flex-1 items-center">
+              <div className="min-w-0 flex-1">
+                <MissionRowProvider value={value}>
+                  <ProductPartsContext.Provider value={{
+                    head: host.showAvatar && !run ? <ActiveAgentAvatar identity={identity} state={working ? 'thinking' : 'idle'} size="row" roleBadge={false} /> : undefined,
+                    about: aboutMission(mission, { agent: identity.label, project, group, viewer: host.viewer }),
+                    pinned: mission.pinned_at != null && where !== 'pinned',
+                    fold,
+                    nested: run,
+                  }}>
+                    {replaced ? <SlotSingle name={MISSION_ROW_SLOT} /> : <ProductMissionRow />}
+                  </ProductPartsContext.Provider>
+                </MissionRowProvider>
+              </div>
+              <RowActions mission={mission} line={line} />
+            </div>
+            <Slot name="mission.card.action" />
           </>
         )}
       </div>
-      {works > 0 && (
-        <Fold open={open} controls={panel} onToggle={() => setUnfolded(!open)} label={worksLabel(mission.conversation!.works)} avatar={host.showAvatar} />
-      )}
-      {earlier && earlier.length > 0 && (
-        <Fold open={unfolded === true} controls={panel} onToggle={() => setUnfolded(unfolded !== true)} label={t('missionList.earlierRuns', { count: earlier.length })} avatar={host.showAvatar} />
-      )}
+      {/* A plugin paints the line alone: what unfolds stays in reach under it. */}
+      {replaced && fold && <div className="flex min-w-0 px-2 pb-1 text-kit-small text-kit-muted-foreground">{fold}</div>}
       {works > 0 && open && <Works id={panel} mission={mission} />}
-      {earlier && earlier.length > 0 && unfolded === true && (
-        <div id={panel} className={PANEL}>{earlier.map((run) => <MissionRow key={run.id} mission={run} dated flat where={where} />)}</div>
+      {runs && open && (
+        <div id={panel} className={host.showAvatar ? UNDER_TITLE : NESTED}>{runs.map((one) => <MissionRow key={one.id} mission={one} run where={where} />)}</div>
       )}
     </div>
   );
 }
 
 const NO_WORKS = { total: 0, waiting: 0, working: 0, failed: 0 };
-const DOT: Record<MissionRowValue['state'], Status> = { waiting: 'waiting', working: 'working', failed: 'blocked', idle: 'idle' };
-const PANEL = 'mb-1 rounded-kit-card bg-kit-surface-1 p-1';
+/** Under a line without an avatar. */
+const NESTED = 'ps-3';
 
 /** The product's line, the fallback of `mission.row`. */
 export function ProductMissionRow(): ReactElement | null {
   const row = useMissionRow();
   const parts = useContext(ProductPartsContext);
   if (!row) return null;
-  const words = [row.group, row.stateLabel && row.group ? null : row.agent.label, row.project].filter(Boolean).join(' · ');
+  // At rest itself, a conversation whose works run is under way all the same.
+  const state: { tone: LineTone; label: string } | null = row.state !== 'idle' ? { tone: row.state, label: row.stateLabel ?? '' }
+    : row.works.working > 0 ? { tone: 'working', label: t('missionRail.working') } : null;
+  const fold = parts?.fold ?? null;
   return (
-    <ListRow
+    <MissionLine
       title={row.title.slice(0, 200)}
-      titleLines={2}
       head={parts?.head}
-      variant={row.selected ? 'selected' : 'default'}
-      status={row.stateLabel ? <StatusDot state={DOT[row.state]} label={row.stateLabel} /> : row.archived ? <Tag family="sand" label={t('missionSearch.archived')} className="px-2" /> : undefined}
-      subtitle={<span className="flex min-w-0 items-center gap-1.5">{parts?.marks}<span className="truncate">{words}</span></span>}
-      time={<span title={formatDateTime(row.at)} suppressHydrationWarning>{row.time}</span>}
+      about={parts?.about}
+      nested={parts?.nested}
+      selected={row.selected}
       onClick={row.open}
-      className="px-2"
+      end={<>
+        {parts?.pinned && <MissionPinnedMark />}
+        {row.time && <span title={formatDateTime(row.at)} suppressHydrationWarning>{row.time}</span>}
+      </>}
+      below={(state || fold) && <>{state && <Tone tone={state.tone}>{state.label}</Tone>}{state && fold && <span aria-hidden="true">·</span>}{fold}</>}
     />
-  );
-}
-
-/** What is not in words: pinned, started by something else, forked, somebody else's. */
-function Marks({ mission, viewer }: { mission: ListedMission; viewer: Viewer }): ReactElement {
-  const fork = forkSourceOf(mission);
-  const forkLabel = fork && (fork.title ? t('missionRail.forkedFrom', { title: fork.title }) : t('missionRail.forkedFromHidden'));
-  const owner = mission.owner && viewer && mission.owner.id !== viewer.id ? humanSpeaker(mission.owner, viewer) : null;
-  return (
-    <>
-      {mission.pinned_at != null && <MissionPinnedMark />}
-      {owner && (
-        <span className="inline-flex shrink-0" title={t('missionOrigin.ownedBy', { name: owner.name })} data-mission-owner={mission.owner?.id}>
-          <HumanFace speaker={owner} className="size-3.5 rounded-full bg-primary/15 text-[7px] font-semibold text-primary" />
-          <span className="sr-only">{owner.name}</span>
-        </span>
-      )}
-      {isMissionOrigin(mission.origin) && mission.origin !== 'user' && <MissionOriginIcon origin={mission.origin} />}
-      {fork && forkLabel && (
-        <span role="img" aria-label={forkLabel} title={forkLabel} data-forked-from={fork.id} className="inline-flex shrink-0"><GitFork aria-hidden className="size-3" /></span>
-      )}
-    </>
   );
 }
 
@@ -236,63 +252,44 @@ function RowActions({ mission, line }: { mission: ListedMission; line: string })
   const host = useHost();
   const stop = host.onStop && mission.running;
   const pinned = mission.pinned_at != null;
+  if (!host.onMenu && !stop) return null;
   return (
-    <div className="absolute bottom-1 end-1 flex items-center gap-0.5">
-      {(host.onMenu || stop) && (
-        <span className={cn(
-          'flex items-center rounded-kit-control bg-kit-surface-4 opacity-0 transition-opacity focus-within:opacity-100 group-hover/mission:opacity-100',
-          'kit-coarse:bg-transparent kit-coarse:opacity-100',
-        )}>
-          {stop && (
-            <IconButton size="sm" aria-label={t('missionRail.kill')} loading={host.stopping === mission.id} icon={<Square className="fill-current" />}
-              className="text-kit-destructive kit-coarse:hidden" onClick={() => host.onStop?.(mission)} />
-          )}
-          {host.onPin && !mission.archived && (
-            <IconButton size="sm" aria-label={t(pinned ? 'missionRail.unpin' : 'missionRail.pin')} icon={pinned ? <PinOff /> : <Pin />}
-              className="kit-coarse:hidden" onClick={() => host.onPin?.(mission, !pinned)} />
-          )}
-          {host.onMenu && (
-            <IconButton size="sm" aria-label={t('missionList.more')} aria-haspopup="menu" icon={<MoreHorizontal />} onClick={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              host.onMenu?.(mission, box.left, box.bottom + 4, line);
-            }} />
-          )}
-        </span>
+    <span className={cn(
+      'absolute end-1 top-1.5 z-[2] flex items-center rounded-kit-control bg-kit-surface-4 opacity-0 transition-opacity focus-within:opacity-100 group-hover/mission:opacity-100',
+      // At rest it lies over the time, and must not take its clicks.
+      'pointer-events-none focus-within:pointer-events-auto group-hover/mission:pointer-events-auto',
+      'kit-coarse:pointer-events-auto kit-coarse:static kit-coarse:bg-transparent kit-coarse:opacity-100',
+    )}>
+      {stop && (
+        <IconButton size="sm" aria-label={t('missionRail.kill')} loading={host.stopping === mission.id} icon={<Square className="fill-current" />}
+          className="text-kit-destructive kit-coarse:hidden" onClick={() => host.onStop?.(mission)} />
       )}
-      <Slot name="mission.card.action" />
-    </div>
+      {host.onPin && !mission.archived && (
+        <IconButton size="sm" aria-label={t(pinned ? 'missionRail.unpin' : 'missionRail.pin')} icon={pinned ? <PinOff /> : <Pin />}
+          className="kit-coarse:hidden" onClick={() => host.onPin?.(mission, !pinned)} />
+      )}
+      {host.onMenu && (
+        <IconButton size="sm" aria-label={t('missionList.more')} aria-haspopup="menu" icon={<MoreHorizontal />} onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          host.onMenu?.(mission, box.left, box.bottom + 4, line);
+        }} />
+      )}
+    </span>
   );
 }
 
-export function worksLabel({ total, waiting, working, failed }: ConversationSummary['works']): string {
-  if (total === 1 && working === 1) return t('missionList.oneWorking');
-  return [
-    t('missionList.works', { count: total }),
-    waiting > 0 && t('missionList.toSee', { count: waiting }),
-    working > 0 && t('missionList.inProgress', { count: working }),
-    failed > 0 && t('missionList.failedCount', { count: failed }),
-  ].filter(Boolean).join(' · ');
-}
-
-function Fold({ open, controls, onToggle, label, avatar }: { open: boolean; controls: string; onToggle: () => void; label: string; avatar: boolean }): ReactElement {
-  return (
-    <div className={avatar ? 'ps-10' : undefined}>
-      <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle} data-mission-works-toggle=""
-        className="-mt-1 mb-1 justify-start px-2 text-kit-small font-medium tabular-nums"
-        icon={<ChevronDown className={cn('motion-safe:transition-transform', !open && '-rotate-90')} />}>
-        {label}
-      </Button>
-    </div>
-  );
+/** How many, and how many failed: what runs or waits is the state of the line. */
+function WorksLabel({ works: { total, failed } }: { works: ConversationSummary['works'] }): ReactElement {
+  return <>{t('missionList.works', { count: total })}{failed > 0 && <>{' · '}<Tone tone="failed">{t('missionList.failedCount', { count: failed })}</Tone></>}</>;
 }
 
 function Works({ id, mission }: { id: string; mission: ListedMission }): ReactElement {
   const host = useHost();
   const { works, failed } = useWorks(mission.id, true, host.version);
   return (
-    <div id={id} className={PANEL} aria-busy={works === null && !failed}>
+    <div id={id} className={host.showAvatar ? UNDER_TITLE : NESTED} aria-busy={works === null && !failed}>
       {works ? <WorkList works={works} home={mission.project ?? host.project} />
-        : <p className="px-3 py-2 text-kit-small text-kit-muted-foreground" role="status">{t(failed ? 'missionList.worksFailed' : 'missionList.worksLoading')}</p>}
+        : <p className="px-2 py-1.5 text-kit-small text-kit-muted-foreground" role="status">{t(failed ? 'missionList.worksFailed' : 'missionList.worksLoading')}</p>}
     </div>
   );
 }
@@ -308,22 +305,22 @@ export function WorkList({ works, home }: { works: readonly (WorkRow | GroupWork
     <>
       {open.map((work) => <WorkLine key={work.id} work={work} home={home} />)}
       {shown ? finished.map((work) => <WorkLine key={work.id} work={work} home={home} />)
-        : finished.length > 0 && <Button variant="ghost" size="sm" className="px-2" onClick={() => setAll(true)}>{t('missionList.finished', { count: finished.length })}</Button>}
+        : finished.length > 0 && <Button variant="ghost" size="sm" className="px-2 text-kit-small font-medium" onClick={() => setAll(true)}>{t('missionList.finished', { count: finished.length })}</Button>}
     </>
   );
 }
 
-const WORK_STATUS: Record<WorkRow['state'], Status> = { waiting: 'waiting', working: 'working', failed: 'blocked', done: 'done' };
 const STEPS = ['code', 'review', 'merge', 'doc', 'research'] as const;
 
-function workLabel(work: WorkRow): string {
-  if (work.state === 'waiting') return waitLabel(work.waiting);
-  if (work.state === 'failed') return t('missionList.failed');
-  if (work.state === 'done') return t('missionList.done');
+/** Null once finished: that is where a work is expected to end. */
+function workState(work: WorkRow): { tone: LineTone; label: string } | null {
+  if (work.state === 'done') return null;
+  if (work.state === 'waiting') return { tone: 'waiting', label: waitLabel(work.waiting) };
+  if (work.state === 'failed') return { tone: 'failed', label: t('missionList.failed') };
   const step = STEPS.find((type) => type === work.step?.type);
-  if (!step) return t('missionRail.working');
+  if (!step) return { tone: 'working', label: t('missionRail.working') };
   const name = t(`missionList.step.${step}`);
-  return work.step && work.step.iteration > 1 ? t('missionList.round', { step: name, round: work.step.iteration }) : name;
+  return { tone: 'working', label: work.step && work.step.iteration > 1 ? t('missionList.round', { step: name, round: work.step.iteration }) : name };
 }
 
 /** A task with all its steps, or a delegated mission: one line, whatever it took. */
@@ -336,62 +333,51 @@ export function WorkLine({ work, home, attention = false, group }: {
   const host = useHost();
   const mission = work.mission;
   const target = work.state === 'waiting' && mission ? waitTarget(work.waiting, mission.id) : mission && { id: mission.id, action: mission.pending_action_id ?? null };
-  const agent = mission?.agent_name ? host.identityOf(mission.agent_name).label : null;
+  const agent = mission?.agent_name ? host.identityOf(mission.agent_name) : null;
   const project = work.project && work.project !== home ? host.projectName(work.project) : null;
-  const from = 'conversation_title' in work ? work.conversation_title : null;
   const current = work.missions.some((run) => run.id === host.currentMissionId);
+  const state = workState(work);
   const line = useId();
   // A work is named after its task, or after the mission that started it: the
   // new name of any other of its missions would show nowhere here.
   const named = work.kind === 'mission' && mission?.id === work.id ? line : null;
   if (host.renaming?.line === line) return <div data-mission-work={work.id} className="relative">{host.renaming.field}</div>;
   return (
-    <div data-mission-work={work.id} data-mission-state={work.state} className="relative"
+    <div data-mission-work={work.id} data-mission-state={work.state} className="relative isolate"
       onContextMenu={host.onMenu && mission ? (event) => { event.preventDefault(); event.stopPropagation(); host.onMenu?.({ ...mission, project: work.project }, event.clientX, event.clientY, named); } : undefined}>
-      <ListRow
-        level={attention ? 1 : 2}
-        titleLines={2}
+      <MissionLine
+        nested={!attention}
         title={(work.title ?? (mission ? missionDisplayTitle(mission, t('missionRail.emptyTitle')) : t('missionRail.emptyTitle'))).slice(0, 200)}
-        head={attention && host.showAvatar && mission?.agent_name ? <ActiveAgentAvatar identity={host.identityOf(mission.agent_name)} state="idle" size="md" /> : undefined}
-        variant={current ? 'selected' : 'default'}
-        status={<StatusDot state={WORK_STATUS[work.state]} label={workLabel(work)} />}
-        subtitle={[group, agent, project, from && t('missionList.startedFrom', { title: from })].filter(Boolean).join(' · ') || undefined}
-        time={timeOf(work.last_activity_at, true)}
+        head={attention && host.showAvatar && agent ? <ActiveAgentAvatar identity={agent} state="idle" size="row" roleBadge={false} /> : undefined}
+        about={[agent?.label, project, group].filter(Boolean).join(' · ')}
+        selected={current}
+        end={<span title={formatDateTime(work.last_activity_at)} suppressHydrationWarning>{timeLabel(work.last_activity_at, true)}</span>}
+        below={state && <Tone tone={state.tone}>{state.label}</Tone>}
         disabled={!target}
         onClick={target ? () => host.onPick(target.id, target.action) : undefined}
-        className="px-2"
       />
     </div>
   );
 }
 
-/** A group of missions: how far it is, what comes next, how many wait inside. */
+/** A group of missions: how far it is, and how many wait inside. */
 export function GroupLine({ group, open, onToggle, controls }: { group: MissionGroupRow; open: boolean; onToggle: () => void; controls: string }): ReactElement {
-  const { progress } = group;
-  const steps = progress && t('missionList.steps', { done: progress.done, total: progress.total });
-  const text = [steps, group.note].filter(Boolean).join(' · ');
-  const ring = useMemo(() => progress && (progress.percent ?? (progress.total ? (progress.done / progress.total) * 100 : 0)), [progress]);
+  const { progress, waiting } = group;
+  const steps = progress ? t('missionList.steps', { done: progress.done, total: progress.total }) : undefined;
+  const percent = progress ? progress.percent ?? (progress.total ? (progress.done / progress.total) * 100 : 0) : 0;
+  const toSee = t('missionList.toSee', { count: waiting.length });
   return (
-    <ListRow
-      title={group.title}
-      titleLines={2}
-      head={ring == null ? <span className="grid place-items-center text-kit-muted-foreground"><Target className="size-5" strokeWidth={1.75} /></span>
-        : <ProgressRing label={group.title} value={ring} valueText={steps ?? undefined} />}
-      subtitle={text || undefined}
-      subtitleLines={2}
-      aria-expanded={open}
-      aria-controls={open ? controls : undefined}
-      data-mission-folder={group.id}
-      onClick={onToggle}
-      className="px-2"
-      time={(
-        <span className="flex items-center gap-1.5">
-          {group.waiting.length > 0 && (
-            <Count value={group.waiting.length} attention title={t('missionList.toSee', { count: group.waiting.length })} aria-label={t('missionList.toSee', { count: group.waiting.length })} />
-          )}
-          <ChevronDown aria-hidden="true" className={cn('size-4 text-kit-muted-foreground motion-safe:transition-transform', !open && '-rotate-90')} />
-        </span>
-      )}
-    />
+    <div className="relative isolate">
+      <MissionLine
+        title={group.title}
+        head={<ProgressRing label={group.title} value={percent} valueText={steps} className="size-7" />}
+        about={steps}
+        aria-expanded={open}
+        aria-controls={open ? controls : undefined}
+        data-mission-folder={group.id}
+        onClick={onToggle}
+        end={<>{waiting.length > 0 && <Count value={waiting.length} attention title={toSee} aria-label={toSee} />}<Chevron open={open} /></>}
+      />
+    </div>
   );
 }

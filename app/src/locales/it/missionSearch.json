@@ -11,7 +11,6 @@
     "archived": "Archiviata",
     "byDate": "Cerca per data",
     "activeDay": "con missioni",
-    "range": "{from} – {to}",
     "noneThen": "Nessuna missione.",
     "countMore": "{count, plural, one {L’ultima missione} other {Le ultime # missioni}}",
     "period": {

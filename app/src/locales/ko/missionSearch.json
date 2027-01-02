@@ -11,7 +11,6 @@
     "archived": "보관됨",
     "byDate": "날짜로 검색",
     "activeDay": "미션 있음",
-    "range": "{from} – {to}",
     "noneThen": "해당하는 미션이 없습니다.",
     "countMore": "{count, plural, other {최근 미션 #개}}",
     "period": {
