@@ -15,7 +15,7 @@ import { KIT_FILL, KIT_FOCUS, KIT_PRESS } from '../states';
 import { WheelAgents, type WheelMenu } from './agent-wheel-agents';
 import { WHEEL_FADE_IN, WheelBand, WheelLight } from './agent-wheel-band';
 import {
-  captionPlace, MIDDLE, SATELLITE_RADIUS, swapSide, TIM_BAND, TIM_RING, WHEEL_REACH, WHEEL_ROOM, wheelCentre, type Point, type WheelHand,
+  captionPlace, MIDDLE, SATELLITE_RADIUS, swapSide, TIM_BAND, TIM_RING, WHEEL_REACH, WHEEL_ROOM, wheelCentre, wheelHeight, type Point, type WheelHand,
 } from './agent-wheel-geometry';
 import { useLeaving } from './agent-wheel-leaving';
 import { WheelProjects } from './agent-wheel-projects';
@@ -62,6 +62,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
   const list = useRef<HTMLDivElement>(null);
   const view = { width: window.innerWidth, height: visibleHeight() };
   const centre = wheelCentre(button, view, hand);
+  const inCorner = wheelHeight(button.y, view.height) === null;
   const index = projects.indexOf(project);
   const leaving = useLeaving(project.id, reduced ? 0 : SWAP_MS);
   const agents = project.agents;
@@ -195,8 +196,8 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
         className={cn(WHEEL_COLOR, 'absolute size-0 motion-reduce:duration-kit-base motion-reduce:animate-in motion-reduce:fade-in',
           closing && 'motion-safe:duration-kit-fast motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-90 motion-safe:fill-mode-forwards')}
         style={{ left: centre.x, top: centre.y, ...wheelColor(project) }}>
-        {projects.length > 0 && <WheelProjects id={id} projects={projects} chosen={index} leaving={leaving} aim={aim} hand={hand} centre={centre} onStep={step} />}
-        <WheelBand id={`${id}-agents`} ring={TIM_RING} width={TIM_BAND} hand={hand} from="beside">
+        {projects.length > 0 && <WheelProjects id={id} projects={projects} chosen={index} leaving={leaving} aim={aim} hand={hand} centre={centre} inCorner={inCorner} onStep={step} />}
+        <WheelBand id={`${id}-agents`} ring={TIM_RING} width={TIM_BAND} hand={hand} from={inCorner ? 'beside' : null}>
           {projects.length > 0 && <WheelLight id={`${id}-light`} projects={lists} leaving={leaving} hand={hand} />}
         </WheelBand>
         <div ref={list} role="listbox" tabIndex={0} aria-label={project.name || label} aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined} className="focus-visible:outline-none">

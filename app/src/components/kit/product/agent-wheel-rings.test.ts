@@ -370,6 +370,29 @@ test('the dots of a ring that turns fade in with the rest', async () => {
   assert.match(classes, /motion-safe:fade-in/, 'or they stand alone, before the ring and the faces');
 });
 
+test('the rings sweep in from behind the corner; out of it they only fade, or a straight edge would cut them', async () => {
+  for (const [variant, side] of [['right-handed', 1], ['left-handed', -1]] as const) {
+    const page = await wheel({ variant });
+    const { innerWidth: width, innerHeight: height } = page.document.defaultView!;
+    const sweeps = async (top: number) => {
+      page.fab().getBoundingClientRect = () => ({ left: side === 1 ? width - 64 : 16, top, width: 48, height: 48 }) as DOMRect;
+      await page.click(page.fab());
+      const turns = Array.from(page.document.querySelectorAll('[data-kit-wheel] svg > defs')).map(({ parentElement: band }) => ({
+        from: parseFloat(band!.style.getPropertyValue('--wheel-from')),
+        cut: band!.parentElement!.classList.contains('overflow-hidden'),
+      }));
+      await page.click(page.fab());
+      await wait(150);
+      return turns;
+    };
+    const corner = await sweeps(height - 64);
+    const moved = await sweeps(height / 2);
+    await page.unmount();
+    assert.deepEqual(corner, [{ from: 90 * side, cut: true }, { from: -90 * side, cut: true }], variant);
+    assert.deepEqual(moved, [{ from: 0, cut: false }, { from: 0, cut: false }], variant);
+  }
+});
+
 test('press, wait, then drag: the button goes where it is let go, and nothing opens', async () => {
   const places: unknown[] = [];
   const page = await wheel({ onMove: (place) => { places.push(place); } });

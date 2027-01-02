@@ -17,7 +17,7 @@ type Fit = { name: string; text: string; width: number };
 const LETTER = 7;
 
 /** The outer ring: one project chosen, its name on a pill of its colour, the others as icons. */
-export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre, onStep }: {
+export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre, inCorner, onStep }: {
   id: string;
   projects: readonly WheelProject[];
   chosen: number;
@@ -26,6 +26,8 @@ export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre
   aim: WheelAim | null;
   hand: WheelHand;
   centre: Point;
+  /** The button is in its own corner: the ring may sweep in from behind the edge of the window. */
+  inCorner: boolean;
   onStep: (by: number) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre
   useWheelNotch(root, onStep);
 
   return <div ref={root} {...handlers}>
-    <WheelBand id={`${id}-projects`} ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} from="above" />
+    <WheelBand id={`${id}-projects`} ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} from={inCorner ? 'above' : null} />
     <WheelHit ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} />
     <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-px overflow-visible text-kit-ui font-semibold">
       <text ref={ruler} className="invisible" />
