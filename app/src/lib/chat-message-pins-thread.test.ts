@@ -44,8 +44,9 @@ class FakeStream {
  * `start`: how the chat is opened. `new` shows an agent with no conversation yet;
  * `gone`, the conversation m1, deleted by the time a message is sent to it.
  * Either way the message sent starts the mission m2.
+ * `phone`: on a phone's screen, with the sheet of its top bar (`resize` leaves it).
  */
-async function chatDom({ access = 'control', compact = false, start = 'open' }: { access?: 'control' | 'read'; compact?: boolean; start?: 'open' | 'new' | 'gone' } = {}) {
+async function chatDom({ access = 'control', compact = false, start = 'open', phone = false }: { access?: 'control' | 'read'; compact?: boolean; start?: 'open' | 'new' | 'gone'; phone?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const search = start === 'new' ? 'agent=sable' : 'mission=m1';
   const dom = new JSDOM('<div id="root"></div>', { url: `http://localhost/chat?${search}`, pretendToBeVisual: true });
@@ -67,6 +68,15 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
   ] as const) install(key, dom.window[key]);
   install('CSS', { escape: (value: string) => value });
   install('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  let onPhone = phone;
+  const screenListeners = new Set<() => void>();
+  if (phone) {
+    dom.window.matchMedia = (() => ({
+      get matches() { return onPhone; },
+      addEventListener: (_: string, listener: () => void) => { screenListeners.add(listener); },
+      removeEventListener: (_: string, listener: () => void) => { screenListeners.delete(listener); },
+    })) as unknown as typeof dom.window.matchMedia;
+  }
   FakeStream.opened = [];
   install('EventSource', FakeStream);
   install('IS_REACT_ACT_ENVIRONMENT', true);
@@ -117,6 +127,7 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { WidgetHost } = await import('../components/widget-host/widget-host');
   const { ChatClient } = await import('../app/chat/chat-client');
+  const { PhoneBarSheet } = await import('../components/phone-bar');
   const Chat = ChatClient as React.FunctionComponent<{ forcedMission?: string; compact?: boolean; inIsland?: boolean }>;
   const { getLocale, setLocale } = await import('./i18n');
   const locale = getLocale();
@@ -128,7 +139,9 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
       React.createElement(AppRouterContext.Provider, { value: router as never },
         React.createElement(PathnameContext.Provider, { value: '/chat' },
           React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams(search) as never },
-            React.createElement(WidgetHost, null, React.createElement(Chat, { forcedMission: start === 'new' ? undefined : 'm1', compact, inIsland: !compact }))))),
+            React.createElement(WidgetHost, null,
+              phone && React.createElement(PhoneBarSheet),
+              React.createElement(Chat, { forcedMission: start === 'new' ? undefined : 'm1', compact, inIsland: !compact }))))),
     );
   });
   const settle = async () => {
@@ -143,6 +156,11 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
     click: async (button: HTMLButtonElement | null | undefined) => {
       assert.ok(button, 'the button is there');
       await React.act(async () => { button.click(); });
+      await settle();
+    },
+    async resize(toPhone: boolean) {
+      onPhone = toPhone;
+      await React.act(async () => { for (const listener of screenListeners) listener(); });
       await settle();
     },
     /** Types a message and sends it. */
@@ -195,6 +213,21 @@ test('"Pinned" opens the list of the conversation of the chat', async () => {
     assert.equal(chat.button('Pinned')?.getAttribute('aria-pressed'), 'false');
     await chat.click(chat.button('Pinned'));
     assert.deepEqual(chat.opened, [{ type: '@timon/missions:pinned-messages', params: { missionId: 'm1' } }]);
+  } finally { await chat.close(); }
+});
+
+test('"Pinned" comes last in the sheet of a phone, whichever of its pieces is mounted first', async () => {
+  const chat = await chatDom({ phone: true });
+  try {
+    const order = () => Array.from(document.querySelectorAll('[data-phone-panel="sheet"] :is([data-composer-header], button)'))
+      .flatMap((el) => el.matches('[data-composer-header]') ? ['tools'] : el.textContent === 'Pinned' ? ['pinned'] : []);
+    // First visit: the pins are read after the tools are in place.
+    assert.deepEqual(order(), ['tools', 'pinned']);
+    await chat.resize(false);
+    assert.deepEqual(order(), []);
+    // Back: both are mounted at once.
+    await chat.resize(true);
+    assert.deepEqual(order(), ['tools', 'pinned']);
   } finally { await chat.close(); }
 });
 
