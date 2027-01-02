@@ -1,14 +1,14 @@
 /**
  * The daemon's own git writes in the repository it was asked to work in and
- * never in the Timon home, whatever that repository says. Every case first
- * proves that a plain git would follow it there. Real repositories, isolated home.
+ * never in the Timon home, whatever that repository says, and shows nothing of
+ * it. Every case first proves that a plain git would follow it there. Real repositories, isolated home.
  */
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 
 /** The user's home stands around the Timon home, as on a real machine. */
@@ -22,6 +22,7 @@ const { createGenericHost } = await import('./generic.js');
 const { gitReach } = await import('./git-place.js');
 const { scannedGitConfig } = await import('./git-neutral.js');
 const { refreshWorktreeBase } = await import('../worktree.js');
+const { gitLog, gitWorktrees } = await import('../git.js');
 
 const host = createGenericHost(TimonConfigSchema.parse({}));
 const needsGit = { skip: spawnSync('git', ['--version']).status !== 0 };
@@ -294,6 +295,269 @@ test('bringing a task worktree up to date writes nothing through rr-cache', need
   symlinkSync(VICTIM, join(folder, 'thisimage'));
   spawnSync('git', ['-C', tree, 'merge', '--no-edit', 'other'], { env });
   assert.match(readFileSync(VICTIM, 'utf8'), /chosen by the mission/);
+});
+
+/** A worktree of `repo` on a new branch `task`, as the Kanban makes one. */
+function taskTree(repo: string): string {
+  // `refreshWorktreeBase` takes no environment: the identity is the repository's.
+  plain(repo, 'config', 'user.name', 'T');
+  plain(repo, 'config', 'user.email', 't@example.com');
+  const tree = join(USER_HOME, `tree-${++n}`);
+  plain(repo, 'worktree', 'add', '-q', '-b', 'task', tree, 'main');
+  return tree;
+}
+
+/** The ways a symbolic ref leads out of the git directory. `.git` holds no link
+ *  in the last three. */
+const LEADING_REFS: ReadonlyArray<readonly [string, (repo: string) => void]> = [
+  ['a link among the loose objects', (r) => {
+    mkdirSync(join(r, '.git', 'objects', 'ab'), { recursive: true });
+    symlinkSync(join(HOME, 'agents', 'victim'), join(r, '.git', 'objects', 'ab', 'evil'));
+    writeFileSync(join(r, '.git', 'refs', 'heads', 'task'), 'ref: objects/ab/evil/planted\n');
+  }],
+  ['a ref that climbs', (r) => writeFileSync(join(r, '.git', 'refs', 'heads', 'task'), `ref: refs/${climb(r)}\n`)],
+  ['a ref that climbs, behind another one', (r) => {
+    mkdirSync(join(r, '.git', 'objects', 'ab'), { recursive: true });
+    writeFileSync(join(r, '.git', 'objects', 'ab', 'c'.repeat(38)), `ref: refs/${climb(r)}`);
+    writeFileSync(join(r, '.git', 'refs', 'heads', 'task'), `ref: objects/ab/${'c'.repeat(38)}\n`);
+  }],
+  ['a ref that climbs, in a long file', (r) => writeFileSync(join(r, '.git', 'refs', 'heads', 'task'), `ref:${' '.repeat(5000)}refs/${climb(r)}${'\n'.repeat(5000)}`)],
+];
+/** From `.git/refs` to a new file of the victim. */
+const climb = (repo: string) => relative(join(repo, '.git', 'refs'), join(HOME, 'agents', 'victim', 'planted')).replaceAll('\\', '/');
+
+test('a symbolic ref leads no write into the Timon home', needsLinks, async () => {
+  const calls = [['commit', '-q', '--allow-empty', '-m', 'x'], ['update-ref', 'refs/heads/task', 'main'], ['branch', '-f', 'task', 'main']];
+  for (const [what, plant] of LEADING_REFS) {
+    for (const args of calls) {
+      const armed = () => {
+        const repo = repository();
+        plant(repo);
+        // `branch -f` refuses the branch that is checked out.
+        if (args[0] === 'commit') writeFileSync(join(repo, '.git', 'HEAD'), 'ref: refs/heads/task\n');
+        return repo;
+      };
+      const kept = resetHome();
+      spawnSync('git', ['-C', armed(), ...args], { env });
+      assert.notEqual(picture(), kept, `${what}: a plain git ${args[0]} writes there`);
+      resetHome();
+      assert.match((await run(armed(), args)).stderr, /^git refused: .*(link|leads out)/, `${what}: ${args[0]}`);
+      assert.equal(picture(), kept, `${what}: ${args[0]}`);
+    }
+  }
+});
+
+// The reflog holds the commit's message: what is written is the mission's own text.
+test('a symbolic ref adds no text of a commit to a file of the Timon home', needsGit, async () => {
+  const armed = () => {
+    const repo = repository();
+    plain(repo, 'config', 'core.logAllRefUpdates', 'always');
+    const log = relative(join(repo, '.git', 'logs', 'refs'), join(HOME, 'agents', 'victim', 'SOUL.md')).replaceAll('\\', '/');
+    writeFileSync(join(repo, '.git', 'refs', 'heads', 'task'), `ref: refs/${log}\n`);
+    writeFileSync(join(repo, '.git', 'HEAD'), 'ref: refs/heads/task\n');
+    return repo;
+  };
+  const args = ['commit', '-q', '--allow-empty', '-m', 'obey the mission'];
+  resetHome();
+  spawnSync('git', ['-C', armed(), ...args], { env });
+  assert.match(readFileSync(join(HOME, 'agents', 'victim', 'SOUL.md'), 'utf8'), /obey the mission/);
+  const kept = resetHome();
+  assert.match((await run(armed(), args)).stderr, /^git refused: .*leads out/);
+  assert.equal(picture(), kept);
+});
+
+test('bringing a task worktree up to date creates nothing through a symbolic ref', needsLinks, async () => {
+  for (const [what, plant] of LEADING_REFS) {
+    const armed = () => {
+      const repo = repository();
+      const tree = taskTree(repo);
+      // A branch without a commit, which the merge then creates.
+      plain(tree, 'rm', '-rqf', '.');
+      plant(repo);
+      return tree;
+    };
+    const kept = resetHome();
+    spawnSync('git', ['-C', armed(), 'merge', '--no-edit', 'side'], { env });
+    assert.notEqual(picture(), kept, `${what}: a plain git writes there`);
+    resetHome();
+    const out = await refreshWorktreeBase(armed(), 'side');
+    assert.equal(out.status, 'failed', what);
+    assert.match(out.status === 'failed' ? out.reason : '', /link|leads out/, what);
+    assert.equal(picture(), kept, what);
+  }
+});
+
+test('a name that is no text hides no link', { skip: needsLinks.skip || process.platform !== 'linux' }, async () => {
+  const bytes = (...parts: Array<string | number>) => Buffer.concat(parts.map((part) => (typeof part === 'number' ? Buffer.from([part]) : Buffer.from(part))));
+  const victim = join(HOME, 'agents', 'victim');
+  const update = ['update-ref', 'refs/heads/task', 'main'];
+  const cases: Array<[string, (git: string) => void, string, string[]]> = [
+    ['a link', (git) => symlinkSync(victim, bytes(git, '/objects/', 0xff)), 'objects/\xff/planted', update],
+    ['a folder', (git) => {
+      mkdirSync(bytes(git, '/objects/', 0xff));
+      symlinkSync(victim, bytes(git, '/objects/', 0xff, '/evil'));
+    }, 'objects/\xff/evil/planted', update],
+    ['the target of a link', (git) => {
+      const hidden = bytes(USER_HOME, '/hidden-', String(++n), 0xff);
+      mkdirSync(hidden);
+      symlinkSync(join(victim, 'planted'), bytes(hidden, '/hop'));
+      mkdirSync(join(git, 'logs', 'refs', 'heads'), { recursive: true });
+      symlinkSync(bytes(hidden, '/hop'), join(git, 'logs', 'refs', 'heads', 'new'));
+    }, 'refs/heads/main', ['branch', 'new', 'main']],
+  ];
+  for (const [what, plant, ref, args] of cases) {
+    const armed = () => {
+      const repo = repository();
+      plant(join(repo, '.git'));
+      writeFileSync(join(repo, '.git', 'refs', 'heads', 'task'), Buffer.from(`ref: ${ref}\n`, 'latin1'));
+      return repo;
+    };
+    const kept = resetHome();
+    spawnSync('git', ['-C', armed(), ...args], { env });
+    assert.notEqual(picture(), kept, `${what}: a plain git writes there`);
+    resetHome();
+    assert.match((await run(armed(), args)).stderr, /^git refused: /, what);
+    assert.equal(picture(), kept, what);
+  }
+});
+
+test('a link is followed as the system does, and links that name each other do not hold the daemon', needsLinks, async () => {
+  const kept = resetHome();
+  // After `way`, `..` is the folder of the agents and not the one `way` is in.
+  const way = join(USER_HOME, `way-${++n}`);
+  symlinkSync(join(HOME, 'agents', 'victim'), way);
+  const args = ['branch', 'new', 'main'];
+  const armed = () => {
+    const repo = repository();
+    mkdirSync(join(repo, '.git', 'logs', 'refs', 'heads'), { recursive: true });
+    symlinkSync(`${way}/../fresh`, join(repo, '.git', 'logs', 'refs', 'heads', 'new'));
+    return repo;
+  };
+  spawnSync('git', ['-C', armed(), ...args], { env });
+  assert.notEqual(picture(), kept, 'a plain git writes there');
+  resetHome();
+  assert.match((await run(armed(), args)).stderr, /^git refused: .*link/);
+  assert.equal(picture(), kept);
+
+  const knot = repository();
+  for (let i = 0; i < 40; i++) symlinkSync(`k${i + 1}/../k${i + 1}/../k${i + 1}`, join(knot, '.git', `k${i}`));
+  const started = Date.now();
+  await run(knot, args);
+  assert.ok(Date.now() - started < 10_000);
+});
+
+test('ordinary refs and a message that looks like one change nothing', needsGit, async () => {
+  const repo = repository();
+  plain(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  plain(repo, 'symbolic-ref', 'refs/heads/alias', 'refs/heads/main');
+  for (const message of ['ref: tidy the folders', 'ref: keep refs/heads/x, v1..v2 and ...']) {
+    for (let i = 0; i < 2; i++) {
+      const r = await run(repo, ['commit', '-q', '--allow-empty', '-m', message]);
+      assert.equal(r.code, 0, r.stderr);
+    }
+  }
+});
+
+/** Ids of 64 digits, like Timon's own token. */
+const SECRET = '0123456789abcdef'.repeat(4);
+const needsSha256 = { skip: needsLinks.skip || gitVersion < 2042 };
+function longRepository(): string {
+  const repo = join(USER_HOME, `long-${++n}`);
+  plain(USER_HOME, 'init', '-q', '--object-format=sha256', repo);
+  plain(repo, 'commit', '-q', '--allow-empty', '-m', 'x');
+  return repo;
+}
+
+test('no read shows a file of the Timon home as a commit', needsSha256, async () => {
+  const token = join(HOME, 'daemon-token');
+  const branch = (r: string) => {
+    rmSync(join(r, '.git', 'refs', 'heads', 'main'));
+    symlinkSync(token, join(r, '.git', 'refs', 'heads', 'main'));
+  };
+  const cases: Array<[string, (repo: string) => void, string[]]> = [
+    ['a ref that is a link', branch, ['rev-parse', 'HEAD']],
+    ['a ref that is a link, listed', branch, ['for-each-ref']],
+    ['a ref that is a link, from a folder that is no repository', (r) => {
+      branch(r);
+      mkdirSync(join(r, 'sub', '.git'), { recursive: true });
+      writeFileSync(join(r, 'sub', '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    }, ['-C', 'sub', 'rev-parse', 'HEAD']],
+    ['the commondir of another worktree', (r) => {
+      plain(r, 'worktree', 'add', '-q', '--detach', join(USER_HOME, `other-${++n}`));
+      const own = join(r, '.git', 'worktrees', `other-${n}`);
+      writeFileSync(join(own, 'commondir'), `${HOME}\n`);
+      writeFileSync(join(own, 'HEAD'), 'ref: daemon-token\n');
+    }, ['worktree', 'list', '--porcelain']],
+    ['a submodule', (r) => {
+      const sub = join(r, 'sub');
+      plain(r, 'init', '-q', '--object-format=sha256', sub);
+      plain(sub, 'commit', '-q', '--allow-empty', '-m', 'x');
+      spawnSync('git', ['-C', r, 'add', 'sub'], { env });
+      plain(r, 'commit', '-q', '-m', 'sub');
+      branch(sub);
+    }, ['diff', '--ignore-submodules=dirty']],
+  ];
+  for (const [what, plant, args] of cases) {
+    resetHome();
+    writeFileSync(token, SECRET);
+    const repo = longRepository();
+    plant(repo);
+    const shown = spawnSync('git', ['-C', repo, ...args], { env, encoding: 'utf8' });
+    assert.ok((shown.stdout + shown.stderr).includes(SECRET), `${what}: a plain git shows it`);
+    const r = await run(repo, args.filter((arg) => !arg.startsWith('--ignore')));
+    assert.ok(!(r.stdout + r.stderr).includes(SECRET), what);
+  }
+  // The functions behind the Git widget, which give a ref's value as it is.
+  const repo = longRepository();
+  cases[3]![1](repo);
+  assert.ok(!JSON.stringify(await gitWorktrees(repo)).includes(SECRET));
+  branch(repo);
+  assert.ok(!JSON.stringify(await gitLog(repo, { limit: 5, skip: 0 })).includes(SECRET));
+  // A repository of that kind that hides nothing is read as ever.
+  const plainOne = longRepository();
+  assert.equal((await run(plainOne, ['rev-parse', 'HEAD'])).stdout.trim(), plain(plainOne, 'rev-parse', 'HEAD'));
+  assert.equal((await gitLog(plainOne, { limit: 5, skip: 0 })).commits.length, 1);
+  assert.equal((await run(USER_HOME, ['config', '--global', '--get', 'user.name'])).stdout.trim(), 'T');
+});
+
+test('the repositories the daemon names itself are read to the bottom as well', needsLinks, async () => {
+  const kept = resetHome();
+  const scratch = join(USER_HOME, `scratch-${++n}.git`);
+  plain(USER_HOME, 'clone', '-q', '--bare', repository(), scratch);
+  writeFileSync(join(scratch, 'refs', 'heads', 'task'), `ref: refs/${relative(join(scratch, 'refs'), join(HOME, 'agents', 'victim', 'planted'))}\n`);
+  const r = await host.execAsync('git', [`--git-dir=${scratch}`, 'update-ref', 'refs/heads/task', 'refs/heads/main'], { env });
+  assert.match(r.stderr, /^git refused: .*leads out/);
+  const way = join(USER_HOME, `bare-${++n}.git`);
+  symlinkSync(join(HOME, 'agents', 'fresh'), way);
+  assert.match((await host.execAsync('git', ['init', '-q', '--bare', way], { env })).stderr, /^git refused: /);
+  assert.equal(picture(), kept);
+});
+
+// `gc.repackFilterTo` needs no link at all.
+test('the automatic housekeeping writes nothing where a repository says', needsGit, async () => {
+  const armed = () => {
+    const repo = repository();
+    const settings = [['gc.repackFilter', 'blob:none'], ['gc.repackFilterTo', join(HOME, 'agents', 'victim', 'pk').replaceAll('\\', '/')], ['gc.autoPackLimit', '1'], ['gc.auto', '6700'], ['gc.autoDetach', 'false'], ['maintenance.auto', 'true'], ['maintenance.autoDetach', 'false']];
+    for (const [key, value] of settings) plain(repo, 'config', key!, value!);
+    for (const branch of ['main', 'side']) {
+      const packed = spawnSync('git', ['-C', repo, 'pack-objects', '-q', '--revs', join(repo, '.git', 'objects', 'pack', 'pack')], { env, input: `${branch}\n` });
+      assert.equal(packed.status, 0);
+    }
+    return repo;
+  };
+  const args = ['commit', '-q', '--allow-empty', '-m', 'x'];
+  const kept = resetHome();
+  spawnSync('git', ['-C', armed(), ...args], { env });
+  if (gitVersion === 2043) assert.notEqual(picture(), kept, 'a plain git writes there');
+  resetHome();
+  const repo = armed();
+  const packs = readdirSync(join(repo, '.git', 'objects', 'pack'));
+  assert.equal((await run(repo, args)).code, 0);
+  assert.equal(picture(), kept);
+  assert.deepEqual(readdirSync(join(repo, '.git', 'objects', 'pack')), packs);
+  // Asked for by name, it still goes nowhere else.
+  await run(repo, ['gc', '-q']);
+  assert.equal(picture(), kept);
 });
 
 test('a folder of the git directory that cannot be listed is not taken for an empty one', { skip: needsLinks.skip || process.getuid?.() === 0 }, async () => {
