@@ -29,8 +29,14 @@ const rpc = z.object({
 });
 const call = z.object({ name: z.string(), arguments: z.optional(z.unknown()) });
 
-/** Stateless Streamable HTTP. No event stream or session to keep alive. */
-export function serveMcp(router: ReturnType<PluginContext['router']>, path: string, server: string, tools: readonly Tool[]) {
+/**
+ * Stateless Streamable HTTP. No event stream or session to keep alive.
+ * `instructions` only reach the agents whose CLI reads them: what an agent must
+ * not miss belongs in the tool descriptions too.
+ */
+export function serveMcp(
+  router: ReturnType<PluginContext['router']>, path: string, server: string, tools: readonly Tool[], instructions?: string,
+) {
   router.post(path, async (req, res) => {
     const request = rpc.safeParse(req.body);
     const id = request.success ? request.data.id ?? null : null;
@@ -45,7 +51,10 @@ export function serveMcp(router: ReturnType<PluginContext['router']>, path: stri
         if (!version.success) { error(-32602, 'Invalid parameters'); return; }
         const supported = ['2025-11-25', '2025-06-18', '2025-03-26'];
         const protocolVersion = supported.includes(version.data.protocolVersion) ? version.data.protocolVersion : supported[0];
-        answer({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: server, version: '0.1.0' } });
+        answer({
+          protocolVersion, capabilities: { tools: {} }, serverInfo: { name: server, version: '0.1.0' },
+          ...(instructions ? { instructions } : {}),
+        });
         return;
       }
       case 'ping': answer({}); return;

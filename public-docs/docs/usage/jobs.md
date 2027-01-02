@@ -81,6 +81,18 @@ Then ask for what you want: “Open a workstream for the new checkout, finished
 when a customer has paid with it”, “Where are we?”. You can keep
 as many workstreams active as you want, in as many projects as you want.
 
+The tools also tell the agent when to use them, so you do not have to write it
+in its instructions. It is asked to:
+
+- link a task or a mission to its workstream as soon as it starts it;
+- update the next step, and what the workstream waits for, each time linked
+  work reports back;
+- validate the milestones actually reached, each with its proof. A finished
+  task is not enough by itself.
+
+This is guidance, not an automatic update: if a workstream looks out of date,
+ask the agent to bring it up to date.
+
 ### Close a workstream from a conversation
 
 Tell the agent to close it: “Close the checkout workstream, we are done”. It
