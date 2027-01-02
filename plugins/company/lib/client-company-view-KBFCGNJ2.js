@@ -548,7 +548,7 @@ var CSS = `
 .timon-company .co-editor label { display:flex; flex:1; min-width:140px; flex-direction:column; gap:5px; font-size:12px; }
 .timon-company .co-editor strong { flex-basis:100%; overflow-wrap:anywhere; font-weight:600; }
 .timon-company .co-editor .co-error { flex-basis:100%; }
-.timon-company .co-viewport { flex:1; min-height:200px; overflow:auto; overscroll-behavior:contain; }
+.timon-company .co-viewport { flex:1; min-height:200px; overflow:auto; overscroll-behavior:contain; padding-bottom:var(--timon-phone-room-b,0px); }
 .timon-company .co-world { position:relative; transform-origin:0 0; }
 .timon-company .co-edges { position:absolute; inset:0; overflow:visible; pointer-events:none; }
 .timon-company .co-node { position:absolute; display:flex; flex-direction:column; gap:5px; padding:14px 16px; text-align:left; border-radius:10px; transition:background-color 150ms,border-color 150ms; }

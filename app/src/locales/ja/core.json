@@ -556,6 +556,8 @@
     "hand": "持つ手",
     "handRight": "右",
     "handLeft": "左",
+    "agentsButton": "エージェントのボタン",
+    "putBack": "元の位置に戻す",
     "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",

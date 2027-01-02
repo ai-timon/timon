@@ -556,6 +556,8 @@
     "hand": "사용하는 손",
     "handRight": "오른손",
     "handLeft": "왼손",
+    "agentsButton": "에이전트 버튼",
+    "putBack": "원래 위치로",
     "themeLayoutTitle": "테마와 레이아웃",
     "tintNative": "기본 회색",
     "tintLightTitle": "라이트 모드 색조",
