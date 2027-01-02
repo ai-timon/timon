@@ -7,7 +7,7 @@
  * (`lib/conversation-panels.ts`) and a widget.
  */
 
-import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { useWakeAt } from '@/components/chat/google-content-block';
 import { useFocusClass } from '@/components/chat/media-block';
@@ -34,19 +34,28 @@ export function Gallery(): ReactElement {
   const { missionId, later, none, show } = usePanelConversation();
   const state = useMissionGallery(missionId);
   useEffect(() => { if (missionId && later) void loadMissionGallery(missionId); }, [missionId, later]);
+  const panel = useRef<HTMLDivElement>(null);
+  const [retried, setRetried] = useState<string | null>(null);
+  const retry = async (mission: string) => {
+    // The button leaves while it reads: the panel keeps the focus.
+    panel.current?.focus();
+    setRetried(mission);
+    await loadMissionGallery(mission);
+    setRetried(null);
+  };
 
   const body = () => {
     if (none !== false) return none && <PanelNote text={t('gallery.noConversation')} />;
     if (missionId === null) return <PanelNote text={t('gallery.empty')} />;
-    if (state === null) return <Loading />;
+    if (state === null || retried === missionId) return <Loading />;
     if (state === 'refused') return <PanelNote text={t('gallery.unavailable')} />;
     if (state === 'failed') {
-      const retry = <Button variant="link" onClick={() => void loadMissionGallery(missionId)}>{t('chatPage.retryLoad')}</Button>;
-      return <PanelNote text={t('gallery.loadFailed')} action={retry} />;
+      const button = <Button variant="link" onClick={() => void retry(missionId)}>{t('chatPage.retryLoad')}</Button>;
+      return <PanelNote text={t('gallery.loadFailed')} action={button} />;
     }
     return <Shelves key={missionId} gallery={state} missionId={missionId} onShow={(eventId, image) => show(state.agent, missionId, eventId, image)} />;
   };
-  return <div className="h-full min-h-0 overflow-y-auto px-4 pb-4 pt-2 text-kit-foreground">{body()}</div>;
+  return <div ref={panel} tabIndex={-1} className="h-full min-h-0 overflow-y-auto px-4 pb-4 pt-2 text-kit-foreground outline-none">{body()}</div>;
 }
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(11rem,calc(50%-0.25rem)),1fr))] gap-2';

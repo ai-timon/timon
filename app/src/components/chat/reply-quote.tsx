@@ -13,18 +13,18 @@ import type { ComposerQuote } from '@/lib/composer-draft';
 const FLASH_MS = 1600;
 
 /**
- * Scrolls the thread to the bubble of `eventId` and flashes it. False when it
+ * Scrolls the thread to the bubble of `eventId`, flashes it and returns it. Null when it
  * is not on screen — an older page of the conversation that was not loaded.
  * `image`: goes to the line of images that shows it, when one does.
  */
-export function scrollToMessage(eventId: number, root: ParentNode = document, behavior: ScrollBehavior = 'smooth', image?: string): boolean {
+export function scrollToMessage(eventId: number, root: ParentNode = document, behavior: ScrollBehavior = 'smooth', image?: string): HTMLElement | null {
   const target = (image && root.querySelector<HTMLElement>(`[data-image-line~="${image}"]`))
     || root.querySelector<HTMLElement>(`[data-event-id="${eventId}"], [data-held-events~="${eventId}"]`);
-  if (!target) return false;
+  if (!target) return null;
   target.scrollIntoView({ behavior, block: 'center' });
   target.classList.add('chat-msg-flash');
   window.setTimeout(() => target.classList.remove('chat-msg-flash'), FLASH_MS);
-  return true;
+  return target;
 }
 
 function goTo(eventId: number, root?: ParentNode): void {

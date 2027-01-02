@@ -47,6 +47,7 @@ async function mount(ctx: TestContext) {
   const root = createRoot(document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   const render = (tools: StackTool[]) => act(() => { root.render(React.createElement(ToolCallStack, { tools })); });
+  const show = (node: import('react').ReactNode) => act(() => { root.render(node); });
   const click = (index: number) => act(() => {
     document.querySelectorAll<HTMLButtonElement>('.tool-chip')[index]!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   });
@@ -55,7 +56,7 @@ async function mount(ctx: TestContext) {
     dom.window.close();
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
-  return { render, click };
+  return { render, show, click };
 }
 
 const chips = () => Array.from(document.querySelectorAll('.tool-chip')).map((chip) => ({
@@ -105,4 +106,25 @@ test('only the open call\'s body is ever built', async (t) => {
   await w.click(3);
   assert.ok(calls[3]!.built() > 0);
   assert.equal(calls.reduce((n, c) => n + c.built(), 0), calls[3]!.built(), 'only the open one');
+});
+
+test('the call that holds the image asked for unfolds, whatever the mode, and the others stay folded', async (t) => {
+  const w = await mount(t);
+  const { askMessageReveal } = await import('@/lib/message-reveal');
+  const React = await import('react');
+  const { ToolCall, ToolCallStack } = await import('./tool-call');
+  const calls = [call('1'), call('2')].map(({ tool }, i) => ({ ...tool, files: [`tool-images/${i}/0/0`] }));
+  const open = () => [
+    ...chips().map((chip) => chip.open),
+    ...Array.from(document.querySelectorAll('details'), (block) => block.open),
+  ];
+  const ask = (image?: string) => React.act(async () => { askMessageReveal('m1', 1, image); });
+  await w.show(React.createElement('div', null,
+    React.createElement(ToolCallStack, { tools: calls }),
+    calls.map(({ body, result, ...tool }) => React.createElement(ToolCall, { key: tool.id, ...tool, headHtml: '' }))));
+  await ask();
+  await ask('tool-images/9/0/0');
+  assert.deepEqual(open(), [false, false, false, false]);
+  await ask('tool-images/1/0/0');
+  assert.deepEqual(open(), [false, true, false, true]);
 });

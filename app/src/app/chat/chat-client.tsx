@@ -206,7 +206,7 @@ import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
 import { packShownMedia, packStart } from '@/lib/media-pack';
 import { ToolImageLine, ToolImagePile, ToolImageViewer } from '@/components/chat/tool-images';
-import { NO_THREAD_IMAGES, readToolImages, threadImages, type ToolImage, type TurnImages } from '@/lib/tool-images';
+import { NO_THREAD_IMAGES, readToolImages, threadImages, toolImageFile, type ToolImage, type TurnImages } from '@/lib/tool-images';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
 import {
@@ -3933,7 +3933,14 @@ export function ChatClient({
         settleMessageReveal(reveal);
         // At once: a smooth scroll starts at the end of the thread, which
         // takes it back there as the older bubbles get their height.
-        scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant', reveal.image);
+        const target = scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant', reveal.image);
+        // The list that asked may have left the screen, and the focus with it. The flash shows where it went: no ring.
+        if (target && document.activeElement === document.body) {
+          target.tabIndex = -1;
+          target.style.outline = 'none';
+          target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+          target.focus({ preventScroll: true });
+        }
       });
     });
     return () => cancelAnimationFrame(frame);
@@ -7697,8 +7704,9 @@ function MessageBody({
   const picturesOf = (tool: Pick<ToolUse, 'images'>) => (!missionId || imagesOnLine || !tool.images ? undefined : (
     <ToolImagePile images={viewedOf(tool)} among={msg.tools!.flatMap(viewedOf)} agent={agentShown} missionId={missionId} className="mt-1" />
   ));
+  const filesOf = (tool: Pick<ToolUse, 'images'>) => (imagesOnLine ? undefined : viewedOf(tool).map(toolImageFile));
   const drawTool = (tool: NonNullable<typeof tools>[number]) => (
-    <ToolCall key={tool.id} {...tool} pictures={picturesOf(tool)} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
+    <ToolCall key={tool.id} {...tool} pictures={picturesOf(tool)} files={filesOf(tool)} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
   );
   // The calls of THIS bubble still in flight — only ever non-empty on the
   // live bubble of a live turn, which the page tells us (`live`). Same
@@ -8039,7 +8047,7 @@ function MessageBody({
                   <ToolCallStack
                     key={`stack-${segment.tools[0]!.id}`}
                     tools={stackTools.map((tool) => ({
-                      ...tool, icon: toolIconFor(tool.name, tool.detail), body: () => ({ ...toolView(tool, highlighter), pictures: picturesOf(tool) }),
+                      ...tool, icon: toolIconFor(tool.name, tool.detail), files: filesOf(tool), body: () => ({ ...toolView(tool, highlighter), pictures: picturesOf(tool) }),
                     }))}
                     running={runningInline.filter((r) => ids.has(r.id))}
                     live={live && index === all.length - 1}

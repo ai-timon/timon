@@ -242,10 +242,15 @@ test('a message picked in the list is read back to, shown and flashed', async ()
     assert.ok(chat.bubble(12), 'its page was read');
     assert.deepEqual(chat.shown, ['12 instant']);
     assert.ok(chat.bubble(12)!.classList.contains('chat-msg-flash'));
+    assert.ok(document.activeElement === chat.bubble(12), 'the focus, lost with the list, goes on from there');
 
+    const button = chat.under(12, 'Pin')!;
+    button.focus();
+    assert.ok(!chat.bubble(12)!.hasAttribute('tabindex'), 'a click on its words does not focus it later');
     await chat.React.act(async () => { askMessageReveal('m1', 101); });
     await chat.settle();
     assert.deepEqual(chat.shown, ['12 instant', '101 instant'], 'a loaded one needs no read');
+    assert.ok(document.activeElement === button, 'a focus that is still somewhere stays there');
 
     await chat.React.act(async () => { askMessageReveal('another', 101); });
     await chat.settle();
@@ -286,21 +291,25 @@ const WORDLESS = [
 test('an image, a call and a document are gone back to, in a bubble without words that changes in nothing else', async () => {
   const { askMessageReveal } = await import('./message-reveal');
   const chat = await chatDom({ older: WORDLESS });
+  const unfolded = () => Array.from(document.querySelectorAll('.tool-chip[aria-expanded="true"]')).length;
   try {
-    for (const [event, image, expected] of [
-      [13, undefined, '13 14'], [14, undefined, '13 14'], [17, undefined, '17'], [18, undefined, '18'],
-      [11, 'tool-images/12/0/0', '11'],
+    for (const [event, image, expected, open] of [
+      [13, undefined, '13 14', 0], [14, undefined, '13 14', 0], [17, undefined, '17', 0], [18, undefined, '18', 0],
       // The thread shows what the agent made at the end of its turn, not under the call.
-      [15, 'tool-images/16/0/0', 'tool-images/16/0/0'],
+      [15, 'tool-images/16/0/0', 'tool-images/16/0/0', 0],
+      [11, undefined, '11', 0],
+      // What it viewed is folded under the call, which unfolds.
+      [11, 'tool-images/12/0/0', 'tool-images/12/0/0', 1],
     ] as const) {
       chat.shown.length = 0;
       await chat.React.act(async () => { askMessageReveal('m1', event, image); });
       await chat.settle();
       assert.deepEqual(chat.shown, [`${expected} instant`], `event ${event}`);
+      assert.equal(unfolded(), open, `event ${event}`);
     }
     const wordless = '[data-held-events]:not([data-event-id])';
     assert.ok(document.querySelectorAll(wordless).length >= 4);
-    for (const label of ['Pin', 'Reply']) assert.equal(document.querySelector(`${wordless} button[aria-label="${label}"]`), null, label);
+    for (const label of ['Pin', 'Reply']) assert.ok(!document.querySelector(`${wordless} button[aria-label="${label}"]`), label);
   } finally { await chat.close(); }
 });
 

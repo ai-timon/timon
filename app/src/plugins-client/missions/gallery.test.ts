@@ -17,7 +17,7 @@ const shown = (event: number, name: string | null, more: object = {}) => ({
 const opened = (event: number, name: string | null, more: object = {}) => shown(event, name, { source: 'tool', file: `tool-images/${event + 1}/0/0`, tool: 'Read', ...more });
 const document_ = (event: number, name: string) => ({ event_id: event, timestamp: event * 1_000, name, mime: 'text/html', id: DOCUMENT, status: 'shown' });
 
-type Served = { status?: number; created?: object[]; viewed?: object[]; documents?: object[]; truncated?: boolean; card?: 'found' | 'expired' | 'down' };
+type Served = { status?: number; created?: object[]; viewed?: object[]; documents?: object[]; truncated?: boolean; card?: 'found' | 'expired' | 'down'; slow?: Promise<void> };
 const FULL: Served = {
   created: [shown(3, 'Home page'), shown(5, 'Tour', { kind: 'video', mime: 'video/mp4', file: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000005.mp4' }), opened(7, 'draft.png')],
   viewed: [opened(1, 'photo.png'), opened(9, null, { tool: 'mcp__timon-browser__take_screenshot' })],
@@ -37,6 +37,7 @@ async function panel(t: TestContext, served: Served, mission: string | null = 'm
   Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: async (url: string) => {
     if (url.endsWith('/gallery')) {
       reads.push(url);
+      await served.slow;
       if (served.status) return new Response('{}', { status: served.status });
       return Response.json({ mission_id: 'm1', agent_name: 'indigo', created: [], viewed: [], documents: [], limit: 500, truncated: false, ...served });
     }
@@ -97,7 +98,7 @@ test('a click opens the images of its group, and "See in conversation" closes th
   await page.key('ArrowLeft');
   await page.key('ArrowLeft');
   await click(button('See in conversation'));
-  assert.equal(page.document.querySelector('dialog'), null);
+  assert.ok(!page.document.querySelector('dialog'));
   assert.deepEqual(asked(), { missionId: 'm1', eventId: 3, image: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000003.png' }, 'the one on screen, not the one clicked');
 });
 
@@ -116,12 +117,12 @@ test('a document opens as in the thread and leads back to it; one that is gone, 
   await click(row());
   assert.equal(page.get('dialog #card').textContent, 'the card', 'with no image, the documents show first');
   await click(button('See in conversation'));
-  assert.equal(page.document.querySelector('dialog'), null);
+  assert.ok(!page.document.querySelector('dialog'));
   assert.deepEqual([asked()?.eventId, asked()?.image], [11, undefined]);
 
   served.card = 'expired';
   await click(row());
-  assert.equal(page.document.querySelector('#card'), null);
+  assert.ok(!page.document.querySelector('#card'));
   assert.equal(button('Retry loading'), undefined);
   await page.key('Escape');
   served.card = 'down';
@@ -138,7 +139,7 @@ test('an image read from Google leaves at its date, its enlarged view with it', 
   assert.ok(page.document.querySelector('dialog'));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 500)); });
   await settle();
-  assert.equal(page.document.querySelector('dialog'), null);
+  assert.ok(!page.document.querySelector('dialog'));
   assert.deepEqual(pictures(), ['Kept']);
 });
 
@@ -181,10 +182,20 @@ test('it says what is missing: nothing yet, no conversation, no right to it, a f
   });
   await t.test('failed, then read', async (s) => {
     const served: Served = { ...FULL, status: 500 };
-    const { text, button, click, pictures } = await panel(s, served);
+    const { page, text, button, click, pictures, settle } = await panel(s, served);
     assert.match(text(), /Could not load the gallery\./);
     delete served.status;
-    await click(button('Retry loading'));
+    let answer = () => {};
+    served.slow = new Promise((resolve) => { answer = resolve; });
+    const retry = button('Retry loading')!;
+    retry.focus();
+    await click(retry);
+    assert.ok(page.document.querySelector('[aria-busy="true"]'), 'loading again');
+    assert.doesNotMatch(text(), /Could not load/);
+    assert.ok(page.document.activeElement?.contains(page.get('[aria-busy="true"]')), 'the panel has the focus of the button that left');
+    assert.ok(page.document.activeElement !== page.document.body);
+    answer();
+    await settle();
     assert.equal(pictures().length, 3);
   });
   await t.test('over the limit', async (s) => {
