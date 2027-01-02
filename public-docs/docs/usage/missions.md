@@ -172,9 +172,24 @@ Press **Keep this answer** under the one you prefer. Your request and that answe
 
 One answer can be kept per comparison, once it is finished. If you send or edit a message before choosing, the comparison stays readable where it is but its answers can no longer be kept: start a new one. Someone you share the conversation with for reading sees the kept exchange, not the other answers.
 
-Each model costs one request on its own subscription. They read the conversation and the agent's folder, but change no file and answer without the agent's memory or the web. The list only holds the models that can guarantee this.
+Each model costs one request on its own subscription. Unless you ask them to do the work, they read the conversation and the agent's folder, but change no file and answer without the agent's memory or the web. The list only holds the models that can guarantee this.
 
 The button says why when a comparison cannot start: the conversation has no message yet, an answer is in progress, the message box is empty, or it holds an attachment or a reply, which are not sent to the compared models. It is not offered in a conversation shared with you for reading, nor in the small chats such as **Multichat**.
+
+#### Letting the models do the work
+
+In the same menu, choose **Do the work** instead of **Answer only** and each model changes files rather than only answering. It works in a copy of the project of its own: your files only change if you keep a result. This takes longer and uses more of each subscription, so the menu says it before you start. The list then only holds the models that can be kept inside their copy. When the work cannot be done here, the choice is off and the reason is written under it: the project is not tracked by git, for example, or has changes you have not committed.
+
+While they work, a model that needs your permission asks for it on its own card, with the usual **Allow** and **Deny**. Several models can ask at the same time, and each one waits for its own answer. On a phone, a dot marks the tabs of the models that wait for you.
+
+Once a model is done, its card shows what it says it did, then the files it changed, with the lines added and removed. Hover a file to read its full path. The list shows at most 200 files, and says so when there are more.
+
+Then you can:
+
+- press **Keep this work** under the best result. Timon asks you to confirm, puts its files in your project, uncommitted, then adds your request and that answer to the conversation with the list of the files. The copies of the other models are deleted; their answers stay readable. After you reload the page, only the number of files is shown.
+- press **Throw everything away** to keep none. Models still at work are stopped, the copies are deleted, your files stay as they were, and the answers stay readable.
+
+When a result cannot be put in your project, a message under the cards says why and what to do. If files have also changed on your side in a way that cannot be combined, it names them. Nothing is written and the copies stay, so you can keep another result or try again.
 
 ### Comparing models through the API
 
