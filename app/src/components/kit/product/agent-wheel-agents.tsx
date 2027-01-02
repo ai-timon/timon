@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useMenuPress } from '@/components/chat/chat-column-menu';
 import { useWheelTurn } from '@/components/use-wheel-turn';
 import { agentLabel } from '@/lib/agent-display-name-rule';
@@ -90,14 +90,12 @@ export function WheelAgents({ id, project, hand, centre, swap, leaving, chosen, 
       });
     },
   });
-  const show = (name: string | undefined) => {
-    const index = name === undefined ? -1 : keys.indexOf(name);
+  // The one chosen stays where it is: the ring opens on its first TIMs, those the page puts forward.
+  useLayoutEffect(() => {
+    const index = aimed === undefined ? -1 : keys.indexOf(aimed);
     if (index >= 0) reveal(index);
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- where it opens, once: the person turns it from there.
-  useLayoutEffect(() => { show(aimed ?? chosen); }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another one is aimed at.
-  useEffect(() => { show(aimed); }, [aimed]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another one is aimed at: the person turns it from there.
+  }, [aimed]);
   useWheelNotch(root, turnBy);
 
   const side = wheelSide(hand);

@@ -3,6 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, X } from 'lucide-react';
+import { within } from '@/components/use-wheel-turn';
 import { agentLabel } from '@/lib/agent-display-name-rule';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
@@ -25,10 +26,15 @@ const TARGETS = '[tabindex="0"], button:not([tabindex="-1"])';
 const SWAP_MS = 240;
 /** `--kit-touch-target` (px). */
 const TARGET = 44;
-const keepFocus = (event: MouseEvent) => event.preventDefault();
+const keepFocus = (event: MouseEvent) => { if (within(event)) event.preventDefault(); };
+/** What the keyboard of a phone leaves of the window, which some browsers do not make shorter. */
+const visibleHeight = () => {
+  const visual = window.visualViewport;
+  return visual ? Math.min(window.innerHeight, visual.offsetTop + visual.height) : window.innerHeight;
+};
 
 /** The wheel over the page, around the centre of its button. It lives as long as it is open, and the time it takes to leave. */
-export function OpenWheel({ id, label, button, hand, projects, project, reduced, chosen, aim, byKey, closing, head, onAim, onActivate, onClose, onNew, onMenu }: {
+export function OpenWheel({ id, label, button, hand, projects, project, reduced, chosen, aim, byKey, closing, head, onAim, onActivate, onClose, onSearch, onNew, add, onMenu }: {
   id: string;
   label: string;
   /** The centre of the button. */
@@ -46,12 +52,15 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
   onAim: (aim: WheelAim | null) => void;
   onActivate: (aim: WheelAim) => void;
   onClose: () => void;
+  onSearch: boolean;
   onNew: boolean;
+  /** The page's own "+". */
+  add?: ReactNode;
   onMenu?: WheelMenu;
 }) {
   const wheel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const view = { width: window.innerWidth, height: window.innerHeight };
+  const view = { width: window.innerWidth, height: visibleHeight() };
   const centre = wheelCentre(button, view, hand);
   const index = projects.indexOf(project);
   const leaving = useLeaving(project.id, reduced ? 0 : SWAP_MS);
@@ -101,6 +110,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const { key } = event;
+    if (!within(event)) return;
     if (onMenu && agents[at] && (key === 'ContextMenu' || (event.shiftKey && key === 'F10'))) {
       const box = document.getElementById(`${id}-${at}`)?.getBoundingClientRect();
       event.preventDefault();
@@ -124,7 +134,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
       list.current?.focus({ preventScroll: true });
       if (agents.length) aimAgent(at < 0 ? (key === 'ArrowDown' ? 0 : -1) : at + (key === 'ArrowDown' ? 1 : -1));
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') step((key === 'ArrowLeft') === (hand === 'right') ? 1 : -1);
-    else if (key === '/') onActivate({ kind: 'search' });
+    else if (key === '/' && onSearch) onActivate({ kind: 'search' });
     else if (key === '+' && onNew) onActivate({ kind: 'new' });
     else if (key.length === 1) {
       const found = agents.findIndex((agent) => agentLabel(agent).toLocaleLowerCase().startsWith(key.toLocaleLowerCase()));
@@ -135,7 +145,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     // The page moving under a mouse at rest aims at nothing.
-    if (event.pointerType !== 'mouse' || event.buttons || (!event.movementX && !event.movementY)) return;
+    if (event.pointerType !== 'mouse' || event.buttons || !within(event) || (!event.movementX && !event.movementY)) return;
     const next = aimAt(event.target as Element);
     if (!sameAim(next, aim)) onAim(next);
   };
@@ -154,13 +164,18 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
   const captionAt = captionPlace(centre, view, hand);
   const handSide = hand === 'left' ? 'left' : 'right';
 
-  const satellite = (kind: 'search' | 'new', name: string, degrees: number, delay: number) => {
+  const satelliteAt = (degrees: number, delay: number) => {
     const spot = wheelPoint(degrees, SATELLITE_RADIUS, hand);
+    return { left: spot.x - TARGET / 2, top: spot.y - TARGET / 2, animationDelay: `${delay}ms` };
+  };
+  /** One alone stands in the middle. */
+  const both = onSearch && (onNew || !!add);
+  const satellite = (kind: 'search' | 'new', name: string, degrees: number, delay: number) => {
     const Icon = kind === 'new' ? Plus : Search;
     return <button key={kind} type="button" aria-label={name} title={name} {...aimProps({ kind })}
       className={cn('absolute grid size-kit-touch-target place-items-center rounded-full text-kit-foreground shadow-kit-2 [--kit-fill:var(--kit-surface-3)]', KIT_FILL, KIT_FOCUS, KIT_PRESS,
         aim?.kind === kind && '[--kit-fill:var(--kit-surface-4)]', WHEEL_FADE_IN, 'motion-safe:zoom-in-50 motion-safe:fill-mode-backwards')}
-      style={{ left: spot.x - TARGET / 2, top: spot.y - TARGET / 2, animationDelay: `${delay}ms` }}>
+      style={satelliteAt(degrees, delay)}>
       <Icon aria-hidden="true" className="size-5" />
     </button>;
   };
@@ -171,7 +186,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
     // `overflow-clip`, not hidden: the focus going to what is out of sight must not scroll the wheel.
     <div data-kit-wheel="" inert={closing} className="fixed inset-0 z-50 touch-none select-none overflow-clip text-kit-foreground"
       onMouseDown={keepFocus} onContextMenu={keepFocus} onDragStart={keepFocus} onPointerMove={onPointerMove}
-      onClick={(event) => { const hit = aimAt(event.target as Element); if (hit) onActivate(hit); }}>
+      onClick={(event) => { const hit = within(event) ? aimAt(event.target as Element) : null; if (hit) onActivate(hit); }}>
       <NativeViewCover />
       <div aria-hidden="true" onClick={onClose}
         className={cn('absolute inset-0 bg-kit-scrim motion-safe:duration-kit-base', closing ? 'motion-safe:animate-out motion-safe:fade-out motion-safe:fill-mode-forwards' : 'motion-safe:animate-in motion-safe:fade-in')} />
@@ -190,8 +205,10 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
         </div>
         {!agents.length && <p className="pointer-events-none absolute w-24 -translate-x-1/2 -translate-y-1/2 text-balance text-center text-kit-small text-kit-foreground-2"
           style={{ left: middle.x, top: middle.y }}>{t('kitProduct.wheelEmpty')}</p>}
-        {satellite('search', t('kitProduct.wheelSearch'), onNew ? 67.5 : MIDDLE, 180)}
-        {onNew && satellite('new', t('kitProduct.wheelNew'), 22.5, 220)}
+        {onSearch && satellite('search', t('kitProduct.wheelSearch'), both ? 67.5 : MIDDLE, 180)}
+        {add ? <div data-wheel-add="" style={satelliteAt(both ? 22.5 : MIDDLE, 220)}
+          className={cn('absolute grid size-kit-touch-target place-items-center rounded-full bg-kit-surface-3 shadow-kit-2', WHEEL_FADE_IN, 'motion-safe:zoom-in-50 motion-safe:fill-mode-backwards')}>{add}</div>
+          : onNew && satellite('new', t('kitProduct.wheelNew'), both ? 22.5 : MIDDLE, 220)}
         <button type="button" aria-label={t('kitOverlays.close')} title={t('kitOverlays.close')} onClick={onClose}
           className={cn('absolute -left-6 -top-6 grid size-kit-fab-size place-items-center rounded-full shadow-kit-2 [--kit-fill:var(--kit-surface-3)]', KIT_FILL, KIT_FOCUS, KIT_PRESS)}>
           <X aria-hidden="true" className="size-5" />

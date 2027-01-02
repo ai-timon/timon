@@ -41,7 +41,7 @@ const still = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What is painted elsewhere (the list the "+" opens) still sends its React events up here. */
-const within = (event: { currentTarget: Element; target: EventTarget }): boolean =>
+export const within = (event: { currentTarget: Element; target: EventTarget }): boolean =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 
 export function useWheelTurn({ list, centre, hand, keys, ring = PHONE_RING, spots, glide = false, onTurn }: {

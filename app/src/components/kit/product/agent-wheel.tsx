@@ -22,8 +22,8 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   /** Optional Alt + letter binding, assigned by the host. */
   shortcut?: string;
   onChoose: (agent: KitAgent) => void;
-  /** Opens the list of every agent: "All" on one ring, the search on two. */
-  onShowAll: () => void;
+  /** Opens the list of every agent: "All" on one ring, the search on two. Without it, neither shows. */
+  onShowAll?: () => void;
 
   /**
    * Two rings: the projects around the TIMs of the one chosen. `agents` are then
@@ -34,6 +34,8 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   project?: string;
   /** Shows the "+", with the id of the project on screen (`''` when `projects` is empty). */
   onNew?: (project: string) => void;
+  /** A "+" of the page's own, in place of that one: it leaves the wheel open, for what it adds to come in. */
+  add?: ReactNode;
   /** A long press, a right click or the menu key on an agent, and where to open its menu. */
   onMenu?: (agent: WheelAgent, at: { x: number; y: number }) => void;
   /** Draws an agent's head, in place of its `face`. */
@@ -59,7 +61,7 @@ export function AgentWheel(props: AgentWheelProps) {
 
 function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className,
   // Without `projects` these mean nothing, and must not reach the page.
-  projects: _projects, project: _project, onNew: _onNew, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
+  projects: _projects, project: _project, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
   ...props }: AgentWheelProps) {
   const id = useId();
   const fab = useRef<HTMLButtonElement>(null);
@@ -77,7 +79,7 @@ function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll
   const selected = agents.find(agent => agent.name === chosen);
   if (selected && !visible.includes(selected)) visible[LIMIT - 1] = selected;
   // The full list only takes a place on the arc when some TIMs have none.
-  const options: (KitAgent | null)[] = agents.length > LIMIT ? [...visible, null] : visible;
+  const options: (KitAgent | null)[] = onShowAll && agents.length > LIMIT ? [...visible, null] : visible;
   const current = Math.min(cursor, options.length - 1);
   const show = () => {
     setClosing(false);
@@ -95,7 +97,7 @@ function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll
     close();
     const agent = visible[index];
     if (agent) onChoose(agent);
-    else onShowAll();
+    else onShowAll?.();
   };
 
   useEffect(() => {
