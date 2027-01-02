@@ -16,6 +16,8 @@ import type { BusEvent } from '../bus.js';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.env.TIMON_FALLBACK_ENABLED = '1';
+// The conversations of this file stay open together, more than the lower ceiling of the day allows.
+process.env.TIMON_HARD_MAX_LIVE_MISSIONS = '500';
 const { stubCliBinaries, stubCodexSignIn } = await import('../../tests/helpers/official-providers.js');
 await stubCliBinaries('claude', 'codex');
 await stubCodexSignIn();
