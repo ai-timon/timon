@@ -215,18 +215,20 @@ test('a setting is never read from a file that answers once', linuxGit, async (t
   const fed = () => {
     dirty(repo);
     ran();
-    const feeder = spawn('sh', ['-c', 'for i in 1 2; do echo "# nothing" > "$1"; sleep 0.1; done; while :; do cat "$2" > "$1"; sleep 0.1; done', 'sh', pipe, join(ROOT, 'evil.cfg')], { stdio: 'ignore' });
-    t.after(() => { feeder.kill('SIGKILL'); });
-    return feeder;
+    const feeder = spawn('sh', ['-c', 'for i in 1 2; do echo "# nothing" > "$1"; sleep 0.1; done; while :; do cat "$2" > "$1"; sleep 0.1; done', 'sh', pipe, join(ROOT, 'evil.cfg')], { stdio: 'ignore', detached: true });
+    // The whole group: the shell's child waits on the pipe.
+    const stop = () => { try { if (feeder.pid) process.kill(-feeder.pid, 'SIGKILL'); } catch { /* already stopped */ } };
+    t.after(stop);
+    return stop;
   };
-  const control = fed();
+  const stopControl = fed();
   assert.doesNotMatch(plain(repo, 'config', '--list', '--includes'), /^filter\.evil/m);
   spawnSync('git', ['-C', repo, 'status'], { timeout: 10_000 });
-  control.kill('SIGKILL');
+  stopControl();
   assert.equal(ran(), true, 'a plain git runs it');
-  const feeder = fed();
+  const stop = fed();
   const r = await host.execAsync('git', ['-C', repo, 'status'], { timeout: 10_000 });
-  feeder.kill('SIGKILL');
+  stop();
   assert.equal(ran(), false);
   assert.match(r.stderr, /^git refused: /);
 });
