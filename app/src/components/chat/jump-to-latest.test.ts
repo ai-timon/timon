@@ -63,7 +63,11 @@ test('JumpToLatest reveals on scroll up, flags new messages below, ignores prepe
   const scroller = document.createElement('div');
   const inner = document.createElement('div');
   scroller.appendChild(inner);
+  const addMessage = () => inner.appendChild(document.createElement('p'));
+  addMessage();
+  let clientWidth = 800;
   Object.defineProperties(scroller, {
+    clientWidth: { get: () => clientWidth, configurable: true },
     scrollHeight: { get: () => scrollHeight, configurable: true },
     clientHeight: { get: () => clientHeight, configurable: true },
     scrollTop: {
@@ -113,11 +117,37 @@ test('JumpToLatest reveals on scroll up, flags new messages below, ignores prepe
   });
   assert.equal(button().getAttribute('data-jump-to-latest'), '', 'older history above is not a new message');
 
-  // New reply arrives at the bottom: scrollHeight grows while scrollTop stays put.
-  await React.act(async () => {
-    scrollHeight = 2900;
+  const geometry = (change: () => void) => React.act(async () => {
+    change();
     for (const cb of resizeListeners) cb();
   });
+  const settled = () => React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+
+  // The column narrows over a few frames and the text wraps again, the bubbles
+  // taking their height after the last width: nothing arrived.
+  await geometry(() => { clientWidth = 700; scrollHeight = 2700; });
+  await geometry(() => { clientWidth = 600; scrollHeight = 2800; });
+  await geometry(() => { scrollHeight = 2850; });
+  await settled();
+  assert.equal(button().getAttribute('data-jump-to-latest'), '', 'text wrapping again is not a new message');
+
+  // A message that arrives meanwhile is announced, even in a thread that gets shorter.
+  await geometry(() => { clientWidth = 800; scrollHeight = 2700; addMessage(); });
+  assert.equal(button().getAttribute('data-jump-to-latest'), 'fresh');
+
+  // Another change of width does not take the announcement away, the end near for a moment or not.
+  await geometry(() => { clientWidth = 700; scrollHeight = 1950; });
+  await geometry(() => { scrollHeight = 2750; });
+  await settled();
+  assert.equal(button().getAttribute('data-jump-to-latest'), 'fresh');
+
+  // Back at the end, then up again: nothing left to announce.
+  await geometry(() => { scrollTop = 1950; });
+  await geometry(() => { scrollTop = 1100; });
+  assert.equal(button().getAttribute('data-jump-to-latest'), '');
+
+  // New reply arrives at the bottom: scrollHeight grows while scrollTop stays put.
+  await geometry(() => { scrollHeight = 2900; });
   assert.equal(button().getAttribute('data-jump-to-latest'), 'fresh');
 
   // Clicking jumps smoothly to the end, calls onJump, and hides the button again.

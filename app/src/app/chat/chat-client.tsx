@@ -6504,6 +6504,8 @@ export function ChatClient({
     : null);
   const toolsHost = usePhoneBarHost('tools');
   const phoneTools = onPhoneBar ? toolsHost : null;
+  const pinsHost = usePhoneBarHost('pins');
+  const phonePins = onPhoneBar ? pinsHost : null;
 
   // Missions delegated by THIS conversation whose return has not come back.
   // Read here and only here: the rail card and the thread banner share the
@@ -6764,7 +6766,7 @@ export function ChatClient({
               )}
             </div>
           )}
-          {browsable && phoneTools && createPortal(<ConversationPanelButtons sheet pins={showPinned} missionId={inIsland ? currentMissionId : null} />, phoneTools)}
+          {browsable && phonePins && createPortal(<ConversationPanelButtons sheet pins={showPinned} missionId={inIsland ? currentMissionId : null} />, phonePins)}
           <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise
