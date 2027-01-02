@@ -688,7 +688,8 @@ test('removing a worktree runs nothing its own settings name', { skip: !hasGit |
   rmSync(mark);
   for (const remove of [host.execAsync, async (...call: Parameters<typeof host.exec>) => host.exec(...call)]) {
     const { repo, tree } = armed();
-    const r = await remove('git', ['-C', repo, 'worktree', 'remove', relative(repo, tree)], { env });
+    assert.match((await remove('git', ['-C', repo, 'worktree', 'remove', relative(repo, tree)], { env })).stderr, /^git refused: .*full path/);
+    const r = await remove('git', ['-C', repo, 'worktree', 'remove', tree], { env });
     assert.equal(r.code, 0, r.stderr);
     assert.equal(existsSync(tree), false);
     assert.equal(existsSync(mark), false);

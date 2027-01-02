@@ -23,7 +23,7 @@ import { chooseLaunchNode } from './launch-path.js';
 import { jobRunSpawn } from './job-run.js';
 import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, gitWorktreeScanArgs, neutralGitCall, neutralGitEnv,
-  offlineGitEnv, parseGitConfigList, parseSubmoduleNames, unfetchedGitmodulesArgs, type GitConfigEntry,
+  offlineGitEnv, parseGitConfigList, parseSubmoduleNames, setGitRefusal, unfetchedGitmodulesArgs, type GitConfigEntry,
 } from './git-neutral.js';
 import { gitPlace, type GitPlace } from './git-place.js';
 
@@ -394,7 +394,7 @@ export function createGenericHost(
         console.error(`[git] refused: ${call.failed.stderr.trim()}`);
         const refusal = ['--no-pager', ...fixedGitConfig().flatMap((pair) => ['-c', pair]), 'rev-parse', '--verify', 'refs/timon/git refused'];
         const l = launch(resolved, refusal);
-        return start(l.file, l.args, { ...opts, env: offlineGitEnv(neutralGitEnv(opts.env ?? process.env)), ...l.extra });
+        return setGitRefusal(start(l.file, l.args, { ...opts, env: offlineGitEnv(neutralGitEnv(opts.env ?? process.env)), ...l.extra }), call.failed.stderr.trim());
       }
       const l = launch(resolved, call.args);
       return start(l.file, l.args, { ...opts, env: call.opts.env, ...l.extra });

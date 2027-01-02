@@ -38,6 +38,13 @@
  * - **No automatic housekeeping**: it runs commands and writes in places the
  *   repository names (`gc.recentObjectsHook`, `gc.repackFilterTo`), and grows
  *   with each git. The git of the user and of the agents still does it.
+ * - **One configuration per call**: what was scanned is what git reads, and
+ *   what any git it starts reads. A repository whose settings depend on a
+ *   condition (`includeIf`) is refused whatever the command, and no call has
+ *   git start another one in another worktree that was not read: the files of a
+ *   new worktree are written by a second call, made and scanned from inside it
+ *   (`addWorktree`), and a worktree is removed by the very path that was read
+ *   (`gitPlace`).
  * - **Where git writes** is the job of `git-place.ts`, which `generic.ts` asks
  *   before each call. Only settings that name a place are replaced here.
  * - **PATH** loses every entry a mission can write (`mission-writable.ts`), so
@@ -68,6 +75,7 @@
  *   folder outside the Timon home is known only as the working directory of
  *   the call.
  */
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, posix, resolve, win32 } from 'node:path';
 import { fencedSystemFolders, missionWritableProblem, missionWritableRoots } from './mission-writable.js';
@@ -106,6 +114,9 @@ const LFS_PROGRAM_KEY = /^lfs\.(customtransfer\..+\.path|extension\..+\.(clean|s
 /** A credential helper given by name alone: no path, no `!command`, no option. */
 const BARE_HELPER_NAME = /^[A-Za-z][\w-]*$/;
 
+/** `[includeIf "<condition>"] path`, listed by git whether the condition holds or not. */
+const CONDITIONAL_INCLUDE = /^includeif\./;
+
 type KeyRule = {
   match: RegExp;
   /** The value to pass when no trusted scope sets one. */
@@ -131,8 +142,9 @@ type KeyRule = {
  * `gpg.{openpgp,x509,ssh}.program`, `gpg.ssh.defaultKeyCommand`,
  * `submodule.*.update`, `remote.*.{uploadpack,receivepack}`,
  * `lfs.customtransfer.*.path`, `lfs.extension.*.{clean,smudge}`, `hook.*`
- * (hooks declared in the configuration by later gits: refused), and
- * `gc.recentObjectsHook` (refused).
+ * (hooks declared in the configuration by later gits: refused),
+ * `gc.recentObjectsHook` (refused), and `includeIf.*` (refused: it may bring
+ * any of these in after the scan).
  *
  * Fixed for every call (`fixedGitConfig`, `neutralGitCall`): `core.fsmonitor`,
  * `core.hooksPath`, `core.editor`, `sequence.editor`, `core.pager` and
@@ -165,6 +177,9 @@ const KEY_RULES: readonly KeyRule[] = [
   { match: /^core\.askpass$/, neutral: () => '' },
   { match: /^core\.alternaterefscommand$/, neutral: () => NEUTRAL_ALTERNATE_REFS_COMMAND },
   { match: /^hook\./, neutral: () => '', refuse: true },
+  // Settings that come and go with the folder, the branch or the remotes: what
+  // is read before the call is not what git, or a git it starts, reads next.
+  { match: CONDITIONAL_INCLUDE, neutral: () => '', refuse: true },
   // A shell command `gc` runs. Git runs every value it finds: none can be
   // replaced.
   { match: /^gc\.recentobjectshook$/, neutral: () => '', refuse: true },
@@ -304,6 +319,19 @@ export function fixedGitConfig(): string[] {
     'maintenance.auto=false',
     'gc.auto=0',
   ];
+}
+
+const refusals = new WeakMap<ChildProcess, string>();
+
+/** A refused git that had to be a process all the same (`spawn`) runs nothing
+ *  and says nothing useful: the reason goes with it, for who waits on it. */
+export function setGitRefusal(child: ChildProcess, reason: string): ChildProcess {
+  refusals.set(child, reason);
+  return child;
+}
+
+export function gitRefusal(child: ChildProcess): string | undefined {
+  return refusals.get(child);
 }
 
 /** What keeps git from fetching an object it misses. Older gits know only the
@@ -794,6 +822,9 @@ export function neutralGitCall(
   } = {},
 ): { args: string[]; env: NodeJS.ProcessEnv } | { refused: string } {
   const scanned: ScannedGitConfig = entries ? scannedGitConfig(entries) : { config: [], env: {} };
+  if (scanned.refused && CONDITIONAL_INCLUDE.test(scanned.refused)) {
+    return { refused: `git refused: the repository configuration reads a file under a condition ("${scanned.refused}"), so Timon cannot tell what git would run; such a setting belongs in your own ~/.gitconfig` };
+  }
   if (scanned.refused) {
     return { refused: `git refused: the repository configuration sets "${scanned.refused}", which Timon cannot neutralize` };
   }

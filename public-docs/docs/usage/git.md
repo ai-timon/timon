@@ -32,6 +32,8 @@ Below it, **Branches** lists the working tree (files changed since the last comm
 
 Timon leaves two kinds of repository for you to change with Git in a terminal, and shows a message instead: one whose folder contains Timon's own data folder (`~/.timon`), such as a repository of your whole home folder, and one that keeps its files in another folder (Git's `core.worktree` setting, outside a submodule). In the first kind, agents still work in their own worktrees.
 
+Timon also runs no Git command that reads settings in a repository whose own configuration loads a file under a condition (`includeIf` in its `.git/config`), and a message says so. Put that setting in your own `~/.gitconfig`, where Timon accepts it. This needs Git 2.26 or later: an older Git does not say which file a setting comes from.
+
 ### Several repositories in one project
 
 A project folder can hold more than one Git repository: a notes repository nested inside the project and ignored by it, for instance. The widget finds, besides the project's own repository, every first-level folder that is a repository the project ignores, and every repository folder listed in the project's `.worktreelinks` file.
