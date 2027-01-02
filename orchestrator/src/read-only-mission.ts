@@ -37,18 +37,21 @@ import { MessageRecipients } from './agent-message-account.js';
 import { apiBaseUrl } from './api-url.js';
 import { getBackend } from './backends/index.js';
 import { backendRunsReadOnlyTools, isProductBackend } from './backends/registry.js';
+import { backendCapabilities, nestedSandboxOf } from './backends/capabilities.js';
 import { promptlessPermissionMode, supportedPermissionModesOf } from './backends/catalog.js';
 import { baseBackendId } from './backends/instance-id.js';
 import type { Backend, PermissionModel, SpawnResult } from './backends/types.js';
 import type { ProviderScratchDir } from './backends/scratch-dir.js';
 import { openMissionScratch } from './backends/provider-scratch.js';
 import type { LaunchSeal } from './backends/launch-seal.js';
+import { COMPARE_WORK_MODE } from './compare-missions.js';
 import { config } from './config/load.js';
 import { isInside, realOrResolved } from './cross-project-writes.js';
 import { getHost } from './host/index.js';
 import { nodeRuntime } from './host/node-runtime.js';
 import type { PluginReadOnlyMissionOptions } from './plugins/sdk-contract/missions.js';
 import { READ_ONLY_META_KEY, readOnlyMarkOf } from './read-only-mark.js';
+import { missionFenceApplies } from './resources.js';
 import { issueReadOnlyMessageToken } from './users/api-tokens.js';
 
 export { isReadOnlySource, READ_ONLY_META_KEY } from './read-only-mark.js';
@@ -177,6 +180,30 @@ export function comparedBackendRefusal(id: string): string | null {
   return promptlessPermissionMode(backend) === NATIVE_READERS_CLI_MODE && backendRunsReadOnlyTools(backend.name)
     ? null
     : `backend ${backend.name} cannot answer read-only with the chosen model`;
+}
+
+/**
+ * Why backend `id` cannot do the work of a comparison in its copy of the project, or null when it
+ * can. What counts is whether something keeps its writes in that copy: the cards and the write guard
+ * of a CLI that asks (`mcp-bridge`), else the sandbox the provider declares for its CLI
+ * (`nestedSandbox.level`), else Timon's fence, which a machine may not have. `fenced`: for tests.
+ */
+export function comparedWorkRefusal(id: string, fenced?: boolean): string | null {
+  let backend: ReturnType<typeof getBackend>;
+  try {
+    backend = getBackend(id);
+  } catch {
+    return `backend ${id} is not available`;
+  }
+  const { name, permissionModel } = backend;
+  if (backend.openRemoteSession || !backendCapabilities(name).worktree) return `backend ${name} cannot work in a copy of the project`;
+  if (!isProductBackend(name)) return `backend ${name} is not one the product answers for: Timon cannot vouch it stays in its copy`;
+  const supported = supportedPermissionModesOf(name);
+  const held = permissionModel === 'mcp-bridge'
+    || (permissionModel === 'sandbox' && (nestedSandboxOf(name)?.level !== undefined || (fenced ?? missionFenceApplies())));
+  return held && (!supported || supported.includes(COMPARE_WORK_MODE))
+    ? null
+    : `backend ${name} cannot be kept in its copy of the project on this machine`;
 }
 
 export const READ_ONLY_GITHUB_MCP = 'read_only_github';

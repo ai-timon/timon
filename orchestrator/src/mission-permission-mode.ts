@@ -10,6 +10,7 @@
  * announced its own session modes is switched to the one the level maps to,
  * in the same session, before its next turn (TODO #1291).
  */
+import { compareWorkOf } from './compare-missions.js';
 import { dbApi, type MissionRow } from './db.js';
 import { loadConfig, type AgentConfig } from './agent-config.js';
 import { defaultBackendName } from './backends/index.js';
@@ -126,7 +127,7 @@ export function missionPermissionState(
     configured,
     source,
     backend,
-    switchable: switchableBackend(backend, missionId),
+    switchable: !compareWorkOf(mission) && switchableBackend(backend, missionId),
     choices: ladder.filter((m) => (!supported || supported.includes(m))
       && (!reachable || reachable.includes(m))
       && permissionModeRefusal(m, authority, backend) === null),
@@ -137,7 +138,8 @@ export function missionPermissionState(
 /** Whether the backend serving `missionId` can take a new level mid-mission. */
 export function missionPermissionSwitchable(missionId: string): boolean {
   const mission = dbApi.getMission(missionId);
-  if (!mission) return false;
+  // A working candidate of a comparison edits its copy and asks for the rest, whatever happens.
+  if (!mission || compareWorkOf(mission)) return false;
   return switchableBackend(backendOf(mission, agentConfigOf(mission)), missionId);
 }
 

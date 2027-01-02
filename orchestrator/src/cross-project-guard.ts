@@ -27,7 +27,7 @@
  * folders, and the trace still records what got through.
  */
 import { homedir } from 'node:os';
-import { isAutonomousMission, missionToolRules, missionWriteScope } from './agent.js';
+import { isAutonomousMission, missionToolRules, missionUnattended, missionWriteScope } from './agent.js';
 import { bus } from './bus.js';
 import { SESSION_FORM_TOOLS, isFormCardTool } from './ask-mcp.js';
 import { NOT_MCP_KINDS, agentRuleMatch, findApproval, type AgentToolRules } from './approval-rules.js';
@@ -239,7 +239,8 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
     journalMode(input, 'permission_mode_allowed', mode);
     return { decision: 'allow', mode };
   }
-  if (!isAutonomousMission(mission)) return { decision: 'ask' };
+  // A model working in its copy asks its person too, save for an edit outside that copy.
+  if (!isAutonomousMission(mission) || (!outside && !missionUnattended(mission))) return { decision: 'ask' };
   if (input.timonScopes && rememberedApproval(input)) return { decision: 'ask' };
   journalMode(input, 'permission_mode_refused', mode, outside ?? undefined);
   console.log(

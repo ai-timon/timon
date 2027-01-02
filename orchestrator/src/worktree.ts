@@ -432,6 +432,25 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<v
 }
 
 /**
+ * Removes a worktree and its branch with everything they hold, committed or
+ * not. Only for work its owner threw away: a comparison's copy when its mission
+ * is deleted for good. A task's worktree goes through `removeWorktreeGuarded`.
+ * Throws when the folder stays. `repo` may be the repository's git directory:
+ * the checkout the worktree was made from may be gone by then.
+ */
+export async function discardWorktree(repo: string, path: string, branch: string): Promise<void> {
+  await unlinkBeforeRemoval(path);
+  if (existsSync(path)) await discardHalfMadeWorktree(repo, path);
+  // Its folder removed by hand: git would still hold the branch for it.
+  else await gitProbe(repo, ['worktree', 'prune']);
+  if (existsSync(path)) throw new Error(`the folder ${path} could not be removed`);
+  if (await branchExists(repo, `refs/heads/${branch}`)) {
+    await exec('git', ['-C', repo, 'branch', '-D', branch], { timeout: 10_000 });
+  }
+  invalidateGitReads();
+}
+
+/**
  * Removes a leftover folder that is no worktree from a task's worktree path,
  * through the same guards as the garbage collector's shell purge: a `.git`,
  * even a dangling one, keeps the folder, and links inside are removed one by
