@@ -348,7 +348,8 @@ export function TerminalView({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Above the button of a phone's agents, which leaves while a person types.
+    <div className="flex h-full min-h-0 flex-col pb-[var(--timon-phone-room-b,0px)] focus-within:pb-0">
       <div className="relative min-h-0 flex-1">
         <div ref={hostRef} style={{ background: TERMINAL_BACKGROUND }} className="absolute inset-0 px-2 py-1.5" onClick={() => termRef.current?.focus()} onContextMenu={openMenu} />
         {state !== 'open' && (

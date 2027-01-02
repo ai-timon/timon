@@ -603,6 +603,8 @@
     "hand": "Hand",
     "handRight": "Right",
     "handLeft": "Left",
+    "agentsButton": "Agents button",
+    "putBack": "Put it back",
     "themeLayoutTitle": "Theme and layout",
     "tintNative": "Native greys",
     "tintLightTitle": "Light mode tint",

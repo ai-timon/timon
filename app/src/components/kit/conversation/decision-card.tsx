@@ -115,7 +115,7 @@ export function DecisionFrame({
         {spoken && name ? <h3 id={id} className="flex min-w-0 items-center gap-2 text-kit-ui font-normal text-kit-muted-foreground">
           {head && <HeadSlot size={24}>{head}</HeadSlot>}
           <span className="min-w-0">{emphasise(part => title.replace(name, part), <b className="font-semibold text-kit-foreground">{name}</b>)}</span>
-        </h3> : <h3 id={id} className="text-kit-title">{title}</h3>}
+        </h3> : <h3 id={id} className="whitespace-pre-line text-kit-title">{title}</h3>}
         {children}
         {effect && <p id={id + '-effect'} className="text-kit-small text-kit-muted-foreground">{effect}</p>}
         {error && <p role="alert" className="flex items-center gap-2 text-kit-small text-kit-destructive">
@@ -129,10 +129,15 @@ export function DecisionFrame({
 
 interface Choice { label: string; description?: string; actor?: 'agent' | 'user' }
 interface Question { title: string; options?: readonly Choice[]; multiSelect?: boolean }
-interface Reply { selected: number[]; text: string }
+export interface Reply { selected: number[]; text: string }
+/** What is ticked and typed so far, and the question shown. */
+export interface DecisionProgress { answers: readonly Reply[]; index: number }
 type Questions = {
   questions: readonly Question[] & { readonly length: 1 | 2 | 3 | 4 };
   onAnswers: (answers: Reply[]) => void;
+  /** Given with `onProgressChange` when the caller keeps the answers, for them to outlive the card. Without it the card keeps its own. */
+  progress?: DecisionProgress;
+  onProgressChange?: (progress: DecisionProgress) => void;
 };
 type Direct = { question: string; primary: string; secondary: string; onAnswer: (answer: string) => void };
 
@@ -147,8 +152,8 @@ export function DecisionCard(props: DecisionCardProps) {
     return <DecisionFrame {...card} title="" />;
   }
   if ('questions' in props) {
-    const { questions, onAnswers, variant, ...card } = props;
-    return <QuestionForm card={card} questions={questions} onAnswers={onAnswers} />;
+    const { questions, onAnswers, progress, onProgressChange, variant, ...card } = props;
+    return <QuestionForm card={card} questions={questions} onAnswers={onAnswers} progress={progress} onProgressChange={onProgressChange} />;
   }
   if ('question' in props) {
     const { question, primary, secondary, onAnswer, variant, ...card } = props;
@@ -159,15 +164,18 @@ export function DecisionCard(props: DecisionCardProps) {
   return <DecisionFrame {...card} title="" notice={variant === 'expired' ? t('kitConversation.expired') : t('kitConversation.refused')} />;
 }
 
-function QuestionForm({ card: props, questions, direct, onAnswers }: Questions & { card: CardProps; direct?: Omit<Direct, 'question'> }) {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Reply[]>(() => questions.map(() => ({ selected: [], text: '' })));
+function QuestionForm({ card: props, questions, direct, onAnswers, progress, onProgressChange }: Questions & { card: CardProps; direct?: Omit<Direct, 'question'> }) {
+  const [own, setOwn] = useState<DecisionProgress>(() => ({ answers: questions.map(() => ({ selected: [], text: '' })), index: 0 }));
   const [other, setOther] = useState(false);
   const id = useId();
+  const { answers, index: wanted } = progress ?? own;
+  const keep = (next: DecisionProgress) => { if (!progress) setOwn(next); onProgressChange?.(next); };
+  const missing = answers.findIndex(a => !a.selected.length && !a.text.trim());
+  // Answers kept elsewhere may stop on a later question than the first one left open: Send would stay dead there.
+  const index = Math.min(wanted, missing < 0 ? questions.length - 1 : missing);
   const question = questions[index]!;
   const reply = answers[index]!;
-  const update = (value: Reply) => setAnswers(answers.map((a, i) => index === i ? value : a));
-  const missing = answers.findIndex(a => !a.selected.length && !a.text.trim());
+  const update = (value: Reply) => keep({ answers: answers.map((a, i) => index === i ? value : a), index });
   const last = index === questions.length - 1;
   const canChoose = !!direct || !!question.options?.length;
   const showText = !canChoose || other || (!direct && !!reply.text);
@@ -181,7 +189,7 @@ function QuestionForm({ card: props, questions, direct, onAnswers }: Questions &
   }
   function go(next: number) {
     if (next < 0 || next >= questions.length || (missing >= 0 && next > missing)) return;
-    setIndex(next);
+    keep({ answers, index: next });
     setOther(false);
     document.getElementById(id + '-tab-' + next)?.focus();
   }
@@ -210,7 +218,7 @@ function QuestionForm({ card: props, questions, direct, onAnswers }: Questions &
           event.preventDefault();
           if (props.busy || missing === index) return;
           if (!last) go(index + 1);
-          else if (missing < 0) onAnswers(answers);
+          else if (missing < 0) onAnswers([...answers]);
         }}>
         {direct && !other && <div className="ml-auto flex w-full flex-col gap-2 sm:w-fit sm:max-w-full">
           <Button className="w-full max-sm:min-h-kit-touch-target" variant="primary" loading={props.busy}

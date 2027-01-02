@@ -14,11 +14,12 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { useWheelHeight } from '@/components/kit/product/agent-wheel-view';
 import { PhoneAgents } from '@/components/phone-agents';
 import { PhonePanel, phonePanelId } from '@/components/phone-panel';
 import { t } from '@/lib/i18n';
 import { phoneBarHostRef, setPhonePanel, usePhoneBar } from '@/lib/phone-bar';
-import { usePhoneHand } from '@/lib/phone-hand';
+import { usePhoneHand, usePhoneHeight } from '@/lib/phone-hand';
 import { cn } from '@/lib/utils';
 
 /** The browser's own answer where it has one: `history.length` also counts what is ahead and other sites. */
@@ -93,18 +94,22 @@ export function PhoneBarRow() {
  * Over the page, where the button of the agents floats while no composer holds
  * it. Its centre is the one it has in a composer, or a swipe to a column would
  * make it jump; the visible height, not the window's, keeps it above an
- * iPhone's keyboard. Painted beside the header, whose bar slides away.
+ * iPhone's keyboard. Or at the height where the person put it. Painted beside
+ * the header, whose bar slides away.
  */
 export function PhoneCorner() {
   const hand = usePhoneHand();
+  const height = useWheelHeight(usePhoneHeight());
   return (
     <div
       ref={phoneBarHostRef.corner}
       data-phone-corner=""
       className={cn(
-        'fixed top-[calc(var(--timon-vvt,0px)+var(--timon-vvh,100dvh)-var(--timon-phone-corner-b))] z-[16] -translate-y-full empty:hidden',
+        'fixed z-[16] empty:hidden',
+        height === null ? 'top-[calc(var(--timon-vvt,0px)+var(--timon-vvh,100dvh)-var(--timon-phone-corner-b))] -translate-y-full' : '-translate-y-1/2',
         hand === 'left' ? 'left-[var(--timon-phone-corner-x)]' : 'right-[var(--timon-phone-corner-x)]',
       )}
+      style={height === null ? undefined : { top: `calc(var(--timon-vvt, 0px) + ${height}px)` }}
     />
   );
 }

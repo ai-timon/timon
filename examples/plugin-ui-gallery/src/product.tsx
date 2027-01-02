@@ -34,6 +34,15 @@ const alex: Agent = { name: 'Alex', state: 'idle', face: timFace('alex') };
 const team: Agent[] = [sable, indigo, moss, plum, maple, alex,
   ...['Hazel', 'Reed', 'Clover', 'Juniper', 'Wren', 'Basil'].map((name, i) => ({ name, state: states[(i * 2 + 2) % 5]! }))];
 const allNames = team.map(agent => agent.name).join(' · ');
+/** The outer ring of the wheel: any group of TIMs, with or without an icon and a colour of its own. */
+const projects: React.ComponentProps<typeof AgentWheel>['projects'] = [
+  { id: 'waiting', name: 'Waiting for you', color: 'var(--kit-warning)', icon: <Icon path="M12 8v5M12 16.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />, agents: [{ ...indigo, detail: 'Do I keep the 16 px margin?' }] },
+  { id: 'hand', name: 'At hand', icon: star, agents: team },
+  { id: 'shop', name: 'Shop', color: '#3b82f6', agents: [{ ...sable, detail: 'Reads the product sheets' }, moss] },
+  { id: 'trip', name: 'A long way around the lake', color: 'var(--kit-tag-teal-ink)', agents: team.slice(3, 9) },
+  { id: 'podcast', name: 'Podcast', color: '#db2777', agents: [] },
+  { id: 'garden', name: 'Garden', color: 'var(--kit-tag-violet-ink)', icon: plus, agents: [maple, alex] },
+];
 const title = (name: string) => name[0]!.toUpperCase() + name.slice(1);
 const portrait = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
   + '<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cda3"/><stop offset="1" stop-color="#6e3a27"/></linearGradient></defs>'
@@ -128,12 +137,15 @@ export const product: Record<string, Example> = {
   AgentWheel({ report }) {
     const [left, change] = React.useState(false);
     const [few, limit] = React.useState(false);
+    const [rings, turn] = React.useState(true);
     const [chosen, choose] = React.useState(sable.name);
     return <Row label="Open the wheel in the bottom corner"><Stack>
+      <Switch label="Two rings: the projects around their TIMs" checked={rings} onCheckedChange={turn} />
       <Switch label="Left hand" checked={left} onCheckedChange={change} />
-      <Switch label="Three TIMs: no “All”" checked={few} onCheckedChange={limit} />
+      {!rings && <Switch label="Three TIMs: no “All”" checked={few} onCheckedChange={limit} />}
       <Note>Chosen: {chosen}</Note>
-      <AgentWheel agents={few ? team.slice(0, 3) : team} chosen={chosen} variant={left ? 'left-handed' : 'right-handed'}
+      <AgentWheel key={String(rings)} agents={few && !rings ? team.slice(0, 3) : team} chosen={chosen} variant={left ? 'left-handed' : 'right-handed'}
+        {...rings && { projects, project: 'hand', onNew: (id: string) => report('New TIM: ' + id), onMenu: (agent: Agent) => report('Menu: ' + agent.name) }}
         onChoose={(agent: Agent) => { choose(agent.name); report(agent.name); }} onShowAll={() => report(allNames)} /></Stack></Row>;
   },
   HomeAgents({ report }) {

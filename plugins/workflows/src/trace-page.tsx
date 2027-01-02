@@ -91,7 +91,7 @@ export function TracePage({ traceId }: { traceId: string }) {
         {workflowRun && <Link href={`/workflows/runs/${workflowRun}`} className="ml-2 inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" />{t('workflows.openRun')}</Link>}
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col overflow-auto bg-card p-3">
+        <aside className="flex h-full min-h-0 flex-col overflow-auto bg-card p-3">
           <div className="grid grid-cols-3 gap-2">
             <Kpi label={t('workflows.kpi.missions')} value={String(a.missions)} />
             <Kpi label={t('workflows.kpi.tools')} value={String(a.tools)} />

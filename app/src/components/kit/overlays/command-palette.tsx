@@ -44,20 +44,29 @@ export interface CommandPaletteProps extends Omit<LayerProps, 'results'> {
   onSwitchToExpert?: () => void;
   onQueryChange?: (query: string) => void;
   shortcut?: boolean;
+  /** What the field asks for, when the results are of one kind only. */
+  placeholder?: string;
+  /** What to try when nothing matches. */
+  emptyHint?: string;
 }
 
 type Row = Command & { group?: Group; actions?: Command[]; more?: boolean };
 
+/** Case and accents do not count: a phone's keyboard makes them slow to type. */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase();
+
 function match(label: string, query: string) {
-  const index = label.toLocaleLowerCase().indexOf(query);
-  if (!query || index < 0) return label;
+  const folded = fold(label);
+  const index = folded.indexOf(query);
+  // Folding may change the length of a few scripts: the place found is then not the label's.
+  if (!query || index < 0 || folded.length !== label.length) return label;
   return <>{label.slice(0, index)}<strong className="font-[650] text-kit-foreground">{label.slice(index, index + query.length)}</strong>{label.slice(index + query.length)}</>;
 }
 
 const ROW = 'flex h-12 shrink-0 items-center gap-3 rounded-kit-card px-3 sm:h-10 kit-coarse:min-h-kit-touch-target';
 
 export function CommandPalette({ results, loading, skeleton, expert, defaultQuery = '', onSwitchToExpert, onQueryChange, shortcut = true,
-  className, open, onOpenChange, inline, ...props }: CommandPaletteProps) {
+  placeholder = t('kitOverlays.searchHint'), emptyHint = t('kitOverlays.emptyHint'), className, open, onOpenChange, inline, ...props }: CommandPaletteProps) {
   const id = useId();
   const phone = usePhone();
   const [query, setQuery] = useState(defaultQuery);
@@ -68,7 +77,7 @@ export function CommandPalette({ results, loading, skeleton, expert, defaultQuer
   const [announcement, setAnnouncement] = useState('');
   const [distance, setDistance] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = fold(query.trim());
   const labels = {
     recent: t('kitOverlays.recent'), agents: t('kitOverlays.agents'), conversations: t('kitOverlays.conversations'),
     actions: t('kitOverlays.actions'), pages: t('kitOverlays.pages'),
@@ -107,7 +116,7 @@ export function CommandPalette({ results, loading, skeleton, expert, defaultQuer
   }, [open, defaultQuery]);
 
   const matches = results.filter(row => needle
-    ? [row.label, row.detail].some(text => text?.toLocaleLowerCase().includes(needle))
+    ? [row.label, row.detail].some(text => text && fold(text).includes(needle))
     : row.recent || row.waiting);
   const visible = matches.filter(row => expert || !row.expert);
   if (!expert && onSwitchToExpert && matches.length > visible.length) {
@@ -158,7 +167,7 @@ export function CommandPalette({ results, loading, skeleton, expert, defaultQuer
         <label id={id + '-title'} htmlFor={id} className="sr-only">{t('kitOverlays.search')}</label>
         {/* The field is the dialog itself: it always holds the focus, so the caret is enough to say it. */}
         <input id={id} type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls={id + '-list'}
-          aria-activedescendant={selected ? id + '-' + active : undefined} value={query} placeholder={t('kitOverlays.searchHint')}
+          aria-activedescendant={selected ? id + '-' + active : undefined} value={query} placeholder={placeholder}
           autoComplete="off" enterKeyHint="go"
           className="h-full min-w-0 flex-1 bg-transparent text-kit-title font-normal text-kit-foreground caret-kit-primary placeholder:text-kit-faint-foreground focus-visible:outline-none kit-coarse:text-base"
           onChange={event => search(event.currentTarget.value)}
@@ -220,7 +229,7 @@ export function CommandPalette({ results, loading, skeleton, expert, defaultQuer
       </div>
       {!loading && !selected && needle ? <div role="status" className="grid shrink-0 justify-items-center gap-1 px-3 pb-5 pt-6 text-center">
         <span className="max-w-full break-words text-kit-title text-kit-foreground">{t('kitOverlays.emptyTitle', { query })}</span>
-        <span className="text-kit-small text-kit-muted-foreground">{t('kitOverlays.emptyHint')}</span>
+        <span className="text-kit-small text-kit-muted-foreground">{emptyHint}</span>
       </div> : null}
       {selected && <div aria-hidden="true" className="hidden shrink-0 flex-wrap gap-x-4 gap-y-1 px-3 pb-1 pt-2 text-kit-micro text-kit-muted-foreground sm:flex">
         <span><Kbd className="mr-1 bg-kit-surface-4">↑ ↓</Kbd>{t('kitOverlays.choose')}</span>

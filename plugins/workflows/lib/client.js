@@ -27,9 +27,9 @@ function onDemand(load) {
   return (props) => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Screen, { ...props }));
 }
 var WorkflowsPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-page-QK23623X.js").then((m) => ({ default: m.WorkflowsPage })));
-var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-FWVN6HOB.js").then((m) => ({ default: m.WorkflowBuilder })));
-var WorkflowRunPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-run-page-IEOZVQAK.js").then((m) => ({ default: m.WorkflowRunPage })));
-var TracePage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-trace-page-4374HYUA.js").then((m) => ({ default: m.TracePage })));
+var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-SILQV3HY.js").then((m) => ({ default: m.WorkflowBuilder })));
+var WorkflowRunPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-run-page-XMEQLBPI.js").then((m) => ({ default: m.WorkflowRunPage })));
+var TracePage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-trace-page-ZOD4GY4D.js").then((m) => ({ default: m.TracePage })));
 var WorkflowRunsWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-widget-QJW24JZC.js").then((m) => ({ default: m.WorkflowRunsWidget })));
 var ChatTraceWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-chat-trace-widget-COELBXJ7.js").then((m) => ({ default: m.ChatTraceWidget })));
 function pathSegments(pathname) {
