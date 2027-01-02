@@ -70,7 +70,7 @@ function commitFile(cwd: string, file: string, message: string): string {
 
 /** `main` with one commit, and a `feature` branch one commit ahead of it. */
 function makeRepo(): { repo: string; mainHead: string; featureHead: string } {
-  const repo = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
+  const repo = join(process.env.TIMON_HOME!, 'workspace', `repo-${randomUUID()}`);
   mkdirSync(repo, { recursive: true });
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'config', 'user.email', 't@example.invalid');

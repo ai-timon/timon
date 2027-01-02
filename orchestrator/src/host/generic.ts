@@ -25,6 +25,7 @@ import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, neutralGitCall, neutralGitEnv, parseGitConfigList,
   parseSubmoduleNames, type GitConfigEntry,
 } from './git-neutral.js';
+import { gitPlace, type GitPlace } from './git-place.js';
 
 /** Where the adapter reads `host.binaries` at each resolution. */
 export type BinaryPins = () => Record<string, string | null>;
@@ -208,7 +209,8 @@ export function createGenericHost(
   // Every git the daemon runs goes through `git-neutral.ts`: a mission writes
   // the repositories it runs in, and git executes what their configuration
   // names (GHSA-f58g). The configuration scan fails closed: a call whose
-  // scan did not answer does not run.
+  // scan did not answer does not run. `git-place.ts` then decides where the
+  // call works, and refuses one that would write in Timon's own data.
   type GitCall = { args: string[]; opts: ExecOpts } | { failed: ExecResult };
   const scanOptions = (opts: ExecOpts): ExecOpts => ({
     ...(opts.cwd ? { cwd: opts.cwd } : {}),
@@ -217,29 +219,42 @@ export function createGenericHost(
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true,
   });
-  const finishGitCall = (args: string[], opts: ExecOpts, entries: GitConfigEntry[] | null, submodules: string[] = []): GitCall => {
-    const call = neutralGitCall(args, entries, opts.env ?? process.env, { submodules, ...(typeof opts.cwd === 'string' ? { cwd: opts.cwd } : {}) });
-    if ('refused' in call) return { failed: { code: 1, stdout: '', stderr: call.refused } };
-    return { args: call.args, opts: { ...opts, env: call.env } };
+  const gitFolder = (opts: ExecOpts) => (typeof opts.cwd === 'string' ? opts.cwd : undefined);
+  const refusedGit = (stderr: string): { failed: ExecResult } => ({ failed: { code: 1, stdout: '', stderr } });
+  const finishGitCall = (args: string[], opts: ExecOpts, entries: GitConfigEntry[] | null, place: GitPlace, submodules: string[] = []): GitCall => {
+    if ('failed' in place) return place;
+    if ('refused' in place) return refusedGit(place.refused);
+    const cwd = gitFolder(opts);
+    const call = neutralGitCall(args, entries, opts.env ?? process.env, { submodules, ...(cwd ? { cwd } : {}) });
+    if ('refused' in call) return refusedGit(call.refused);
+    return { args: call.args, opts: { ...opts, env: { ...call.env, ...place.env } } };
   };
   const gitCallSync = (file: string, args: string[], opts: ExecOpts): GitCall => {
-    const scan = gitScanArgs(args);
-    if (!scan) return finishGitCall(args, opts, null);
     const run = (scanArgs: string[]): ExecResult => {
       const l = launch(file, scanArgs);
       const r = spawnSync(l.file, l.args, { ...scanOptions(opts), ...l.extra, encoding: 'utf8' });
       return { ...resultOf(r), ...((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? { timedOut: true } : {}) };
     };
+    const placed = (entries: GitConfigEntry[] | null): GitPlace => {
+      const steps = gitPlace(args, gitFolder(opts), entries);
+      let step = steps.next();
+      while (!step.done) step = steps.next(run(step.value));
+      return step.value;
+    };
+    const scan = gitScanArgs(args);
+    if (!scan) return finishGitCall(args, opts, null, placed(null));
     let scoped = true;
     let r = run(scan.scoped);
     if (r.code !== 0 && !r.timedOut) { scoped = false; r = run(scan.plain); }
     if (r.code !== 0) return { failed: r };
+    const entries = parseGitConfigList(r.stdout, scoped);
+    const place = placed(entries);
     const toplevel = gitToplevelArgs(args);
-    if (!toplevel) return finishGitCall(args, opts, parseGitConfigList(r.stdout, scoped));
+    if (!toplevel || !('env' in place)) return finishGitCall(args, opts, entries, place);
     const top = run(toplevel);
     if (top.code !== 0) return { failed: top };
     const names = parseSubmoduleNames(gitmodulesScanArgs(args, top.stdout.trim()).map((a) => run(a).stdout));
-    return finishGitCall(args, opts, parseGitConfigList(r.stdout, scoped), names);
+    return finishGitCall(args, opts, entries, place, names);
   };
   type GitConfigScan = { entries: GitConfigEntry[] } | { failed: ExecResult };
   const queuedScans = new Map<string, Promise<GitConfigScan>>();
@@ -274,20 +289,27 @@ export function createGenericHost(
   }
 
   const gitCallAsync = async (file: string, args: string[], opts: ExecOpts): Promise<GitCall> => {
-    const scan = gitScanArgs(args);
-    if (!scan) return finishGitCall(args, opts, null);
     const run = (scanArgs: string[]) => {
       const l = launch(file, scanArgs);
       return execFileResult(l.file, l.args, { ...scanOptions(opts), ...l.extra });
     };
+    const placed = async (entries: GitConfigEntry[] | null): Promise<GitPlace> => {
+      const steps = gitPlace(args, gitFolder(opts), entries);
+      let step = steps.next();
+      while (!step.done) step = steps.next(await run(step.value));
+      return step.value;
+    };
+    const scan = gitScanArgs(args);
+    if (!scan) return finishGitCall(args, opts, null, await placed(null));
     const config = await asyncConfigScan(file, scan, opts, run);
     if ('failed' in config) return config;
+    const place = await placed(config.entries);
     const toplevel = gitToplevelArgs(args);
-    if (!toplevel) return finishGitCall(args, opts, config.entries);
+    if (!toplevel || !('env' in place)) return finishGitCall(args, opts, config.entries, place);
     const top = await run(toplevel);
     if (top.code !== 0) return { failed: top };
     const outputs = await Promise.all(gitmodulesScanArgs(args, top.stdout.trim()).map(async (a) => (await run(a)).stdout));
-    return finishGitCall(args, opts, config.entries, parseSubmoduleNames(outputs));
+    return finishGitCall(args, opts, config.entries, place, parseSubmoduleNames(outputs));
   };
 
   // The native build behind an npm launcher (C1 `npmNative`) gets what the launcher would have given it.

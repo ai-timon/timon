@@ -1,5 +1,6 @@
 /**
- * What the file routes of an agent may touch under the Timon home.
+ * What the file routes of an agent, and the daemon's own git, may touch under
+ * the Timon home.
  *
  * An agent's folder can hold the Timon home (a project registered on the
  * user's home) or lie inside it (a worktree, the shared workspace). Everything
@@ -37,6 +38,11 @@ function same(a: string, b: string, stat: Stat): boolean {
   return one !== undefined && two !== undefined && one.ino !== 0n && one.ino === two.ino && one.dev === two.dev;
 }
 
+/** The same existing folder, whatever its two spellings. */
+export function sameFolder(a: string, b: string): boolean {
+  return same(a, b, followed);
+}
+
 /** `path` and every folder above it, deepest first. */
 function lineage(path: string): string[] {
   const out = [resolve(path)];
@@ -65,6 +71,12 @@ export function timonHomeWritable(target: string): boolean {
   // A working zone holds the folders of many: only what is inside it is written.
   if (segments !== null) return segments.length > 1 && WORKING_ENTRIES.includes(segments[0]!);
   return !holdsTimonHome(target);
+}
+
+/** Whether git may write anything below `root`, a path whose links are already resolved (`host/git-place.ts`). */
+export function timonHomeTreeWritable(root: string): boolean {
+  const segments = segmentsInTimonHome(root);
+  return segments === null ? !holdsTimonHome(root) : WORKING_ENTRIES.includes(segments[0] ?? '');
 }
 
 /** Removing or moving `target` would take the Timon home with it, by its real place or by a link leading to it. */

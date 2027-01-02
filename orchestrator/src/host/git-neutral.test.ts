@@ -577,7 +577,7 @@ test('a configuration scan that fails stops the call', { skip: !hasGit }, async 
 });
 
 test('concurrent Git reads share a config scan and a later read scans again', { skip: !hasGit }, async (t) => {
-  const repo = mkdtempSync(join(HOME, 'scan-batch-'));
+  const repo = mkdtempSync(join(tmpdir(), 'timon-scan-batch-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(host.exec('git', ['init', '-q'], { cwd: repo }).code, 0);
   const trace = join(repo, 'trace');
