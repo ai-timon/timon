@@ -2,7 +2,7 @@
  * The copies of a comparison whose models do the work: one git worktree per
  * candidate, cut from the last commit of the agent's folder, on a branch of its
  * own. A candidate works there, and its copy is all Timon opens to it in writing
- * (`inCompareCopy`, `missionWriteScope`); past it, its CLI's judge decides.
+ * (`inCompareCopy`, `missionWriteScope`); past it, its permission mode decides.
  *
  * A copy lives as long as its mission: the cleanup of the worktrees leaves it
  * (`worktree-gc.ts`), and deleting the mission for good removes it. Its name and
