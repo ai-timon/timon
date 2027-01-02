@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
-import { AppWindow, Archive, ArchiveRestore, Check, Copy, GitFork, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, PinOff, Share2, Square, Target, TerminalSquare, Trash2, type LucideIcon } from 'lucide-react';
+import { AppWindow, Archive, ArchiveRestore, Construction, Copy, GitFork, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, PinOff, Share2, Square, TerminalSquare, Trash2, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { useWidgetEditing } from '@/components/widget-host/widget-host';
@@ -228,7 +228,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
     if (!groups || open.length === 0) return [];
     const links = groups.memberships[mission.id] ?? [];
     return [{
-      key: 'group', label: t('missionList.addToGroup'), icon: <Target className={ICON} />, onSelect: () => {},
+      key: 'group', label: t('missionList.addToGroup'), icon: <Construction className={ICON} />, onSelect: () => {},
       submenu: open.map((group) => {
         const via = links.find((link) => link.group === group.id && link.via !== 'started')?.via;
         // In it through its task or its parent: only that link, kept elsewhere, can take it out.
@@ -236,7 +236,8 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
         return {
           key: group.id,
           label: group.title,
-          icon: via ? <Check className={ICON} /> : <span aria-hidden className={`${ICON} shrink-0`} />,
+          icon: <Construction className={`${ICON} shrink-0`} />,
+          checked: via !== undefined,
           title: byHand ? t('missionList.removeFromGroup') : via ? t('missionList.inGroupByWork') : undefined,
           onSelect: () => {
             if (via && !byHand) toast.info(t('missionList.inGroupByWork'));

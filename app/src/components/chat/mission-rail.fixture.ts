@@ -197,7 +197,7 @@ export async function openRail(state: Daemon, props: Partial<Parameters<typeof M
   const all = (selector: string, within: ParentNode = host) => Array.from(within.querySelectorAll<HTMLElement>(selector));
   const section = (name: string) => host.querySelector<HTMLElement>(`[data-missions-section="${name}"]`);
   const row = (id: string, where?: string) => host.querySelector<HTMLElement>(`[data-mission-row="${id}"]${where ? `[data-mission-section="${where}"]` : ''}`);
-  const items = () => all('[role="menuitem"]', document);
+  const items = () => all('[role="menuitem"], [role="menuitemcheckbox"]', document);
   const item = (label: string) => items().find((node) => node.textContent?.trim().startsWith(label));
   const click = async (node: Element | null | undefined) => {
     if (!node) throw new Error('nothing to click');

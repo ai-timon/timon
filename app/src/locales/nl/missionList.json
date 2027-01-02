@@ -2,6 +2,7 @@
   "missionList": {
     "forYou": "Voor u",
     "pinned": "Vastgezet",
+    "pinnedConversations": "Vastgezette gesprekken",
     "groups": "Werkstromen",
     "routines": "Routines",
     "failed": "Mislukt",

@@ -2,6 +2,7 @@
   "missionList": {
     "forYou": "待您处理",
     "pinned": "已置顶",
+    "pinnedConversations": "已置顶的对话",
     "groups": "工作流",
     "routines": "例行任务",
     "failed": "失败",
