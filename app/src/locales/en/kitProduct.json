@@ -4,7 +4,7 @@
     "wheel": "TIMs, {waiting} waiting",
     "allCount": "All · {count}",
     "wheelProjects": "Projects",
-    "wheelSearch": "Search for a TIM",
+    "wheelSearch": "Find a TIM",
     "wheelNew": "New TIM",
     "wheelCount": "{count, plural, one {# TIM} other {# TIMs}}",
     "wheelEmpty": "No TIM here yet",

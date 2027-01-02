@@ -171,7 +171,7 @@ test('the wheel opens on the agents at hand, with the projects around them', asy
   await renderTopBar(false, async (_host, act) => {
     const press = (what: string) => act(async () => { find(what).click(); });
     await waitUntil(act, () => find('[data-phone-waiting]')?.textContent === '1', 'the one that waits to be counted');
-    assert.match(find('[data-phone-thumb]').getAttribute('aria-label')!, /1 needs you/);
+    assert.match(find('[data-phone-thumb]').getAttribute('aria-label')!, /1 waiting for you/);
     await press('[data-phone-thumb]');
     assert.deepEqual(ringNames(), ['Waiting for you', 'At hand', 'Atlas', 'Nova', 'Void', 'No project'], 'the project at work first');
     assert.equal(find('[role="tab"][aria-selected="true"]').getAttribute('aria-label'), 'At hand');

@@ -86,7 +86,7 @@ test('the left hand mirrors the arrows; Tab stays in the wheel; Escape and the c
     assert.ok(page.get('[role="dialog"]').contains(el));
     seen.add(el.getAttribute('aria-label'));
   }
-  assert.deepEqual([...seen].sort(), ['Close', 'New TIM', 'Nova', 'Search for a TIM'].sort(), 'and the list, named after its project');
+  assert.deepEqual([...seen].sort(), ['Close', 'New TIM', 'Nova', 'Find a TIM'].sort(), 'and the list, named after its project');
   await page.key('Escape');
   assert.equal(page.open(), false);
   assert.ok(page.document.activeElement === page.fab());
