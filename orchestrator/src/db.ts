@@ -6396,13 +6396,15 @@ const setTaskLlmStmt = db.prepare(
 const setSeriesLlmStmt = db.prepare(
   `UPDATE tasks SET backend_override = ?, model_override = ?, updated_at = ?
     WHERE series_id = ? AND type = ? AND status IN ('PENDING', 'BLOCKED')
-      AND (? IS NULL OR strict_agent = ?)`,
+      AND (? IS NULL OR strict_agent = ?)
+      AND id NOT IN (SELECT value FROM json_each(?))`,
 );
 // `IS ?` so that a NULL group (tasks outside any group) matches as a value.
 const setSeriesGroupLlmStmt = db.prepare(
   `UPDATE tasks SET backend_override = ?, model_override = ?, updated_at = ?
     WHERE series_id = ? AND type = ? AND plan_group IS ? AND status IN ('PENDING', 'BLOCKED')
-      AND (? IS NULL OR strict_agent = ?)`,
+      AND (? IS NULL OR strict_agent = ?)
+      AND id NOT IN (SELECT value FROM json_each(?))`,
 );
 const retargetPendingMessagesStmt = db.prepare(
   `UPDATE agent_messages SET to_mission = ? WHERE to_mission = ? AND status = 'pending'`,
@@ -8928,14 +8930,14 @@ export const dbApi = {
     /** The (type, plan group) pairs that moved; omitted = every task. A pair
      *  rather than a type: a type may have moved in one group and stayed in
      *  another, whose fallback was refused or dry. */
-    moved?: ReadonlyArray<{ type: TaskType; planGroup: string | null; strict?: boolean }>,
+    moved?: ReadonlyArray<{ type: TaskType; planGroup: string | null; strict?: boolean; except?: readonly string[] }>,
   ): number {
     const targets = (listTasksBySeriesStmt.all(seriesId) as TaskRow[]).filter((t) => {
       const reason = toInterruptionReason(t.interrupted_reason);
       if (t.status !== 'BLOCKED' || reason === null) return false;
-      // `strict` set: only the tasks of that kind moved (see `setSeriesLlmOverride`).
+      // `strict` set: only the tasks of that kind moved, and never those of `except` (see `setSeriesLlmOverride`).
       if (moved && !moved.some((m) => m.type === t.type && m.planGroup === (t.plan_group ?? null)
-        && (m.strict === undefined || m.strict === (t.strict_agent === 1)))) return false;
+        && !m.except?.includes(t.id) && (m.strict === undefined || m.strict === (t.strict_agent === 1)))) return false;
       return BACKEND_FALLBACK_REASONS.includes(reason);
     });
     let requeued = 0;
@@ -8974,10 +8976,13 @@ export const dbApi = {
     /** Omitted: every task. `true`: the `strict_agent` tasks only, `false`:
      *  the others — a strict task only moves onto a declared fallback. */
     strict?: boolean,
+    /** Tasks left where they are: their agent refuses the automatic fallback. */
+    except: readonly string[] = [],
   ): number {
     const flag = strict === undefined ? null : strict ? 1 : 0;
-    if (planGroup === undefined) return setSeriesLlmStmt.run(backend, model, Date.now(), seriesId, type, flag, flag).changes;
-    return setSeriesGroupLlmStmt.run(backend, model, Date.now(), seriesId, type, planGroup, flag, flag).changes;
+    const kept = JSON.stringify(except);
+    if (planGroup === undefined) return setSeriesLlmStmt.run(backend, model, Date.now(), seriesId, type, flag, flag, kept).changes;
+    return setSeriesGroupLlmStmt.run(backend, model, Date.now(), seriesId, type, planGroup, flag, flag, kept).changes;
   },
 
   /**

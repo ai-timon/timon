@@ -68,6 +68,10 @@ export type AgentConfig = {
    *  overridable per mission/task — see `backend`. Must stay consistent with
    *  `backend` (a claude-* slug on the codex backend is ignored by the dispatcher). */
   model?: string;
+  /** `false` keeps the agent on its own backend and model when they become unavailable (quota, credit,
+   *  sign-in, capacity): Timon's automatic fallback levels never move it, only a fallback someone declared
+   *  (task, series, pipeline step) does. Absent = `true`. Read by `fallbackFor` through `allowsAutoFallback`. */
+  auto_fallback?: boolean;
   /** Reasoning level ("low", "medium", "high", "xhigh"). Passed to the codex
    *  CLI through -c model_reasoning_effort=<value>. null = the model's default. */
   reasoningEffort?: string | null;
@@ -260,6 +264,17 @@ export function missionModel(
   mission: { backend_override?: string | null; model_override?: string | null },
 ): string | null {
   return mission.model_override || agentModelOn(cfg, mission.backend_override);
+}
+
+/** Whether Timon may move this agent to another backend on its own (`auto_fallback`).
+ *  An unknown agent, or one whose config cannot be read, keeps the default: yes. */
+export function allowsAutoFallback(agentName: string | null | undefined): boolean {
+  if (!agentName) return true;
+  try {
+    return loadConfig(agentName).auto_fallback !== false;
+  } catch {
+    return true;
+  }
 }
 
 export function stripProtectedKeys(cfg: AgentConfig): AgentConfig {

@@ -75,6 +75,8 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+           --auto-fallback true|false    (false: never moved to another backend on its own when its own
+                                          is unavailable; a fallback set on a task or series still applies)
     update only: --timeout SECONDS  limit per daemon request or stdin read (default 60)
            --restart-missions       also restart the agent's RUNNING missions now. Without it they are
                                     left alone and pick the change (model, permission mode, tools,

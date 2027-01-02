@@ -68,6 +68,8 @@ const ALLOWED = new Set([
   'packages/provider-testing/src/transcript.ts',
   'packages/provider-testing/src/types.ts',
   'orchestrator/src/ask-mcp.ts',
+  // What a failed sign-in reads like, for `rate-limit.ts` (issue #598): one function, no import at all.
+  'orchestrator/src/auth-failure-text.ts',
   'orchestrator/src/rate-limit.ts',
   'orchestrator/src/secrets/redact.ts',
   'orchestrator/src/backends/account-usage.ts',

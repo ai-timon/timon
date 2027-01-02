@@ -105,14 +105,15 @@ export function seriesPlanDefaults(missionId: string, agentName: string): Series
     const seriesRole = role === 'orchestrator' || role === 'mission'
       ? undefined
       : dbApi.getSeriesRole(missionId, role);
-    const roleCfg = role === 'orchestrator' || role === 'mission'
-      ? null
-      : roleAgentConfig(role, project, roles[role as TaskRole]?.agent) ?? cfg;
+    const runner = role === 'orchestrator' || role === 'mission'
+      ? cfg
+      : roleAgentConfig(role, project, roles[role as TaskRole]?.agent);
+    const roleCfg = runner ?? cfg;
     const spec = role === 'orchestrator' || role === 'mission'
       ? { backend: missionBackend, model: missionModel }
       : {
-          backend: seriesRole?.backend ?? roles[role as TaskRole]?.backend ?? roleCfg?.backend ?? implicitBackendName(),
-          model: seriesRole?.model ?? roles[role as TaskRole]?.model ?? roleCfg?.model ?? null,
+          backend: seriesRole?.backend ?? roles[role as TaskRole]?.backend ?? roleCfg.backend ?? implicitBackendName(),
+          model: seriesRole?.model ?? roles[role as TaskRole]?.model ?? roleCfg.model ?? null,
         };
     const entry: { model?: string; fallback?: string } = {};
     const model = pair(spec.backend, spec.model);
@@ -121,6 +122,9 @@ export function seriesPlanDefaults(missionId: string, agentName: string): Series
       seriesId: missionId,
       scope: fallbackScopeForRole(role),
       fromModel: spec.model,
+      // Prefilled, then sent back by the form, an automatic choice would become a
+      // declared one: an agent that refuses them is offered none.
+      declaredOnly: runner?.auto_fallback === false,
     });
     const fallback = target ? pair(target.backend, target.model) : undefined;
     if (fallback) entry.fallback = fallback;

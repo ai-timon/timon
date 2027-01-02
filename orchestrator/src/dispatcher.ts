@@ -2772,7 +2772,8 @@ function blockOnRefusedSpawn(task: TaskRow, backend: string, model: string | nul
  * already scheduled by `setTaskInterrupted`: the model may free up meanwhile.
  */
 function moveOverloadedTask(task: TaskRow): void {
-  const config = loadConfig(resolveEffectiveAgentName(task));
+  const agentName = resolveEffectiveAgentName(task);
+  const config = loadConfig(agentName);
   const spec = resolveRoleSpec(task);
   const from = spec.backend ?? config.backend;
   const target = fallbackFor(
@@ -2780,7 +2781,7 @@ function moveOverloadedTask(task: TaskRow): void {
     {
       seriesId: task.series_id, scope: task.type, planGroup: task.plan_group, fromModel: spec.model ?? config.model ?? null,
       ownerUserId: task.owner_user_id ?? null, declaredOnly: task.strict_agent === 1,
-      taskId: task.id, critical: isCriticalTask(task),
+      taskId: task.id, critical: isCriticalTask(task), agentName,
     },
     taskFallbackOf(task, userStepLlmOf(task)),
   );

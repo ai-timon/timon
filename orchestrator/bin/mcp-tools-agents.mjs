@@ -76,6 +76,7 @@ export const AGENT_CONFIG_PROPERTIES = {
   disallowed_tools: { ...STR_LIST, description: 'Tool patterns refused. From a mission, a pattern already refused cannot be lifted.' },
   excluded_mcp_servers: { ...STR_LIST, description: 'MCP servers excluded for this agent.' },
   no_account_connectors: { type: 'boolean', description: 'true seals every claude.ai account connector for this agent, including ones not discovered yet; false leaves excluded_mcp_servers in charge.' },
+  auto_fallback: { type: 'boolean', description: 'false keeps the agent on its own backend when that one is unavailable (quota, sign-in): Timon never moves it on its own, only a fallback declared on a task or a series does. Default true.' },
   memory_scope: { type: 'string', enum: ['NONE', 'SESSION', 'AGENT', 'GLOBAL'], description: 'Memory scope.' },
   reports_to: { type: ['string', 'null'], description: 'Name of the agent this one reports to (team hierarchy); null clears it.' },
   display_name: {
