@@ -160,7 +160,7 @@ Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its
 
 ### Comparing models through the API
 
-`POST /api/missions/<id>/compare` sends one request from a conversation to two or three models at once. Each answers in a read-only mission of its own: it can read the agent's folder, but cannot change a file, use a connector or an MCP server, or search the web. The conversation itself receives nothing.
+`POST /api/missions/<id>/compare` sends one request from a conversation to two or three models at once. Each answers in a read-only mission of its own: it can read the agent's folder, but cannot change a file, use a connector or an MCP server, or search the web. The conversation itself receives nothing until you keep an answer.
 
 ```json
 {
@@ -175,7 +175,10 @@ Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its
 Every model receives the same text. `context` in the answer says what it holds of the conversation: `transcript` (all of it), `summary`, `tail` (only its end, when no summary could be made) or `none` (nothing was said yet). Pictures sent earlier are left out.
 
 - `GET /api/missions/<id>/compare` lists the `backends` that can answer, and the `groups` already compared from this conversation.
-- `GET /api/missions/<id>/compare/<group>` gives the `candidates`, in the order you asked: `mission_id`, `backend`, `model`, `answered_model` (the model the provider says replied), `duration_ms` and `state`, one of `waiting`, `writing`, `done`, `failed`, `stopped` or `quota`. It reads the same after a restart.
+- `GET /api/missions/<id>/compare/<group>` gives the `candidates`, in the order you asked: `mission_id`, `backend`, `model`, `answered_model` (the model the provider says replied), `duration_ms` and `state`, one of `waiting`, `writing`, `done`, `failed`, `stopped` or `quota`. `kept` is the mission whose answer you kept, `null` until then. It reads the same after a restart.
+- `POST /api/missions/<id>/compare/<group>/keep` with `{ "mission_id": "<candidate>" }` keeps one answer: your request and that answer join the conversation, which goes on with the model that wrote it. Your next message gives that model the thread so far, this answer included. Models still writing are stopped, and the other answers stay readable.
+
+One answer can be kept per comparison. Keeping answers 409, and changes nothing, when one was already kept (`compare_already_kept`), the answer is not finished (`compare_answer_unfinished`), failed, was stopped or is empty (`compare_answer_unusable`), a turn is running in the conversation (`turn_in_progress`), or a message was sent, edited or restored there since the comparison (`compare_conversation_moved`).
 
 Follow an answer on its mission's stream, and stop it like any mission, with `DELETE /api/missions/<mission_id>`. A model out of quota stays at `quota`: Timon never replaces it with another, and the others go on. These missions appear in no list, search or automation; what they cost counts in the usage. Deleting the conversation for good deletes them too.
 

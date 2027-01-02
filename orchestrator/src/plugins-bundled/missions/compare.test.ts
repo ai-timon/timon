@@ -1,167 +1,31 @@
 /**
  * Comparing models: one request, two or three read-only missions, the same context to the byte.
- * Real launches (`spawnAgent`, the official providers) behind a recording host: no CLI runs.
+ * Real launches behind a recording host (`tests/helpers/compare-models.ts`): no CLI runs.
  */
 import '../../test-home.js';
-import { after, beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { EventEmitter, once } from 'node:events';
-import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import type { AddressInfo } from 'node:net';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
-import express from 'express';
 import type { BusEvent } from '../../bus.js';
-import type { BuildSpawnOpts } from '../../backends/types.js';
 
-await import('../../../tests/helpers/paid-license.js');
-process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
-const { createTestAccount } = await import('../../../tests/helpers/accounts.js');
-const { mountOfficialProviders, stubCliBinaries, stubCodexSignIn } = await import('../../../tests/helpers/official-providers.js');
+const {
+  AGENT, PAIRS, PROJECT, answer, asThePerson, call, compare, conversation, emit, launches, launchOf, other, owner, pending, read,
+} = await import('../../../tests/helpers/compare-models.js');
+type Launch = import('../../../tests/helpers/compare-models.js').Launch;
 const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
-process.env.GROK_AUTH_DIR = await stubCodexSignIn();
-await stubCliBinaries('claude', 'codex', 'grok', 'copilot');
-await mountOfficialProviders();
-
 const { db, dbApi } = await import('../../db.js');
-const { getHost } = await import('../../host/index.js');
 const { bus } = await import('../../bus.js');
 const { getBackend, backendNames } = await import('../../backends/index.js');
 const { registerProfile } = await import('../../backends/registry.js');
-const { clearBackendCooldown } = await import('../../backend-fallback.js');
 const agent = await import('../../agent.js');
-const { registerRoutes } = await import('./routes.js');
-const { registerCompareRoutes } = await import('./compare-routes.js');
-const { registerRoutes: registerHttpRoutes } = await import('../http/routes.js');
 const { readOnlyBackendRefusal, readOnlySourceMeta, READ_ONLY_META_KEY } = await import('../../read-only-mission.js');
 const { missionWorthCapturing } = await import('../../memory-capture.js');
 const { eventFromBus } = await import('../../triggers/events.js');
 const { usageByDay } = await import('../../usage-ledger.js');
-const { jsonOption, launchSettings } = await import('../../../tests/helpers/claude-settings.js');
-
-const PROJECT = mkdtempSync(join(tmpdir(), 'timon-compare-'));
-const owner = createTestAccount(dbApi, { email: 'alex@example.test', name: 'Alex', passwordHash: 'unused', isSuperadmin: true });
-const other = createTestAccount(dbApi, { email: 'sable@example.test', name: 'Sable', passwordHash: 'unused' });
-const AGENT = 'acme.main';
-// What a compared mission must not inherit: a mode that asks nothing, and grants that write.
-agent.upsertAgent({
-  name: AGENT,
-  system_prompt: 'Test agent.',
-  config: {
-    backend: 'claude', cwd: PROJECT, skills: [], mcp_servers: ['timon'], memory_scope: 'NONE',
-    permission_mode: 'bypassPermissions', allowed_tools: ['Bash', 'Write', 'Edit'],
-  },
-});
-
-type Child = ChildProcessWithoutNullStreams;
-type Launch = {
-  opts: BuildSpawnOpts; args: string[]; child: Child; config: string; token: string | undefined;
-  /** Read at the launch: the files go with the process. */
-  settings: Record<string, unknown>; mcp: Record<string, unknown>;
-};
-let launches: Launch[] = [];
-const host = getHost();
-const originalSpawn = host.spawn;
-const pending: BuildSpawnOpts[] = [];
-host.spawn = ((_cmd: string, args: string[], options?: { env?: NodeJS.ProcessEnv }) => {
-  const child = new EventEmitter() as Child;
-  Object.assign(child, { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 4242, exitCode: null, signalCode: null });
-  child.kill = (() => {
-    if (child.exitCode !== null) return true;
-    Object.assign(child, { exitCode: 0 });
-    child.emit('exit', 0, null);
-    child.emit('close', 0, null);
-    return true;
-  }) as Child['kill'];
-  const opts = pending.find((one) => one.missionId === options?.env?.TIMON_MISSION_ID);
-  // Where each CLI is told of its MCP servers when it is not on its command line.
-  const env = options?.env ?? {};
-  const files = [
-    ...[env.CODEX_HOME, env.GROK_HOME].flatMap((dir) => dir ? [join(dir, 'config.toml')] : []),
-    ...args.flatMap((arg) => arg.startsWith('@') ? [arg.slice(1)] : []),
-  ].filter((file) => existsSync(file));
-  const config = files.map((file) => `# ${file}\n${readFileSync(file, 'utf8')}`).join('\n');
-  const mcp = args.includes('--mcp-config') ? jsonOption(args[args.indexOf('--mcp-config') + 1]!) : {};
-  if (opts) launches.push({ opts, args: [...args], child, config, token: env.TIMON_API_TOKEN, settings: launchSettings(args), mcp });
-  return child;
-}) as typeof host.spawn;
-for (const name of ['claude', 'codex', 'grok', 'copilot']) {
-  const backend = getBackend(name);
-  const build = backend.buildSpawn;
-  backend.buildSpawn = (opts) => { pending.push(opts); return build(opts); };
-}
-after(() => {
-  for (const { child } of launches) child.kill();
-  host.spawn = originalSpawn;
-  rmSync(PROJECT, { recursive: true, force: true });
-});
-
-const PAIRS = [{ backend: 'claude', model: 'sonnet' }, { backend: 'codex', model: 'gpt-6.1-sol' }];
-
-type Candidate = {
-  mission_id: string; backend: string; model: string; answered_model: string | null; state: string;
-  started_at: number; ended_at: number | null; duration_ms: number;
-};
-type Comparison = { group: string; mission_id: string; message: string; context: string; candidates: Candidate[] };
-type Reply<T = Record<string, unknown>> = { status: number; json: T & { code?: string } };
-
-/** A signed-in person rather than a token: deleting for good is theirs alone. */
-let asPerson = false;
-
-async function call<T =Record<string, unknown>>(
-  method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, as: string | null = owner.id,
-): Promise<Reply<T>> {
-  const app = express();
-  app.use(express.json());
-  if (as) {
-    app.use((req, _res, next) => {
-      req.auth = {
-        kind: asPerson ? 'session' : 'api-token', user: asPerson ? dbApi.getUserById(as) : null, isSuperadmin: false, actorId: as, missionId: null,
-        permissions: ['missions:read', 'missions:spawn'],
-      } as never;
-      next();
-    });
-  }
-  registerCompareRoutes(app);
-  registerRoutes(app);
-  registerHttpRoutes(app);
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  try {
-    const { port } = server.address() as AddressInfo;
-    const r = await fetch(`http://127.0.0.1:${port}${path}`, {
-      method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: r.status, json: (await r.json()) as T & { code?: string } };
-  } finally { server.close(); }
-}
-
-/** A conversation that already talked, at rest. */
-function conversation(texts: string[] = ['Plan the release.', 'The plan is ready.']): string {
-  const id = randomUUID();
-  dbApi.createMission(id, AGENT, texts[0]!, { channel: 'chat' }, owner.id);
-  if (texts[1]) {
-    dbApi.insertEvent(id, 'assistant', { type: 'assistant', message: { content: [{ type: 'text', text: texts[1] }] } });
-    dbApi.insertEvent(id, 'result', { type: 'result', subtype: 'success', is_error: false, result: texts[1] });
-  }
-  dbApi.setMissionSession(id, `session-${id}`);
-  dbApi.finishMission(id, 'completed', 0);
-  return id;
-}
-
-const compare = (id: string, models: unknown = PAIRS, message = 'Which risk matters most?') =>
-  call<Comparison>('POST', `/api/missions/${id}/compare`, { message, models });
-const read = async (c: Comparison) => (await call<Comparison>('GET', `/api/missions/${c.mission_id}/compare/${c.group}`)).json.candidates;
-const launchOf = (missionId: string) => launches.find((one) => one.opts.missionId === missionId)!;
-const emit = (missionId: string, event: unknown) => launchOf(missionId).child.stdout.emit('data', Buffer.from(`${JSON.stringify(event)}\n`));
-const answer = (missionId: string, text = 'The migration.') => {
-  emit(missionId, { type: 'system', subtype: 'init', session_id: `s-${missionId}` });
-  emit(missionId, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } });
-  emit(missionId, { type: 'result', subtype: 'success', is_error: false, result: text, total_cost_usd: 0.25, usage: { input_tokens: 10, output_tokens: 5 } });
-};
 
 const valueOf = (args: string[], flag: string) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
 /** Claude Code answers as the model asked, with its file readers as its only tools. */
@@ -178,13 +42,6 @@ function assertReadersOnly({ args, settings, mcp, opts, token }: Launch, model: 
   assert.deepEqual(opts.cfg.allowed_tools ?? [], []);
   assert.ok(!token);
 }
-
-beforeEach(() => {
-  for (const { child } of launches) child.kill();
-  launches = [];
-  pending.length = 0;
-  for (const backend of backendNames()) clearBackendCooldown(backend);
-});
 
 test('every accepted backend is launched read-only, with no MCP server, no grant and the same bytes', async () => {
   const origin = conversation();
@@ -246,7 +103,7 @@ test('a claude answer keeps its model and its readers whatever the settings file
       dbApi.setMissionPermissionModeOverride(mission_id, mode);
       launchOf(mission_id).child.kill();
       await waitUntil(() => !agent.isRunning(mission_id), 'the process to end');
-      launches = [];
+      launches.length = 0;
       await agent.respawnWithResume(mission_id, 'And then?');
       assert.equal(launches.length, 1, String(mode));
       assert.equal(valueOf(launches[0]!.args, '--resume'), `s-${mission_id}`);
@@ -289,7 +146,7 @@ test('an image sent earlier is left out, and an empty conversation sends the req
   assert.doesNotMatch(launches[0]!.opts.message, /QUJD/);
   assert.equal(launches[0]!.opts.images?.length ?? 0, 0);
 
-  launches = [];
+  launches.length = 0;
   const empty = randomUUID();
   dbApi.createMission(empty, AGENT, '', { channel: 'chat' }, owner.id);
   dbApi.finishMission(empty, 'completed', 0);
@@ -405,10 +262,7 @@ test('a comparison reads the same after the daemon restarts, and once its idle p
 test('deleting the conversation for good takes its comparisons along', async () => {
   const origin = conversation();
   const ids = (await compare(origin)).json.candidates.map((one) => one.mission_id);
-  asPerson = true;
-  try {
-    assert.equal((await call('POST', `/api/missions/${origin}/purge`, {})).status, 200);
-  } finally { asPerson = false; }
+  assert.equal((await asThePerson(() => call('POST', `/api/missions/${origin}/purge`, {}))).status, 200);
   for (const id of [origin, ...ids]) assert.equal(dbApi.getMission(id), undefined);
 });
 
@@ -528,7 +382,7 @@ test('another provider on the claude CLI answers on the same terms, or is refuse
 
     assert.equal(readOnlyBackendRefusal('acme-plan-only'), null, 'fit for an extension, in plan mode');
     assert.ok(!backends.includes('acme-plan-only'));
-    launches = [];
+    launches.length = 0;
     const refused = await compare(origin, [PAIRS[0], { backend: 'acme-plan-only', model: 'x' }]);
     assert.deepEqual([refused.status, refused.json.code], [400, 'compare_backend_refused']);
     assert.equal(launches.length, 0);

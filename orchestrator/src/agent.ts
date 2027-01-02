@@ -3875,7 +3875,8 @@ export type TurnSendOptions = {
   /** The message is a command of the agent (native compaction). */
   agentCommand?: boolean;
   /** A mission without a session continues from its recorded thread; only a
-   *  message written in that thread asks for it (it costs quota). */
+   *  message written in that thread asks for it (it costs quota). An answer just
+   *  kept from a comparison is replayed whoever sends (`dbApi.keptAnswerUnheard`). */
   replayContext?: boolean;
   /** False for a prompt Timon wrote for the agent alone: the thread keeps no
    *  user message nobody typed. Default true. */
@@ -4014,7 +4015,7 @@ export async function sendToAgent(
       await spawnRewoundTurn(nextTurn, rewind);
       return 'delivered';
     }
-    const replay = turn.replayContext && owesContextReplay(m, backendId);
+    const replay = dbApi.keptAnswerUnheard(missionId) || (turn.replayContext && owesContextReplay(m, backendId));
     if (turn.replayContext && !replay && !m.session_id) {
       announceSessionlessTurn(missionId, backendId, missionModel(cfg, m));
     }
@@ -4206,8 +4207,9 @@ export async function notifyMissionResourceKill(missionPrefix: string, text: str
  * point, injecting the answer.
  *
  * Returns false if the mission is still running (→ the caller must go
- * through sendToAgent) or if no session_id is available and the caller did not
- * ask to replay the recorded thread (→ fallback notify). Unlike sendToAgent, we
+ * through sendToAgent) or if no session_id is available and nothing calls for a
+ * replay of the recorded thread: neither the caller, nor a pending rewind, nor a
+ * kept answer not heard yet (→ fallback notify). Unlike sendToAgent, we
  * do NOT refuse persistent backends: a persistent claude's death is exactly the
  * case we want to replay.
  */
@@ -4226,7 +4228,9 @@ export async function respawnWithResume(
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
   const rewind = m ? dbApi.getPendingRewind(missionId) : null;
-  if (!m || (!m.session_id && !turn.replayContext && !rewind)) return false;
+  // An agent command needs a session of its own: a kept answer gives it none.
+  const replay = turn.replayContext || (!turn.agentCommand && dbApi.keptAnswerUnheard(missionId));
+  if (!m || (!m.session_id && !replay && !rewind)) return false;
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
   const cfg = loadConfig(m.agent_name);
   const backendId = m.backend_override ?? cfg.backend ?? defaultBackendName();
@@ -4859,6 +4863,75 @@ export function undoMissionRewind(missionId: string): number | null {
     throw new TurnInFlightError('a turn is in progress — the rewind can no longer be undone');
   }
   return dbApi.undoRewind(missionId);
+}
+
+/** An exchange to write in a conversation, and the model that goes on from it. */
+export type AdoptedExchange = {
+  backend: BackendName;
+  model: string | null;
+  events: readonly { type: 'user' | 'assistant' | 'result'; payload: object }[];
+  /** Last word of the caller, inside the transaction that writes: a throw leaves everything as it was. */
+  claim: () => void;
+};
+
+/**
+ * Writes an exchange that took place elsewhere in an idle conversation, which goes
+ * on with the model that answered. Runs no model. The session is forgotten even on
+ * the same backend: it never heard that exchange, and the next turn replays the
+ * thread, whoever opens it (`dbApi.keptAnswerUnheard`). An idle process is stopped
+ * for the same reason, as `rewindMissionTo` does.
+ * Throws `TurnInFlightError` while a turn runs or is being prepared.
+ */
+export async function adoptExchange(missionId: string, { backend, model, events, claim }: AdoptedExchange): Promise<void> {
+  const live = running.get(missionId);
+  if (live?.turnActive || turnPreparing(missionId) || turnRetryAwaited(missionId) || compactionHook?.isActive(missionId)) {
+    throw new TurnInFlightError('a turn is in progress — wait for it to finish (or stop it) first');
+  }
+  // Held like a backend switch: a message sent while the process stops waits.
+  backendSwitches.add(missionId);
+  try {
+    if (live) {
+      live.terminationIntent = 'stopped';
+      await stopProcessAndWait(live);
+    }
+    const m = dbApi.getMission(missionId);
+    if (!m) throw new Error('mission not found');
+    const cfg = loadConfig(m.agent_name);
+    const previousBackend = m.backend_override ?? cfg.backend ?? defaultBackendName();
+    const previousModel = missionModel(cfg, m);
+    // The notice an ordinary change of model leaves. `pending` also tells the next
+    // turn that what the previous backend proved of its sessions no longer holds.
+    const notice = previousBackend !== backend
+      ? [{ type: 'backend_switch', payload: {
+        type: 'backend_switch', backend, previous_backend: previousBackend, model, previous_model: previousModel,
+        context_mode: 'pending', context_tokens: 0,
+      } }]
+      : model && model !== previousModel
+        ? [{ type: 'model_switch', payload: { type: 'model_switch', model, previous_model: previousModel, status: 'next_turn', backend } }]
+        : [];
+    const written = db.transaction(() => {
+      claim();
+      const rows = [...notice, ...events].map(({ type, payload }) => ({ type, payload, row: dbApi.insertEvent(missionId, type, payload) }));
+      replaceMissionLaunch(missionId, backend, m.owner_user_id);
+      dbApi.setMissionLlmOverrides(missionId, backend, model);
+      dbApi.clearMissionSession(missionId);
+      // A cut still waiting would resume the session from before this exchange.
+      dbApi.clearPendingRewind(missionId);
+      // How the previous turn ended (a quota, a stop) says nothing of this answer.
+      dbApi.setMissionInterrupted(missionId, null);
+      return rows;
+    })();
+    // Once committed: an open thread never shows an exchange that was rolled back.
+    for (const { type, payload, row } of written) {
+      bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload, id: row.id });
+    }
+    if (previousBackend !== backend) {
+      (live?.backend ?? backendMetadata(previousBackend)).dispose?.(missionId);
+      parkProviderScratch(missionId).drop();
+    }
+  } finally {
+    backendSwitches.delete(missionId);
+  }
 }
 
 /**

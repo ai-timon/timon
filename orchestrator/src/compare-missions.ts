@@ -22,6 +22,10 @@ export type CompareMark = {
   index: number;
   /** How the conversation reached the models: whole, summarised, cut to its end, or nothing to carry yet. */
   context: SwitchContextMode;
+  /** Last message of the conversation when the request was sent, 0 when there was none. */
+  through: number;
+  /** This answer is the one kept in the conversation. */
+  kept?: true;
 };
 
 export function isCompareMission(mission: { source_channel: string | null }): boolean {
