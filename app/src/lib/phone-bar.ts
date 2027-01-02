@@ -40,9 +40,11 @@ export type PhoneTabs = { count: number; shown: string; position: number | null 
  * it (`corner` of the snapshot).
  * `items`: the end of the single bar, before the menu button.
  * `menu`: under the header of the phone's menu.
- * `tools`, `tabs`: the sheet the bar opens.
+ * `tools`, `pins`, `tabs`: the sheet the bar opens. `pins` is apart from
+ * `tools`: pieces sharing a host stand in the order they were mounted, which
+ * changes from one visit to the next.
  */
-export type PhoneBarHost = 'agents' | 'corner' | 'items' | 'menu' | 'tools' | 'tabs';
+export type PhoneBarHost = 'agents' | 'corner' | 'items' | 'menu' | 'tools' | 'pins' | 'tabs';
 
 /** What is open, one at a time: under the bar, the tools and tabs; around the button of the agents, their wheel. */
 export type PhonePanelName = 'sheet' | 'wheel';
@@ -67,7 +69,7 @@ const EMPTY: PhoneBarSnapshot = {
   card: false,
   corner: null,
   open: null,
-  hosts: { agents: null, corner: null, items: null, menu: null, tools: null, tabs: null },
+  hosts: { agents: null, corner: null, items: null, menu: null, tools: null, pins: null, tabs: null },
 };
 
 let snapshot = EMPTY;
@@ -110,6 +112,7 @@ export const phoneBarHostRef: Readonly<Record<PhoneBarHost, (el: HTMLElement | n
   items: (el) => setHost('items', el),
   menu: (el) => setHost('menu', el),
   tools: (el) => setHost('tools', el),
+  pins: (el) => setHost('pins', el),
   tabs: (el) => setHost('tabs', el),
 };
 
