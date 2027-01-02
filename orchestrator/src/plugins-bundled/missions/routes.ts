@@ -1963,7 +1963,7 @@ export function registerRoutes(
     }
     const purge = async (id: string, agent: string) => {
       const sessions = missionSessionIds(id);
-      const row = dbApi.getMission(id);
+      const row = scopedDb(viewerFromRequest(req)).getMission(id);
       const removed = purgeMissionRows(id);
       if (!removed || !row) return null;
       expirePendingForMission(id);
