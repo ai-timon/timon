@@ -18,6 +18,8 @@ const {
 type Launch = import('../../../tests/helpers/compare-models.js').Launch;
 const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
 const { db, dbApi } = await import('../../db.js');
+const { readConversations } = await import('../../mission-conversations.js');
+const { ALL_TIME, findMissionsByTitle, listActiveMissions } = await import('../../mission-find.js');
 const { bus } = await import('../../bus.js');
 const { getBackend, backendNames } = await import('../../backends/index.js');
 const { registerProfile } = await import('../../backends/registry.js');
@@ -314,6 +316,7 @@ test('the compared missions appear in no list, and the conversation is left as i
   assert.equal(dbApi.listEvents(origin).length, events);
 
   const viewer = { id: owner.id, permissions: ['missions:read'] } as never;
+  const live = { turnActive: () => false, cards: new Map([[ids[0]!, { kind: 'permission' as const, since: 1, action_id: null }]]) };
   for (const scope of [undefined, null, viewer]) {
     const seen = {
       list: dbApi.listMissions(500, undefined, undefined, scope).map((m) => m.id),
@@ -326,6 +329,10 @@ test('the compared missions appear in no list, and the conversation is left as i
       stats: dbApi.getStats(scope).activeMissions.map((m) => m.id),
       search: dbApi.searchMissions({ q: 'zebra', viewer: scope }).map((m) => m.mission_id),
       prefix: dbApi.findMissionsByIdPrefix({ prefix: ids[0]!.slice(0, 8), viewer: scope }).map((m) => m.mission_id),
+      conversations: readConversations(scope ?? null, live).page({}, 500).roots,
+      waiting: readConversations(scope ?? null, live).waiting({}),
+      titles: findMissionsByTitle(scope ?? null, { q: 'zebra', limit: 200, marks: { open: '', close: '' } }).map((m) => m.mission_id),
+      ofPeriod: listActiveMissions(scope ?? null, { period: ALL_TIME, limit: 500 }).map((m) => m.mission_id),
     };
     for (const [where, found] of Object.entries(seen)) {
       assert.deepEqual(found.filter((id) => ids.includes(id)), [], where);

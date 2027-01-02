@@ -4038,9 +4038,9 @@ export type MissionNarrow = {
   activeIn?: { since: number; until: number };
 };
 
-/** `MissionNarrow` as conditions on `alias` (a missions row), to AND into a WHERE clause. */
+/** `MissionNarrow` as conditions on `alias` (a missions row), to AND into a WHERE clause. Compared missions never pass. */
 export function missionNarrowSql({ agents, ids, activeIn }: MissionNarrow, alias: string): { where: string[]; params: unknown[] } {
-  const where: string[] = [];
+  const where: string[] = [notComparedSql(alias)];
   const params: unknown[] = [];
   if (agents) {
     where.push(`${alias}agent_name IN (SELECT value FROM json_each(?))`);
@@ -9743,7 +9743,7 @@ export const dbApi = {
     const fts = toMissionFtsQuery(opts.q);
     if (!fts) return [];
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
-    const where: string[] = ['f.text MATCH ?', notComparedSql('m.')];
+    const where: string[] = ['f.text MATCH ?'];
     const params: unknown[] = [fts];
     const narrow = missionNarrowSql(opts, 'm.');
     where.push(...narrow.where);
@@ -9792,7 +9792,7 @@ export const dbApi = {
     const prefix = opts.prefix.toLowerCase();
     if (!prefix) return [];
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
-    const where: string[] = ['m.id >= ?', 'm.id < ?', notComparedSql('m.')];
+    const where: string[] = ['m.id >= ?', 'm.id < ?'];
     const params: unknown[] = [prefix, `${prefix}\uffff`];
     const narrow = missionNarrowSql(opts, 'm.');
     where.push(...narrow.where);
