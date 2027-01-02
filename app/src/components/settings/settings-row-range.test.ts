@@ -1,7 +1,7 @@
 /**
  * TIM-0124 — a numeric setting with bounds carries them on its field, says
- * inline when the draft falls outside, and cannot be saved from there (button
- * or Enter). The daemon refuses it anyway; this spares the round trip.
+ * inline when the draft falls outside, and cannot be saved from there. The
+ * daemon refuses it anyway; this spares the round trip.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -54,8 +54,7 @@ async function render(env: Parameters<Parameters<typeof withDom>[0]>[0], setting
     }));
   });
   const input = document.querySelector('input') as HTMLInputElement;
-  const save = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Save') ?? null;
-  return { saves, input, save };
+  return { saves, input };
 }
 
 test('pointer choices save immediately and respect configuration locks', async () => {
@@ -66,23 +65,23 @@ test('pointer choices save immediately and respect configuration locks', async (
       overridden: false, options: ['instant', 'fast', 'natural'],
     };
     const { saves } = await render(env, setting, undefined);
-    const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-option]'));
+    const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     assert.deepEqual(buttons().map(b => b.textContent), ['Instant', 'Fast', 'Natural']);
-    assert.equal(buttons()[1]?.getAttribute('aria-pressed'), 'true');
+    assert.equal(buttons()[1]?.getAttribute('aria-checked'), 'true');
     await env.React.act(async () => { buttons()[2]?.click(); });
     assert.deepEqual(saves, ['natural']);
     await render(env, { ...setting, source: 'config', value: 'instant' }, undefined);
     assert.ok(buttons().every(b => b.disabled));
-    assert.equal(buttons()[0]?.getAttribute('aria-pressed'), 'true');
+    assert.equal(buttons()[0]?.getAttribute('aria-checked'), 'true');
     assert.ok(!document.querySelector('input'));
     await import('@/lib/i18n-test-locales');
-    const { getLocale, setLocale } = await import('@/lib/i18n');
+    const { getLocale, setLocale, t } = await import('@/lib/i18n');
     const previous = getLocale();
     try {
       setLocale('fr');
       const changed = await render(env, { ...setting, source: 'db', value: 'natural', overridden: true }, undefined);
       assert.deepEqual(buttons().map(b => b.textContent), ['Instantané', 'Rapide', 'Naturel']); // french-ok: the French locale under test
-      const reset = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Défaut'); // french-ok: the French locale under test
+      const reset = Array.from(document.querySelectorAll('button')).find(b => b.getAttribute('aria-label') === t('settingsPage.restoreDefault'));
       assert.ok(reset);
       await env.React.act(async () => { reset.click(); });
       assert.deepEqual(changed.saves, [null]);
@@ -98,17 +97,16 @@ test('the numeric field carries the bounds of its setting', async () => {
     assert.equal(input.type, 'number');
     assert.equal(input.min, '0');
     assert.equal(input.max, '24');
+    assert.ok(document.querySelector(`[title="${END_HOUR.key}"]`), 'its key is one hover away');
     assert.ok(!document.querySelector('[role="alert"]'));
   });
 });
 
 test('a draft outside the range is named inline and cannot be saved', async () => {
   await withDom(async (env) => {
-    const { saves, input, save } = await render(env, END_HOUR, '25');
+    const { saves, input } = await render(env, END_HOUR, '25');
     assert.equal(document.querySelector('[role="alert"]')?.textContent, 'Between 0 and 24');
     assert.equal(input.getAttribute('aria-invalid'), 'true');
-    assert.ok(save);
-    assert.equal(save.disabled, true);
     await env.React.act(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
@@ -118,9 +116,8 @@ test('a draft outside the range is named inline and cannot be saved', async () =
 
 test('a draft at the edge of the range saves normally', async () => {
   await withDom(async (env) => {
-    const { saves, input, save } = await render(env, END_HOUR, '24');
+    const { saves, input } = await render(env, END_HOUR, '24');
     assert.ok(!document.querySelector('[role="alert"]'));
-    assert.equal(save?.disabled, false);
     await env.React.act(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });

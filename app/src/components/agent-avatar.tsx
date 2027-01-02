@@ -13,6 +13,7 @@ import { agentLabel } from '@/lib/agent-display-name-rule';
 import { LiveAgentMascot } from '@/components/mascot/live-agent-mascot';
 import { defaultLookFor, normalizeAgentLook, type AgentLook } from '@/components/mascot/agent-look';
 import { sharedGet } from '@/lib/shared-read';
+import { hasKey, t } from '@/lib/i18n';
 
 /**
  * Visual identity of an agent, shared outside the chat.
@@ -163,14 +164,23 @@ export function AgentHead({ identity, px, glyphClassName, glyphStyle, live = tru
   return <span className={glyphClassName} style={glyphStyle}>{identity.fallback}</span>;
 }
 
+/** What a plugin that writes in a conversation (`plugin:<id>`) is called there: its name when it ships with Timon, its id otherwise. */
+function senderLabel(name: string): string {
+  if (!name.startsWith('plugin:')) return name;
+  const id = name.slice('plugin:'.length);
+  const key = `pluginsPage.packages.${id}.label`;
+  return hasKey(key) ? t(key) : id || name;
+}
+
 /** Identity for a sender that is not a configured agent (daemon pseudo names). */
 export function pseudoIdentity(name: string): AgentIdentity {
+  const label = senderLabel(name);
   return {
     name,
-    label: name,
+    label,
     accent: paletteFor(name),
     iconUrl: null,
-    fallback: glyphOf(name),
+    fallback: glyphOf(label),
     roleKey: null,
     known: false,
   };
@@ -218,6 +228,7 @@ export function useAgentIdentities(opts: { daemonAsMain?: boolean } = {}): {
 
 const SIZE = {
   sm: { disc: 'size-6 text-[10px]', badge: 'size-3', icon: 'size-2', px: 24 },
+  row: { disc: 'size-7 text-[12px]', badge: 'size-3', icon: 'size-2', px: 28 },
   md: { disc: 'size-[34px] text-[13px]', badge: 'size-4', icon: 'size-2.5', px: 34 },
   lg: { disc: 'size-12 text-[17px]', badge: 'size-4', icon: 'size-2.5', px: 48 },
   xl: { disc: 'size-[72px] text-[26px]', badge: 'size-5', icon: 'size-3', px: 72 },
@@ -287,12 +298,14 @@ export function AgentAvatar({ identity, size = 'md', className, roleBadge = true
  * already shows the state, and a circle around it read as a frame — but keeps
  * the pulse while it works.
  */
-export function ActiveAgentAvatar({ identity, state, size, className, label, live }: {
+export function ActiveAgentAvatar({ identity, state, size, className, label, live, roleBadge }: {
   identity: AgentIdentity;
   state: ActiveState;
   size?: keyof typeof SIZE;
   className?: string;
   live?: boolean;
+  /** As on `AgentAvatar`. */
+  roleBadge?: boolean;
   /** Names the state for assistive tech where no word beside the face says it. */
   label?: string;
 }) {
@@ -324,7 +337,7 @@ export function ActiveAgentAvatar({ identity, state, size, className, label, liv
       )}
       {/* Above the ring and the pulse, so the role badge is never painted over. */}
       <span className="relative z-10 inline-grid">
-        <AgentAvatar identity={identity} size={size} className={className} live={live} />
+        <AgentAvatar identity={identity} size={size} className={className} live={live} roleBadge={roleBadge} />
       </span>
     </span>
   );

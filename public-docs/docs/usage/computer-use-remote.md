@@ -53,8 +53,8 @@ The [stop switch](computer-use.md#stop-it-at-any-time), the banner and the actio
 
 You need the Machines plugin on the host, and an [account](multi-user.md) that owns both ends: the account that pairs the machine is the one that sets up the agent.
 
-1. **On the agent's daemon**, open **Settings → Access & network → Devices** and choose **Authorize a new device**: a one-time code appears, valid 5 minutes (from a terminal on that machine: `timon device pair`). The daemon must be reachable over HTTPS from the host: see [Machines](machines.md#add-a-machine) and [Run Timon on a headless server](../installation/headless-server.md).
-2. **On the host**, open **Settings → Plugins → Machines** → **Add a machine**, and enter the agent's daemon address and the code. The host now holds a device token for the agent's daemon.
+1. **On the agent's daemon**, open **Settings → Devices & network → Devices** and choose **Authorize a new device**: a one-time code appears, valid 5 minutes (from a terminal on that machine: `timon device pair`). The daemon must be reachable over HTTPS from the host: see [Machines](machines.md#add-a-machine) and [Run Timon on a headless server](../installation/headless-server.md).
+2. **On the host**, open **Settings → Devices & network → Machines** → **Add a machine**, and enter the agent's daemon address and the code. The host now holds a device token for the agent's daemon.
 3. **On the host**, open that machine's **Computer sharing** settings, turn on **Share this computer with this machine**, and add the agents that may control it, each with the applications they may use and their mode (foreground or background). A change applies to the next command, no restart needed. Turning sharing off closes the channel.
 4. **On the agent's daemon**, open the agent's settings, choose its **Computer use** level, and choose the host next to **Control**. The host's device appears in the list once it has connected.
 
@@ -98,5 +98,5 @@ An agent that runs on a machine with no desktop, and has no target computer set,
 
 - **The host opens the channel and decides.** The agent's daemon has no way into the host, and a host that is not shared answers nothing.
 - The channel accepts only the host's **device token**: a person's session, an agent's token and an anonymous caller are refused.
-- Revoking the host's device on the agent's daemon (**Settings → Access & network → Devices**) or removing the machine from the host's fleet cuts the channel at once.
+- Revoking the host's device on the agent's daemon (**Settings → Devices & network → Devices**) or removing the machine from the host's fleet cuts the channel at once.
 - Pair over HTTPS only, and treat a pairing code like a password: see [Connected devices](connected-devices.md#keep-it-safe).

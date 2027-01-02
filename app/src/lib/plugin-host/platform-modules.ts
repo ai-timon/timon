@@ -20,18 +20,18 @@ const SYSTEM_NAMES = [
   'BROKEN_TEXT', 'BROWSER_DRAWER_SLOT', 'BROWSER_PANEL_NAVIGATE', 'BackToLocalButton', 'Badge', 'BoardLink', 'BrowserChromeProvider',
   'BrowserDrawerSlot', 'BrowserProfileSelect', 'BrowserSurfaceSlot', 'BrowserToolbarSlot', 'CHAT_ISLAND_TYPE', 'CONFLICT_DIALOG_SLOT',
   'CallOpenError', 'CallSphere', 'ChatLink', 'ChipToggles', 'ClampedText', 'ConnectorCards', 'ConversationView', 'CopyNotificationButton', 'CrewStack',
-  'DEFAULT_EXCLUDED_APPS', 'DEFAULT_KANBAN_FILTERS', 'DialogPanel', 'Dropdown', 'DropdownMenuGroup', 'DropdownMenuRadioGroup',
+  'DEFAULT_EXCLUDED_APPS', 'DEFAULT_KANBAN_FILTERS', 'DialogPanel', 'Disclosure', 'Dropdown', 'DropdownMenuGroup', 'DropdownMenuRadioGroup',
   'DropdownMenuRadioItem', 'DuplicateAgentDialog', 'EMPTY_PROJECTS_ACTIVITY', 'EndedMainAgentWelcome', 'ExcludedAppsDialog', 'FaceAgent',
   'FileContextMenu', 'FramedFace', 'GITHUB_STEP_KINDS', 'GestureLink', 'HOST_ROUTE', 'HOST_SOURCE', 'HumanStepForm', 'HumanStepSection',
   'INSPECTOR_FIELD', 'ISLAND_ICON_BROWSER', 'ISLAND_ICON_TERMINAL', 'InspectorSelect', 'JOB_DIALOG_SLOT', 'JobDialogContext',
   'KANBAN_CARD_SLOT', 'KanbanCardProvider', 'LANDING_CHOICES', 'LANDING_FILTER_KEYS', 'LOCAL_MACHINE_ID', 'Link', 'LogoField',
   'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MENU_DIMMED', 'MENU_FOLLOWS', 'MainAgentWelcome', 'MakeReachable', 'MarkMergedSection', 'MissionSpansTimeline',
-  'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'PIPELINE_EDITOR_SLOT', 'PLUGIN_DRAWER_PREFIX',
+  'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'NumberField', 'PIPELINE_EDITOR_SLOT', 'PLUGIN_DRAWER_PREFIX',
   'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT', 'PhoneBarAgents',
   'PipelineEditorProvider', 'PluginBoundary', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog',
   'ProductTaskForm', 'ProjectDisc', 'ProjectEditDialog', 'ProjectSignalReporters', 'ProjectSignalSlot', 'PublishDialogContext',
   'PullRequestDialogContext', 'REPOSITORY_KIND', 'RenameAgentDialog', 'RoleBadge', 'RunStatusBadge', 'RunningDots', 'STATE_VISUALS',
-  'STEP_KIND_BEHAVIOURS', 'STEP_REPOSITORY', 'SandboxedDocument', 'SegControl', 'SegmentedChoice', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
+  'STEP_KIND_BEHAVIOURS', 'STEP_REPOSITORY', 'SandboxedDocument', 'SegControl', 'SegmentedChoice', 'SettingsSection', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
   'SlotRegion', 'SlotSingle', 'StackProjectPicker', 'StatusLabel', 'TASK_FORM_SLOT', 'TERMINAL_SHOWN_EVENT', 'TODO_BADGE_SLOT',
   'TODO_FORM_SLOT', 'TODO_LANDING_SLOT', 'TODO_PROGRESSES', 'TODO_SURFACE_LIMIT', 'TODO_URGENCIES', 'Tabs', 'TabsContent', 'TabsList',
   'TabsTrigger', 'TaskFormModal', 'Textarea', 'Tip', 'TodoBadgeSlot', 'TodoDetailSlot', 'TodoFormModal', 'TodoItemProvider', 'TonePill',
@@ -68,7 +68,7 @@ const SYSTEM_NAMES = [
   'thinkingBarFor', 'thinkingValues', 'toast', 'toggleUrgency', 'unblocksCount', 'updateBrowserAnnotationState', 'usageSurface',
   'useAccess', 'useActiveAgents', 'useAgentIdentities', 'useAgentLabels', 'useAgents', 'useAgentsContentClass', 'useAttachmentItems',
   'useBoardOn', 'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail',
-  'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus', 'useIslandGesture',
+  'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useInlineConfirm', 'useIslandBus', 'useIslandGesture',
   'useIslandUnderPopup', 'useMe', 'useMobile', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
   'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',
   'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStackProject',
@@ -109,7 +109,7 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
     + 'isNewModel=u.isNewModel,backendLimits=u.backendLimits,BackendLimitsBadge=u.BackendLimitsBadge,AccountStateBadge=u.AccountStateBadge,'
     + 'useProviderCliCards=u.useProviderCliCards,NativeViewCover=u.NativeViewCover,useTaskForm=u.useTaskForm,useOpenInNewWindow=u.useOpenInNewWindow,NavLink=u.NavLink,useDirectoryBrowser=u.useDirectoryBrowser,confirmAction=u.confirmAction,useConfirmDialog=u.useConfirmDialog,useGlassScope=u.useGlassScope,'
     + 'formatDate=u.formatDate,formatTime=u.formatTime,formatDateTime=u.formatDateTime,formatNumber=u.formatNumber,formatPercent=u.formatPercent,formatBytes=u.formatBytes,formatRelativeTime=u.formatRelativeTime,formatAgeShort=u.formatAgeShort,formatList=u.formatList,compareText=u.compareText,useAppCard=u.useAppCard,useMcpTab=u.useMcpTab,apiErrorMessage=u.apiErrorMessage,parseApiError=u.parseApiError,'
-    + 'BoardCard=u.BoardCard,DetailShell=u.DetailShell,DetailFrame=u.DetailFrame,useKanbanCard=u.useKanbanCard,useTodoForm=u.useTodoForm,useJobDialog=u.useJobDialog,usePublishDialog=u.usePublishDialog,useGitStackProject=u.useGitStackProject,GitStackProjectPicker=u.GitStackProjectPicker,useTodoOpener=u.useTodoOpener,useProjectSettings=u.useProjectSettings,useProjectSignal=u.useProjectSignal,ProjectSignalLine=u.ProjectSignalLine,ProjectSignalAction=u.ProjectSignalAction,useWidgetCount=u.useWidgetCount,useWidgetAttention=u.useWidgetAttention,useWidgetMenu=u.useWidgetMenu,useWidgetInFront=u.useWidgetInFront,usePageToc=u.usePageToc,useAgentMascot=u.useAgentMascot,useEmailCode=u.useEmailCode,useLookStyler=u.useLookStyler,useAgentFolders=u.useAgentFolders,usePullRequestDialog=u.usePullRequestDialog,usePipelineEditor=u.usePipelineEditor,'
+    + 'BoardCard=u.BoardCard,DetailShell=u.DetailShell,DetailFrame=u.DetailFrame,useKanbanCard=u.useKanbanCard,useMissionRow=u.useMissionRow,useTodoForm=u.useTodoForm,useJobDialog=u.useJobDialog,usePublishDialog=u.usePublishDialog,useGitStackProject=u.useGitStackProject,GitStackProjectPicker=u.GitStackProjectPicker,useTodoOpener=u.useTodoOpener,useProjectSettings=u.useProjectSettings,useProjectSignal=u.useProjectSignal,ProjectSignalLine=u.ProjectSignalLine,ProjectSignalAction=u.ProjectSignalAction,useWidgetCount=u.useWidgetCount,useWidgetAttention=u.useWidgetAttention,useWidgetMenu=u.useWidgetMenu,useWidgetInFront=u.useWidgetInFront,usePageToc=u.usePageToc,useAgentMascot=u.useAgentMascot,useEmailCode=u.useEmailCode,useLookStyler=u.useLookStyler,useAgentFolders=u.useAgentFolders,usePullRequestDialog=u.usePullRequestDialog,usePipelineEditor=u.usePipelineEditor,'
     + 'useProviderPage=u.useProviderPage,ProviderSection=u.ProviderSection,ProviderSettingRow=u.ProviderSettingRow,useProviderRow=u.useProviderRow,ProviderRow=u.ProviderRow,'
     + 'useDictationSettingsPage=u.useDictationSettingsPage,useSettingsOpen=u.useSettingsOpen,'
     + 'useNotices=u.useNotices,useNotice=u.useNotice,useUpdateDialog=u.useUpdateDialog,onAccountChange=u.onAccountChange,'

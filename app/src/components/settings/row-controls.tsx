@@ -41,25 +41,3 @@ export function SegmentedChoice<T extends string>({ label, options, value, disab
     </div>
   );
 }
-
-/** A colour picker as a row's action: the swatch is the button. */
-export function ColorAction({ value, label, disabled, onChange, ...data }: {
-  value: string;
-  label: string;
-  disabled?: boolean;
-  onChange: (hex: string) => void;
-  [data: `data-${string}`]: string | undefined;
-}): ReactElement {
-  return (
-    <input
-      type="color"
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
-      aria-label={label}
-      title={label}
-      className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-60"
-      {...data}
-    />
-  );
-}

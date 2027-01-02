@@ -462,3 +462,19 @@ test('(g) report too long: the pointer names the mission, not a missing task', (
   assert.doesNotMatch(text, /sur la task/);
   assert.ok(text.length < 5_000, `a 20 kB report must not travel whole: ${text.length}`);
 });
+
+test('who opened a turn is found again as its events arrive', async () => {
+  const { turnOpener } = await import('./mission-wait.js');
+  const id = delegated();
+  const input = (text: string, kind?: string) =>
+    dbApi.insertEvent(id, 'user', { type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, ...(kind ? { origin: { kind, from: PILOT } } : {}) });
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'output' }] } });
+  assert.equal(turnOpener(id), 'job', 'no input yet');
+  input('the pilot asks', 'agent');
+  assert.equal(turnOpener(id), 'job');
+  dbApi.insertEvent(id, 'result', { type: 'result', subtype: 'success' });
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'output' }] } });
+  assert.equal(turnOpener(id), 'job', 'the next turn has no input of its own yet');
+  input('a person writes');
+  assert.equal(turnOpener(id), 'person', 'read from where the last look stopped');
+});

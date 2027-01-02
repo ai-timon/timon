@@ -91,6 +91,9 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
     ...(def.session.setModel
       ? { setModel: (proc: Parameters<NonNullable<Dialect['setModel']>>[0], model: string) => def.session.setModel!({ stdin: proc.stdin, stdout: proc.stdout }, model) }
       : {}),
+    ...(def.session.aside
+      ? { aside: (...[proc, ask]: Parameters<NonNullable<Dialect['aside']>>) => def.session.aside!({ stdin: proc.stdin, stdout: proc.stdout }, ask) }
+      : {}),
   };
 
   if (def.codec.kind === 'driver') {

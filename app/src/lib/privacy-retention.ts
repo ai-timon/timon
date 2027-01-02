@@ -1,5 +1,5 @@
 /**
- * The rows of Settings › System › Privacy that say how long Timon keeps what
+ * The rows of Settings › Security & data › Privacy that say how long Timon keeps what
  * agents leave on the computer. Pure: the pane paints what this decides.
  */
 

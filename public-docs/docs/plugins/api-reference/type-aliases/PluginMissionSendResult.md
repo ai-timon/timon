@@ -22,3 +22,23 @@ causal trace (`missions:read`). `ctx.missions.rename` sets a title by hand
 > **resumed**: `boolean`
 
 `true` when the process had died and the mission was resumed in place (same id, same session).
+
+***
+
+### switched?
+
+> `optional` **switched?**: `object`
+
+API 45 — the conversation moved before the message went out (`PluginMissionSendOptions.fallback`).
+
+#### backend
+
+> **backend**: `string`
+
+#### from
+
+> **from**: `string`
+
+#### model
+
+> **model**: `string` \| `null`

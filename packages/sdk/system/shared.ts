@@ -3,7 +3,7 @@ import type { PluginAccountLinkEndReason } from '../src/contract/account-links.j
 import type { AutomationOrigin } from '../src/contract/automation.js';
 import type { BrowserAnnotationMetadata } from '../src/contract/browser-annotations.js';
 import type { BrowserRecordingMetadata } from '../src/contract/browser-recordings.js';
-import type { MissionTitleOrigin, MissionTitleSource } from '../src/contract/missions.js';
+import type { MissionTitleOrigin, MissionTitleSource, PluginTurnQuota } from '../src/contract/missions.js';
 import type { ProjectEventOrigin } from '../src/contract/origin.js';
 import type { TaskType } from '../src/contract/tasks.js';
 import type { CatalogModel } from '../src/provider/catalog-model.js';
@@ -618,10 +618,19 @@ export type BusEvent = {
   status: 'completed' | 'failed' | 'terminated';
   exitCode: number | null;
   reason?: InterruptionReason | null;
+  /** Only the process was released, between two turns or for a relaunch: nobody stopped the job. */
+  idle?: boolean;
 } | {
   kind: 'turn_complete';
   missionId: string;
   outcome?: 'completed' | 'failed' | 'cancelled';
+  /** The turn stopped on an exhausted quota, whatever `outcome` says. */
+  quota?: PluginTurnQuota;
+} | {
+  /** A turn announced as going on elsewhere (`quota.continues`) does not: the move failed. */
+  kind: 'turn_stranded';
+  missionId: string;
+  quota: PluginTurnQuota;
 } | {
   kind: 'turn_started';
   missionId: string;
@@ -945,6 +954,10 @@ export type BusEvent = {
   pluginId: string;
   ownerUserId: string;
   origin: ProjectEventOrigin;
+} /** What the missions are for moved: a plugin's groups changed, came or went. `ownerUserId` null: for every account. */
+| {
+  kind: 'mission_groups_changed';
+  ownerUserId: string | null;
 } | {
   kind: 'backends_changed';
 }

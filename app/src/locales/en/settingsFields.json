@@ -24,7 +24,11 @@
     "TIMON_BROWSER_POINTER_MODE": {
       "label": "Agent pointer speed",
       "description": "Applies to the next click, hover or drag in the built-in browser. Your mouse is unaffected.",
-      "options": { "instant": "Instant", "fast": "Fast", "natural": "Natural" }
+      "options": {
+        "instant": "Instant",
+        "fast": "Fast",
+        "natural": "Natural"
+      }
     },
     "TIMON_BROWSER_MAX_LANES": {
       "label": "Built-in browser: simultaneous tab sets",
@@ -35,16 +39,16 @@
       "description": "Ceiling consulted by the autonomous spawners (dispatcher, wake). Human chat does not check it."
     },
     "TIMON_HARD_MAX_LIVE_MISSIONS": {
-      "label": "Live missions (hard circuit breaker)",
-      "description": "Absolute ceiling, all sources combined. 0 = automatic (2× the soft cap). Last resort against runaway."
+      "label": "Absolute ceiling of missions",
+      "description": "All launches together, chats included. Automatic: twice the night ceiling"
     },
     "TIMON_MAX_PARALLEL": {
       "label": "Kanban tasks dispatched in parallel",
       "description": "Number of Kanban tasks dispatched at the same time. The global live-mission cap bounds the rest."
     },
     "TIMON_LOAD_THRESHOLD": {
-      "label": "Machine load threshold per core",
-      "description": "1-minute loadavg normalised per core above which spawning is slowed down."
+      "label": "Load per core before slowing down",
+      "description": "Averaged over one minute"
     },
     "TIMON_SWITCH_TRANSCRIPT_MAX_TOKENS": {
       "label": "Full transcript on backend switch",
@@ -68,6 +72,11 @@
     "TIMON_SUMMARY_TIMEOUT_MS": {
       "label": "Summariser timeout",
       "description": "Compacting a transcript spawns a one-shot CLI that no reaper watches: unbounded, a silent one would hold up whoever waits for the summary — a backend switch above all. Past this delay it is killed and the caller falls back.",
+      "unit": "ms"
+    },
+    "TIMON_ASIDE_TIMEOUT_MS": {
+      "label": "Side question timeout",
+      "description": "A side question asks the model for one answer while someone waits in front of the conversation. Past this delay it is given up and the conversation is left as it was.",
       "unit": "ms"
     },
     "TIMON_SESSION_ONE_SHOT_OPEN_MS": {
@@ -142,8 +151,8 @@
       "unit": "ms"
     },
     "TIMON_RESOURCE_GUARD_ENABLED": {
-      "label": "Confine missions (systemd scope)",
-      "description": "Launches each mission in its own systemd scope (slice timon-missions.slice) with a memory ceiling, nice and ionice inherited by all of its processes — including an ffmpeg started three levels down. Disabling it makes the machine vulnerable to a heavy generation again."
+      "label": "Confine each mission",
+      "description": "Applies the memory and processor ceilings"
     },
     "TIMON_DAY_START_HOUR": {
       "label": "Start of the day (local)",
@@ -176,8 +185,8 @@
       "unit": "GB"
     },
     "TIMON_MISSION_MEM_MAX_GB": {
-      "label": "Memory — per-mission ceiling",
-      "description": "Individual ceiling of a mission and its processes. This is what turns \"the machine freezes\" into \"this particular mission gets killed\": the ffmpeg of 13/08 had climbed to 35 GB.",
+      "label": "Memory per mission",
+      "description": "Past it, that mission alone is stopped",
       "unit": "GB"
     },
     "TIMON_DAY_NICE": {
@@ -203,8 +212,8 @@
       "description": "Lowers Kanban dispatcher parallelism during the day."
     },
     "TIMON_RESOURCE_WATCH_MS": {
-      "label": "Watch frequency",
-      "description": "How often cgroup counters are re-read (profile switch, OOM detection). Floor at 5 s.",
+      "label": "Watch interval",
+      "description": "Reads the ceilings again, and notices the missions stopped for memory",
       "unit": "ms"
     },
     "TIMON_REAP_IDLE_MS": {
@@ -349,38 +358,38 @@
       "description": "Model that extracts facts at the end of a mission. Deliberately small and fast: the job is simple and fires on every mission."
     },
     "TIMON_MEMORY_SYNTH_ENABLED": {
-      "label": "Overnight synthesis enabled",
-      "description": "Overnight pass that turns accumulated raw facts into durable rules, per project. This is what makes memory progress instead of piling up."
+      "label": "Nightly memory synthesis",
+      "description": "Turns raw facts into lasting rules, project by project"
     },
     "TIMON_MEMORY_SYNTH_MODEL": {
-      "label": "Synthesis model",
+      "label": "Synthesis: model",
       "description": "Memory curator's model. It writes the retained rules directly, with no human validation."
     },
     "TIMON_MEMORY_SYNTH_AGENT": {
-      "label": "Agent that synthesises",
+      "label": "Synthesis: agent",
       "description": "Agent under whose identity the synthesis runs (determines cwd, MCP and permissions)."
     },
     "TIMON_MEMORY_SYNTH_HOUR": {
-      "label": "Start hour (local)",
+      "label": "Synthesis: start hour",
       "description": "Start of the overnight synthesis window. Placed before scoring and dreaming, which consume its result.",
       "unit": "h"
     },
     "TIMON_MEMORY_SYNTH_WINDOW_H": {
-      "label": "Window width",
+      "label": "Synthesis: start window",
       "description": "How long synthesis may fire. Past this window it waits for the next night.",
       "unit": "h"
     },
     "TIMON_MEMORY_SYNTH_MIN_FACTS": {
-      "label": "Minimum facts to trigger",
-      "description": "Below this number of pending facts the project is skipped: not enough material for a useful synthesis."
+      "label": "Minimum facts",
+      "description": "Below it, the project is skipped"
     },
     "TIMON_MEMORY_SYNTH_MAX_FACTS": {
-      "label": "Max facts per pass",
-      "description": "Ceiling of facts processed per pass, to bound the cost of a night."
+      "label": "Maximum facts per pass",
+      "description": "Bounds the cost of a night"
     },
     "TIMON_MEMORY_SYNTH_SPACING_MS": {
-      "label": "Spacing between projects",
-      "description": "Spreads credit consumption over the window.",
+      "label": "Pause between two projects",
+      "description": "Spreads the use of credits",
       "unit": "ms"
     },
     "TIMON_MEMORY_PROMOTION_ENABLED": {
@@ -424,93 +433,93 @@
       "unit": "characters"
     },
     "TIMON_SCORE_ENABLED": {
-      "label": "Scoring enabled",
-      "description": "Overnight pass that grades each project (profitability × progress) to prioritise attention. Dreaming relies on it to choose what to think about."
+      "label": "Nightly project scoring",
+      "description": "Grades each project to direct attention. Dreams rely on it"
     },
     "TIMON_SCORE_MODEL": {
-      "label": "Model",
+      "label": "Scoring: model",
       "description": "Model used to evaluate projects."
     },
     "TIMON_SCORE_AGENT": {
-      "label": "Agent",
+      "label": "Scoring: agent",
       "description": "Agent under whose identity scoring runs."
     },
     "TIMON_SCORE_HOUR": {
-      "label": "Start hour (local)",
+      "label": "Scoring: start hour",
       "description": "After memory synthesis (3 h by default).",
       "unit": "h"
     },
     "TIMON_SCORE_WINDOW_H": {
-      "label": "Window width",
+      "label": "Scoring: start window",
       "description": "How long scoring may fire. Past this window it waits for the next night.",
       "unit": "h"
     },
     "TIMON_SCORE_STALE_DAYS": {
-      "label": "Age before re-scoring",
-      "description": "A project not re-graded for this long is re-evaluated, even with no recent activity.",
+      "label": "Score again after",
+      "description": "Even with no recent activity",
       "unit": "days"
     },
     "TIMON_SCORE_SPACING_MS": {
-      "label": "Spacing between projects",
-      "description": "Pause between two graded projects. Spreads credit consumption.",
+      "label": "Pause between two projects",
+      "description": "Spreads the use of credits",
       "unit": "ms"
     },
     "TIMON_DREAM_ENABLED": {
-      "label": "Dreaming enabled",
-      "description": "Overnight pass where the dreaming agent explores improvement leads and opportunities. NEVER creates a task: everything lands in a review queue to be validated."
+      "label": "Nightly dreams",
+      "description": "Suggests leads to review, never creates a task"
     },
     "TIMON_DREAM_MODEL": {
-      "label": "Model",
+      "label": "Dreams: model",
       "description": "Model used to dream."
     },
     "TIMON_DREAM_AGENT": {
-      "label": "Agent that dreams",
+      "label": "Dreams: agent",
       "description": "Agent under whose identity dreaming runs (cwd, MCP, default model). Empty: the main agent."
     },
     "TIMON_DREAM_HOUR": {
-      "label": "Start hour (local)",
+      "label": "Dreams: start hour",
       "description": "After synthesis (3 h) and scoring (5 h).",
       "unit": "h"
     },
     "TIMON_DREAM_WINDOW_H": {
-      "label": "Window width",
+      "label": "Dreams: start window",
       "description": "How long dreaming may fire. Past this window it waits for the next night.",
       "unit": "h"
     },
     "TIMON_DREAM_IMPROVE_TOP_N": {
       "label": "Projects explored per night",
-      "description": "Number of projects explored per night, taken from the highest-graded. We do not dream about cold projects."
+      "description": "Among the best scored"
     },
     "TIMON_DREAM_IMPROVE_PER_PROJECT": {
       "label": "Leads per project",
-      "description": "Number of leads proposed per explored project."
+      "description": "For each project explored"
     },
     "TIMON_DREAM_OPP_MAX": {
-      "label": "External opportunities per night",
-      "description": "Number of external opportunities sought per night (web search). 0 disables this phase."
+      "label": "Outside opportunities per night",
+      "description": "Found by searching the web"
     },
     "TIMON_DREAM_MIN_PRIORITY": {
       "label": "Minimum project priority",
-      "description": "Below this, the project is skipped."
+      "description": "Below it, the project is skipped"
     },
     "TIMON_DREAM_DEDUP_DAYS": {
-      "label": "Deduplication window",
-      "description": "A lead already proposed inside this window will not be proposed again. Without this, the same ideas would be re-suggested every night.",
+      "label": "Do not repeat a lead for",
+      "description": "The same ideas would come back every night",
       "unit": "days"
     },
     "TIMON_DREAM_SPACING_MS": {
-      "label": "Spacing between dreams",
-      "description": "Pause between two dreams. Spreads credit consumption over the overnight window.",
+      "label": "Pause between two dreams",
+      "description": "Spreads the use of credits",
       "unit": "ms"
     },
     "TIMON_DREAM_IMPROVE_TIMEOUT_MS": {
-      "label": "Timeout of an \"improve\" dream",
-      "description": "Anti-hang guard: an improvement dream is not a tracked mission, so the reaper will not catch it.",
+      "label": "Time limit of an improvement",
+      "description": "Stops a dream that hangs",
       "unit": "ms"
     },
     "TIMON_DREAM_OPP_TIMEOUT_MS": {
-      "label": "Timeout of an \"opportunity\" dream",
-      "description": "Same for opportunity hunting, which is longer because it performs web searches.",
+      "label": "Time limit of an opportunity",
+      "description": "Longer: it searches the web",
       "unit": "ms"
     },
     "TIMON_TERMINAL_ENABLED": {
@@ -617,18 +626,19 @@
       "unit": "days"
     },
     "TIMON_VAPID_SUBJECT": {
-      "label": "VAPID subject (Web Push)"
+      "label": "Contact of the push server",
+      "description": "VAPID subject"
     },
     "TIMON_VAPID_PUBLIC_KEY": {
-      "label": "VAPID public key",
-      "description": "The PRIVATE key stays out of the registry (secret, env or secrets.env only)."
+      "label": "Public key of the push server",
+      "description": "VAPID key. The private one stays in the vault or the environment"
     },
     "TIMON_ALLOW_HTTP": {
       "label": "Allow remote access over HTTP",
       "description": "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env."
     },
     "DISPATCHER_INTERVAL_MS": {
-      "label": "Kanban dispatcher cadence",
+      "label": "Task dispatch interval",
       "unit": "ms"
     },
     "TIMON_EVENTS_HOT_DAYS": {
@@ -672,8 +682,8 @@
       "unit": "bytes"
     },
     "TIMON_TTS_URL": {
-      "label": "External TTS service URL",
-      "description": "Empty = the local TTS service (container) is used."
+      "label": "External speech service",
+      "description": "Empty: the local service"
     },
     "TIMON_GPT_LIVE_ENABLED": {
       "label": "GPT-Live conversation mode",
@@ -682,6 +692,13 @@
     "TIMON_GPT_LIVE_PACE": {
       "label": "Voice speaking pace",
       "description": "How quickly the voice talks in a live conversation. It is asked of the voice model when a call opens, so it applies from the next call."
+    },
+    "TIMON_DISK_MIN_FREE_MB": {
+      "label": "Minimum disk space",
+      "description": "Below it, tasks wait"
+    },
+    "TIMON_PRIORITY_WAIT_ALERT_MS": {
+      "label": "Alert for a waiting priority task"
     }
   }
 }

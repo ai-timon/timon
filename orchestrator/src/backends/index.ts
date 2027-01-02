@@ -263,6 +263,10 @@ function backendFromProfile({ profile, dialect, runtimeFor }: ResolvedProfile): 
     // Missing from the dialect ⇒ missing from the backend: an undefined `backend.setModel`
     // is how the caller learns there is no hot switch.
     ...(dialect.setModel ? { setModel: dialect.setModel.bind(dialect) } : {}),
+    // Same rule, and the profile id is closed over as for `openSession`.
+    ...(dialect.aside
+      ? { aside: (...[proc, ask]: Parameters<NonNullable<Backend['aside']>>) => dialect.aside!(proc, { ...ask, profileId: profile.id }) }
+      : {}),
     // Same rule: an undefined `backend.answerHostRequest` is how the daemon learns it must decline.
     ...(dialect.answerHostRequest ? { answerHostRequest: dialect.answerHostRequest.bind(dialect) } : {}),
     ...(dialect.maxPromptBytes ? { maxPromptBytes: dialect.maxPromptBytes } : {}),

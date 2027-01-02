@@ -750,11 +750,12 @@ export const sameParams = (a: IslandParams, b: IslandParams): boolean => {
  * key, or the same params. The first key names the content and must be set;
  * the others refine it, and one absent on both sides is the same (a skill
  * opened by its id alone, beside the masked entry of that id named by its
- * source).
+ * source). No key at all (`[]`): the type has one tab, whatever it shows.
  */
 export function sameContentAs(params: IslandParams, key: string | readonly string[] | undefined): (other: IslandContent) => boolean {
   if (key === undefined) return (other) => sameParams(other.params, params);
   const keys = typeof key === 'string' ? [key] : key;
+  if (keys.length === 0) return () => true;
   const [first] = keys;
   return (other) => first !== undefined && other.params[first] !== undefined
     && keys.every((k) => other.params[k] === params[k]);

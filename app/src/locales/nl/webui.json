@@ -1,6 +1,5 @@
 {
   "webuiSettings": {
-    "description": "Waar Timon antwoordt, hoe je het vanaf je telefoon opent, en of dat veilig is.",
     "loadError": "De netwerkgegevens konden niet van de daemon worden gelezen.",
     "forbidden": "De netwerkconfiguratie van deze machine lezen vereist een beheerdersaccount.",
     "statusScreen": "Dit scherm",
@@ -12,7 +11,6 @@
     "remoteConnected": "Tailscale is verbonden",
     "remoteStopped": "Tailscale is gestopt",
     "remoteAbsent": "Tailscale niet geïnstalleerd",
-    "remoteSetupHint": "Volg de stappen hieronder.",
     "statusSecurity": "Beveiliging",
     "securityOk": "Beschermd",
     "securityWarn": "Vraagt aandacht",
@@ -30,6 +28,7 @@
     "appInsecure": "Dit adres is geen veilige context (gewone HTTP): geen installatie. Gebruik het HTTPS-adres in je tailnet.",
     "setupTitle": "Timon openen vanaf je telefoon",
     "setupIntro": "Tailscale verbindt je apparaten in een privénetwerk met een HTTPS-adres, zonder een poort te openen.",
+    "setupProgress": "{done} van {total} stappen klaar op deze machine",
     "done": "Klaar",
     "step1Title": "Tailscale installeren op de machine waarop Timon draait ({os})",
     "step1NotPhone": "Niet op het apparaat waarmee je verbinding maakt: deze machine moet lid worden.",

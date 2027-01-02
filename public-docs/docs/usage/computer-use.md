@@ -154,11 +154,11 @@ The setup card has an optional **Accessibility tree** line. Without it, or where
 
 An agent that runs on another Timon machine, a server for example, can control the screen of a computer you use. Nothing reaches your computer from outside: your computer opens the connection, only after you turned sharing on for that machine.
 
-1. On the computer with the screen, [add the machine](machines.md#add-a-machine) where the agent runs, in **Settings › Machines**.
+1. On the computer with the screen, [add the machine](machines.md#add-a-machine) where the agent runs, in **Settings › Devices & network › Machines**.
 2. Under that machine, turn on **Share the computer use of this computer with** it, then add the agents that may control this computer. Give each agent the applications it may drive and a mode per application (foreground or background).
 3. On the machine where the agent runs, open the agent's Computer use settings and, next to **Control**, choose the computer. Each computer is shown **online** or **offline**, and the setup card below describes the one you chose: what its Timon desktop app last reported. Grants such as Accessibility or Screen Recording are given on that computer, not from here.
 
-Both sides filter. The agent needs a level on its own machine, and your computer must allow that agent and that application, in the [mode you chose for it](computer-use-remote.md#choose-the-applications-on-the-host). An agent you did not list is refused. It leaves a card in **Settings › Machines** on your computer (and a notification): "*agent* on *machine* asks to control *application*", with **Allow** and **Refuse**. Allow adds it to the list, which you can change at any time; a refused agent is not asked about again for an hour.
+Both sides filter. The agent needs a level on its own machine, and your computer must allow that agent and that application, in the [mode you chose for it](computer-use-remote.md#choose-the-applications-on-the-host). An agent you did not list is refused. It leaves a card in **Settings › Devices & network › Machines** on your computer (and a notification): "*agent* on *machine* asks to control *application*", with **Allow** and **Refuse**. Allow adds it to the list, which you can change at any time; a refused agent is not asked about again for an hour.
 
 The card carries what the agent asked for, so you type no name. An agent has one level for the whole computer, so it asks for "all applications", and only your **Allow** lets it drive every application of this computer (your exclusions still apply, and Timon's own windows stay off limits). To open only a few applications, press **Refuse** and add the agent with those applications yourself. The agent is told that its request is waiting for you, and the card is still there if you open Timon later.
 
@@ -336,7 +336,7 @@ Only you can allow it, from the app with your account: an agent's, a device's or
 
 ## Let agents see and guide in Timon
 
-By default, agents that use the computer can't look at Timon's own windows or act in them. A superadmin can change that in **Settings → Security → Computer use in Timon**:
+By default, agents that use the computer can't look at Timon's own windows or act in them. A superadmin can change that in **Settings → Security & data → Computer use in Timon**:
 
 | Level | What an agent may do in Timon |
 |---|---|

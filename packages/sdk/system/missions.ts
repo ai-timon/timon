@@ -156,6 +156,18 @@ export interface SystemMissions {
     backend_override: string | null;
     agent_name: string;
   }) => string;
+  /** The folder the mission works in, `null` when it has none here. */
+  cwdOf: (id: string) => string | null;
+  /** What drives the mission besides a person: its Kanban task or its workflow. */
+  runnerOf: (id: string) => 'task' | 'workflow' | null;
+  turnActive: (id: string) => boolean;
+  /** What will open another turn by itself: work handed over, an answer awaited, a card in front of a person. Empty: nothing. */
+  waitsFor: (id: string) => Array<'task' | 'mission' | 'request' | 'return' | 'person'>;
+  /**
+   * Cuts the turn under way, as the chat's Stop button does; `false` when there is none. An agent that ignores it
+   * loses its process 30 seconds later. `source` names the caller in the daemon's log.
+   */
+  stopTurn: (id: string, source: string) => boolean;
   spawn: (agentName: string, mission: string, source?: Source, opts?: SpawnOptions) => Promise<string>;
   /** This mission's backend has no more quota: the turn is refused before being launched. */
   BackendExhaustedError: typeof BackendExhaustedError;

@@ -8,6 +8,7 @@
   "download": "Baixar",
   "cancel": "Cancelar",
   "delete": "Excluir",
+  "deleteConfirm": "Excluir este modelo ({language})?",
   "retry": "Tentar novamente",
   "notAllowed": "Sua conta não pode alterar as configurações.",
   "unreachable": "O Timon não conseguiu ler o estado dos modelos do TinyASR.",

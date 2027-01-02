@@ -22,7 +22,7 @@ import { nestedSandboxProblems, PERMISSION_MODEL_OBLIGATIONS } from './permissio
 const THINKING_CONTROLS = ['levels', 'budget', 'toggle'] as const;
 
 const OPTIONAL_FUNCTIONS = [
-  'accountUsage', 'discoverModels', 'permissionsByAgent', 'spans', 'enrichEvent', 'dispose', 'setModel',
+  'accountUsage', 'discoverModels', 'permissionsByAgent', 'spans', 'enrichEvent', 'dispose', 'setModel', 'aside',
   'answerHostRequest', 'isSessionNotFoundError', 'openSession', 'hostedConnectorsFor',
 ] as const;
 
@@ -92,6 +92,9 @@ export function dialectProblems(dialect: unknown): string[] {
   }
   if (isFunction(d.setModel) && d.persistentProcess !== true) {
     problems.push('`setModel` switches the model of a live process: without `persistentProcess: true` there is none, the next turn is a new launch');
+  }
+  if (isFunction(d.aside) && d.persistentProcess !== true) {
+    problems.push('`aside` asks a live process: without `persistentProcess: true` there is none between two turns');
   }
   if (d.nestedSandbox !== undefined) problems.push(...nestedSandboxProblems(d.nestedSandbox, 'nestedSandbox'));
   if (d.nativeCompact !== undefined) {

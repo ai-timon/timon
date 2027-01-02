@@ -62,7 +62,7 @@ export type IsolationSettingsState = {
 
 export type IsolationPatch = Partial<{ filesystem: IsolationMode; unixSockets: UnixSockets; exceptions: FenceExceptions }>;
 
-/** Where the card lives: Settings › Security › Mission isolation. */
+/** Where the card lives: Settings › Security & data › Mission isolation. */
 export const MISSION_ISOLATION_TARGET: SettingsTarget = { category: 'security', tab: 'isolation' };
 
 const ENDPOINT = '/api/ui/isolation';

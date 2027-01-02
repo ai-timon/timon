@@ -507,16 +507,16 @@ test('what this phone kept: the hand alone, a height nobody can read, another wi
   }, undefined, '/missions');
 });
 
-test('the button goes back into its corner from Appearance, which says so only once it was moved', async () => {
+test('the button goes back into its corner from the settings, which say so only once it was moved', async () => {
   const { setPhonePlace, PHONE_HEIGHT_LS } = await import('./phone-hand');
-  const { PhoneHandSetting } = await import('@/plugins-client/ui-theme-phone-hand');
+  const { PhoneHandSetting } = await import('@/components/settings/pages/phone-hand-setting');
   await renderTopBar(false, async (_host, act) => {
     assert.ok(find('[data-phone-hand-setting]'));
     assert.equal(find('[data-phone-height-reset]'), null);
     await act(async () => { setPhonePlace({ hand: 'left', height: 0.5 }); });
     await act(async () => { find('[data-phone-height-reset]').click(); });
     assert.equal(localStorage.getItem(PHONE_HEIGHT_LS), null);
-    assert.equal(find('[data-option="left"]').getAttribute('aria-pressed'), 'true', 'on the same side');
+    assert.equal(find('[data-choice="phone-hand"] [aria-checked="true"]').textContent, 'Left', 'on the same side');
     assert.equal(find('[data-phone-height-reset]'), null);
     await act(async () => { setPhonePlace({ hand: 'right', height: null }); });
   }, PhoneHandSetting, '/missions');

@@ -26,12 +26,12 @@ export function HistoryTab({ group }: { group: SecretGroup }): React.ReactElemen
     return () => { live = false; };
   }, [ids]);
 
-  if (entries === null) return <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>;
-  if (entries.length === 0) return <p className="text-[13.5px] text-muted-foreground">{t('secretsPage.history.empty')}</p>;
+  if (entries === null) return <p className="m-0 text-kit-small text-kit-muted-foreground">{t('common.loading')}</p>;
+  if (entries.length === 0) return <p className="m-0 text-kit-small text-kit-muted-foreground">{t('secretsPage.history.empty')}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {entries.map((entry) => (
-        <li key={`${entry.secret_id}:${entry.id}`} className="flex items-baseline gap-4 py-2 text-[13.5px]">
+        <li key={`${entry.secret_id}:${entry.id}`} className="flex items-baseline gap-4 py-2 text-kit-small text-kit-foreground">
           <span className="min-w-0 flex-1">
             <span>
               {t(ACCESS_KIND_KEYS[entry.kind] ?? 'secretsPage.history.kind.inject')}
@@ -39,13 +39,13 @@ export function HistoryTab({ group }: { group: SecretGroup }): React.ReactElemen
               {entry.outcome === 'denied' ? ` · ${t('secretsPage.history.denied')}` : ''}
             </span>
             {entry.mission_id ? (
-              <ChatLink href={chatMissionHref(entry.mission_id)} className="ml-2 text-[12.5px] text-primary hover:underline">
+              <ChatLink href={chatMissionHref(entry.mission_id)} className="ms-2 font-semibold text-kit-primary-text kit-hover:underline">
                 {t('secretsPage.history.mission')}
               </ChatLink>
             ) : null}
-            {entry.detail ? <span className="block text-[12.5px] text-muted-foreground">{entry.detail}</span> : null}
+            {entry.detail ? <span className="block text-kit-muted-foreground">{entry.detail}</span> : null}
           </span>
-          <span className="shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 whitespace-nowrap tabular-nums text-kit-muted-foreground">
             {formatDateTime(entry.at, { dateStyle: 'medium', timeStyle: 'short' })}
           </span>
         </li>

@@ -16,6 +16,8 @@ export interface SettingsRowProps extends Omit<ComponentProps<'div'>, 'children'
   title: string;
   /** When disabled, explain why here. */
   description?: ReactNode;
+  /** Shown over the text on hover: a name for the curious, never what a user needs. */
+  hint?: string;
   /**
    * `field`: a number or another narrow control, which stays beside its text.
    * `action`: a button. `value`: something to read. `link`: opens a page.
@@ -42,7 +44,7 @@ const HOVER = 'kit-hover:bg-[color:color-mix(in_srgb,var(--kit-foreground)_var(-
 const STAYS = new Set<SettingsRowProps['variant']>(['switch', 'field', 'action', 'value', 'link']);
 const OWN_CLICK = 'button, a, input, select, textarea, label, [role=switch], [role=combobox]';
 
-export function SettingsRow({ title, description, variant, disabled = false, control, head, aside, error, below, onOpen, highlighted, className, ...props }: SettingsRowProps): ReactElement {
+export function SettingsRow({ title, description, hint, variant, disabled = false, control, head, aside, error, below, onOpen, highlighted, className, ...props }: SettingsRowProps): ReactElement {
   const titleId = useId();
   const descriptionId = useId();
   const grouped = useContext(GroupedRows);
@@ -72,7 +74,7 @@ export function SettingsRow({ title, description, variant, disabled = false, con
       )}>
         {link && <button type="button" {...controlProps} onClick={onOpen} className={cn('absolute inset-0 rounded-kit-item', KIT_FOCUS_INSET)} />}
         {head && <span className={cn('flex shrink-0', link && 'pointer-events-none')}>{head}</span>}
-        <span className={cn('min-w-0 [overflow-wrap:anywhere]', (head || link || grouped) && variant !== 'stacked' && 'flex-1', link && 'pointer-events-none')}>
+        <span title={hint} className={cn('min-w-0 [overflow-wrap:anywhere]', (head || link || grouped) && variant !== 'stacked' && 'flex-1', link && 'pointer-events-none')}>
           <span id={titleId} className={cn('block text-kit-ui text-kit-foreground', variant === 'value' ? 'font-medium' : 'font-semibold')}>{title}</span>
           {/* Always there: the control points at it. */}
           <span id={descriptionId} className={described || error ? cn('block text-kit-small text-kit-muted-foreground', !grouped && 'mt-0.5') : 'hidden'}>

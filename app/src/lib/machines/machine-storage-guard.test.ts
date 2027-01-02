@@ -52,7 +52,7 @@ function sources(dir: string, out: string[] = []): string[] {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
       if (name !== 'node_modules' && name !== 'vendor') sources(path, out);
-    } else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.(test|fixture)\.tsx?$/.test(name)) {
       out.push(path);
     }
   }

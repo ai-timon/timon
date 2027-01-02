@@ -5,21 +5,27 @@
  *
  * It replaces the bare `/activate` form, which could only ever say "installed"
  * and never what had been installed. Once a licence is in place the plan, its
- * end date and the payment state are the whole point of coming here; the entry
- * form stays available underneath to replace it. The account also says here who
+ * end date and the payment state are the whole point of coming here; the key
+ * has a page behind a row (`LicenseKeyPage`). The account also says here who
  * it uses Timon for, and an agency applies to the partner program
  * (`AgencyOfferRow`).
  */
 
-import { FormEvent, useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Button } from '@/components/ui/button';
+import { useCallback, useEffect, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { Button, buttonClass } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { AgencyOfferRow } from '@/components/settings/agency-offer-row';
+import { LicenseKeyPage } from '@/components/settings/license-key-page';
+import { PaneNote, PaneSkeleton, RowStatus } from '@/components/settings/settings-pane';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { BRAND } from '@/lib/brand';
-import { activationErrorMessage, submitLicense, type LicenseRejection, type PublicLicense } from '@/lib/license';
+import { activationErrorMessage, type LicenseRejection, type PublicLicense } from '@/lib/license';
 import { t } from '@/lib/i18n';
 import { formatDate as formatCalendarDate } from '@/lib/intl';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { reportUsage, usageSurface } from '@/lib/usage-events';
-import { AgencyOfferRow } from '@/components/settings/agency-offer-row';
 
 /** Where a licence is bought. Derived from the brand: there is one product. */
 const PURCHASE_URL = `https://${BRAND.domain}/pricing`;
@@ -30,35 +36,23 @@ function formatDate(iso: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : formatCalendarDate(date, { year: 'numeric', month: 'numeric', day: 'numeric' });
 }
 
-function Row({ label, value }: { label: string; value: string }): ReactElement {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium">{value}</span>
-    </div>
-  );
-}
+const Fact = ({ label, children }: { label: string; children: ReactNode }): ReactElement => <SettingsRow variant="value" title={label} description={children} />;
 
-function CurrentLicense({ license }: { license: PublicLicense }): ReactElement {
+function CurrentLicense({ license, onReplace }: { license: PublicLicense; onReplace: () => void }): ReactElement {
   const expiry = formatDate(license.subscriptionExpiresAt);
+  const late = license.paymentStatus === 'past_due';
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="m-0 text-sm font-semibold">{t('licensePage.currentTitle')}</h2>
-      <div className="mt-3">
-        <Row label={t('licensePage.plan')} value={license.plan ?? t('licensePage.planUnnamed')} />
-        <Row label={t('licensePage.edition')} value={license.edition} />
-        {/* `expiresAt` is the 15-minute token TTL, never shown: the date that
-            means something to a human is the end of the subscription. */}
-        <Row
-          label={t('licensePage.expiry')}
-          value={expiry ?? t('licensePage.neverExpires')}
-        />
-        <Row
-          label={t('licensePage.payment')}
-          value={license.paymentStatus === 'past_due' ? t('licensePage.paymentPastDue') : t('licensePage.paymentActive')}
-        />
-      </div>
-    </div>
+    <SettingsSection title={t('licensePage.currentTitle')}>
+      <Fact label={t('licensePage.plan')}>{license.plan ?? t('licensePage.planUnnamed')}</Fact>
+      <Fact label={t('licensePage.edition')}>{license.edition}</Fact>
+      {/* `expiresAt` is the 15-minute token TTL, never shown: the date that
+          means something to a human is the end of the subscription. */}
+      <Fact label={t('licensePage.expiry')}><span className="tabular-nums">{expiry ?? t('licensePage.neverExpires')}</span></Fact>
+      <Fact label={t('licensePage.payment')}>
+        <RowStatus state={late ? 'waiting' : 'done'}>{t(late ? 'licensePage.paymentPastDue' : 'licensePage.paymentActive')}</RowStatus>
+      </Fact>
+      <SettingsRow variant="link" title={t('licensePage.replaceTitle')} onOpen={onReplace} />
+    </SettingsSection>
   );
 }
 
@@ -87,63 +81,55 @@ function MachineName({ license, busy, onName }: {
 }): ReactElement {
   const [name, setName] = useState('');
   const stored = license.machineName ?? null;
-  const locked = license.machineNameLocked === true || stored !== null;
+  if (license.machineNameLocked === true || stored !== null) {
+    return <Fact label={t('licensePage.machineName')}>{stored ?? t('licensePage.machineNameLocked')}</Fact>;
+  }
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="m-0 text-sm font-semibold">{t('licensePage.machineTitle')}</h2>
-      {locked
-        ? stored !== null
-          ? <div className="mt-3"><Row label={t('licensePage.machineName')} value={stored} /></div>
-          : <p className="mt-1 text-xs text-muted-foreground">{t('licensePage.machineNameLocked')}</p>
-        : (
-          <>
-            <p className="mt-1 text-xs text-muted-foreground">{t('licensePage.machineDescription')}</p>
-            <form
-              className="mt-4 flex flex-wrap items-center gap-2"
-              onSubmit={(event) => { event.preventDefault(); void onName(name); }}
-            >
-              <input
-                className="min-w-56 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm [@media_(pointer:coarse)]:text-[16px]"
-                value={name}
-                maxLength={MACHINE_NAME_MAX}
-                aria-label={t('licensePage.machineName')}
-                placeholder={t('licensePage.machineNamePlaceholder')}
-                onChange={(event) => { setName(event.target.value); }}
-              />
-              <Button type="submit" size="sm" disabled={busy || parseMachineName(name) === null}>
-                {busy ? t('licensePage.machineNameSaving') : t('licensePage.machineNameSubmit')}
-              </Button>
-            </form>
-          </>
-        )}
-    </div>
+    <SettingsRow variant="stacked" title={t('licensePage.machineName')} description={t('licensePage.machineDescription')} control={(p) => (
+      <form className="flex min-w-0 items-center gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); void onName(name); }}>
+        <div className="min-w-0 flex-1">
+          <Input {...p} size="sm" value={name} maxLength={MACHINE_NAME_MAX} placeholder={t('licensePage.machineNamePlaceholder')}
+            onChange={(event) => { setName(event.target.value); }} />
+        </div>
+        <Button type="submit" size="sm" disabled={busy || parseMachineName(name) === null}>
+          {busy ? t('licensePage.machineNameSaving') : t('licensePage.machineNameSubmit')}
+        </Button>
+      </form>
+    )} />
   );
 }
 
-function NoLicense({ license }: { license: PublicLicense }): ReactElement {
+function NoLicense({ license, onEnter }: { license: PublicLicense; onEnter: () => void }): ReactElement {
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="m-0 text-sm font-semibold">{t('licensePage.noneTitle')}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t('licensePage.noneDescription')}</p>
-      {(license.restrictedAccounts ?? 0) > 0 && <p className="mt-3 text-sm" role="status">{t('freeLicense.restrictedAccounts', { count: license.restrictedAccounts! })}</p>}
-      <a
-        href={PURCHASE_URL}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => reportUsage({ name: 'upgrade_action', surface: usageSurface(), action: 'buy_opened', entryPoint: 'license_page' })}
-        className="mt-3 inline-block text-sm underline underline-offset-4"
-      >
-        {t('licensePage.buy', { domain: BRAND.domain })}
-      </a>
-    </div>
+    <SettingsSection>
+      <SettingsRow variant="value" title={t('licensePage.noneTitle')} description={<>
+        {t('licensePage.noneDescription')}
+        {(license.restrictedAccounts ?? 0) > 0 && <span role="status" className="block text-kit-warning">{t('freeLicense.restrictedAccounts', { count: license.restrictedAccounts! })}</span>}
+      </>} />
+      <SettingsRow variant="link" title={t('profile.licenseKeyLabel')} onOpen={onEnter} />
+      <SettingsRow variant="action" title={t('licensePage.offersTitle')} description={BRAND.domain} control={() => (
+        <a
+          href={PURCHASE_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t('licensePage.buy', { domain: BRAND.domain })}
+          onClick={() => reportUsage({ name: 'upgrade_action', surface: usageSurface(), action: 'buy_opened', entryPoint: 'license_page' })}
+          className={buttonClass({ size: 'sm', className: 'gap-1.5' })}
+        >
+          {t('licensePage.offersOpen')}<ExternalLink aria-hidden strokeWidth={1.75} className="size-kit-icon-size-sm" />
+        </a>
+      )} />
+    </SettingsSection>
   );
 }
 
-export function LicenseClient(): ReactElement {
+/** `embedded`: inside Settings, which has its own title, margins and scroll. */
+export function LicenseClient({ embedded = false }: { embedded?: boolean }): ReactElement {
   const [license, setLicense] = useState<PublicLicense | null>(null);
-  const [token, setToken] = useState('');
+  const [entering, setEntering] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirm = useInlineConfirm();
 
   const load = useCallback(async () => {
     const response = await fetch('/api/ui/license', { cache: 'no-store' });
@@ -153,32 +139,8 @@ export function LicenseClient(): ReactElement {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { reportUsage({ name: 'upgrade_action', surface: usageSurface(), action: 'plans_viewed', entryPoint: 'license_page' }); }, []);
 
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    try {
-      // The daemon refuses to replace a licence by a lesser one on its own
-      // (SECU-LICENCES L-3): the operator confirms, then `force` is sent.
-      const result = await submitLicense(token, (refusal) => confirmAction({
-        title: t('activate.downgradeConfirm', { current: refusal.current?.edition ?? '', next: refusal.next?.edition ?? '' }),
-        confirmLabel: t('confirmDialog.replace'),
-        destructive: true,
-      }));
-      if (result.status === 'cancelled') { setMessage(t('activate.downgradeCancelled')); return; }
-      if (result.status === 'refused') throw new Error(activationErrorMessage(result.body, t));
-      setMessage(t('activate.installed', { edition: result.edition }));
-      setToken('');
-      await load();
-    } catch (error) {
-      setMessage((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function releaseMachine(): Promise<void> {
-    if (!(await confirmAction({ title: t('freeLicense.deactivateConfirm'), confirmLabel: t('confirmDialog.deactivate'), destructive: true }))) return;
+    if (!(await confirm.ask({ title: t('freeLicense.deactivateConfirm'), confirmLabel: t('confirmDialog.deactivate'), destructive: true }))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -218,46 +180,34 @@ export function LicenseClient(): ReactElement {
   }
 
   const licensed = license?.status === 'valid';
+  const enter = () => { setMessage(null); setEntering(true); };
 
+  let content: ReactNode;
+  if (entering) {
+    content = <LicenseKeyPage licensed={licensed} parent={t('session.license')} onBack={() => setEntering(false)} onInstalled={() => { setEntering(false); void load(); }} />;
+  } else {
+    content = <>
+      {license === null ? <PaneSkeleton rows={3} />
+        : licensed ? <CurrentLicense license={license} onReplace={enter} /> : <NoLicense license={license} onEnter={enter} />}
+      {licensed && license && (
+        <SettingsSection title={t('licensePage.machineTitle')}>
+          <MachineName license={license} busy={busy} onName={nameMachine} />
+          <SettingsRow variant="action" title={t('freeLicense.deactivate')}
+            control={() => <Button size="sm" disabled={busy} onClick={() => { void releaseMachine(); }}>{t('confirmDialog.deactivate')}</Button>}
+            below={confirm.question() ?? undefined} />
+        </SettingsSection>
+      )}
+      {message && <PaneNote role="status">{message}</PaneNote>}
+      <AgencyOfferRow />
+    </>;
+  }
+
+  if (embedded) return <div className="flex min-w-0 flex-col gap-5">{content}</div>;
   return (
-    <div className="relative z-[1] flex h-full flex-col gap-4 overflow-auto px-7 pt-5 pb-8">
-      <div>
-        <h1 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          {t('licensePage.eyebrow')}
-        </h1>
-        <div className="mt-1 text-[22px] font-semibold -tracking-[0.01em]">{t('licensePage.title')}</div>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('licensePage.description')}</p>
-      </div>
-
-      <div className="grid max-w-3xl gap-4">
-        {license === null
-          ? <p className="text-sm text-muted-foreground">{t('route.loading')}</p>
-          : licensed ? <CurrentLicense license={license} /> : <NoLicense license={license} />}
-
-        {licensed && license && <MachineName license={license} busy={busy} onName={nameMachine} />}
-
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="m-0 text-sm font-semibold">
-            {licensed ? t('licensePage.replaceTitle') : t('activate.title')}
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">{t('activate.description')}</p>
-          <form className="mt-4 space-y-3" onSubmit={(event) => { void submit(event); }}>
-            <textarea
-              /* code-font: pasted license token */ className="min-h-32 w-full rounded-md border border-border bg-background p-3 font-mono text-xs [@media_(pointer:coarse)]:text-[16px]"
-              value={token}
-              onChange={(event) => { setToken(event.target.value); }}
-              placeholder={t('licensePage.keyPlaceholder', { key: 'TMN-XXXX-XXXX-XXXX-XXXX', token: 'eyJhbGciOiJFZERTQSIs…' })}
-              required
-            />
-            <Button type="submit" size="sm" disabled={busy || !token.trim()}>
-              {busy ? t('activate.checking') : t('activate.submit')}
-            </Button>
-          </form>
-          {licensed && <Button className="mt-4" variant="outline" disabled={busy} onClick={() => { void releaseMachine(); }}>{t('freeLicense.deactivate')}</Button>}
-          {message && <p className="mt-3 rounded-md border border-border p-3 text-sm" role="status">{message}</p>}
-        </div>
-
-        <AgencyOfferRow />
+    <div className="relative z-[1] h-full overflow-auto px-4 pb-8 pt-5 sm:px-7">
+      <div className="mx-auto flex max-w-[720px] flex-col gap-5">
+        {!entering && <h1 className="m-0 text-kit-h1 text-kit-foreground">{t('licensePage.title')}</h1>}
+        {content}
       </div>
     </div>
   );
