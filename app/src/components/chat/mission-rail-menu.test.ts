@@ -151,11 +151,14 @@ test('the archives list the archived missions, offer no pin, and Restore brings 
     await ui.filter();
     await ui.click(document.querySelector('[data-mission-view="archives"]'));
     await ui.until(() => !!ui.row('m-9'), 'the archived mission');
-    assert.equal(ui.row('m-1'), null);
+    // A boolean, never the node: a failed comparison prints its operands, and a node prints the whole page.
+    assert.equal(!!ui.row('m-1'), false);
     assert.ok(ui.calls.some((call) => call.url.includes('archived=only') && call.url.includes('project=demo')));
+    // The filters stay open after a choice, and "Pinned conversations" is one of their boxes.
+    await ui.closeFilter();
     await ui.menu('m-9');
-    assert.equal(ui.item('Archive'), undefined);
-    assert.equal(ui.item('Pin'), undefined);
+    assert.equal(!!ui.item('Archive'), false);
+    assert.equal(!!ui.item('Pin'), false);
     await ui.click(ui.item('Restore'));
     await ui.until(() => !ui.row('m-9') && ui.asked('/m-9/unarchive').length === 1, 'the mission to leave the archives');
   } finally { await ui.close(); }
@@ -227,7 +230,7 @@ test('the CLI session id is copied whole and shown short; a mission without one 
   try {
     await ui.menu('m-2');
     assert.ok(ui.item('Copy ID'));
-    assert.equal(ui.item('Copy CLI session ID'), undefined);
+    assert.equal(!!ui.item('Copy CLI session ID'), false);
     await ui.menu('m-1');
     const entry = ui.item('Copy CLI session ID')!;
     assert.equal(entry.title, SESSION);
@@ -311,7 +314,7 @@ test('a person puts a mission in a group, and takes out only what a person put t
     await ui.menu(id);
     await ui.click(ui.items().find((node) => node.getAttribute('aria-haspopup') === 'menu'));
     await ui.until(() => !!ui.item(title), title);
-    assert.equal(ui.item('Kept by its plugin'), undefined);
+    assert.equal(!!ui.item('Kept by its plugin'), false);
     assert.ok(ui.item(title)!.querySelector('svg.lucide-construction'), 'the picto of its heading');
     assert.equal(ui.item(title)!.getAttribute('aria-checked'), String(title === 'January sales'));
     await ui.click(ui.item(title));
@@ -341,7 +344,7 @@ test('the works under a row offer neither pin nor archive: the list would not sh
       ui.host.querySelector('[data-mission-work]')!.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     });
     await ui.until(() => !!ui.item('Fork'), 'the menu');
-    assert.equal(ui.item('Pin'), undefined);
-    assert.equal(ui.item('Archive'), undefined);
+    assert.equal(!!ui.item('Pin'), false);
+    assert.equal(!!ui.item('Archive'), false);
   } finally { await ui.close(); }
 });

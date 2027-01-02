@@ -84,9 +84,9 @@ test('without a plugin that keeps groups the list is whole; when one fails, the 
   try {
     await ui.until(() => ui.order().length === 2, 'the rows');
     assert.deepEqual(ui.order(), ['waiting:m-1', 'day:m-2']);
-    assert.equal(ui.section('groups'), null);
+    assert.equal(!!ui.section('groups'), false);
     await ui.menu('m-2');
-    assert.equal(ui.item('Workstream'), undefined, 'no group to put it in');
+    assert.equal(!!ui.item('Workstream'), false, 'no group to put it in');
   } finally { await ui.close(); }
   ui = await openRail(daemon({ pages: { '': { conversations: rows } }, refuse: { '/missions/groups': 502 } }));
   try {
@@ -155,7 +155,7 @@ test('the sections of the pins and of the workstreams can be left out: their mis
     assert.deepEqual([toggle(/Workstreams/), toggle(/Pinned/)].map((node) => node?.getAttribute('aria-checked')), ['true', 'true']);
     await ui.click(toggle(/Workstreams/));
     await ui.until(() => ui.order().join() === 'pinned:m-3,day:m-2,day:m-1', 'the member back in the list');
-    assert.equal(ui.section('groups'), null);
+    assert.equal(!!ui.section('groups'), false);
     await ui.click(toggle(/Pinned/));
     await ui.until(() => ui.order().join() === 'day:m-2,day:m-3,day:m-1', 'the pin back at its day');
     assert.ok(ui.row('m-3')!.querySelector('[data-mission-pinned]'), 'still marked as pinned');

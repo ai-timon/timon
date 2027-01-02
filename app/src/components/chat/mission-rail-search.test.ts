@@ -17,7 +17,7 @@ test('typing searches, a result opens its mission, clearing gives the list back'
     await ui.until(() => !!ui.row('m-1'), 'the list');
     await ui.type('code');
     await ui.until(() => results().length === 2, 'the results');
-    assert.equal(ui.row('m-1'), null);
+    assert.equal(!!ui.row('m-1'), false);
     assert.equal(results()[0]!.querySelector('mark')?.textContent, 'code');
     assert.ok(results()[1]!.hasAttribute('data-mission-archived'));
     assert.equal(ui.all('[data-missions-section]').length, 2, 'one section per day');
@@ -79,7 +79,7 @@ test('a search result restores or archives from its right-click menu', async () 
     await ui.until(() => !!result(), 'the result');
     const open = () => ui.React.act(async () => { result()!.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
     await open();
-    assert.equal(ui.item('Rename'), undefined, 'the rest of the menu would be a guess');
+    assert.equal(!!ui.item('Rename'), false, 'the rest of the menu would be a guess');
     await ui.click(ui.item('Restore'));
     await ui.until(() => !result()!.hasAttribute('data-mission-archived') && ui.asked('/m-8/unarchive').length === 1, 'the badge to go');
     await open();
