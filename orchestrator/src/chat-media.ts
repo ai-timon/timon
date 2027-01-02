@@ -266,6 +266,15 @@ export function openGeneratedMedia(missionId: string, file: unknown): OpenedMedi
   throw new MediaError(404, 'not found');
 }
 
+/** Names of the media the mission still has: the retention removes the files and leaves the events that name them. */
+export function keptMediaFiles(missionId: string): Set<string> {
+  try {
+    return new Set(readdirSync(generatedMediaDir(missionId)).filter(isStoredMediaFile));
+  } catch {
+    return new Set();
+  }
+}
+
 /** Bytes the mission's media folder holds now. */
 export function missionMediaBytes(missionId: string): number {
   const dir = generatedMediaDir(missionId);

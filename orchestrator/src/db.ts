@@ -10943,6 +10943,11 @@ export const dbApi = {
       `SELECT * FROM ui_documents ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT ?`,
     ).all(...params) as UiDocumentRow[];
   },
+  /** What a list of a mission's documents shows: `listUiDocuments` reads the HTML of each, up to 512 KB. */
+  listUiDocumentTitles(missionId: string): Pick<UiDocumentRow, 'id' | 'title' | 'status'>[] {
+    return db.prepare(`SELECT id, title, status FROM ui_documents WHERE mission_id = ?`)
+      .all(missionId) as Pick<UiDocumentRow, 'id' | 'title' | 'status'>[];
+  },
   /** Every document of a mission, and those still waiting for an answer: the caps of ADR-MCPUI D2. */
   countUiDocuments(missionId: string): { total: number; pending: number } {
     const row = db.prepare(
