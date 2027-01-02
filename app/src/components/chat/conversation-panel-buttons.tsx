@@ -29,22 +29,26 @@ export function ConversationPanelButtons({ missionId, pins, sheet = false }: {
   ];
   return (
     <>
-      {buttons.filter(({ offered }) => offered).map(({ panel, icon, label }) => (
-        <Button
-          key={panel.key}
-          variant={sheet ? 'ghost' : 'secondary'}
-          size={sheet ? 'md' : 'sm'}
-          className={sheet ? 'w-full justify-start px-2' : undefined}
-          icon={icon}
-          aria-pressed={conversationPanelShown(panel, bus, missionId)}
-          onClick={() => {
-            if (sheet) setPhonePanel(null);
-            toggleConversationPanel(panel, bus, missionId);
-          }}
-        >
-          {label}
-        </Button>
-      ))}
+      {buttons.filter(({ offered }) => offered).map(({ panel, icon, label }) => {
+        const shown = conversationPanelShown(panel, bus, missionId);
+        return (
+          <Button
+            key={panel.key}
+            // Side by side, the filled one is the one on screen.
+            variant={shown && !sheet ? 'secondary' : 'ghost'}
+            size={sheet ? 'md' : 'sm'}
+            className={sheet ? 'w-full justify-start px-2' : undefined}
+            icon={icon}
+            aria-pressed={shown}
+            onClick={() => {
+              if (sheet) setPhonePanel(null);
+              toggleConversationPanel(panel, bus, missionId);
+            }}
+          >
+            {label}
+          </Button>
+        );
+      })}
     </>
   );
 }

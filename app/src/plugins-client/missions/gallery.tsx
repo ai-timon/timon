@@ -50,7 +50,12 @@ export function Gallery(): ReactElement {
 }
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(11rem,calc(50%-0.25rem)),1fr))] gap-2';
-const PICTURE = 'aspect-[8/5] h-auto w-full rounded-kit-card';
+// A screen is known by its top: a tall one is cut below, not around its middle.
+const PICTURE = cn(
+  'relative aspect-[8/5] h-auto w-full rounded-kit-card [&_img]:object-top',
+  // The edge of a white picture on the white card of a widget.
+  'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--kit-control)]',
+);
 
 function Loading(): ReactElement {
   return (
