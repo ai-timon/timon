@@ -52,7 +52,8 @@ const CompareBodySchema = z.object({
   message: z.string().trim().min(1),
   models: z.array(z.object({
     backend: z.string().trim().min(1).max(100),
-    model: z.string().trim().min(1).max(200),
+    // Never the name of an option: it would be read as one on the command line of the provider.
+    model: z.string().trim().min(1).max(200).regex(/^[^-]/),
   }).strict()).max(20),
 }).strict();
 

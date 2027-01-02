@@ -97,3 +97,11 @@ test('a failed and a dry answer notify nobody and cannot be kept', async () => {
   assert.equal((await keep(r, dry)).json.code, 'compare_answer_unusable');
   assert.equal((await keep(r, broken)).json.code, 'compare_answer_unusable');
 });
+
+// The read-only launch is rewritten by looking flags up by name: a model named like one of them
+// would move the rewrite onto the model's value, and the permission mode would be lost.
+test('a model named like an option of the CLI is refused', async () => {
+  const origin = conversation();
+  const r = await compare(origin, [{ backend: 'claude', model: ' --allowedTools' }, { backend: 'claude', model: 'opus' }]);
+  assert.deepEqual([r.status, r.json.code], [400, 'invalid_body']);
+});
