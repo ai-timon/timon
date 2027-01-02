@@ -323,9 +323,9 @@ async function prepareWorktree(
   // and, worse, we would restart from the base, losing sight of that work — so we
   // reattach to the existing branch rather than forge a new one.
   const addArgs = (await branchExists(repoCwd, branch))
-    ? ['worktree', 'add', path, branch]
-    : ['worktree', 'add', '-b', branch, path, baseRef];
-  try { await addWorktree(repoCwd, path, addArgs, stallMs); }
+    ? [path, branch]
+    : ['-b', branch, path, baseRef];
+  try { await addWorktree(repoCwd, path, addArgs, { stallMs }); }
   finally { invalidateGitReads(); }
   await prepareWorktreeDependencies(repoCwd, path);
   return { taskId, path, branch, base: baseRef, sourceRepo: repoCwd };
@@ -369,22 +369,30 @@ function lastLines(output: string, count: number): string {
  * on Windows the checkout it had started went on alone, after the task was
  * blocked. Here a git silent for `stallMs` is stopped with every process it
  * started, and the half-made worktree goes with it.
+ *
+ * `addArgs` follow `git worktree add`, which only registers the worktree here:
+ * the files are written by a second call from inside it, as git does by itself.
+ * Git would start that one under settings the worktree alone shows, and run
+ * what they name before anything could read them (`host/git-place.ts`).
  */
-async function addWorktree(repoCwd: string, path: string, addArgs: string[], stallMs: number): Promise<void> {
+export async function addWorktree(
+  repoCwd: string,
+  path: string,
+  addArgs: readonly string[],
+  { stallMs = worktreeAddStallMs(), root = WORKTREES_ROOT }: { stallMs?: number; root?: string } = {},
+): Promise<void> {
   const existedBefore = existsSync(path);
-  const r = await execTree('git', ['-C', repoCwd, ...addArgs], {
-    timeout: WORKTREE_ADD_CEILING_MS,
-    stallTimeout: stallMs,
-    maxBuffer: 16 * 1024 * 1024,
-  });
+  const limits = { timeout: WORKTREE_ADD_CEILING_MS, stallTimeout: stallMs, maxBuffer: 16 * 1024 * 1024 };
+  let r = await execTree('git', ['-C', repoCwd, 'worktree', 'add', '--no-checkout', ...addArgs], limits);
+  if (r.code === 0 && !r.timedOut) r = await execTree('git', ['-C', path, 'reset', '--hard'], limits);
   if (r.code === 0 && !r.timedOut) return;
   // A folder that was there before is not ours to remove: git refused it, nothing was written in it.
-  if (!existedBefore) await discardHalfMadeWorktree(repoCwd, path);
+  if (!existedBefore) await discardHalfMadeWorktree(repoCwd, path, root);
   const said = lastLines(r.stderr, 4);
   if (r.timedOut) {
     throw worktreeError(
       `git reported no progress for ${Math.round(stallMs / 1000)} s and was stopped${said ? ` (last: ${said.split('\n').pop()})` : ''}. `
-      + `The half-made worktree was removed and its branch kept. Raise TIMON_WORKTREE_ADD_STALL_MS for a repository this slow to check out, then move the task back to Pending.`,
+      + `The half-made worktree was removed and its branch kept. Raise TIMON_WORKTREE_ADD_STALL_MS for a repository this slow to check out, then try again (a blocked task: move it back to Pending).`,
       { stdout: r.stdout, code: r.code, timedOut: true },
     );
   }
@@ -398,8 +406,8 @@ async function addWorktree(repoCwd: string, path: string, addArgs: string[], sta
  * The folder goes even when git could not take it, so that the next attempt
  * starts from nothing rather than reusing it.
  */
-async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<void> {
-  const inside = relative(WORKTREES_ROOT, path);
+async function discardHalfMadeWorktree(repoCwd: string, path: string, root = WORKTREES_ROOT): Promise<void> {
+  const inside = relative(root, path);
   if (!inside || isAbsolute(inside) || inside === '..' || inside.startsWith(`..${sep}`)) return;
   try {
     await exec('git', ['-C', repoCwd, 'worktree', 'remove', '--force', '--force', path], { timeout: 120_000 });
@@ -414,6 +422,19 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<v
     console.warn(`[worktree] could not delete the half-made worktree ${path}: ${(error as Error).message}`);
   }
   try { await exec('git', ['-C', repoCwd, 'worktree', 'prune'], { timeout: 30_000 }); } catch { /* the next prune will do */ }
+}
+
+/**
+ * Removes the worktree at `path`, which `addWorktree` makes below `root`, when
+ * its files were never written: the daemon stopped between its two calls. True
+ * when it did.
+ */
+export async function discardUnfinishedWorktree(repoCwd: string, path: string, root: string): Promise<boolean> {
+  const r = await exec('git', ['-C', path, 'rev-parse', '--path-format=absolute', '--git-dir'], { timeout: 10_000 });
+  const gitDir = r.stdout.trim();
+  if (!gitDir || existsSync(join(gitDir, 'index')) || existsSync(join(gitDir, 'index.lock'))) return false;
+  await discardHalfMadeWorktree(repoCwd, path, root);
+  return true;
 }
 
 /**

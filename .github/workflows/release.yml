@@ -58,10 +58,11 @@
 #     run npm ci, so the pair is within reach of the locked dependencies'
 #     install scripts; build-package.mjs keeps the key variables out of their
 #     environment, and the key files exist only for the build's duration;
-#   - a macOS leg that runs on a runner hosted by GitHub also gets the five
-#     Apple secrets (Developer ID certificate, notary key), on the one step
-#     that builds; the project's own Mac and the other systems never do, and
-#     build-package.mjs hands them to the signing step only;
+#   - a macOS leg that runs on a runner hosted by GitHub also gets the Apple
+#     secrets (Developer ID certificate; notary key, or Apple ID with an
+#     app-specific password), on the one step that builds; the project's own
+#     Mac and the other systems never do, and build-package.mjs hands them to
+#     the signing step only;
 #   - the build also gets Timon's Google agents OAuth client, a desktop-app
 #     pair Google does not hold confidential but asks us to keep to ourselves:
 #     build-package.mjs writes it to a git-ignored file the signed daemon
@@ -192,12 +193,13 @@ jobs:
   # The build steps live in build-packages.yml, which nightly.yml calls too:
   # what a release runs is built every night. A job that calls a reusable
   # workflow takes no environment nor time limit of its own: the called job
-  # declares `release-build` and its 150 minutes. The four secrets are passed
+  # declares `release-build` and its 150 minutes. The secrets are passed
   # by name and resolved there, in that environment: the Ed25519 release pair,
   # Timon's Google agents OAuth client, which the package ships and the
   # repository never holds (none: the package's Google connector says so), and
-  # the five Apple secrets (Developer ID certificate, notary key) a macOS leg
-  # on a hosted runner signs and notarizes with (docs/RELEASE-MAC-SIGNING.md).
+  # the Apple secrets (Developer ID certificate; notary key, or Apple ID with an
+  # app-specific password) a macOS leg on a hosted runner signs and notarizes
+  # with (docs/RELEASE-MAC-SIGNING.md).
   build:
     name: build
     needs: check
@@ -228,6 +230,9 @@ jobs:
       TIMON_MAC_NOTARY_API_KEY: ${{ secrets.TIMON_MAC_NOTARY_API_KEY }}
       TIMON_MAC_NOTARY_API_KEY_ID: ${{ secrets.TIMON_MAC_NOTARY_API_KEY_ID }}
       TIMON_MAC_NOTARY_API_ISSUER: ${{ secrets.TIMON_MAC_NOTARY_API_ISSUER }}
+      TIMON_MAC_NOTARY_APPLE_ID: ${{ secrets.TIMON_MAC_NOTARY_APPLE_ID }}
+      TIMON_MAC_NOTARY_APPLE_PASSWORD: ${{ secrets.TIMON_MAC_NOTARY_APPLE_PASSWORD }}
+      TIMON_MAC_NOTARY_TEAM_ID: ${{ secrets.TIMON_MAC_NOTARY_TEAM_ID }}
 
   # The packages as a user gets them: installed, started, checked. Hosted
   # runners only, no secret, no token. The draft waits for it, so a package

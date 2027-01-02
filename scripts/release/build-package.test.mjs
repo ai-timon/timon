@@ -346,6 +346,11 @@ const MAC_SECRETS = {
   [MAC_SECRET_ENV.link]: 'base64-p12-secret', [MAC_SECRET_ENV.password]: 'p12-password-secret',
   [MAC_SECRET_ENV.notaryKey]: '-----BEGIN PRIVATE KEY-----\nnotary-secret\n-----END PRIVATE KEY-----', [MAC_SECRET_ENV.notaryKeyId]: 'KEYID12345', [MAC_SECRET_ENV.notaryIssuer]: '00000000-0000-0000-0000-000000000000',
 };
+/** The same certificate, notarized with an Apple ID and an app-specific password. */
+const MAC_APPLE_ID_SECRETS = {
+  [MAC_SECRET_ENV.link]: 'base64-p12-secret', [MAC_SECRET_ENV.password]: 'p12-password-secret',
+  [MAC_SECRET_ENV.notaryAppleId]: 'release@example.com', [MAC_SECRET_ENV.notaryApplePassword]: 'abcd-efgh-ijkl-mnop', [MAC_SECRET_ENV.notaryTeamId]: 'ABCDE12345',
+};
 
 test('signingEnv maps the hosted-runner Apple secrets to electron-builder, naming them and never carrying a value', () => {
   const mac = signingEnv(MAC_SECRETS, 'darwin');
@@ -376,6 +381,57 @@ test('signingEnv maps the hosted-runner Apple secrets to electron-builder, namin
 test('signingEnv reports a half-given secret set instead of building with it', () => {
   assert.match(signingEnv({ [MAC_SECRET_ENV.link]: 'x' }, 'darwin').problems[0], /go together: set both or neither/);
   assert.match(signingEnv({ [MAC_SECRET_ENV.notaryKey]: 'k', [MAC_SECRET_ENV.notaryKeyId]: 'i' }, 'darwin').problems[0], /set all three or none/);
+});
+
+test('signingEnv notarizes with an Apple ID and an app-specific password too, one method at a time', () => {
+  const mac = signingEnv(MAC_APPLE_ID_SECRETS, 'darwin');
+  assert.deepEqual([mac.mode, mac.notarize, mac.notaryKeyFrom, mac.problems], ['identity', true, null, []]);
+  const certificate = { CSC_LINK: MAC_SECRET_ENV.link, CSC_KEY_PASSWORD: MAC_SECRET_ENV.password };
+  assert.deepEqual(mac.pass, {
+    ...certificate,
+    APPLE_ID: MAC_SECRET_ENV.notaryAppleId, APPLE_APP_SPECIFIC_PASSWORD: MAC_SECRET_ENV.notaryApplePassword, APPLE_TEAM_ID: MAC_SECRET_ENV.notaryTeamId,
+  });
+  for (const value of Object.values(MAC_APPLE_ID_SECRETS)) assert.equal(JSON.stringify(mac).includes(value), false, 'a secret value in the signing plan');
+  // Both sets: the API key, alone. electron-builder would take the Apple ID if it saw it.
+  const both = signingEnv({ ...MAC_APPLE_ID_SECRETS, ...MAC_SECRETS }, 'darwin');
+  assert.deepEqual([both.notarize, both.notaryKeyFrom, both.problems], [true, MAC_SECRET_ENV.notaryKey, []]);
+  assert.deepEqual(both.pass, { ...certificate, APPLE_API_KEY_ID: MAC_SECRET_ENV.notaryKeyId, APPLE_API_ISSUER: MAC_SECRET_ENV.notaryIssuer });
+  // A leftover credential of the machine never mixes with the set that was given.
+  const leftover = signingEnv({ ...MAC_APPLE_ID_SECRETS, APPLE_API_KEY: '/old.p8', APPLE_KEYCHAIN_PROFILE: 'old' }, 'darwin');
+  assert.deepEqual(leftover.pass, mac.pass);
+});
+
+test('signingEnv refuses a half-given or malformed Apple ID set, without printing it', () => {
+  const names = [MAC_SECRET_ENV.notaryAppleId, MAC_SECRET_ENV.notaryApplePassword, MAC_SECRET_ENV.notaryTeamId];
+  for (const name of names) {
+    const { problems } = signingEnv({ ...MAC_APPLE_ID_SECRETS, [name]: '' }, 'darwin');
+    assert.deepEqual(problems, [`${names.join(', ')} go together: set all three or none`]);
+  }
+  // Half a set is refused even beside a complete one: nobody meant it.
+  assert.equal(signingEnv({ ...MAC_SECRETS, [names[0]]: 'release@example.com' }, 'darwin').problems.length, 1);
+  const malformed = [[names[0], 'release'], [names[1], 'My-Account-Password1'], [names[1], 'abcd-efgh-ijkl-mnop\n'], [names[2], 'Acme Inc'], [names[2], 'ABCDE12345\n']];
+  for (const [name, value] of malformed) {
+    const { problems } = signingEnv({ ...MAC_APPLE_ID_SECRETS, [name]: value }, 'darwin');
+    assert.equal(problems.length, 1, `${name} accepted ${JSON.stringify(value)}`);
+    assert.ok(problems[0].startsWith(`${name} is not `));
+    assert.equal(problems[0].includes(value.trim()), false, 'a secret value in the refusal');
+  }
+});
+
+test('stepEnv hands the Apple ID set to the signing step only', () => {
+  const plan = buildPlan({ checkout: join(tmpdir(), 'co'), platform: 'darwin', keys: { privateKey: '/k/priv.pem', publicKey: '/k/pub.pem' }, work: join(tmpdir(), 'w'), signing: signingEnv(MAC_APPLE_ID_SECRETS, 'darwin') });
+  const caller = { PATH: '/usr/bin', ...MAC_APPLE_ID_SECRETS };
+  const values = Object.values(MAC_APPLE_ID_SECRETS);
+  for (const step of plan) assert.ok(step.args.every((arg) => values.every((value) => !arg.includes(value))), `${step.label} has a secret in its arguments`);
+  for (const step of plan.slice(0, -1)) {
+    assert.ok(Object.values(stepEnv(caller, step)).every((value) => !values.includes(value)), `${step.label} sees a secret`);
+  }
+  const dist = stepEnv(caller, plan.at(-1));
+  assert.equal(dist.APPLE_ID, 'release@example.com');
+  assert.equal(dist.APPLE_APP_SPECIFIC_PASSWORD, 'abcd-efgh-ijkl-mnop');
+  assert.equal(dist.APPLE_TEAM_ID, 'ABCDE12345');
+  assert.equal(dist.APPLE_API_KEY, undefined);
+  for (const name of Object.values(MAC_SECRET_ENV)) assert.equal(dist[name], undefined, `the signing step keeps ${name}`);
 });
 
 test('stepEnv hands the Apple and certificate secrets to the signing step only, under electron-builder\'s names', () => {
@@ -416,6 +472,9 @@ test('--require-mac-signature stops a macOS build that would not be signed and n
   assert.equal(parseArgs(['--version', '0.1.9', '--channel', 'stable', '--no-expiry', '--require-mac-signature']).requireMacSignature, true);
   assert.equal(make([]).requireMacSignature, false);
   assert.deepEqual(stops(MAC_SECRETS), []);
+  assert.deepEqual(stops(MAC_APPLE_ID_SECRETS), []);
+  const { [MAC_SECRET_ENV.notaryTeamId]: _team, ...noTeam } = MAC_APPLE_ID_SECRETS;
+  assert.ok(stops(noTeam).some((line) => /TIMON_MAC_NOTARY_TEAM_ID go together/.test(line)));
   const none = stops({});
   assert.equal(none.length, 1);
   assert.match(none[0], /a signed macOS package is required/);
@@ -424,13 +483,16 @@ test('--require-mac-signature stops a macOS build that would not be signed and n
   const noNotary = stops({ [MAC_SECRET_ENV.link]: 'x', [MAC_SECRET_ENV.password]: 'y' });
   assert.equal(noNotary.length, 1);
   assert.match(noNotary[0], /a notarized macOS package is required/);
+  for (const name of [MAC_SECRET_ENV.notaryKey, MAC_SECRET_ENV.notaryApplePassword]) assert.ok(noNotary[0].includes(name), `the refusal does not name ${name}`);
   assert.match(stops(MAC_SECRETS, 'linux')[0], /is for a macOS build/);
   // Without the flag, the same missing secrets only mean an ad-hoc package, as before.
   assert.deepEqual(stops({}, 'darwin', []), []);
   // The plan says so, without a value.
-  const lines = describe(inspect(make(['--require-mac-signature']), { env: { CI: 'true', ...MAC_SECRETS }, platform: 'darwin', arch: 'x64' }), make(['--require-mac-signature']));
-  assert.ok(lines.some((line) => /^signing .*notarized by electron-builder; a Developer ID signature and a notarization ticket are required$/.test(line)));
-  for (const value of Object.values(MAC_SECRETS)) assert.ok(lines.every((line) => !line.includes(value)), 'a secret value in the plan');
+  for (const [secrets, method] of [[MAC_SECRETS, 'an API key'], [MAC_APPLE_ID_SECRETS, 'an Apple ID']]) {
+    const lines = describe(inspect(make(['--require-mac-signature']), { env: { CI: 'true', ...secrets }, platform: 'darwin', arch: 'x64' }), make(['--require-mac-signature']));
+    assert.ok(lines.some((line) => line.startsWith('signing ') && line.endsWith(`notarized by electron-builder with ${method}; a Developer ID signature and a notarization ticket are required`)));
+    for (const value of Object.values(secrets)) assert.ok(lines.every((line) => !line.includes(value)), 'a secret value in the plan');
+  }
 });
 
 const AZURE_ENV = { TIMON_WIN_SIGN_ENDPOINT: 'https://example.codesigning.azure.net/', TIMON_WIN_SIGN_ACCOUNT: 'account', TIMON_WIN_SIGN_PROFILE: 'profile' };

@@ -65,7 +65,7 @@ const LOOK_SCHEMA = {
 export const AGENT_CONFIG_PROPERTIES = {
   cwd: { type: 'string', description: 'Absolute working directory on the host; must exist and lie inside a registered project (a sub-folder counts). Not registered yet: call project_create with this directory first.' },
   project: { type: 'string', description: 'Project slug the agent belongs to.' },
-  role: { type: 'string', description: 'Role held on the project (orchestrator, coder, reviewer, merger…).' },
+  role: { type: 'string', description: 'Role held on the project (coder, reviewer, merger…). `orchestrator` is the user\'s to give, from the Agents page: refused here.' },
   backend: { type: 'string', description: 'LLM backend id (see backends_list). Leave unset to inherit. Without the `agents:privileged-config` permission a call is refused (403, with a reason) for a backend that cannot arbitrate tool uses per call, such as codex.' },
   model: { type: 'string', description: 'Model slug for that backend (see backends_list). Leave unset to inherit.' },
   reasoning_effort: { type: ['string', 'null'], description: 'Reasoning effort of the agent (low, medium, high…; the levels depend on the model, see backends_list); null clears it. The daemon checks it against the model and refuses with `reasoning_effort_refused`.' },

@@ -320,6 +320,27 @@ test('a job acts as the plugin: its own agents only', async () => {
   await dispose();
 });
 
+test('the orchestrator role takes a superadmin in person, never a mission of theirs', async () => {
+  const { plugin, dispose } = await pluginWith(['agents:manage']);
+  const adminMission: Identity = { ...admin, caller: { kind: 'mission' }, callerMissionId: 'm-role' };
+
+  await assert.rejects(as(adminMission, () => plugin.agents.create(input('role-named', { role: 'orchestrator' }))), code('forbidden'));
+  assert.equal(getAgent('role-named'), null);
+  await as(adminMission, () => plugin.agents.create(input('role-mission')));
+  await assert.rejects(as(adminMission, () => plugin.agents.update('role-mission', { role: 'orchestrator' })), code('forbidden'));
+  assert.equal(getAgent('role-mission')?.role, 'research');
+  // The roleless create is refused outright: no default can give the role here.
+  await assert.rejects(as(adminMission, () => plugin.agents.create({ ...input('role-none'), role: undefined } as never)), code('invalid'));
+
+  // Nor the name the main seat is found by, for a mission or a job.
+  await plugin.agents.create(input('role-job'));
+  await assert.rejects(as(adminMission, () => plugin.agents.create(input('TIMON.main'))), code('forbidden'));
+  await assert.rejects(plugin.agents.rename('role-job', 'TIMON.main'), code('forbidden'));
+
+  assert.equal((await as(admin, () => plugin.agents.update('role-mission', { role: 'orchestrator' }))).role, 'orchestrator');
+  await dispose();
+});
+
 test('the origin mark cannot be forged and survives an editor save', async () => {
   const { plugin, dispose } = await pluginWith(['agents:manage']);
   await as(manager, () => plugin.agents.create(input('hermes-gamma')));

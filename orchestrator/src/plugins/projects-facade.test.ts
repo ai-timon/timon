@@ -240,6 +240,23 @@ test('role pins: read back, clear, and never more than the writer may hold', asy
   await dispose();
 });
 
+test('a request made by a mission pins only an agent that mission may hand work to', async () => {
+  const { plugin, dispose } = await pluginWith(['projects:manage']);
+  const { upsertAgent } = await import('../agent.js');
+  upsertAgent({ name: 'pin.lead', system_prompt: 'x', config: { role: 'coder' } });
+  upsertAgent({ name: 'pin.sub', system_prompt: 'x', config: { role: 'coder', reports_to: 'pin.lead' } });
+  upsertAgent({ name: 'pin.other', system_prompt: 'x', config: { role: 'coder' } });
+  dbApi.createMission('m-pin', 'pin.lead', 'work', undefined, 'root');
+  const mission: Identity = { ...admin, caller: { kind: 'mission' }, callerMissionId: 'm-pin' };
+  await as(admin, () => plugin.projects.create({ slug: 'pins-app' }));
+
+  await assert.rejects(as(mission, () => plugin.projects.setRole('pins-app', 'code', { agent: 'pin.other' })), code('forbidden'));
+  assert.equal((await as(mission, () => plugin.projects.setRole('pins-app', 'code', { agent: 'pin.sub' }))).code?.agent, 'pin.sub');
+  assert.equal((await as(admin, () => plugin.projects.setRole('pins-app', 'code', { agent: 'pin.other' }))).code?.agent, 'pin.other');
+  assert.equal((await as(mission, () => plugin.projects.setRole('pins-app', 'code', { agent: 'pin.other' }))).code?.agent, 'pin.other', 'the stored pin passes');
+  await dispose();
+});
+
 test('project events carry the writer, reach a reader, and need `projects:read`', async () => {
   const { plugin, dispose } = await pluginWith(['projects:manage', 'events:subscribe']);
   const bare = await pluginWith(['events:subscribe']);
