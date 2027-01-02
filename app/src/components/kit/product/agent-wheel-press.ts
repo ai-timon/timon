@@ -33,15 +33,17 @@ export function useWheelPress(button: HTMLElement | null, on: {
     let deafUntil = 0;
     const under = (event: PointerEvent) => aimAt(document.elementFromPoint(event.clientX, event.clientY));
     const down = (event: PointerEvent) => {
-      if (press || event.button !== 0) return;
+      // The same pointer pressing again never lifted as far as we saw: its old press is over.
+      if ((press && press.id !== event.pointerId) || event.button !== 0) return;
       deafUntil = 0;
       press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, state: 'down' };
+      // At once: unlike a finger, a mouse that leaves the button fast would be lost before its first move.
+      button.setPointerCapture?.(event.pointerId);
     };
     const move = (event: PointerEvent) => {
       if (press?.id !== event.pointerId) return;
       if (press.state === 'down' && Math.hypot(event.clientX - press.x, event.clientY - press.y) > SLOP) {
         press.state = event.timeStamp - press.at < HOLD_MS ? 'sliding' : 'held';
-        if (press.state === 'sliding') button.setPointerCapture?.(event.pointerId);
       }
       if (press.state === 'sliding') now.current.slide(under(event));
     };
@@ -53,6 +55,9 @@ export function useWheelPress(button: HTMLElement | null, on: {
       deafUntil = Date.now() + CLICK_MS;
       if (state === 'sliding') now.current.lift(event.type === 'pointerup' ? under(event) : null);
     };
+    // After a lift the press is already over. A finger starts captured by the face
+    // it touched, which loses it to the button: that one is not the end.
+    const lost = (event: PointerEvent) => { if (event.target === button) end(event); };
     const click = (event: MouseEvent) => {
       if (event.detail !== 0 && Date.now() < deafUntil) return;
       now.current.toggle(event.detail === 0);
@@ -66,6 +71,7 @@ export function useWheelPress(button: HTMLElement | null, on: {
     button.addEventListener('pointermove', move);
     button.addEventListener('pointerup', end);
     button.addEventListener('pointercancel', end);
+    button.addEventListener('lostpointercapture', lost);
     button.addEventListener('click', click);
     button.addEventListener('mousedown', keepFocus);
     button.addEventListener('contextmenu', keepFocus);
@@ -75,6 +81,7 @@ export function useWheelPress(button: HTMLElement | null, on: {
       button.removeEventListener('pointermove', move);
       button.removeEventListener('pointerup', end);
       button.removeEventListener('pointercancel', end);
+      button.removeEventListener('lostpointercapture', lost);
       button.removeEventListener('click', click);
       button.removeEventListener('mousedown', keepFocus);
       button.removeEventListener('contextmenu', keepFocus);
