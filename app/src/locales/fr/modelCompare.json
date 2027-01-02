@@ -1,0 +1,71 @@
+{
+  "modelCompare": {
+    "entry": "Comparer plusieurs modèles",
+    "title": "Comparer plusieurs modèles",
+    "back": "Revenir au choix du modèle",
+    "scope": "2 ou 3 modèles, une demande chacun. Aucun fichier n’est modifié, et ils répondent sans la mémoire de l’agent ni le web.",
+    "run": "Comparer {count} modèles",
+    "starting": "La comparaison se lance : vous pourrez envoyer dès que les modèles ont votre demande.",
+    "blocked": {
+      "noConversation": "Envoyez un premier message, puis comparez.",
+      "turn": "Disponible une fois la réponse en cours terminée.",
+      "attachments": "Les pièces jointes et les réponses à un message ne se comparent pas : retirez-les d’abord.",
+      "empty": "Écrivez d’abord votre demande."
+    },
+    "answers": "Réponses des modèles comparés",
+    "state": {
+      "waiting": "En attente",
+      "writing": "Écrit",
+      "done": "Terminé",
+      "failed": "Échec",
+      "stopped": "Arrêté",
+      "quota": "Quota atteint"
+    },
+    "note": {
+      "failed": "Ce modèle n’a pas terminé sa réponse. Les autres ne sont pas touchés.",
+      "quota": "Ce modèle n’a plus de quota pour le moment. Les autres ne sont pas touchés.",
+      "stopped": "Arrêté avant la fin de sa réponse.",
+      "empty": "Ce modèle n’a rien écrit."
+    },
+    "askedFor": "Répond à la place de {model}",
+    "stop": "Arrêter",
+    "keep": "Garder cette réponse",
+    "seeOthers": "Voir les autres réponses",
+    "hideOthers": "Masquer les autres réponses",
+    "loadFailed": "Impossible de charger cette réponse.",
+    "retry": "Réessayer",
+    "work": {
+      "choice": "Ce que font les modèles",
+      "answer": "Répondre seulement",
+      "work": "Faire le travail",
+      "checking": "Timon vérifie si les modèles peuvent faire le travail ici.",
+      "noProvider": "Aucun de vos fournisseurs ne peut être tenu dans une copie du projet sur cet ordinateur.",
+      "warningTitle": "Plus long, et plus de quota utilisé",
+      "warning": "Chaque modèle travaille dans sa copie du projet. Vos fichiers ne changent que si vous gardez un résultat.",
+      "asks": "{model}, attend votre réponse",
+      "files": "{count, plural, one {# fichier modifié} other {# fichiers modifiés}}",
+      "noFile": "Aucun fichier modifié.",
+      "cut": "Les {shown, number} premiers fichiers sont affichés, sur {total, number}.",
+      "status": {
+        "added": "ajouté",
+        "modified": "modifié",
+        "deleted": "supprimé"
+      },
+      "unreadable": "Impossible de lire les fichiers modifiés par ce modèle.",
+      "keep": "Garder ce travail",
+      "keepTitle": "Garder le travail de {model} ?",
+      "keepFiles": "{count, plural, =0 {Ce modèle n’a modifié aucun fichier : seule sa réponse rejoint la conversation.} one {Son fichier modifié remplace celui de votre projet.} other {Ses # fichiers modifiés remplacent ceux de votre projet.}}",
+      "keepOthers": "{count, plural, one {La copie de l’autre modèle est supprimée ; sa réponse reste lisible.} other {Les copies des deux autres modèles sont supprimées ; leurs réponses restent lisibles.}}",
+      "untouched": "Vos fichiers n’ont pas changé.",
+      "discard": "Tout jeter",
+      "discardTitle": "Jeter tout ce travail ?",
+      "discardText": "Les copies du projet sont supprimées, avec ce que les modèles y ont modifié. Leurs réponses restent lisibles.",
+      "discardOpen": "Les modèles encore au travail sont arrêtés.",
+      "discarded": "Les copies sont supprimées. Vos fichiers n’ont pas changé.",
+      "keptFrom": "Réponse de {model}, gardée parmi {count}",
+      "notKept": "Le travail de {model} n’a pas été gardé",
+      "notDiscarded": "Les copies n’ont pas été supprimées",
+      "conflictHelp": "Gardez un autre résultat, ou lancez une nouvelle comparaison à partir de votre projet tel qu’il est maintenant."
+    }
+  }
+}

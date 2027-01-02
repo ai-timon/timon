@@ -7,6 +7,7 @@
  */
 import { bus, type BusEvent } from '../bus.js';
 import { db, missionScopeSql, taskScopeSql, type MissionRow } from '../db.js';
+import { notComparedSql } from '../compare-missions.js';
 import { missionInTurn } from '../mission-wait.js';
 import { collectUsage } from '../usage.js';
 import { usageByDay } from '../usage-ledger.js';
@@ -29,12 +30,13 @@ const short = (text: string): string => {
 
 function missions(viewer: DbViewer) {
   const scope = missionScopeSql(viewer, 'm.');
+  const listed = `${notComparedSql('m.')} AND ${scope.sql}`;
   const count = (where: string, ...params: unknown[]): number => Number((db.prepare(
-    `SELECT COUNT(*) AS n FROM missions m WHERE ${where} AND ${scope.sql}`,
+    `SELECT COUNT(*) AS n FROM missions m WHERE ${where} AND ${listed}`,
   ).get(...params, ...scope.params) as { n: number }).n);
   const open = db.prepare(
     `SELECT m.id, m.agent_name, m.status, m.started_at, COALESCE(m.title, substr(m.mission, 1, 400)) AS title
-       FROM missions m WHERE m.status IN ('running', 'queued') AND ${scope.sql} ORDER BY m.started_at DESC`,
+       FROM missions m WHERE m.status IN ('running', 'queued') AND ${listed} ORDER BY m.started_at DESC`,
   ).all(...scope.params) as (Pick<MissionRow, 'id' | 'agent_name' | 'status' | 'started_at'> & { title: string })[];
   // A conversation stays open between two answers: only one that answers is at work.
   const working = open.filter((mission) => missionInTurn(mission));

@@ -22,6 +22,7 @@
  * left to drop.
  */
 import { bus, type BusEvent } from '../bus.js';
+import { isCompareMission } from '../compare-missions.js';
 import { dbApi } from '../db.js';
 import { outsidePluginRequest, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { todoEventAudience } from './todo-events.js';
@@ -119,12 +120,15 @@ class PluginMissionEventHub {
   constructor(private readonly pluginId: string, private readonly onEmpty: () => void) {}
 
   private factsOf(ev: BusEvent & { missionId: string }): MissionFacts | null {
-    if (ev.kind === 'mission_started') return { agent: ev.agent, ownerUserId: ev.ownerUserId };
+    if (ev.kind === 'mission_started') {
+      return isCompareMission({ source_channel: ev.channel }) ? null : { agent: ev.agent, ownerUserId: ev.ownerUserId };
+    }
     if (this.facts.has(ev.missionId)) return this.facts.get(ev.missionId) ?? null;
     const row = dbApi.getMission(ev.missionId);
-    const facts = row ? { agent: row.agent_name, ownerUserId: row.owner_user_id ?? null } : null;
+    // A compared mission is no conversation: it is remembered with no facts, so nothing of it is delivered.
+    const facts = row && !isCompareMission(row) ? { agent: row.agent_name, ownerUserId: row.owner_user_id ?? null } : null;
     // A mission that is not there yet (its row lands after the first event) is not remembered as absent.
-    if (facts) {
+    if (row) {
       if (this.facts.size >= FACTS_CAP) this.facts.delete(this.facts.keys().next().value as string);
       this.facts.set(ev.missionId, facts);
     }

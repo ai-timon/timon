@@ -18,6 +18,7 @@
  * exist for them: the mission under it heads a conversation of its own.
  */
 import type Database from 'better-sqlite3';
+import { notComparedSql } from './compare-missions.js';
 import { db, dbApi, followedByDepSql, missionProjectsOfRows, missionScopeSql, taskScopeSql, type MissionArchivedFilter, type TaskType } from './db.js';
 import { toInterruptionReason } from './interruption.js';
 import { missionOriginSql, type MissionOrigin, type MissionOriginFilter } from './mission-origin.js';
@@ -153,7 +154,9 @@ const later = (a: { at: number; id: string }, b: { at: number; id: string }): nu
 
 /** The conversations `viewer` may read. One reader per request: it remembers what it read. */
 export function readConversations(viewer: DbViewer | null, live: LiveMissions) {
-  const scope = missionScopeSql(viewer, 'm.');
+  const readable = missionScopeSql(viewer, 'm.');
+  // A compared answer belongs to the conversation it was asked from, never to a list.
+  const scope = { sql: `${readable.sql} AND ${notComparedSql('m.')}`, params: readable.params };
   const taskScope = taskScopeSql(viewer);
 
   const nodes = new Map<string, Node | null>();

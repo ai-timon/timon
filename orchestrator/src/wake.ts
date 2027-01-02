@@ -674,7 +674,8 @@ export function resumablePilot(pilotMissionId: string | null): string | null {
   const m = dbApi.getMission(pilotMissionId);
   if (!m) return null;
   if (pilotStopped(m.id)) return refusePilot(m.id, 'stopped on purpose');
-  if (!m.session_id) return refusePilot(m.id, 'no session');
+  // After an answer kept from a comparison, the next turn replays the thread instead.
+  if (!m.session_id && !dbApi.keptAnswerUnheard(m.id)) return refusePilot(m.id, 'no session');
   try {
     // The mission's override wins: a pilot already switched onto a
     // one-shot backend is no longer resumable, whatever the agent's config says.

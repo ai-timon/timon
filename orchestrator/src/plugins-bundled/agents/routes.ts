@@ -15,6 +15,7 @@ import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../br
 import { resolveBrowserProject } from '../../browser-project.js';
 import { dropTrashedAgentMemory } from '../../agent-memory-trash.js';
 import { db, dbApi } from '../../db.js';
+import { COMPARE_CHANNEL, COMPARE_CHANNEL_RESERVED } from '../../compare-missions.js';
 import { forbidden, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
@@ -1339,6 +1340,10 @@ export function registerRoutes(app: express.IRouter): void {
     };
     if (!body.mission || !body.system_prompt) {
       res.status(400).json(apiError('ephemeral_fields_required', 'mission and system_prompt required'));
+      return;
+    }
+    if (body.source_channel === COMPARE_CHANNEL) {
+      res.status(400).json(apiError('invalid_body', COMPARE_CHANNEL_RESERVED));
       return;
     }
     const level = computerLevelDenied(req, (body.config ?? {}) as Record<string, unknown>, null);

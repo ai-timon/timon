@@ -56,6 +56,7 @@ import { forkTitleFor } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
+import { discardCopyOf } from '../../compare-copies.js';
 import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSessions } from '../../mission-purge.js';
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
@@ -89,6 +90,7 @@ import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
 import { registerElicitationRoutes } from './elicitation-routes.js';
+import { stopComparedMissions } from './compare-routes.js';
 import { missionRowShaper } from './list-row.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
@@ -1932,7 +1934,7 @@ export function registerRoutes(
    * a mission they own unless they are a superadmin. A running mission is a
    * 409: it would keep writing into a conversation that no longer exists.
    */
-  app.post('/api/missions/:id/purge', (req, res) => {
+  app.post('/api/missions/:id/purge', async (req, res) => {
     if (!requireAuth(req, res)) return;
     const auth = req.auth;
     if (!isPersonAuth(auth) || !auth.user) {
@@ -1952,22 +1954,36 @@ export function registerRoutes(
       res.status(403).json(apiError('purge_owner_only', 'only the mission\'s owner or a superadmin deletes it'));
       return;
     }
-    if (isRunning(mission.id) || turnPreparing(mission.id)) {
+    const live = (): boolean => isRunning(mission.id) || turnPreparing(mission.id);
+    // The models compared from it hold its text, and no list shows them to delete them by hand.
+    const compared = live() ? null : await stopComparedMissions(mission);
+    if (!compared || live()) {
       res.status(409).json(apiError('mission_running', 'stop the mission before deleting it'));
       return;
     }
-    const sessions = missionSessionIds(mission.id);
-    const removed = purgeMissionRows(mission.id);
-    if (!removed) {
+    const purge = async (id: string, agent: string) => {
+      const sessions = missionSessionIds(id);
+      const row = scopedDb(viewerFromRequest(req)).getMission(id);
+      const removed = purgeMissionRows(id);
+      if (!removed || !row) return null;
+      expirePendingForMission(id);
+      forgetMissionMedia(id);
+      const files = purgeMissionSessions(sessions);
+      const left = purgeMissionFiles(id, agent).length + files.left;
+      return { removed, left: left + (await discardCopyOf(row) ? 0 : 1), sessions: files.removed };
+    };
+    const done = await purge(mission.id, mission.agent_name);
+    if (!done) {
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
     }
-    expirePendingForMission(mission.id);
-    forgetMissionMedia(mission.id);
-    const sessionFiles = purgeMissionSessions(sessions);
-    const filesLeft = purgeMissionFiles(mission.id, mission.agent_name).length + sessionFiles.left;
+    for (const one of compared) {
+      const also = await purge(one.id, one.agent_name);
+      done.left += also?.left ?? 0;
+      done.sessions += also?.sessions ?? 0;
+    }
     auditRequest(req, 'mission.purge', mission.id);
-    res.json({ ok: true, id: mission.id, removed, files_left: filesLeft, session_files: sessionFiles.removed });
+    res.json({ ok: true, id: mission.id, removed: done.removed, files_left: done.left, session_files: done.sessions });
   });
 
   app.post('/api/missions/:id/summarize', async (req, res) => {

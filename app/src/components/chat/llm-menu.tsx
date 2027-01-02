@@ -10,19 +10,26 @@
  *   - the thinking control, when the selected model has one (a slider over
  *     levels or budget steps, an off / on switch);
  *   - the confirmation of a switch, with the choice of how the context
- *     crosses on a backend handover (whole thread or summary).
+ *     crosses on a backend handover (whole thread or summary);
+ *   - in the chat, the way to send the request to several models at once.
  *
  * Compaction (summarize + fork) is NOT here: it loses context, it belongs to
  * the modal reachable from the context gauge. This menu only switches.
  */
 
-import { cloneElement, useEffect, useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { cloneElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Columns3, Loader2, TriangleAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { BrandMark } from '@/components/brand-mark';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
-import { ModelPickerPopover, type CatalogTarget, type ModelPick } from '@/components/model-picker';
+import { Button, PillTabs } from '@/components/kit/actions';
+import { ModelPickerPopover, pickLabel, type CatalogTarget, type ModelPick, type ModelPickerFilter } from '@/components/model-picker';
+import {
+  comparableBackends, MAX_COMPARED, MIN_COMPARED, workChoice, type CompareMode, type WorkChoice,
+} from '@/lib/model-comparison';
 import {
   currentLlm,
+  isPickable,
   useBackendCatalog,
   type BackendCatalog,
   type BackendName,
@@ -77,6 +84,7 @@ export function LlmMenu({
   align = 'start',
   confirm = true,
   target = null,
+  compare,
 }: {
   /** The trigger — the model name in the composer bar. A `<button>`: the
    *  picker hands it its ref, click and ARIA attributes. */
@@ -109,9 +117,12 @@ export function LlmMenu({
   /** The agent this conversation runs: it is offered what it could run on. A
    *  setting of the whole instance has none. */
   target?: CatalogTarget | null;
+  /** The chat only: sends the request being written to several models. */
+  compare?: LlmMenuCompare;
 }): React.ReactElement {
   const catalog = useBackendCatalog();
   const [open, setOpen] = useState(false);
+  const comparing = useCompareChoice(missionId, compare);
   const [applying, setApplying] = useState(false);
   /** Pair awaiting confirmation. Changing the LLM mid-thread is not a
    *  preference toggle: on another engine the session is restarted and the
@@ -153,7 +164,9 @@ export function LlmMenu({
 
   function setMenuOpen(next: boolean): void {
     setOpen(next);
-    if (!next) setPending(null);
+    if (next) return;
+    setPending(null);
+    comparing.leave();
   }
 
   async function apply(target: Target, contextMode: SwitchContextChoice = 'auto'): Promise<void> {
@@ -179,6 +192,7 @@ export function LlmMenu({
 
   function choose(pick: ModelPick | null): void {
     if (!pick) return;
+    if (comparing.picks) { comparing.toggle(pick); return; }
     // Re-picking the running model is a no-op.
     if (isCurrent(pick)) { setMenuOpen(false); return; }
     const target = targetOf(catalog, pick);
@@ -195,7 +209,7 @@ export function LlmMenu({
 
   const fromTarget: Target = targetOf(catalog, { backend: curBackend, model: curModel });
 
-  const footer = pending ? (
+  const settings = pending ? (
     <ConfirmSwitch
       catalog={catalog}
       from={fromTarget}
@@ -253,12 +267,39 @@ export function LlmMenu({
     </div>
   ) : undefined;
 
+  const footer = comparing.picks && compare ? (
+    <CompareRun
+      names={comparing.picks.map((pick) => pickLabel(catalog, pick))}
+      blocked={compare.blocked}
+      starting={comparing.starting}
+      mode={comparing.mode}
+      work={comparing.work}
+      onMode={comparing.chooseMode}
+      onRun={() => { void comparing.run().then((started) => { if (started) setMenuOpen(false); }); }}
+    />
+  ) : compare && !pending ? (
+    <div className="flex flex-col gap-2">
+      {settings}
+      <CompareEntry blocked={compare.blocked} loading={comparing.entering || comparing.starting} onEnter={() => { void comparing.enter(catalog, value); }} />
+    </div>
+  ) : settings;
+
   return (
     <ModelPickerPopover
       value={value}
       onChange={choose}
       target={target}
       footer={footer}
+      {...(comparing.picks ? {
+        filter: comparing.filter,
+        label: t('modelCompare.title'),
+        several: {
+          picks: comparing.picks,
+          max: MAX_COMPARED,
+          title: t('modelCompare.title'),
+          back: { label: t('modelCompare.back'), onClick: comparing.leave },
+        },
+      } : {})}
       disabled={busy || applying}
       align={align}
       open={open}
@@ -273,6 +314,172 @@ export function LlmMenu({
         disabled: Boolean(children.props.disabled) || disabled || busy,
       } as Partial<React.ButtonHTMLAttributes<HTMLButtonElement>> & React.RefAttributes<HTMLButtonElement>)}
     />
+  );
+}
+
+/** What the chat gives the menu so a request can go to several models. */
+export type LlmMenuCompare = {
+  /** Why nothing can be compared now, in a few words; `null` when it can. */
+  blocked: string | null;
+  /** A request of this conversation is on its way to several models. */
+  starting?: boolean;
+  /** Sends the request being written; `false` when it was refused, and says why itself. */
+  start: (models: readonly ModelPick[], mode: CompareMode) => Promise<boolean>;
+};
+
+/** The models being ticked, `picks: null` while the menu chooses a single one. */
+function useCompareChoice(missionId: string | null, compare: LlmMenuCompare | undefined) {
+  const [picks, setPicks] = useState<readonly ModelPick[] | null>(null);
+  const [answering, setAnswering] = useState<readonly string[]>([]);
+  const [work, setWork] = useState<WorkChoice | 'checking' | null>(null);
+  const [mode, setMode] = useState<CompareMode>('answer');
+  const [entering, setEntering] = useState(false);
+  const starting = compare?.starting === true;
+  const backends = mode === 'work' && work && work !== 'checking' ? work.backends : answering;
+  const filter = useCallback<ModelPickerFilter>((backend) => backends.includes(backend.id), [backends]);
+  /** Left while the daemon was asked: its answer no longer touches the choice. */
+  const asked = useRef(0);
+  const leave = useCallback(() => {
+    asked.current += 1;
+    setPicks(null);
+    setEntering(false);
+    setMode('answer');
+  }, []);
+  // The menu outlives the conversation: what was ticked for one is not for the next.
+  useEffect(() => leave, [missionId, leave]);
+  return {
+    picks,
+    filter,
+    entering,
+    starting,
+    leave,
+    /** The daemon alone knows which providers can answer without touching a file. */
+    async enter(catalog: BackendCatalog, current: ModelPick | null): Promise<void> {
+      if (!missionId || entering) return;
+      const ask = ++asked.current;
+      setEntering(true);
+      // On its own: git may take its time, and the choice of models does not wait for it.
+      setWork('checking');
+      void workChoice(missionId)
+        .catch((err: unknown) => ({ backends: [], refusal: (err as Error).message }))
+        .then((choice) => { if (ask === asked.current) setWork(choice); });
+      try {
+        const allowed = await comparableBackends(missionId);
+        if (ask !== asked.current) return;
+        setAnswering(allowed);
+        setPicks(current && allowed.includes(current.backend) && isPickable(catalog.backends.find((b) => b.id === current.backend))
+          ? [current] : []);
+      } catch (err) {
+        toast.error((err as Error).message);
+      } finally {
+        if (ask === asked.current) setEntering(false);
+      }
+    },
+    toggle(pick: ModelPick): void {
+      if (starting) return;
+      setPicks((before) => {
+        if (!before) return before;
+        const without = before.filter((one) => one.backend !== pick.backend || one.model !== pick.model);
+        if (without.length < before.length) return without;
+        return before.length < MAX_COMPARED ? [...before, pick] : before;
+      });
+    },
+    /** `true`: the menu is done. Not when another conversation took it over meanwhile. */
+    async run(): Promise<boolean> {
+      if (!compare || !picks || starting) return false;
+      const ask = asked.current;
+      return await compare.start(picks, mode) && ask === asked.current;
+    },
+    mode,
+    work,
+    /** A model that cannot do the work is no longer listed: it does not stay ticked out of sight. */
+    chooseMode(next: CompareMode): void {
+      setMode(next);
+      if (next === 'work' && work && work !== 'checking') {
+        setPicks((before) => before && before.filter(({ backend }) => work.backends.includes(backend)));
+      }
+    },
+  };
+}
+
+function CompareEntry({ blocked, loading, onEnter }: {
+  blocked: string | null;
+  loading: boolean;
+  onEnter: () => void;
+}): React.ReactElement {
+  const reason = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        className="w-full"
+        icon={<Columns3 />}
+        disabled={blocked !== null}
+        loading={loading}
+        aria-describedby={blocked ? reason : undefined}
+        onClick={onEnter}
+      >
+        {t('modelCompare.entry')}
+      </Button>
+      {blocked && <p id={reason} className="px-1 text-center text-kit-small text-muted-foreground">{blocked}</p>}
+    </div>
+  );
+}
+
+function CompareRun({ names, blocked, starting, mode, work, onMode, onRun }: {
+  /** What is ticked: a provider left behind in the rail hides its rows. */
+  names: readonly string[];
+  blocked: string | null;
+  starting: boolean;
+  mode: CompareMode;
+  /** `null`: the daemon does not offer the work, there is nothing to choose. */
+  work: WorkChoice | 'checking' | null;
+  onMode: (mode: CompareMode) => void;
+  onRun: () => void;
+}): React.ReactElement {
+  const note = useId();
+  const reason = useId();
+  const checking = work === 'checking';
+  const refusal = checking ? t('modelCompare.work.checking') : work?.refusal ?? null;
+  const options = useMemo(() => [
+    { value: 'answer', label: t('modelCompare.work.answer') },
+    { value: 'work', label: t('modelCompare.work.work'), disabled: refusal !== null },
+  ], [refusal]);
+  return (
+    <div className="flex flex-col gap-2 px-1 pt-1">
+      {names.length > 0 && <p className="text-kit-small font-semibold text-foreground">{names.join(', ')}</p>}
+      {work && (
+        <PillTabs
+          aria-label={t('modelCompare.work.choice')}
+          aria-describedby={refusal ? reason : undefined}
+          aria-disabled={starting}
+          // Both choices whole in the narrow menu.
+          className="w-full [&_[role=radio]]:px-1"
+          value={mode}
+          options={options}
+          onValueChange={(next) => onMode(next === 'work' ? 'work' : 'answer')}
+        />
+      )}
+      {refusal && <p id={reason} className={checking ? 'sr-only' : 'text-kit-small text-muted-foreground'}>{refusal}</p>}
+      {mode === 'work' && !blocked ? (
+        <div id={note} role="note" className="flex items-start gap-2 rounded-kit-item bg-warning/10 p-2.5 text-kit-small text-foreground">
+          <TriangleAlert aria-hidden className="size-kit-icon-size shrink-0 text-warning" strokeWidth={1.75} />
+          <div className="min-w-0">
+            <p className="font-semibold">{t('modelCompare.work.warningTitle')}</p>
+            <p>{t('modelCompare.work.warning')}</p>
+          </div>
+        </div>
+      ) : <p id={note} className="text-kit-small text-muted-foreground">{blocked ?? t('modelCompare.scope')}</p>}
+      <Button
+        variant="primary"
+        className="w-full"
+        disabled={blocked !== null || names.length < MIN_COMPARED}
+        loading={starting}
+        aria-describedby={note}
+        onClick={onRun}
+      >
+        {t('modelCompare.run', { count: Math.max(MIN_COMPARED, names.length) })}
+      </Button>
+    </div>
   );
 }
 

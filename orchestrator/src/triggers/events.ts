@@ -20,6 +20,7 @@
  *    (`triggerOriginOfMission`).
  */
 import type { BusEvent } from '../bus.js';
+import { isCompareMission } from '../compare-missions.js';
 import { dbApi } from '../db.js';
 import { triggerOriginOfMission } from './actions.js';
 import { fireTrigger, matchesTrigger } from './engine.js';
@@ -73,7 +74,7 @@ export function eventFromBus(ev: BusEvent): TriggerEvent | null {
     }
     case 'mission_complete': {
       const mission = dbApi.getMission(ev.missionId);
-      if (!mission) return null;
+      if (!mission || isCompareMission(mission)) return null;
       return {
         kind: 'mission_complete',
         ownerUserId: mission.owner_user_id,

@@ -104,7 +104,8 @@ import { hljsLanguageFor } from '@/lib/file-icons';
 import { humanizeTool } from '@/lib/humanize-tool';
 import { callIntent, permissionRequestText, shellCommandText } from '@/lib/permission-request';
 import { toolDisplayTitle, toolLabel } from '@/lib/tool-label';
-import { approvalScopesOf, type ApprovalScope } from '@/lib/approval-scopes';
+import type { ApprovalScope } from '@/lib/approval-scopes';
+import { permissionAfter, permissionOf, type PermissionState, type PermissionView } from '@/lib/permission-card';
 import {
   applyResolution,
   COMMAND_REQUEST_EVENT,
@@ -112,15 +113,12 @@ import {
   parseCommandRequest,
   parseCommandResolution,
   pasteIntoTerminal,
-  shellCardOf,
-  type CommandDecision,
   type CommandRequestView,
 } from '@/lib/command-requests';
-import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
 import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
 import { ShellPermissionBody } from '@/components/chat/shell-permission-body';
-import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
+import { crossProjectTargetsOf, projectsOf } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -202,6 +200,13 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
+import { KeptWorkNote, ModelComparison, OtherAnswers, type DrawAsk } from '@/components/chat/model-comparison';
+import { useComparisons } from '@/hooks/use-model-comparison';
+import {
+  keepAnswer, keptWork, placeComparisons, readKeptFrom, startComparison,
+  type CompareMode, type Comparison, type KeptFrom, type KeptWork,
+} from '@/lib/model-comparison';
+import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
@@ -349,9 +354,7 @@ import { fetchLatestMission } from '@/lib/latest-mission';
 import { applyMissionTitleChange, parseMissionTitleChange } from '@/lib/mission-title';
 import { isThreadEnd, nextHeaderScrollState, threadUpTravel } from '@/lib/header-scroll';
 import { projectSlugOf } from '@/lib/project-slug';
-import { planReceiptOf, type PlanReceipt } from '@/lib/series-plan-blocs';
 import {
-  askAnswersOf,
   askFormStateFromAnswers,
   type AskUserQuestion,
 } from '@/lib/ask-user-answers';
@@ -398,13 +401,13 @@ const SetupAvatarCard = dynamic(() => import('@/components/chat/setup-avatar-car
 
 
 
-/** `pasted`: a shell command card answered "Paste into a terminal" — refused
- *  to the agent, typed (without Enter) in the user's terminal instead.
- *  `late`: the card expired but can still be answered; the answer reaches the
- *  mission as a new message (#142).
- *  `set_aside`: a form nobody answered, closed because the person wrote to the
- *  agent instead. */
-type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'late' | 'set_aside';
+/** The thread once `type` happened to one of its permission cards. */
+function withPermissionEvent(messages: Msg[], type: string, payload: unknown): Msg[] {
+  return messages.map((x) => {
+    const perm = x.perm && permissionAfter(x.perm, type, payload);
+    return perm === x.perm ? x : { ...x, perm };
+  });
+}
 
 
 /** Tool invocation rendered inside an assistant bubble. We keep the raw id
@@ -566,6 +569,10 @@ type Msg = {
    *  bubble then shows that sender, on the agent side, not "you". */
   origin?: MsgOrigin;
   t: string;
+  /** When it was said, or the thread cut, to place what the thread does not hold. */
+  at?: number;
+  /** An answer kept from a comparison of several models. */
+  keptFrom?: KeptFrom;
   /** trusted HTML (we sanitize when we build it): a human turn, a voice
    *  bubble. The agent's prose is NOT here but in `text`. */
   content: string;
@@ -613,32 +620,7 @@ type Msg = {
    *  sub-agent dispatcher (token-burner — see TIMON preamble). */
   danger?: boolean;
   /** Permission-card payload (role === 'permission'). */
-  perm?: {
-    request_id: string;
-    tool_name: string;
-    input: unknown;
-    state: PermissionState;
-    /** Wider answers than "this once" the agent behind the card understands. */
-    scopes?: ApprovalScope[];
-    /** What a wider Allow covers when Timon keeps it (`Bash(npm test)`). */
-    motif?: string;
-    /** A one-line shell command the card can paste into a terminal instead
-     *  (`choices` then holds `paste`). */
-    shell_command?: string;
-    choices?: CommandDecision[];
-    /** When an autonomous mission's card is auto-resolved (ms epoch); absent = never. */
-    expires_at?: number;
-    /** The local files the shell command would run, read by the daemon. */
-    script_previews?: ScriptPreview[];
-    /** Files that changed between the card and the Allow, which was refused for it. */
-    script_changed?: string[];
-    /** The other projects' files this call would write: the card says so before its buttons. */
-    cross_project?: CrossProjectTarget[];
-    /** A question form's answers, as its resolution stored them (cf. `askAnswersOf`). */
-    answers?: Record<string, unknown>;
-    /** A series plan card's receipt, as its resolution stored it (cf. `planReceiptOf`). */
-    plan_receipt?: PlanReceipt;
-  };
+  perm?: PermissionView;
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
   /** A screen arrangement the agent proposes (role === 'proposal'). */
@@ -1792,6 +1774,12 @@ export function ChatClient({
   /** A POST /model is in flight: we freeze the selector to avoid stacking
    *  two contradictory requests on the same turn. */
   const [modelSwitching, setModelSwitching] = useState(false);
+  /** The conversations whose comparison is being started: until the models have
+   *  the request it is still in the field, and nothing leaves from there, or the
+   *  agent would get it too. */
+  const [startingComparisons, setStartingComparisons] = useState<ReadonlySet<string>>(new Set());
+  const startingComparisonsRef = useRef(startingComparisons);
+  startingComparisonsRef.current = startingComparisons;
   /** Images pasted from the clipboard (or attached via the paperclip).
    *  Stored as base64 + media type so they can be POSTed inline with the
    *  next user turn. `previewUrl` is a transient blob:// for the
@@ -3782,7 +3770,7 @@ export function ChatClient({
   openStreamLatest.current = openStream;
   const sendAsOwner = useCallback(async (missionId: string, text: string): Promise<'sent' | 'queued' | 'failed'> => {
     const mid = activeMissionId.current;
-    if (!mid || mid !== missionId) return 'failed';
+    if (!mid || mid !== missionId || startingComparisonsRef.current.has(mid)) return 'failed';
     const queue = (notice: string): 'queued' => {
       setQueue(enqueue(queuedTurns.current, { txt: text, imgs: [], files: [] }));
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice }]);
@@ -4031,7 +4019,7 @@ export function ChatClient({
 
     // A rewind's marker (docs/specs/rewind.md): one row where the thread was cut.
     if (meta.type === 'rewind' || payload.type === 'rewind') {
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', rewindMark: true }]);
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), at: meta.timestamp, content: '', rewindMark: true }]);
       return;
     }
 
@@ -4374,34 +4362,12 @@ export function ChatClient({
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
-      if (!p.id || !p.tool_name) return;
-      const scopes = approvalScopesOf(p.scopes);
-      const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
-      const shell = shellCardOf(p);
-      const scripts = scriptPreviewsOf(p.script_previews);
-      const crossProject = crossProjectTargetsOf(p.cross_project);
+      const perm = permissionOf(payload);
+      if (!perm) return;
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
-        if (m.some((x) => x.perm?.request_id === p.id)) return m;
-        return [
-          ...m,
-          {
-            id: 'perm:' + p.id,
-            role: 'permission',
-            t: fmtTimeAt(meta.timestamp),
-            content: '',
-            perm: {
-              request_id: p.id!, tool_name: p.tool_name!, input: p.input, state: 'pending',
-              ...(scopes.length ? { scopes } : {}),
-              ...(motif ? { motif } : {}),
-              ...(shell ?? {}),
-              ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
-              ...(scripts.length ? { script_previews: scripts } : {}),
-              ...(crossProject.length ? { cross_project: crossProject } : {}),
-            },
-          },
-        ];
+        if (m.some((x) => x.perm?.request_id === perm.request_id)) return m;
+        return [...m, { id: 'perm:' + perm.request_id, role: 'permission', t: fmtTimeAt(meta.timestamp), content: '', perm }];
       });
       // Sidebar badge reacts to pending_action_at exposed by the missions
       // listing. Trigger an extra refresh now so the badge appears within
@@ -4410,23 +4376,10 @@ export function ChatClient({
       return;
     }
     if (meta.type === 'permission_resolved') {
-      // A paste keeps `behavior: 'deny'` for older readers; `choice` says what was clicked.
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny'; choice?: string; script_changed?: unknown; decision?: unknown; origin?: unknown };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const changed = scriptChangedOf(p.script_changed);
-      // What the person answered to a question form: the card keeps showing it.
-      const answers = askAnswersOf(p.decision);
-      // What a series plan sent and where: the card shows it as its receipt.
-      const receipt = planReceiptOf(p.decision);
-      setMessages((m) =>
-        m.map((x) => {
-          if (!x.perm || x.perm.request_id !== p.id) return x;
-          const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed'
-            : p.origin === 'user_message' ? 'set_aside' : 'denied';
-          return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}), ...(receipt ? { plan_receipt: receipt } : {}) } };
-        }),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       // Clear the "action requise" badge in the sidebar as soon as the
       // resolution lands (typically within a second of the user click).
       refreshRailLive();
@@ -4624,12 +4577,7 @@ export function ChatClient({
     }
     // A Web Push reached a phone: the card's deadline moved further out.
     if (meta.type === 'permission_timeout_adapted') {
-      const p = payload as { id?: string; expires_at?: unknown };
-      const expiresAt = p.expires_at;
-      if (!p.id || typeof expiresAt !== 'number') return;
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, expires_at: expiresAt } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       return;
     }
     // Server-authoritative expiry: the mission ended while a card was
@@ -4638,28 +4586,18 @@ export function ChatClient({
     if (meta.type === 'permission_expired') {
       const p = payload as { id?: string; late_answerable?: boolean };
       if (!p.id) return;
-      const state: PermissionState = p.late_answerable === true ? 'late' : 'expired';
-      if (state === 'late') reopenQuestionForm(p.id);
+      if (p.late_answerable === true) reopenQuestionForm(p.id);
       else closeQuestionForm(p.id);
-      setMessages((m) =>
-        m.map((x) =>
-          x.perm && x.perm.request_id === p.id
-            ? { ...x, perm: { ...x.perm, state } }
-            : x,
-        ),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
     // An expired card answered later: it now shows the answer, like a resolved one.
     if (meta.type === 'permission_late_answered') {
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny' };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const state: PermissionState = p.behavior === 'allow' ? 'allowed' : 'denied';
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, state } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
@@ -4763,6 +4701,7 @@ export function ChatClient({
             id: crypto.randomUUID(),
             role: 'user' as const,
             t: fmtTimeAt(segment.at),
+            at: meta.timestamp,
             tag: meta.tag,
             origin: { kind, from: segment.from, missionId: segment.missionId },
             content: segment.html,
@@ -4830,6 +4769,7 @@ export function ChatClient({
           id: crypto.randomUUID(),
           role: 'user',
           t: fmtTimeAt(meta.timestamp),
+          at: meta.timestamp,
           tag: meta.tag,
           origin: readOrigin(payload.origin),
           content: html,
@@ -4937,6 +4877,8 @@ export function ChatClient({
               id: crypto.randomUUID(),
               role: 'agent',
               t: fmtTimeAt(meta.timestamp),
+              at: meta.timestamp,
+              keptFrom: readKeptFrom(payload.timon_compare),
               content: '',
               text: textBlocks.length ? textBlocks : undefined,
               thinking: newThinking || undefined,
@@ -5165,7 +5107,7 @@ export function ChatClient({
   async function flushQueuedTurn(): Promise<boolean> {
     const mid = activeMissionId.current;
     const { head: next, rest } = takeHead(queuedTurns.current);
-    if (!mid || !next) return false;
+    if (!mid || !next || startingComparisonsRef.current.has(mid)) return false;
     setQueue(rest);
     try {
       const body: Record<string, unknown> = {
@@ -5236,6 +5178,7 @@ export function ChatClient({
     const mid = activeMissionId.current;
     const turn = queuedTurns.current.find((q) => q.id === id);
     if (!mid || !turn) return;
+    if (startingComparisonsRef.current.has(mid)) { toast(i18n('modelCompare.starting')); return; }
     // While a form holds the turn, an ordinary message is delivered at once, files included.
     if (!thinking || formWaits.current) {
       setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
@@ -5364,9 +5307,11 @@ export function ChatClient({
    * Back on screen after the stream was given up: the rows missed come from the
    * newest page, then the stream attaches again. A page that shares no row with
    * the thread means more happened than it holds, and the conversation is read
-   * anew rather than left with a hole.
+   * anew rather than left with a hole. `onlyIfRunning`: for rows written with
+   * no turn, by a conversation whose stream may have ended.
    */
-  async function resumeStream() {
+  async function resumeStream(onlyIfRunning = false) {
+    let attach = true;
     const missionId = activeMissionId.current;
     if (!missionId) {
       hiddenStream.current?.forget();
@@ -5391,11 +5336,13 @@ export function ChatClient({
         lastEventId.current = newestEventId(events) ?? lastEventId.current;
         setThinking(detail.turn_active === true || detail.turn_preparing === true);
         if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+        // An idle conversation has nothing to follow, and a stream holds a connection of the browser.
+        attach = !onlyIfRunning || ((detail.running === true || detail.turn_preparing === true) && streamIsClosed(activeStream.current));
       }
     } catch {
       // The stream's own replay catches up with what it can.
     }
-    if (!moved()) openStream(missionId);
+    if (attach && !moved()) openStream(missionId);
   }
 
   const resumeStreamLatest = useRef(resumeStream);
@@ -5564,10 +5511,11 @@ export function ChatClient({
     // while the rail switches conversation: no mission is bound meanwhile.
     // And after that conversation failed to load: it is the one on screen.
     const loading = !sendReadyRef.current || bindInFlight.current !== null;
-    if (loading || bindFailed.current !== null) {
+    const comparing = startingComparisonsRef.current.has(activeMissionId.current ?? '');
+    if (loading || bindFailed.current !== null || comparing) {
       editedTurn.current = null;
       replayTurnText.current = null;
-      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded'));
+      toast(i18n(loading ? 'chatPage.sendWhenLoaded' : comparing ? 'modelCompare.starting' : 'chatPage.sendNotLoaded'));
       return;
     }
     // Retry after the provider gave up (TODO #459): the same words again, with
@@ -6248,6 +6196,73 @@ export function ChatClient({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, chatFocused, clearDictationTimers, stopAudioVisualiser, setInput]);
 
+  // The answers of several models need the page's width: no comparison in an embedded chat.
+  const compares = !compact && !readOnly;
+  const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
+  const {
+    pending: comparisons, show: showComparison, works: keptWorks, rememberWork,
+  } = useComparisons(compares ? currentMissionId : null, keptGroups);
+  // The cards are taller than the exchange that replaces them, and its bubbles get their
+  // height later: the browser moves the thread up in between, which would read as the
+  // reader leaving its end. Put there first, before anything measures that move.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) pinToEnd(el);
+  }, [comparisons, pinToEnd]);
+  /** The comparison an answer was just kept from: its button took the focus away with it (`OtherAnswers`). */
+  const focusKept = useRef<string | null>(null);
+  /** The cards leave in the render that brings the exchange: both come from the rows read here. */
+  const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
+    try {
+      const changes = comparison.candidates.find(({ mission_id }) => mission_id === candidate)?.changes ?? null;
+      const work = keptWork(await keepAnswer(comparison, candidate), candidate, changes);
+      if (work) rememberWork(comparison.group, work);
+      focusKept.current = comparison.group;
+    } finally {
+      // Refused too: what moved the conversation is not on screen yet.
+      if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
+    }
+  }, [rememberWork]);
+  /** Deleting the copies may take time: another conversation may be on screen, with comparisons of its own. */
+  const showDiscarded = useCallback((comparison: Comparison) => {
+    if (activeMissionId.current === comparison.mission_id) showComparison(comparison);
+  }, [showComparison]);
+  /** Sends the draft to each model. It leaves the field once they have it, never before. */
+  const compareModels = async (models: readonly ModelPick[], mode: CompareMode): Promise<boolean> => {
+    const missionId = currentMissionId;
+    const draft = composerDraft.get();
+    const owner = draftOwner;
+    const request = textWithQuotes(draft, quotes).trim();
+    if (!missionId || !request) return false;
+    // A side question or a plugin's command is not a request for the models, which
+    // would read it as words: it goes the way Enter sends it.
+    const typed = /^\/(\S+)/.exec(request)?.[1]?.toLowerCase();
+    if (btwQuestion(draft) !== null
+      || (typed && [...chatCommands, ...commandRows(chatCommands, allSkills)].some(({ id }) => id === typed))) {
+      void sendRef.current();
+      return true;
+    }
+    setStartingComparisons((now) => new Set(now).add(missionId));
+    try {
+      const started = await startComparison(missionId, request, models, mode);
+      // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
+      if (draftOwnerRef.current !== owner) {
+        if (loadDraft(owner) === draft) saveDraft(owner, '');
+        return true;
+      }
+      if (composerDraft.get() === draft) setInput('');
+      setQuotes([]);
+      setFollow(true);
+      showComparison(started);
+      return true;
+    } catch (err) {
+      toast.error((err as Error).message);
+      return false;
+    } finally {
+      setStartingComparisons((now) => new Set([...now].filter((id) => id !== missionId)));
+    }
+  };
+
   const sendRef = useRef(send);
   sendRef.current = send;
   /** Retry button of an exhausted retry line: the last human message again,
@@ -6597,6 +6612,7 @@ export function ChatClient({
     if (!missionId) return false;
     // Not before the send could follow: the thread would be cut with nothing put back.
     if (!sendReadyRef.current) { toast(i18n('chatPage.sendWhenLoaded')); return false; }
+    if (startingComparisonsRef.current.has(missionId)) { toast(i18n('modelCompare.starting')); return false; }
     const owner = draftOwnerRef.current;
     const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind`, {
       method: 'POST',
@@ -6639,6 +6655,24 @@ export function ChatClient({
     }
     await bindMission(missionId, true);
   }, [bindMission]);
+  const comparisonsAt = useMemo(
+    () => placeComparisons(comparisons, thread.slice(threadStart), threadStart > 0 || hasOlderHistory),
+    [comparisons, thread, threadStart, hasOlderHistory],
+  );
+  const drawComparisons = (place: string | null) => comparisonsAt.get(place)?.map((comparison) => (
+    <ComparedRequest
+      key={`compare:${comparison.group}`}
+      comparison={comparison}
+      onKeep={place === null ? keepCompared : undefined}
+      onDiscarded={showDiscarded}
+      onPainted={followStream}
+      agentName={agent.name}
+      accent={accentColor}
+      iconFallback={avatarFallback}
+      compact={dense || etroit}
+      owner={shownOwner}
+    />
+  ));
   const lastMsg = messages[messages.length - 1];
   // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
   const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
@@ -6786,7 +6820,8 @@ export function ChatClient({
                     : loadingOlderHistory ? i18n('chatPage.loadingOlderMessages') : i18n('chatPage.loadOlderMessages')}
                 </button>
               )}
-              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
+              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).flatMap((m) => [
+                ...(drawComparisons(m.id) ?? []),
                 // It waits above the composer: here, only the fact that it was asked.
                 waitingIds.has(m.id) ? (
                   <AskedLine
@@ -6818,8 +6853,20 @@ export function ChatClient({
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
-                />
-              ))}
+                  work={m.keptFrom && keptWorks.get(m.keptFrom.group)}
+                />,
+                ...(m.keptFrom && compares && currentMissionId ? [
+                  <OtherAnswers
+                    key={`others:${m.id}`}
+                    missionId={currentMissionId}
+                    kept={m.keptFrom}
+                    focusFor={focusKept}
+                    // Under the text of the bubble, past the avatar's column.
+                    className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
+                  />,
+                ] : []),
+              ])}
+              {drawComparisons(null)}
               {streaming && (
                 <StreamingBubble
                   agentName={agent.name}
@@ -6981,6 +7028,8 @@ export function ChatClient({
               placeholder,
               send,
               sendReady,
+              ...(compares ? { compareModels } : {}),
+              comparisonStarting: startingComparisons.has(currentMissionId ?? ''),
               taRef,
               threadRef: scrollRef,
               fileRef,
@@ -7556,6 +7605,39 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
   return <BubbleMessageContext.Provider value={props.msg.id}><MessageBody {...props} /></BubbleMessageContext.Provider>;
 });
 
+/** A request sent to several models, which the conversation does not hold, and their answers. */
+const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onDiscarded, onPainted, ...bubble }: {
+  comparison: Comparison;
+} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onDiscarded' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+  const { group, message, started_at } = comparison;
+  const msg = useMemo<Msg>(() => ({
+    id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
+  }), [group, message, started_at]);
+  return (
+    <>
+      <Message {...bubble} msg={msg} missionId={null} />
+      <ModelComparison comparison={comparison} onKeep={onKeep} onDiscarded={onDiscarded} drawAsk={drawComparedAsk} onPainted={onPainted} />
+    </>
+  );
+});
+
+/** What a compared model at work asks to be allowed: the card of any agent, on the card of its answer. */
+const drawComparedAsk: DrawAsk = (perm, { missionId, name }, onGone) => (
+  <PermissionCard
+    docked
+    msg={{
+      id: perm.request_id, role: 'permission', t: '', content: '',
+      // A command pasted into a terminal would run in the project, not in the copy this model works in.
+      perm: { ...perm, choices: perm.choices?.filter((choice) => choice !== 'paste') },
+    }}
+    missionId={missionId}
+    agentName={name}
+    accent=""
+    iconFallback=""
+    onGone={onGone}
+  />
+);
+
 function MessageBody({
   msg,
   proposals,
@@ -7574,8 +7656,11 @@ function MessageBody({
   hideToolNoise = false,
   owner = null,
   onRetryTurn,
+  work,
 }: {
   msg: Msg;
+  /** The answer was kept from compared models that did the work: what it brought in the project. */
+  work?: KeptWork;
   proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
@@ -7995,6 +8080,7 @@ function MessageBody({
             )
           ) : null}
         </div>
+        {work && <KeptWorkNote work={work} className="pb-2 sm:px-3.5 sm:pb-0" />}
         {!sender && html && (
           <MessageActionBar
             message={{

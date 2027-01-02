@@ -70,6 +70,8 @@ async function mount(catalog: BackendCatalog = CATALOG) {
       previews.push(url);
       return json({ ok: true, transcriptTokens: 12_000, fitsWhole: true, mode: 'transcript' });
     }
+    // Codex's account cannot run, and Claude's `krz` one is to sign in again: the daemon leaves both out.
+    if (/^\/api\/ui\/missions\/m\d\/compare$/.test(url)) return json({ backends: ['claude', 'claude@perso'], groups: [] });
     return json({ error: 'not found' }, 404);
   });
 
@@ -279,4 +281,100 @@ test('a switch in flight upstream freezes the chip', async () => {
   } finally {
     await m.unmount();
   }
+});
+
+const COMPARE = 'Compare several models';
+const box = (el: HTMLElement | undefined) => el?.getAttribute('aria-checked');
+
+test('no comparison is offered where the caller does not ask for it', async () => {
+  await withMenu({}, async (m) => assert.equal(m.button(COMPARE), undefined));
+});
+
+test('comparing: the daemon\'s providers only, two or three boxes, one button', async () => {
+  const sent: unknown[] = [];
+  const compare = { blocked: null, start: async (models: unknown) => { sent.push(models); return true; } };
+  await withMenu({ compare }, async (m) => {
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.$('[role="checkbox"]'), 'the boxes');
+    assert.equal(m.rail('OpenAI'), null, 'a provider that cannot answer is not shown');
+    assert.equal(m.rail('Anthropic · KRZDIGITAL'), null);
+    assert.equal(box(m.row('Opus')), 'true', 'the current model is ticked already');
+    assert.equal(m.button('Compare 2 models')?.disabled, true, 'one model is no comparison');
+
+    await m.click(m.row('Sonnet'));
+    assert.deepEqual(m.calls, [], 'a box never switches the conversation');
+    assert.equal(m.confirmation(), null);
+    assert.equal(m.button('Compare 2 models')?.disabled, false);
+
+    await m.click(m.rail('Anthropic · Perso'));
+    await m.click(m.row('Opus'));
+    assert.ok(m.$('[role="dialog"]')?.textContent?.includes('Opus, Sonnet, Opus'), 'what is ticked elsewhere stays readable');
+    await m.click(m.rail('Anthropic'));
+    await m.click(m.row('Sonnet'));
+    assert.ok(m.button('Compare 2 models'), 'a second click unticks');
+    await m.click(m.row('Sonnet'));
+    await m.click(m.button('Compare 3 models'));
+    assert.deepEqual(sent, [[
+      { backend: 'claude', model: 'opus' }, { backend: 'claude@perso', model: 'opus' }, { backend: 'claude', model: 'sonnet' },
+    ]]);
+    await m.until(() => !m.$('[role="dialog"]'), 'the menu to close once sent');
+  });
+});
+
+test('comparing: a fourth model cannot be ticked', async () => {
+  const wide: BackendCatalog = {
+    ...CATALOG,
+    backends: CATALOG.backends.map((b) => (b.id === 'claude'
+      ? { ...b, models: [...b.models, { slug: 'haiku', label: 'Haiku' }, { slug: 'fable', label: 'Fable' }] } : b)),
+  };
+  await withMenu({ compare: { blocked: null, start: async () => true } }, async (m) => {
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.$('[role="checkbox"]'), 'the boxes');
+    await m.click(m.row('Sonnet'));
+    await m.click(m.row('Haiku'));
+    assert.equal((m.row('Fable') as HTMLButtonElement).disabled, true);
+    assert.equal((m.row('Haiku') as HTMLButtonElement).disabled, false, 'a ticked one can still be unticked');
+  }, wide);
+});
+
+test('comparing: a refusal keeps the choice, and going back gives the single choice again', async () => {
+  await withMenu({ compare: { blocked: null, start: async () => false } }, async (m) => {
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.$('[role="checkbox"]'), 'the boxes');
+    await m.click(m.row('Sonnet'));
+    await m.click(m.button('Compare 2 models'));
+    await m.until(() => m.button('Compare 2 models')?.getAttribute('aria-busy') !== 'true', 'the refusal');
+    assert.equal(box(m.row('Sonnet')), 'true');
+    await m.click(m.$('button[aria-label="Back to the model choice"]'));
+    assert.equal(m.$('[role="checkbox"]'), null);
+    assert.equal(m.row('Opus')?.getAttribute('aria-pressed'), 'true');
+    assert.ok(m.rail('OpenAI'));
+  });
+});
+
+test('comparing: a launch that takes its time leaves alone what is ticked for another conversation', async () => {
+  let launched!: (started: boolean) => void;
+  const compare = { blocked: null, start: () => new Promise<boolean>((resolve) => { launched = resolve; }) };
+  await withMenu({ compare }, async (m) => {
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.button('Compare 2 models'), 'the choice');
+    await m.click(m.row('Sonnet'));
+    await m.click(m.button('Compare 2 models'));
+
+    await m.render({ compare, missionId: 'm2' });
+    assert.ok(m.button(COMPARE), 'the ticks of the first conversation are gone');
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.button('Compare 2 models'), 'the choice of the second one');
+    await m.click(m.row('Sonnet'));
+    await m.React.act(async () => { launched(true); });
+    assert.equal(m.button('Compare 2 models')?.disabled, false, 'still open, still ticked');
+  });
+});
+
+test('comparing: what prevents it is written under the button', async () => {
+  await withMenu({ compare: { blocked: 'Write your request first.', start: async () => true } }, async (m) => {
+    const entry = m.button(COMPARE);
+    assert.equal(entry?.disabled, true);
+    assert.equal(document.getElementById(entry!.getAttribute('aria-describedby')!)?.textContent, 'Write your request first.');
+  });
 });

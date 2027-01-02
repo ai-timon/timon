@@ -465,7 +465,7 @@ export type GitWorktreeList = {
 /** Comparison key of a path: realpath when it resolves (a symlinked tmpdir,
  *  macOS `/var` → `/private/var`, must not break the comparison), lowercased
  *  on Windows where git prints `C:/…` and the project meta may hold `c:\…`. */
-function canonical(p: string): string {
+export function canonical(p: string): string {
   let real: string;
   try { real = realpathSync.native(p); } catch { real = normalize(p); }
   return process.platform === 'win32' ? real.toLowerCase() : real;

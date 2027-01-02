@@ -19,7 +19,8 @@
  *      the worktree dir is unmounted and the local branch deleted, once both
  *      are merged. The DB events and the sha remain the audit.
  */
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TIMON_HOME } from './paths.js';
 import { execFileHost, getHost, linkDirectory } from './host/index.js';
@@ -80,6 +81,21 @@ export async function prepareWorktreeDependencies(repoCwd: string, worktreePath:
   } catch (error) {
     console.warn(`[worktree] Could not prepare dependencies: ${(error as Error).message}`);
   }
+}
+
+/** What a model working in a worktree must know of the dependencies `prepareWorktreeDependencies` linked. */
+export function sharedDependenciesDirective(sourceRepo: string): string {
+  return `\n\n## Shared dependencies — mandatory safety rule\n\n` +
+    `Installed package node_modules directories are shared through links to \`${sourceRepo}\`. ` +
+    `The worktree isolates source code, not these dependencies. ` +
+    `Do NOT run \`npm ci\`, \`npm install\`, \`npm rebuild\` or \`electron-rebuild\` ` +
+    `in this worktree: they can erase or overwrite the live repository's dependencies ` +
+    `and stop the daemon and running missions. This overrides generic installation advice. ` +
+    `Run typechecks and tests from each package with its local tools: its own ` +
+    `\`typecheck\` and \`test\` scripts when it has them (\`npm run typecheck\`, \`npm test\`), ` +
+    `because their pre-steps generate files git ignores, which a fresh worktree does not have; ` +
+    `otherwise its local tsc (\`npx tsc --noEmit\`). Never use a global TypeScript compiler. ` +
+    `If dependencies are missing, report the missing prerequisite instead of installing them.`;
 }
 
 /** Tracked file at a repository's root listing the ignored folders a task worktree shares with the main clone. */
@@ -387,7 +403,7 @@ export async function addWorktree(
   if (r.code === 0 && !r.timedOut) r = await execTree('git', ['-C', path, 'reset', '--hard'], limits);
   if (r.code === 0 && !r.timedOut) return;
   // A folder that was there before is not ours to remove: git refused it, nothing was written in it.
-  if (!existedBefore) await discardHalfMadeWorktree(repoCwd, path, root);
+  if (!existedBefore) await discardHalfMadeWorktree(repoCwd, path, { root });
   const said = lastLines(r.stderr, 4);
   if (r.timedOut) {
     throw worktreeError(
@@ -406,7 +422,11 @@ export async function addWorktree(
  * The folder goes even when git could not take it, so that the next attempt
  * starts from nothing rather than reusing it.
  */
-async function discardHalfMadeWorktree(repoCwd: string, path: string, root = WORKTREES_ROOT): Promise<void> {
+async function discardHalfMadeWorktree(
+  repoCwd: string,
+  path: string,
+  { root = WORKTREES_ROOT, retries = 10 }: { root?: string; retries?: number } = {},
+): Promise<void> {
   const inside = relative(root, path);
   if (!inside || isAbsolute(inside) || inside === '..' || inside.startsWith(`..${sep}`)) return;
   try {
@@ -417,11 +437,35 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string, root = WOR
   }
   try {
     // Retries: on Windows a process that was just stopped, or the antivirus, can still hold a file.
-    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    // Not `rmSync`: the whole daemon would wait with it.
+    await rm(path, { recursive: true, force: true, maxRetries: retries, retryDelay: 500 });
   } catch (error) {
     console.warn(`[worktree] could not delete the half-made worktree ${path}: ${(error as Error).message}`);
   }
   try { await exec('git', ['-C', repoCwd, 'worktree', 'prune'], { timeout: 30_000 }); } catch { /* the next prune will do */ }
+}
+
+/**
+ * Removes a worktree and its branch with everything they hold, committed or
+ * not. Only for work its owner threw away: a comparison's copy, once a result
+ * was kept or none is wanted, or when its mission is deleted for good. A task's
+ * worktree goes through `removeWorktreeGuarded`. Throws when the folder stays.
+ * `repo` may be the repository's git directory: the checkout the worktree was
+ * made from may be gone by then.
+ */
+export async function discardWorktree(repo: string, path: string, branch: string): Promise<void> {
+  // The links git tracks too, unlike `unlinkBeforeRemoval`: one committed in there
+  // may lead to somebody's folder, and nothing of the worktree is to be kept.
+  unlinkWorktreeLinks(path);
+  // Few retries: a person waits for the answer, and the cleanup comes back to a folder that stays.
+  if (existsSync(path)) await discardHalfMadeWorktree(repo, path, { retries: 2 });
+  // Its folder removed by hand: git would still hold the branch for it.
+  else await gitProbe(repo, ['worktree', 'prune']);
+  if (existsSync(path)) throw new Error(`the folder ${path} could not be removed`);
+  if (await branchExists(repo, `refs/heads/${branch}`)) {
+    await exec('git', ['-C', repo, 'branch', '-D', branch], { timeout: 10_000 });
+  }
+  invalidateGitReads();
 }
 
 /**
@@ -433,7 +477,7 @@ export async function discardUnfinishedWorktree(repoCwd: string, path: string, r
   const r = await exec('git', ['-C', path, 'rev-parse', '--path-format=absolute', '--git-dir'], { timeout: 10_000 });
   const gitDir = r.stdout.trim();
   if (!gitDir || existsSync(join(gitDir, 'index')) || existsSync(join(gitDir, 'index.lock'))) return false;
-  await discardHalfMadeWorktree(repoCwd, path, root);
+  await discardHalfMadeWorktree(repoCwd, path, { root });
   return true;
 }
 

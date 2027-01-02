@@ -58,7 +58,9 @@ import { t as i18n } from '@/lib/i18n';
 import type { ComposerCall } from '@/app/chat/use-chat-call';
 import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
-import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
+import { LlmMenu, type LlmMenuCompare, type SwitchContextChoice } from '@/components/chat/llm-menu';
+import type { ModelPick } from '@/components/model-picker';
+import type { CompareMode } from '@/lib/model-comparison';
 import { ChatAppearanceButton, useChatAppearance } from './chat-appearance-menu';
 import { SetupComposer } from './setup-composer';
 import { PendingImageStack } from './pending-image-stack';
@@ -169,6 +171,11 @@ export type ChatComposerValue = {
   /** `false` while the conversation and its agent are still being resolved
    *  (`chatSendReady`): typing works, sending waits. Absent = ready. */
   sendReady?: boolean;
+  /** Sends the draft to several models at once; `false` when it was refused.
+   *  Absent where their answers have no room (a multichat cell, an embedded chat). */
+  compareModels?: (models: readonly ModelPick[], mode: CompareMode) => Promise<boolean>;
+  /** The draft is on its way to several models: sending waits for the answer. */
+  comparisonStarting?: boolean;
   taRef: RefObject<HTMLTextAreaElement | null>;
   threadRef: RefObject<HTMLDivElement | null>;
   fileRef: RefObject<HTMLInputElement | null>;
@@ -398,7 +405,7 @@ function ChatComposer() {
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
     call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
-    onPickRecentMission, phone = false, headerHost = null,
+    onPickRecentMission, phone = false, headerHost = null, compareModels, comparisonStarting = false,
   } = c;
   /** The side where the button of the agents has its room. */
   const cornerSide = phone && c.phoneCorner ? hand : null;
@@ -414,11 +421,26 @@ function ChatComposer() {
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
   // An early draft stays in the field: nothing leaves before the conversation is known.
-  const canSend = c.sendReady !== false;
+  const canSend = c.sendReady !== false && !comparisonStarting;
   const submit = (alternate = false) => {
     if (!canSend) return;
     promptHistory.record(textWithQuotes(input, quotes));
     send(workingSendMode(appearance.enterWhileWorking, alternate));
+  };
+  // Only words go to several models: what they would not receive is never dropped in silence.
+  const compare: LlmMenuCompare | undefined = compareModels && {
+    blocked: !currentMissionId ? i18n('modelCompare.blocked.noConversation')
+      : thinking ? i18n('modelCompare.blocked.turn')
+        : pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0 || reply ? i18n('modelCompare.blocked.attachments')
+          : !input.trim() && quotes.length === 0 ? i18n('modelCompare.blocked.empty')
+            : null,
+    starting: comparisonStarting,
+    start: async (models, mode) => {
+      const request = textWithQuotes(input, quotes);
+      const started = await compareModels(models, mode);
+      if (started) promptHistory.record(request);
+      return started;
+    },
   };
   const removeQuote = (id: string) => {
     setQuotes((draft) => draft.filter((quote) => quote.id !== id));
@@ -488,7 +510,8 @@ function ChatComposer() {
     <SendButton
       onClick={() => submit()}
       disabled={!canSend || !hasDraft}
-      label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')}
+      busy={comparisonStarting}
+      label={i18n(comparisonStarting ? 'modelCompare.starting' : canSend ? 'chatPage.send' : 'chatPage.sendWhenLoaded')}
     />
   );
   const stopButton = (
@@ -834,6 +857,7 @@ function ChatComposer() {
         effModel={effModel}
         modelSwitching={modelSwitching}
         applyLlm={applyLlm}
+        compare={compare}
         compact={dense}
         thinking={thinking}
         reasoningEffort={pendingReasoningEffort ?? missionReasoningEffort}
@@ -1224,7 +1248,13 @@ export function composerPillClass(compact: boolean): string {
 }
 
 /** The round send button, its arrow pointing up. */
-export function SendButton({ onClick, disabled, label }: { onClick: () => void; disabled: boolean; label: string }) {
+export function SendButton({ onClick, disabled, busy = false, label }: {
+  onClick: () => void;
+  disabled: boolean;
+  /** The message is already on its way: the arrow gives way to a spinner. */
+  busy?: boolean;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -1234,7 +1264,7 @@ export function SendButton({ onClick, disabled, label }: { onClick: () => void; 
       title={label}
       className="ml-1 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_18px_-8px_hsl(var(--primary)/0.7)] transition-[background-color,opacity] hover:bg-primary/90 disabled:pointer-events-none disabled:bg-foreground/[0.12] disabled:text-muted-foreground disabled:shadow-none"
     >
-      <ArrowUp className="size-4" strokeWidth={2.5} />
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" strokeWidth={2.5} />}
     </button>
   );
 }
@@ -1400,6 +1430,7 @@ function ComposerSettingsPills({
   effModel,
   modelSwitching,
   applyLlm,
+  compare,
   compact = false,
   thinking = false,
   reasoningEffort,
@@ -1421,6 +1452,7 @@ function ComposerSettingsPills({
   /** Applies the pair chosen in the drop-up, with the context mode the user
    *  picked on the confirmation panel. */
   applyLlm: (backend: BackendName, model: string, contextMode: SwitchContextChoice) => Promise<void>;
+  compare?: LlmMenuCompare;
   compact?: boolean;
   /** A turn is running: the menu says the model is queued. */
   thinking?: boolean;
@@ -1489,6 +1521,7 @@ function ComposerSettingsPills({
           busy={modelSwitching}
           thinking={thinking}
           target={{ project: agent.project, agent: agent.name }}
+          compare={compare}
         >
           <button
             type="button"

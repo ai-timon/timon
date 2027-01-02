@@ -224,6 +224,104 @@ Hover the face of a forked mission in the list to read which conversation it cam
 
 Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
 
+### Comparing several models
+
+To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. On a long conversation the models may take a moment to start: the send button turns and nothing can be sent until they have your request. The request then leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
+
+Each answer shows its model, its state and how long it took, and can be stopped on its own with **Stop**. A model that fails or has no quota left does not affect the others. Close the page and come back: the comparison is still there.
+
+Press **Keep this answer** under the one you prefer. Your request and that answer become an ordinary exchange of the conversation, and your next messages go to the model that wrote it. Models still writing are stopped. To read what the others said, press **See the other answers** under the kept answer, now or later.
+
+One answer can be kept per comparison, once it is finished. If you send or edit a message before choosing, the comparison stays readable where it is but its answers can no longer be kept: start a new one. Someone you share the conversation with for reading sees the kept exchange, not the other answers.
+
+Each model costs one request on its own subscription. Unless you ask them to do the work, they read the conversation and the agent's folder, but change no file and answer without the agent's memory or the web. The list only holds the models that can guarantee this.
+
+The button says why when a comparison cannot start: the conversation has no message yet, an answer is in progress, the message box is empty, or it holds an attachment or a reply, which are not sent to the compared models. It is not offered in a conversation shared with you for reading, nor in the small chats such as **Multichat**.
+
+#### Letting the models do the work
+
+In the same menu, choose **Do the work** instead of **Answer only** and each model changes files rather than only answering. It works in a copy of the project of its own: your files only change if you keep a result. This takes longer and uses more of each subscription, so the menu says it before you start. The list then only holds the models that can be kept inside their copy. When the work cannot be done here, the choice is off and the reason is written under it: the project is not tracked by git, for example, or has changes you have not committed.
+
+While they work, a model that needs your permission asks for it on its own card, with the usual **Allow** and **Deny**. Several models can ask at the same time, and each one waits for its own answer. On a phone, a dot marks the tabs of the models that wait for you.
+
+Once a model is done, its card shows what it says it did, then the files it changed, with the lines added and removed. Hover a file to read its full path. The list shows at most 200 files, and says so when there are more.
+
+Then you can:
+
+- press **Keep this work** under the best result. Timon asks you to confirm, puts its files in your project, uncommitted, then adds your request and that answer to the conversation with the list of the files and the name of the model it comes from. The copies of the other models are deleted; their answers stay readable. After you reload the page, the number of files is shown instead of their list.
+- press **Throw everything away** to keep none. Models still at work are stopped, the copies are deleted, your files stay as they were, and the answers stay readable.
+
+When a result cannot be put in your project, a message under the cards says why and what to do. If files have also changed on your side in a way that cannot be combined, it names them. Nothing is written and the copies stay, so you can keep another result or try again.
+
+### Comparing models through the API
+
+`POST /api/missions/<id>/compare` sends one request from a conversation to two or three models at once. Each answers in a read-only mission of its own: it can read the agent's folder, but cannot change a file, use a connector or an MCP server, or search the web. The conversation itself receives nothing until you keep an answer.
+
+```json
+{
+  "message": "Which risk matters most?",
+  "models": [
+    { "backend": "claude", "model": "opus" },
+    { "backend": "codex", "model": "gpt-6.1-sol" }
+  ]
+}
+```
+
+Every model receives the same text. `context` in the answer says what it holds of the conversation: `transcript` (all of it), `summary`, `tail` (only its end, when no summary could be made) or `none` (nothing was said yet). Pictures sent earlier are left out.
+
+- `GET /api/missions/<id>/compare` lists the `backends` that can answer, and the `groups` already compared from this conversation.
+- `GET /api/missions/<id>/compare/<group>` gives the `candidates`, in the order you asked: `mission_id`, `backend`, `model`, `answered_model` (the model the provider says replied), `duration_ms` and `state`, one of `waiting`, `writing`, `done`, `failed`, `stopped` or `quota`. `kept` is the mission whose answer you kept, `null` until then. It reads the same after a restart.
+- `POST /api/missions/<id>/compare/<group>/keep` with `{ "mission_id": "<candidate>" }` keeps one answer: your request and that answer join the conversation, which goes on with the model that wrote it. Your next message gives that model the thread so far, this answer included. Models still writing are stopped, and the other answers stay readable.
+
+One answer can be kept per comparison. Keeping answers 409, and changes nothing, when one was already kept (`compare_already_kept`), the answer is not finished (`compare_answer_unfinished`), failed, was stopped or is empty (`compare_answer_unusable`), a turn is running in the conversation (`turn_in_progress`), or a message was sent, edited or restored there since the comparison (`compare_conversation_moved`).
+
+Follow an answer on its mission's stream, and stop it like any mission, with `DELETE /api/missions/<mission_id>`. A model out of quota stays at `quota`: Timon never replaces it with another, and the others go on. These missions appear in no list, search or automation; what they cost counts in the usage. Deleting the conversation for good deletes them too.
+
+Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. Nor does a request longer than 20,000 characters (400, `compare_message_too_long`). A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
+
+#### Letting each model do the work
+
+Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. Its work reaches your project when you keep it. Without `mode`, or with `"answer"`, the models answer read-only as above.
+
+Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits its copy and is told to write nowhere else. Each model works with the permissions of the conversation: its [permission mode](#permission-mode-of-a-conversation) when you send the request, as the model's provider runs it, kept at every turn. From a conversation in **Plan**, or in `dontAsk`, which could change nothing, a model works in the default mode of its provider: `auto`, or `acceptEdits` where the provider has no judge of its own. The conversation stays in its mode. A model that asks for permission sends you its card like any mission of yours. Starting a model in **Bypass** needs the same right as choosing that mode: without it, the request answers 403 and nothing starts. Where [mission isolation](mission-isolation.md) does not apply, as on Windows, a write outside the copy depends on that mode and on the provider's judge and sandbox: in **Bypass**, nothing holds it back. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
+
+Installed packages (`node_modules`) are not copied: they are links to those of your project. Each model is told not to install or rebuild packages in its copy, since that would change yours.
+
+Nothing is created when the work cannot start:
+
+| Code | Status | Why |
+| --- | --- | --- |
+| `compare_work_backend_refused` | 400 | On this machine, nothing can keep this backend in its copy, or it runs elsewhere. |
+| `compare_work_no_git` | 409 | The agent's folder is not tracked by git, or has no commit yet. |
+| `compare_work_unsaved` | 409 | The project has changes that are not committed: the copies would not hold them. |
+| `compare_work_git_refused` | 409 | Timon leaves changes in this repository to [Git in a terminal](git.md#branches): its own configuration includes another file, for example. `params.detail` says what. |
+| `compare_work_disk` | 409 | Free disk space is under the floor Timon keeps (`TIMON_DISK_MIN_FREE_MB`). |
+| `compare_work_failed` | 500 | A copy could not be made. Those already made were removed. The reason is in the daemon's log. |
+
+- `GET /api/missions/<id>/compare?work=1` also gives `work`: `available`, the `backends` that can do the work, and `reason`, `null` or the `code` and `error` of what prevents it.
+- `GET /api/missions/<id>/compare/<group>` gives the `mode` of the comparison. In `work`, each candidate also has `changes`: `files`, `total` and `truncated`. Each file has its `path`, its `status` (`added`, `modified` or `deleted`) and the lines `added` and `removed`, `null` when they are not counted (a binary file, or a new file over 1 MB). New files count even before git follows them. At most 200 files are listed: `truncated` says when there are more, and `total` how many. `changes` is `null` when the copy cannot be read, or is given up. Three more fields say what became of the copies: `copy`, for each candidate, whether its copy is still on the disk; `discarded`, whether the copies are given up, so that no result can be kept any more; `applied`, how many files of the kept result arrived in your project (0 when that model changed none), `null` while none is kept.
+
+`POST /api/missions/<id>/compare/<group>/keep` puts the files of the chosen model in your project, then its answer in the conversation: both, or neither. The files arrive uncommitted, for you to read and commit: your branch, your index and your history do not change. New, changed, deleted and binary files all arrive, those the model committed included, but not the ones git ignores. If you committed something else since the copies were made, the two are merged. Every copy of the comparison is then removed, and the models still at work are stopped. A model that changed no file has its answer kept alone.
+
+On top of the refusals above, `keep` changes nothing and leaves the copies where they are when:
+
+| Code | Status | Why |
+| --- | --- | --- |
+| `compare_work_unsaved` | 409 | The project has changes that are not committed. |
+| `compare_work_git_refused` | 409 | The repository became one Timon leaves to Git in a terminal since the copies were made: `params.detail` says why. |
+| `compare_work_conflict` | 409 | You and the model changed the same place, or a file git does not follow is in the way. `files` names them, 200 at most, and `params.count` says how many there are. Merging needs git 2.38 or later. |
+| `compare_work_not_a_file` | 409 | The work holds a git repository of its own, or a link that leaves the project: `params.path` names it. |
+| `compare_work_copy_gone` | 409 | The copy no longer exists, or was thrown away. |
+| `compare_work_project_gone` | 409 | The project is no longer where the copies were made from. |
+| `compare_work_keep_failed` | 500 | The files could not be written, for example because another program holds one open. The project was put back as it was. |
+| `compare_work_not_restored` | 500 | The files could not all be put back either. Timon keeps what they held and tries again when it starts. |
+
+If Timon stops in the middle, it puts the project back as it was at its next start.
+
+`POST /api/missions/<id>/compare/<group>/discard` keeps nothing: the models still at work are stopped, and every copy is removed with its branch and its changes. What the models wrote stays readable. Asking again is no error. It answers like `GET` on the group, or 409 (`compare_no_copies`) for a comparison whose models only answered.
+
+A copy still in use, by a terminal open in it for example, may stay after either gesture: `copy` is then `true`, and the automatic cleanup of the worktrees removes it later. Until you keep or discard, a copy stays as long as its mission, restarts included. Deleting the conversation or the candidate's mission for good removes it, with the changes it holds.
+
 ### Sharing a conversation
 
 On an installation with several accounts, a conversation is private to the person who started it: other members do not read it, even when they share its project, its Kanban card or its trace. Reading a card shows the card, its attachments and its state, never the conversation of the mission working on it, nor the approval card that mission waits on. An administrator whose permissions read every mission still does.

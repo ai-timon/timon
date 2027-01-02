@@ -10,7 +10,10 @@
  *
  * What a turn of such a mission gets:
  *  - the permission mode `plan` (Claude Code's plan mode, Codex's read-only
- *    sandbox), whatever the agent, the mission row or a person set;
+ *    sandbox), whatever the agent, the mission row or a person set. A compared
+ *    mission (`compare-missions.ts`) on Claude Code is the exception: plan mode
+ *    there answers with another model than the one asked, so it runs in `dontAsk`
+ *    with the native file readers as its only tools (`comparedOnReaders`);
  *  - no MCP server (Timon's own included: its tools write through the API), no
  *    account connector, no computer use, no pre-allowed tool;
  *  - optional structured tools, one exception each: GitHub issue operations,
@@ -33,10 +36,13 @@ import { z } from 'zod';
 import { MessageRecipients } from './agent-message-account.js';
 import { apiBaseUrl } from './api-url.js';
 import { getBackend } from './backends/index.js';
-import { isProductBackend } from './backends/registry.js';
-import { supportedPermissionModesOf } from './backends/catalog.js';
+import { backendRunsReadOnlyTools, isProductBackend } from './backends/registry.js';
+import { backendCapabilities, nestedSandboxOf } from './backends/capabilities.js';
+import { promptlessPermissionMode, supportedPermissionModesOf } from './backends/catalog.js';
 import { baseBackendId } from './backends/instance-id.js';
-import type { PermissionModel, SpawnResult } from './backends/types.js';
+import { AUTO_MODE_FALLBACK } from './backends/permission-models.js';
+import type { Backend, PermissionModel, SpawnResult } from './backends/types.js';
+import type { ProviderScratchDir } from './backends/scratch-dir.js';
 import { openMissionScratch } from './backends/provider-scratch.js';
 import type { LaunchSeal } from './backends/launch-seal.js';
 import { config } from './config/load.js';
@@ -45,6 +51,7 @@ import { getHost } from './host/index.js';
 import { nodeRuntime } from './host/node-runtime.js';
 import type { PluginReadOnlyMissionOptions } from './plugins/sdk-contract/missions.js';
 import { READ_ONLY_META_KEY, readOnlyMarkOf } from './read-only-mark.js';
+import { missionFenceApplies } from './resources.js';
 import { issueReadOnlyMessageToken } from './users/api-tokens.js';
 
 export { isReadOnlySource, READ_ONLY_META_KEY } from './read-only-mark.js';
@@ -155,16 +162,62 @@ export function readOnlyBackendRefusal(id: string, scopedCommands = false): stri
   return null;
 }
 
+/** Whether a compared mission on `backend` runs on the native file readers alone, in `dontAsk` (`nativeReadersSpawn`). */
+export function comparedOnReaders(backend: Pick<Backend, 'permissionModel'>): boolean {
+  return backend.permissionModel === 'mcp-bridge';
+}
+
+/**
+ * Why backend `id` cannot answer in a comparison, or null when it can. On a CLI that takes its mode
+ * at launch, `plan` may answer with another model than the one asked: a backend that cannot run on
+ * the readers alone in `dontAsk` is refused, never launched in `plan` instead.
+ */
+export function comparedBackendRefusal(id: string): string | null {
+  const refusal = readOnlyBackendRefusal(id);
+  if (refusal) return refusal;
+  const backend = getBackend(id);
+  if (!comparedOnReaders(backend)) return null;
+  return promptlessPermissionMode(backend) === NATIVE_READERS_CLI_MODE && backendRunsReadOnlyTools(backend.name)
+    ? null
+    : `backend ${backend.name} cannot answer read-only with the chosen model`;
+}
+
+/**
+ * Why backend `id` cannot do the work of a comparison in its copy of the project, or null when it
+ * can. What counts is whether something watches its writes out of that copy: the judge and the cards
+ * of a CLI that asks (`mcp-bridge`), else the sandbox the provider declares for its CLI
+ * (`nestedSandbox.level`), else Timon's fence, which a machine may not have. `fenced`: for tests.
+ * A backend without a judge of its own still has to edit without one: `AUTO_MODE_FALLBACK`.
+ */
+export function comparedWorkRefusal(id: string, fenced?: boolean): string | null {
+  let backend: ReturnType<typeof getBackend>;
+  try {
+    backend = getBackend(id);
+  } catch {
+    return `backend ${id} is not available`;
+  }
+  const { name, permissionModel } = backend;
+  if (backend.openRemoteSession || !backendCapabilities(name).worktree) return `backend ${name} cannot work in a copy of the project`;
+  if (!isProductBackend(name)) return `backend ${name} is not one the product answers for: Timon cannot vouch it stays in its copy`;
+  const supported = supportedPermissionModesOf(name);
+  const held = permissionModel === 'mcp-bridge'
+    || (permissionModel === 'sandbox' && (nestedSandboxOf(name)?.level !== undefined || (fenced ?? missionFenceApplies())));
+  return held && (!supported || supported.includes(AUTO_MODE_FALLBACK))
+    ? null
+    : `backend ${name} cannot be kept in its copy of the project on this machine`;
+}
+
 export const READ_ONLY_GITHUB_MCP = 'read_only_github';
 export const READ_ONLY_MESSAGES_MCP = 'read_only_messages';
 
 /**
- * The CLI mode of a scoped launch. Claude Code's plan mode refuses every MCP call, a pre-allowed
- * `issue_list` included, so the issue tools could never run there. `dontAsk` refuses without a
- * prompt whatever is not pre-allowed; the launch keeps only the native readers and these MCP tools
- * in the model's set, so it still writes nothing but what the exceptions name.
+ * The CLI mode of a launch on the native readers, scoped or compared. Claude Code's plan mode refuses
+ * every MCP call, a pre-allowed `issue_list` included, so the issue tools could never run there, and it
+ * picks its own model. `dontAsk` refuses without a prompt whatever is not pre-allowed; the launch keeps
+ * only the native readers and the MCP tools of its exceptions in the model's set, so it still writes
+ * nothing but what the exceptions name.
  */
-export const SCOPED_READ_ONLY_CLI_MODE = 'dontAsk';
+export const NATIVE_READERS_CLI_MODE = 'dontAsk';
 const binScript = (name: string): string => resolve(import.meta.dirname, '..', 'bin', name);
 const GITHUB_SCRIPT = binScript('read-only-github-mcp.mjs');
 const MESSAGES_SCRIPT = binScript('read-only-message-mcp.mjs');
@@ -188,57 +241,34 @@ function nativeGh(): string {
   return gh;
 }
 
+type ReaderServers = { mcpServers: Record<string, StdioServer>; allowedTools: string[] };
+
 /**
  * Start from the official dialect's no-tools launch. Replace its server list
- * and enable only native file readers. Keeping Bash out entirely prevents a
- * command prefix rule from also allowing shell expansions or extra gh flags.
+ * (`serversFor`, none by default) and enable only native file readers. Keeping
+ * Bash out entirely prevents a command prefix rule from also allowing shell
+ * expansions or extra gh flags.
  */
-export function scopedReadOnlySpawn(
-  built: SpawnResult, scope: PluginReadOnlyMissionOptions,
-  missionId: string, seal: LaunchSeal | null, cwd?: string,
+export function nativeReadersSpawn(
+  built: SpawnResult, missionId: string, seal: LaunchSeal | null,
+  serversFor: (scratch: ProviderScratchDir) => ReaderServers = () => ({ mcpServers: {}, allowedTools: [] }),
 ): SpawnResult {
   const args = [...built.args];
   const toolsAt = args.indexOf('--tools=');
   const mcpAt = args.indexOf('--mcp-config');
   const allowedAt = args.indexOf('--allowedTools');
   const modeAt = args.indexOf('--permission-mode');
+  const mode = args[modeAt + 1];
   if (toolsAt < 0 || mcpAt < 0 || allowedAt < 0 || modeAt < 0 || !args.includes('--strict-mcp-config')
-    || args[modeAt + 1] !== READ_ONLY_PERMISSION_MODE
+    || (mode !== READ_ONLY_PERMISSION_MODE && mode !== NATIVE_READERS_CLI_MODE)
     || args.includes('--permission-prompt-tool') || !seal) {
-    throw new Error('The backend did not supply a launch that can enforce scoped read-only commands.');
+    throw new Error('The backend did not supply a launch that can be held to reading files.');
   }
-  const node = nodeRuntime(config());
   const scratch = openMissionScratch({ missionId, seal, pluginId: 'provider-claude', credentialDirs: [] });
-  const mcpServers: Record<string, StdioServer> = {};
-  const allowedTools: string[] = [];
-  const addServer = (name: string, script: string, env: Record<string, string>, tools: string[]): void => {
-    if (!existsSync(script)) throw new Error(`The tools of a scoped read-only mission are missing from this install (${name}).`);
-    mcpServers[name] = { type: 'stdio', command: node.command, args: [script], env: { ...node.env, ...env } };
-    allowedTools.push(...tools.map((tool) => `mcp__${name}__${tool}`));
-  };
-  if (scope.githubIssues) {
-    addServer(READ_ONLY_GITHUB_MCP, GITHUB_SCRIPT,
-      { TIMON_READ_ONLY_GITHUB: JSON.stringify({ ...scope.githubIssues, gh: nativeGh() }) },
-      scope.githubIssues.operations.map((op) => `issue_${op}`));
-  }
-  if (scope.agentMessages) {
-    // The server list written below carries the credential of the message route, and the native
-    // readers open every file of the working directory: the one must stay outside the other.
-    if (isInside(realOrResolved(built.cwd ?? cwd ?? process.cwd()), realOrResolved(scratch.path))) {
-      throw new Error('A read-only mission that sends messages cannot work in a folder that contains the Timon home: give its agent another working directory.');
-    }
-    addServer(READ_ONLY_MESSAGES_MCP, MESSAGES_SCRIPT, {
-      TIMON_READ_ONLY_MESSAGES: JSON.stringify({
-        url: `${apiBaseUrl()}${READ_ONLY_MESSAGE_PATH}`,
-        token: issueReadOnlyMessageToken(missionId),
-        // Not `accountLink`: whose messages they are is the daemon's to read from the mission's row.
-        to: scope.agentMessages.to, max: scope.agentMessages.max, maxChars: READ_ONLY_MESSAGE_MAX_CHARS,
-      }),
-    }, ['send_message']);
-  }
+  const { mcpServers, allowedTools } = serversFor(scratch);
   args[toolsAt] = '--tools=Read,Glob,Grep';
   args.push('--restricted');
-  args[modeAt + 1] = SCOPED_READ_ONLY_CLI_MODE;
+  args[modeAt + 1] = NATIVE_READERS_CLI_MODE;
   args[mcpAt + 1] = scratch.writeFile('read-only-mcp.json', JSON.stringify({ mcpServers }));
   args[allowedAt + 1] = allowedTools.join(',');
   // A deny rule naming one of these servers hides its tools from the model. One gets there when an
@@ -257,5 +287,46 @@ export function scopedReadOnlySpawn(
   const settingsAt = args.indexOf('--settings');
   if (settingsAt < 0) args.push('--settings', settings);
   else args[settingsAt + 1] = settings;
+  // Last, it shifts the positions. No empty value: a Windows `.cmd` shim drops a separate `""`, and the
+  // option would then take the next one as a tool name.
+  if (!allowedTools.length) args.splice(allowedAt, 2);
   return { ...built, args };
+}
+
+/** The launch of a scoped mission: the native readers, and one MCP server per exception. */
+export function scopedReadOnlySpawn(
+  built: SpawnResult, scope: PluginReadOnlyMissionOptions,
+  missionId: string, seal: LaunchSeal | null, cwd?: string,
+): SpawnResult {
+  return nativeReadersSpawn(built, missionId, seal, (scratch) => {
+    const node = nodeRuntime(config());
+    const mcpServers: Record<string, StdioServer> = {};
+    const allowedTools: string[] = [];
+    const addServer = (name: string, script: string, env: Record<string, string>, tools: string[]): void => {
+      if (!existsSync(script)) throw new Error(`The tools of a scoped read-only mission are missing from this install (${name}).`);
+      mcpServers[name] = { type: 'stdio', command: node.command, args: [script], env: { ...node.env, ...env } };
+      allowedTools.push(...tools.map((tool) => `mcp__${name}__${tool}`));
+    };
+    if (scope.githubIssues) {
+      addServer(READ_ONLY_GITHUB_MCP, GITHUB_SCRIPT,
+        { TIMON_READ_ONLY_GITHUB: JSON.stringify({ ...scope.githubIssues, gh: nativeGh() }) },
+        scope.githubIssues.operations.map((op) => `issue_${op}`));
+    }
+    if (scope.agentMessages) {
+      // The server list written below carries the credential of the message route, and the native
+      // readers open every file of the working directory: the one must stay outside the other.
+      if (isInside(realOrResolved(built.cwd ?? cwd ?? process.cwd()), realOrResolved(scratch.path))) {
+        throw new Error('A read-only mission that sends messages cannot work in a folder that contains the Timon home: give its agent another working directory.');
+      }
+      addServer(READ_ONLY_MESSAGES_MCP, MESSAGES_SCRIPT, {
+        TIMON_READ_ONLY_MESSAGES: JSON.stringify({
+          url: `${apiBaseUrl()}${READ_ONLY_MESSAGE_PATH}`,
+          token: issueReadOnlyMessageToken(missionId),
+          // Not `accountLink`: whose messages they are is the daemon's to read from the mission's row.
+          to: scope.agentMessages.to, max: scope.agentMessages.max, maxChars: READ_ONLY_MESSAGE_MAX_CHARS,
+        }),
+      }, ['send_message']);
+    }
+    return { mcpServers, allowedTools };
+  });
 }
