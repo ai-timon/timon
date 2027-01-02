@@ -4,7 +4,7 @@
  * The answers of a comparison, under the request in the thread: side by side
  * where each keeps a readable width, else one at a time behind tabs.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { toast } from 'sonner';
 import { Button, PillTabs } from '@/components/kit/actions';
 import { StatusDot, type Status } from '@/components/kit/display/status-dot';
@@ -126,9 +126,11 @@ export function ModelComparison({ comparison: initial, without = null, onKeep, o
 const OPENING_MS = 2_000;
 
 /** Under a kept answer: what the other models said, on demand. */
-export function OtherAnswers({ missionId, kept, className }: {
+export function OtherAnswers({ missionId, kept, focusFor, className }: {
   missionId: string;
   kept: KeptFrom;
+  /** The comparison an answer was just kept from on this page, until its focus is given back. */
+  focusFor: RefObject<string | null>;
   /** On the action alone: the answers take the whole width. */
   className?: string;
 }): ReactElement {
@@ -136,6 +138,13 @@ export function OtherAnswers({ missionId, kept, className }: {
   const [loading, setLoading] = useState(false);
   const block = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
+  // The button that kept the answer left with its card: the focus it held comes here, unless the
+  // reader put it elsewhere meanwhile. Never in the message box: a phone would open its keyboard.
+  useLayoutEffect(() => {
+    if (focusFor.current !== kept.group) return;
+    focusFor.current = null;
+    if (document.activeElement === document.body) block.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [focusFor, kept.group]);
   const toggle = async () => {
     if (comparison) { setComparison(null); return; }
     setLoading(true);

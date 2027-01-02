@@ -6198,10 +6198,13 @@ export function ChatClient({
     const el = scrollRef.current;
     if (el && stickToBottom.current) pinToEnd(el);
   }, [comparisons, pinToEnd]);
+  /** The comparison an answer was just kept from: its button took the focus away with it (`OtherAnswers`). */
+  const focusKept = useRef<string | null>(null);
   /** The cards leave in the render that brings the exchange: both come from the rows read here. */
   const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
     try {
       await keepAnswer(comparison, candidate);
+      focusKept.current = comparison.group;
     } finally {
       // Refused too: what moved the conversation is not on screen yet.
       if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
@@ -6831,6 +6834,7 @@ export function ChatClient({
                     key={`others:${m.id}`}
                     missionId={currentMissionId}
                     kept={m.keptFrom}
+                    focusFor={focusKept}
                     // Its label under the text of the bubble, past the avatar's column.
                     className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
                   />,

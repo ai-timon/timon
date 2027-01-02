@@ -690,6 +690,29 @@ test('a reader of a shared conversation, and a multichat cell, see the kept exch
   }
 });
 
+test('keeping an answer by keyboard leaves the focus somewhere', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    keepButton(chat, 1)!.focus();
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.equal(document.activeElement, chat.button(SEE), 'the focus fell to the page with the card');
+  });
+});
+
+test('words being written while the answer is kept keep the focus', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    let release!: () => void;
+    chat.daemon.beforeKeep = new Promise((resolve) => { release = resolve; });
+    await chat.click(keepButton(chat, 1));
+    chat.field().focus();
+    release();
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.equal(document.activeElement, chat.field());
+  });
+});
+
 /**
  * The layout of a browser, which jsdom has none of: the cards leave for a shorter thread, the
  * position is held to its end, and only then do the new bubbles get their whole height.
