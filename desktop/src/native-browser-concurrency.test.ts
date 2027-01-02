@@ -32,7 +32,7 @@ class FakeContents extends EventEmitter {
   async loadURL(url: string) { this.url = url; this.emit('did-navigate', {}, url); }
   close() { this.destroyed = true; this.emit('destroyed'); }
   async capturePage() {
-    const image = { isEmpty: () => false, getSize: () => ({ width: 1366, height: 768 }), resize: () => image, toJPEG: () => Buffer.from('frame') };
+    const image = { isEmpty: () => false, getSize: () => ({ width: 1366, height: 768 }), resize: () => image, toPNG: () => Buffer.from('frame') };
     return image;
   }
 }

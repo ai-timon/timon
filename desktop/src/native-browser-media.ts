@@ -2,10 +2,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { BrowserWindow, session, type WebContents } from 'electron';
-import { BrowserCommandError, laneIdOf, profileIdOf } from './native-browser-protocol.js';
+import { BrowserCommandError, laneIdOf, profileIdOf, streamSize } from './native-browser-protocol.js';
 import { mediaPage } from './native-browser-media-page.js';
 
-export type BrowserMediaSource = { webContents: WebContents; width: number; height: number };
+/** `width` and `height` are CSS pixels, each painted by `deviceScaleFactor` device pixels. */
+export type BrowserMediaSource = { webContents: WebContents; width: number; height: number; deviceScaleFactor: number };
 interface MediaSession {
   id: string; profileId: string; actor: string; tabId: number;
   window: BrowserWindow; expiresAt: number; reading: boolean;
@@ -79,8 +80,9 @@ export class NativeBrowserMedia {
         const file = await this.preparePage();
         if (pending.cancelled) throw new Error('Browser capture was cancelled.');
         await window.loadFile(file);
+        const size = streamSize(source, source.deviceScaleFactor);
         const result = await this.bounded(window.webContents.executeJavaScript(
-          `window.timonMedia.start(${body.audio === true},${JSON.stringify(offer ?? null)},${JSON.stringify(body.supportedMimeTypes ?? null)},${source.width},${source.height}).catch(error => { throw new Error([error?.name, error?.message].filter(Boolean).join(': ') || String(error)); })`, true), 15_000);
+          `window.timonMedia.start(${body.audio === true},${JSON.stringify(offer ?? null)},${JSON.stringify(body.supportedMimeTypes ?? null)},${size.width},${size.height}).catch(error => { throw new Error([error?.name, error?.message].filter(Boolean).join(': ') || String(error)); })`, true), 15_000);
         if (pending.cancelled || source.webContents.isDestroyed()) throw new Error('Browser capture was cancelled.');
         const onSourceDestroyed = () => this.stop(mediaId);
         this.sessions.set(mediaId, { id: mediaId, profileId, actor, tabId: source.webContents.id, window, expiresAt: Date.now() + 60_000, reading: false,

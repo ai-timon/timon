@@ -18,6 +18,8 @@ export type BrowserProfile = { id: string; name: string; scope_kind: string; sco
 export type NativeBrowserStatus = {
   running: boolean; profileId: string; tabs: { id: string; url: string; title: string }[];
   activeTabId: string | null; width: number; height: number; mobile?: boolean;
+  /** Device pixels painted per CSS pixel; absent from a desktop older than the field, which paints one. */
+  deviceScaleFactor?: number;
   control?: { holder: 'you' | 'other' | null; kind: 'human' | 'agent' | null };
   dialog?: { id: string; tabId: string; type: string; message: string; defaultPrompt?: string; url: string } | null;
   permissions?: Array<{ id: string; tabId: string; permission: string; origin: string; mediaTypes?: string[]; hostDevices?: boolean }>;

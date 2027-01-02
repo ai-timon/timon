@@ -123,6 +123,8 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
   if (mode === 'remote') dom.window.document.documentElement.setAttribute('data-timon-machine', 'vps');
   dom.window.innerWidth = 390;
   dom.window.innerHeight = 1000;
+  const setPixelRatio = (value: number) => Object.defineProperty(dom.window, 'devicePixelRatio', { configurable: true, value });
+  setPixelRatio(2);
   dom.window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as Window['matchMedia'];
   let surfaceTop = 200;
   let surfaceHeight = 700;
@@ -278,6 +280,7 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
     }
     if (mode === 'remote') assert.equal(attachmentAttempts, 0, 'remote tickets never reach the local engine');
     assert.ok(commands.some((call) => call.action === 'resize' && call.mobile === !electron && call.width === 390), 'narrow PWA auto uses mobile emulation; Electron auto keeps its normal user agent');
+    assert.ok(commands.filter((call) => call.action === 'resize').every((call) => call.deviceScaleFactor === 2), 'the page is painted at the density of this screen');
     assert.equal(attachments.length > 0, electron, 'only Electron attaches a native view after claiming control');
     assert.equal(commands.some((call) => call.action === 'audio'), false, 'opening a view does not mute another user’s host audio');
     showPrompt = true;
@@ -317,6 +320,11 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
       await until(() => attachments.length > beforeMove.attachments, 'the moved panel to attach at its new place');
       assert.equal(detachments, beforeMove.detachments, 'a moved panel keeps its view in the window');
       assert.equal((attachments.at(-1) as { bounds: { y: number } }).bounds.y, surfaceTop);
+      // The window dragged to a less dense screen: nothing moves in CSS pixels, the page is painted again.
+      setPixelRatio(1.5);
+      await React.act(async () => window.dispatchEvent(new Event('resize')));
+      await until(() => commands.some((call) => call.action === 'resize' && call.deviceScaleFactor === 1.5), 'the page to take the scale of the new screen');
+      assert.equal(detachments, beforeMove.detachments, 'a new scale keeps the view in the window');
     } else {
       await until(() => true, 'the cover to be seen');
       assert.equal(detachments, beforeCover.detachments);
@@ -343,7 +351,7 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
     assert.ok(commands.some((call) => call.action === 'resize' && call.mobile === true && call.width === 390));
     await click('Desktop view (1366 × 768)', () => commands.some((call) => call.action === 'resize' && call.width === 1366)
       && (!electron || commands.some((call) => call.action === 'audio' && call.muted === true)), 'the desktop viewport');
-    assert.ok(commands.some((call) => call.action === 'resize' && call.mobile === false && call.width === 1366 && call.height === 768));
+    assert.ok(commands.some((call) => call.action === 'resize' && call.mobile === false && call.width === 1366 && call.height === 768 && call.deviceScaleFactor === 1));
     assert.equal(detachments > 0, desktop && mode !== 'remote', 'a contained desktop uses the authenticated stream and detaches the native overlay');
     assert.equal(commands.some((call) => call.action === 'audio' && call.muted === true), electron, 'leaving native playback mutes only host audio this panel enabled');
     const audioCalls = commands.filter((call) => call.action === 'audio').length;

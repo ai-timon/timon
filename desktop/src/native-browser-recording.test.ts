@@ -33,7 +33,7 @@ function contentsAt(url: string): FakeContents {
     url, sent: [], mainFrame: {}, destroyed: false,
     getURL: () => contents.url, getTitle: () => '', isDestroyed: () => contents.destroyed,
     send: (channel, value) => { contents.sent.push([channel, value]); }, close: () => { contents.destroyed = true; },
-    capturePage: async () => ({ isEmpty: () => false, getSize: () => ({ width: 640, height: 480 }), toJPEG: () => Buffer.from('frame') }),
+    capturePage: async () => ({ isEmpty: () => false, getSize: () => ({ width: 640, height: 480 }), toPNG: () => Buffer.from('frame') }),
     navigationHistory: { canGoBack: () => false, canGoForward: () => false },
   };
   return contents;

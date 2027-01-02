@@ -65,7 +65,7 @@ app.on('window-all-closed', () => {});
     assert.equal(await loaded('reader', '/reader'), 'yes', 'the reader sent the HttpOnly cookie set in the writer');
     for (const lane of ['writer', 'reader']) {
       const capture = await command('screenshot', lane);
-      assert.equal(capture.mimeType, 'image/jpeg');
+      assert.equal(capture.mimeType, 'image/png');
       const image = nativeImage.createFromBuffer(Buffer.from(capture.data, 'base64'));
       const { width, height } = image.getSize();
       const pixelOffset = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;

@@ -28,7 +28,7 @@ export const ANNOTATION_EVENT_MAX_BYTES = 24 * 1024;
 export const ANNOTATION_MAX_PAGE_EVENTS_PER_SECOND = 30;
 export const ANNOTATION_OUTER_HTML_MAX = 8 * 1024;
 export const ANNOTATION_TEXT_MAX = 300;
-/** Longest side of a thumbnail, in CSS pixels (the engine forces deviceScaleFactor 1). */
+/** Longest side of a thumbnail, in pixels of the picture, whatever the scale of the page. */
 export const ANNOTATION_THUMBNAIL_MAX_SIDE = 800;
 export const ANNOTATION_THUMBNAIL_MAX_BYTES = 200 * 1024;
 /** Context kept around the element in its thumbnail. */

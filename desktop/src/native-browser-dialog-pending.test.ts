@@ -23,7 +23,8 @@ function fakeImage(width: number, height: number, bytes = 'frame'): FakeImage & 
     isEmpty: () => width === 0 || height === 0,
     getSize: () => ({ width, height }),
     resize: (size: { width: number; height: number }) => ({ ...fakeImage(size.width, size.height, `${bytes}@${size.width}x${size.height}`), resizedTo: size }),
-    toJPEG: (quality: number) => Buffer.from(quality === 72 ? bytes : 'wrong-quality'),
+    toPNG: () => Buffer.from(bytes),
+    toJPEG: () => Buffer.from('jpeg'),
   };
   return image;
 }
@@ -42,7 +43,7 @@ function fixture() {
     isDestroyed: () => false, navigationHistory: { canGoBack: () => false, canGoForward: () => false } };
   const tab = { id: 'tab', view: { webContents: contents }, crashWaiters: new Set(), crash: null, crashes: [] };
   const lane = { id: 'main', dialogs: new Map(), tabs: new Map([['tab', tab]]), activeTabId: 'tab',
-    viewport: { width: 640, height: 480, mobile: false }, fileChooser: null, permissions: new Map(),
+    viewport: { width: 640, height: 480, mobile: false, deviceScaleFactor: 1 }, fileChooser: null, permissions: new Map(),
     contextMenu: null, audioMuted: true };
   const profile = { id: 'profile-a', main: lane, lanes: new Map(), downloads: new Map(),
     annotation: null, annotationPicks: [], annotationCapturing: 0 };
@@ -83,7 +84,7 @@ test('a dialog appearing while resize is queued prevents viewport mutation and C
   try {
     release();
     await assert.rejects(pending, /pending browser dialog/);
-    assert.deepEqual(lane.viewport, { width: 640, height: 480, mobile: false });
+    assert.deepEqual(lane.viewport, { width: 640, height: 480, mobile: false, deviceScaleFactor: 1 });
   } finally { await close(); }
 });
 
@@ -110,12 +111,74 @@ test('screenshot captures the composited frame without the debugger, in viewport
   try {
     contents.capturePage = async () => fakeImage(640, 480);
     assert.deepEqual({ ...(await command('screenshot')) },
-      { data: Buffer.from('frame').toString('base64'), mimeType: 'image/jpeg', width: 640, height: 480 });
+      { data: Buffer.from('frame').toString('base64'), mimeType: 'image/png', width: 640, height: 480 });
     // A HiDPI frame comes back at the size the command always declared.
     contents.capturePage = async () => fakeImage(1280, 960);
     const hidpi = await command('screenshot');
     assert.equal(Buffer.from(hidpi.data, 'base64').toString(), 'frame@640x480');
     assert.deepEqual([hidpi.width, hidpi.height], [640, 480]);
+  } finally { await close(); }
+});
+
+test('a HiDPI viewport keeps every pixel for the panel, and CSS pixels for an agent that aims on the picture', { timeout: 1000 }, async () => {
+  const { lane, contents, command, close } = fixture();
+  const shot = async (commandActor: string) => {
+    const { data, width, height } = await command('screenshot', { commandActor });
+    return [Buffer.from(data, 'base64').toString(), width, height];
+  };
+  try {
+    lane.viewport.deviceScaleFactor = 2;
+    contents.capturePage = async () => fakeImage(1280, 960);
+    assert.deepEqual(await shot('human'), ['frame', 640, 480]);
+    assert.deepEqual(await shot('agent'), ['frame@640x480', 640, 480]);
+    // The host's screen may be denser than the viewer's, or less: never enlarged past what was captured.
+    lane.viewport.deviceScaleFactor = 1.5;
+    assert.deepEqual(await shot('human'), ['frame@960x720', 640, 480]);
+    contents.capturePage = async () => fakeImage(640, 480);
+    assert.deepEqual(await shot('human'), ['frame', 640, 480]);
+  } finally { await close(); }
+});
+
+test('a picture too heavy for PNG is sent as JPEG, under its own type', { timeout: 1000 }, async () => {
+  const { contents, command, close } = fixture();
+  try {
+    contents.capturePage = async () => ({ ...fakeImage(640, 480), toPNG: () => Buffer.alloc(3 * 1024 * 1024 + 1) });
+    const { data, mimeType } = await command('screenshot');
+    assert.deepEqual([Buffer.from(data, 'base64').toString(), mimeType], ['jpeg', 'image/jpeg']);
+  } finally { await close(); }
+});
+
+test('the frame left in place of a presented view keeps the pixels of its screen', { timeout: 1000 }, async () => {
+  const { engine, profile, lane, contents, close } = fixture();
+  const window = {};
+  try {
+    lane.viewport.deviceScaleFactor = 2;
+    engine.presentations.set(profile.id, { profileId: profile.id, laneId: 'main', window, bounds: { x: 10, y: 20, width: 640, height: 480 } });
+    contents.capturePage = async () => fakeImage(1280, 960);
+    assert.deepEqual({ ...(await engine.presentedFrame(window)) },
+      { data: Buffer.from('frame').toString('base64'), mimeType: 'image/png', width: 640, height: 480 });
+  } finally { engine.presentations.clear(); await close(); }
+});
+
+test('resize paints the page at the scale it is asked for, and at 1 for a client that names none', { timeout: 1000 }, async () => {
+  const { engine, lane, contents, command, close } = fixture();
+  const metrics: Record<string, unknown>[] = [];
+  engine.cdp = async (_tab: unknown, method: string, params: Record<string, unknown>) => {
+    if (method === 'Emulation.setDeviceMetricsOverride') metrics.push({ ...params });
+    return {};
+  };
+  Object.assign(engine, { applyIdentity: async () => {}, presentActive: () => {}, saveTabs: () => {} });
+  Object.assign(lane, { host: { setContentSize: () => {} } });
+  Object.assign(lane.tabs.get('tab')!.view, { setBounds: () => {} });
+  try {
+    await command('resize', { width: 800, height: 600, mobile: false, deviceScaleFactor: 2 });
+    assert.equal((await command('status')).deviceScaleFactor, 2);
+    const { webContents, ...source } = engine.mediaSource('profile-a');
+    assert.equal(webContents, contents);
+    assert.deepEqual(source, { width: 800, height: 600, deviceScaleFactor: 2 });
+    await command('resize', { width: 800, height: 600, mobile: false });
+    assert.deepEqual(metrics.map((each) => [each.width, each.height, each.deviceScaleFactor]), [[800, 600, 2], [800, 600, 1]]);
+    await assert.rejects(command('resize', { width: 800, height: 600, mobile: false, deviceScaleFactor: 9 }), /deviceScaleFactor/);
   } finally { await close(); }
 });
 
