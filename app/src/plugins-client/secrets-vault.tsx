@@ -12,7 +12,7 @@ const SecretsPage = dynamic(() => import('./secrets-vault/page').then((m) => m.S
 export const coreSecretsClient: BundledClientPlugin = {
   module: '@timon/secrets-vault',
   apply(ctx) {
-    // Reached from Settings → Secrets; the route stays for direct links.
+    // Reached from Settings → Security & data; the route stays for direct links.
     registerPage(ctx, { route: '/secrets', Component: SecretsPage });
     // The card of an agent's `secret_request`, as the default occupant of its
     // boot slot: a plugin's replacement keeps the slot whatever cards come and go.

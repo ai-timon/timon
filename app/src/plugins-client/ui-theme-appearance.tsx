@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { BackgroundSettings } from '@/components/background/background-settings';
+import { BackgroundPage, BackgroundRow } from '@/components/background/background-settings';
 import { toast } from 'sonner';
 import { fetchMe, type UserPrefs } from '@/lib/auth';
 import { sharedGet } from '@/lib/shared-read';
@@ -20,20 +20,17 @@ import {
   ambientShades, appearancePreviewVars, applyGlassAttributes, customPrimaryShades, hslTripleToHex, readNativeAppearance,
   type NativeAppearance,
 } from './ui-theme-variants';
-import { RotateCcw } from 'lucide-react';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { Button } from '@/components/ui/button';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import { ColorAction, SegmentedChoice } from '@/components/settings/row-controls';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { Select } from '@/components/kit/actions/select';
+import { Switch } from '@/components/kit/actions/switch';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { ColorPicker } from '@/components/kit/settings/color-picker';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { ResetButton } from '@/components/settings/settings-parts';
 import { useColorScheme } from '@/components/theme-provider';
-import { cn } from '@/lib/utils';
-import { GLASS_SCOPES, GLASS_TUNING_ENABLED } from '@/lib/glass-scope';
+import { GLASS_SCOPES, GLASS_TUNING_ENABLED, type GlassScope } from '@/lib/glass-scope';
 import { GlassTuningSettings } from './ui-theme-glass-tuning';
-import { DockIconSetting } from './ui-theme-dock-icon';
-import { PhoneHandSetting } from './ui-theme-phone-hand';
-import { InterfaceSizeSetting } from './ui-theme-zoom';
+import { DockIconRow } from './ui-theme-dock-icon';
 import { GlassProfilesSection } from '@/components/glass-profiles';
 import { mascotAnimationPref, useMascotAnimation } from '@/components/mascot/mascot-animation-pref';
 import { MASCOT_STYLES, mascotStylePref, useMascotStyle, useWebGL2, type MascotStyle } from '@/components/mascot/mascot-style-pref';
@@ -49,41 +46,31 @@ const MASCOT_STYLE_KEYS: Record<MascotStyle, string> = {
  * "Animate mascots" and "Mascot style": the live states of the agents'
  * mascots (docs/AGENT-MASCOT.md), and whether they are drawn in 3D or 2D.
  */
-export function MascotAnimationSetting(): ReactElement {
+export function MascotRows(): ReactElement {
   const animate = useMascotAnimation();
   const style = useMascotStyle();
   const webgl2 = useWebGL2();
-  const chooseStyle = (next: MascotStyle): void => {
-    void mascotStylePref().set(next).then((ok) => { if (!ok) toast.error(t('appearance.saveError')); });
-  };
+  const kept = (ok: boolean): void => { if (!ok) toast.error(t('appearance.saveError')); };
   return (
-    <ProviderSection title={t('appearance.mascotsTitle')}>
-      <ProviderSettingRow
+    <>
+      <SettingsRow
+        variant="switch"
         title={t('appearance.mascotsAnimate')}
-        action={(
-          <Switch
-            checked={animate}
-            aria-label={t('appearance.mascotsAnimate')}
-            onCheckedChange={(v) => { void mascotAnimationPref().set(v).then((ok) => { if (!ok) toast.error(t('appearance.saveError')); }); }}
-            data-mascot-animation-switch=""
-          />
+        control={(p) => (
+          <Switch {...p} checked={animate} onCheckedChange={(v) => { void mascotAnimationPref().set(v).then(kept); }} data-mascot-animation-switch="" />
         )}
       />
-      <ProviderSettingRow
-        data-mascot-style-choice=""
+      <SettingsRow
+        variant="segmented"
         title={t('appearance.mascotsStyle')}
-        status={webgl2 ? undefined : <span data-mascot-style-no-webgl="">{t('appearance.mascotsStyleNoWebgl')}</span>}
-        action={(
-          <SegmentedChoice
-            name="mascot-style"
-            label={t('appearance.mascotsStyle')}
-            options={MASCOT_STYLES.map((id) => ({ id, label: t(MASCOT_STYLE_KEYS[id]) }))}
-            value={style}
-            onChoose={chooseStyle}
-          />
+        description={webgl2 ? undefined : <span data-mascot-style-no-webgl="">{t('appearance.mascotsStyleNoWebgl')}</span>}
+        control={({ disabled, ...p }) => (
+          <PillTabs {...p} aria-label={t('appearance.mascotsStyle')} aria-disabled={disabled || undefined} size="xs" data-choice="mascot-style"
+            options={MASCOT_STYLES.map((id) => ({ value: id, label: t(MASCOT_STYLE_KEYS[id]) }))}
+            value={style} onValueChange={(id) => { void mascotStylePref().set(id as MascotStyle).then(kept); }} />
         )}
       />
-    </ProviderSection>
+    </>
   );
 }
 
@@ -93,10 +80,7 @@ const GLASS_ATTRIBUTE_FIELDS = new Set<string>(['glass', 'glassBubbles', 'glassS
 /** The native canvas of each scheme (`--surface-0`), seeding a picker that holds no colour yet. */
 const NATIVE_CANVAS = { dark: hslTripleToHex('220 12% 11%'), light: hslTripleToHex('220 14% 97%') } as const;
 
-/**
- * Theme or layout: the chosen one at the left, the others in a select at the
- * right. One option alone is a state, not a choice.
- */
+/** Theme or layout. One option alone is a state, not a choice. */
 function ChoiceRow({ name, title, empty, options, value, disabled, onChoose }: {
   name: string;
   title: string;
@@ -107,20 +91,20 @@ function ChoiceRow({ name, title, empty, options, value, disabled, onChoose }: {
   onChoose: (id: string) => void;
 }): ReactElement {
   const chosen = options.find((option) => option.id === value);
+  if (options.length < 2) {
+    return <SettingsRow variant="value" data-appearance-choice={name} title={title} description={options.length === 0 ? empty : undefined}
+      control={() => <span className="text-kit-ui text-kit-muted-foreground">{(chosen ?? options[0])?.label}</span>} />;
+  }
+  return <SettingsRow variant="select" data-appearance-choice={name} title={title} disabled={disabled}
+    control={(p) => <Select {...p} size="sm" value={chosen ? value : ''} options={options.map(({ id, label }) => ({ value: id, label }))} onValueChange={onChoose} />} />;
+}
+
+/** The colours a value gives the page, side by side. */
+function Shades({ title, colors }: { title: string; colors: readonly string[] }): ReactElement {
   return (
-    <ProviderSettingRow
-      data-appearance-choice={name}
-      title={title}
-      status={options.length === 0 ? empty : options.length === 1 ? chosen?.label ?? options[0]?.label : undefined}
-      action={options.length > 1 ? (
-        <Select value={chosen ? value : undefined} onValueChange={onChoose} disabled={disabled}>
-          <SelectTrigger className="h-8 w-48 text-xs" aria-label={title}><SelectValue /></SelectTrigger>
-          <SelectContent align="end">
-            {options.map((option) => <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      ) : undefined}
-    />
+    <span title={title} className="flex items-center gap-1 pt-1">
+      {colors.map((color, index) => <span key={index} aria-hidden="true" className="size-3 rounded-full" style={{ background: `hsl(${color})` }} />)}
+    </span>
   );
 }
 
@@ -131,7 +115,7 @@ function ChoiceRow({ name, title, empty, options, value, disabled, onChoose }: {
  */
 export function AppearanceSettings(): ReactElement {
   const caps = useCapabilities();
-  const { scheme } = useColorScheme();
+  const { scheme, setScheme } = useColorScheme();
   const [native, setNative] = useState<NativeAppearance>(DEFAULT_APPEARANCE);
   const [variantReady, setVariantReady] = useState(false);
   useEffect(() => { void loadLayout({ scope: APPEARANCE_SCOPE, storage: null }).then((out) => {
@@ -249,7 +233,7 @@ export function AppearanceSettings(): ReactElement {
   const [catalog, setCatalog] = useState<AppearanceCatalogRow[]>([]);
   const [prefs, setPrefs] = useState<UserPrefs | null>(null);
   const [saving, setSaving] = useState(false);
-  const [styleOpen, setStyleOpen] = useState(false);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [me, pluginsRes] = await Promise.all([
@@ -289,147 +273,91 @@ export function AppearanceSettings(): ReactElement {
 
   const busy = saving || !variantReady;
   const glassScopeKey = (scope: string) => (scope === 'island' ? 'Island' : scope === 'widgets' ? 'Widgets' : 'Both');
+  if (backgroundOpen) return <BackgroundPage onBack={() => setBackgroundOpen(false)} />;
+
+  const surface = (field: 'widgetsBorderless' | 'widgetsTransparent' | 'glass' | 'glassBubbles', title: string, description?: string) => (
+    <SettingsRow variant="switch" title={title} description={description} disabled={!variantReady}
+      control={(p) => <Switch {...p} checked={native[field]} onCheckedChange={(v) => { void persistNative({ [field]: v }); }} data-appearance-switch={field} />} />
+  );
+  // The accents of the styles, offered in one click: whoever likes a colour keeps the shapes they chose.
+  const accents = THEME_VARIANTS.map((v) => ({ value: hslTripleToHex(scheme === 'light' ? v.light : v.dark), label: t(`appearance.variants.${v.id}.name`) }));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      {/* First: the answer to a screen that reads too small, whatever the theme. */}
-      <InterfaceSizeSetting />
-      {selectedTheme === '@timon/ui-theme' && <ProviderSection title={t('appearance.styleTitle')}>
-        <ProviderSettingRow
-          data-appearance-row="style"
-          title={t('appearance.styleRow')}
-          status={t(`appearance.variants.${activeVariant.id}.name`)}
-          action={(
-            <Button type="button" size="sm" variant="ghost" className="h-8" disabled={busy} aria-expanded={styleOpen} onClick={() => setStyleOpen((open) => !open)} data-appearance-adjust="style">
-              {styleOpen ? t('appearance.done') : t('appearance.change')}
-            </Button>
-          )}
-        >
-          {styleOpen && <div role="radiogroup" aria-label={t('appearance.styleRow')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {THEME_VARIANTS.map((v) => <label key={v.id} className={cn('cursor-pointer overflow-hidden border bg-card transition-colors', variant === v.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-muted-foreground', busy && 'pointer-events-none opacity-60')} style={{ borderRadius: v.radius }}>
-              <div aria-hidden="true" className="flex h-16 gap-2 bg-background p-3">
-                <div className="w-4 bg-muted" style={{ borderRadius: v.radius * 0.6 }} />
-                <div className="flex flex-1 flex-col justify-center gap-2"><span className="h-1.5 w-3/4 rounded-sm bg-muted-foreground/30" /><span className="h-1.5 w-1/2 rounded-sm bg-muted-foreground/20" /><span className="mt-1 h-3 w-10" style={{ background: `hsl(${scheme === 'light' ? v.light : v.dark})`, borderRadius: v.radius * 0.6 }} /></div>
-              </div>
-              <div className="px-3 py-2.5"><span className="flex items-center gap-2 text-[13px] font-medium"><input type="radio" name="native-variant" checked={variant === v.id} disabled={busy} onChange={() => void chooseVariant(v.id)} className="accent-primary" />{t(`appearance.variants.${v.id}.name`)}</span><span className="mt-1 block text-[11px] text-muted-foreground">{t(`appearance.variants.${v.id}.description`)}</span></div>
-            </label>)}
-          </div>}
-        </ProviderSettingRow>
-        <ProviderSettingRow
-          data-appearance-row="primary"
-          title={t('appearance.primaryTitle')}
-          status={shades ? (
-            <span className="flex items-center gap-1.5" title={t('appearance.primaryShades')}>
-              <span aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${shades.dark})` }} />
-              <span aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${shades.light})` }} />
-              {native.primary}
-            </span>
-          ) : t('appearance.primaryDefault')}
-          action={<ColorAction value={pickerValue} label={t('appearance.primaryColor')} disabled={busy} onChange={previewPrimary} data-appearance-color="primary" />}
-          menu={native.primary ? (
-            <DropdownMenuItem disabled={saving} onSelect={() => resetField({ primary: null })} data-appearance-reset="primary">
-              <RotateCcw aria-hidden />{t('appearance.primaryReset')}
-            </DropdownMenuItem>
-          ) : undefined}
+    <div className="flex flex-col gap-5">
+      <SettingsSection title={t('appearance.theme')}>
+        <SettingsRow variant="segmented" title={t('settingsPages.appearance.mode')}
+          control={({ disabled, ...p }) => (
+            <PillTabs {...p} aria-label={t('settingsPages.appearance.mode')} aria-disabled={disabled || undefined} size="xs" data-choice="scheme"
+              options={(['dark', 'light'] as const).map((id) => ({ value: id, label: t(`settingsPages.appearance.${id}`) }))}
+              value={scheme} onValueChange={(id) => setScheme(id === 'light' ? 'light' : 'dark')} />
+          )} />
+        <ChoiceRow name="theme" title={t('appearance.theme')} empty={t('appearance.emptyThemes')} options={themes} value={selectedTheme}
+          disabled={saving} onChoose={(id) => { void choose({ theme: id }); }} />
+        <ChoiceRow name="layout" title={t('appearance.layout')} empty={t('appearance.emptyLayouts')} options={layouts} value={selectedLayout}
+          disabled={saving} onChoose={(id) => { void choose({ layout: id }); }} />
+        <BackgroundRow onOpen={() => setBackgroundOpen(true)} />
+      </SettingsSection>
+      {/* Another theme brings its own shapes and colours: these are the classic one's. */}
+      {selectedTheme === '@timon/ui-theme' && (
+        <SettingsSection title={t('appearance.styleTitle')}>
+          <SettingsRow variant="select" data-appearance-row="style" title={t('appearance.styleRow')}
+            description={t(`appearance.variants.${activeVariant.id}.description`)} disabled={busy}
+            control={(p) => (
+              <Select {...p} size="sm" value={variant} onValueChange={(id) => { void chooseVariant(id as NativeAppearance['variant']); }}
+                options={THEME_VARIANTS.map((v) => ({
+                  value: v.id,
+                  label: t(`appearance.variants.${v.id}.name`),
+                  icon: <span className="size-2 rounded-full" style={{ background: `hsl(${scheme === 'light' ? v.light : v.dark})` }} />,
+                }))} />
+            )} />
+          <SettingsRow variant="select" data-appearance-row="primary" title={t('appearance.primaryTitle')} disabled={busy}
+            description={shades ? <Shades title={t('appearance.primaryShades')} colors={[shades.dark, shades.light]} /> : t('appearance.primaryDefault')}
+            aside={native.primary ? <ResetButton label={t('appearance.primaryReset')} disabled={saving} onClick={() => resetField({ primary: null })} data-appearance-reset="primary" /> : undefined}
+            control={(p) => <ColorPicker {...p} value={pickerValue} swatches={accents} onValueChange={previewPrimary} data-appearance-color="primary" />} />
+          {(['dark', 'light'] as const).map((mode) => {
+            const field = mode === 'dark' ? 'tintDark' : 'tintLight';
+            const value = native[field];
+            const levels = value ? ambientShades(value, mode, parseFloat((mode === 'dark' ? activeVariant.borderDark : activeVariant.borderLight).split(' ')[2] ?? '0')) : null;
+            return (
+              <SettingsRow key={mode} variant="field" data-appearance-row={field} disabled={busy}
+                title={t(mode === 'dark' ? 'appearance.tintDarkTitle' : 'appearance.tintLightTitle')}
+                description={levels ? (
+                  <Shades title={t('appearance.tintLevels')}
+                    colors={(['--chrome', '--surface-sunken', '--surface-0', '--surface-1', '--surface-2', '--surface-4', '--border'] as const).map((token) => levels[token] ?? '')} />
+                ) : t('appearance.tintNative')}
+                aside={value ? <ResetButton label={t('appearance.tintReset')} disabled={saving} onClick={() => resetField({ [field]: null })} data-appearance-reset={field} /> : undefined}
+                control={(p) => <ColorPicker {...p} value={value ?? NATIVE_CANVAS[mode]} onValueChange={(hex) => previewPatch({ [field]: hex })} data-appearance-color={field} />} />
+            );
+          })}
+        </SettingsSection>
+      )}
+      <SettingsSection title={t('settingsPages.appearance.surfaces')}>
+        {surface('widgetsBorderless', t('settingsPages.appearance.borderless'))}
+        {surface('widgetsTransparent', t('settingsPages.appearance.transparent'))}
+        {surface('glass', t('appearance.glassTitle'), t('appearance.glassChrome'))}
+        {surface('glassBubbles', t('settingsPages.appearance.glassBubbles'))}
+        {/* Where the glass sits: the default each island follows until its menu says otherwise. */}
+        <SettingsRow variant="segmented" data-appearance-row="glassScope" title={t('appearance.glassScope')} disabled={!native.glass || !variantReady}
+          control={({ disabled, ...p }) => (
+            <PillTabs {...p} aria-label={t('appearance.glassScope')} aria-disabled={disabled || undefined} size="xs" data-choice="glass-scope"
+              options={GLASS_SCOPES.map((id) => ({ value: id, label: t(`appearance.glassScope${glassScopeKey(id)}`) }))}
+              value={native.glassScope} onValueChange={(scope) => { void persistNative({ glassScope: scope as GlassScope }); }} />
+          )} />
+      </SettingsSection>
+      {/* Hidden until finished (`GLASS_TUNING_ENABLED`). */}
+      {GLASS_TUNING_ENABLED && <div>
+        <GlassTuningSettings
+          native={native}
+          disabled={(!native.glass && !native.glassBubbles) || !variantReady}
+          scheme={scheme === 'light' ? 'light' : 'dark'}
+          onPreview={previewPatch}
+          onReset={resetField}
         />
-        {(['dark', 'light'] as const).map((mode) => {
-          const field = mode === 'dark' ? 'tintDark' : 'tintLight';
-          const value = native[field];
-          const levels = value ? ambientShades(value, mode, parseFloat((mode === 'dark' ? activeVariant.borderDark : activeVariant.borderLight).split(' ')[2] ?? '0')) : null;
-          const title = t(mode === 'dark' ? 'appearance.tintDarkTitle' : 'appearance.tintLightTitle');
-          return (
-            <ProviderSettingRow
-              key={mode}
-              data-appearance-row={field}
-              title={title}
-              status={levels ? (
-                <span className="flex items-center gap-1" title={t('appearance.tintLevels')}>
-                  {(['--chrome', '--surface-sunken', '--surface-0', '--surface-1', '--surface-2', '--surface-4', '--border'] as const).map((token) => (
-                    <span key={token} aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${levels[token]})` }} />
-                  ))}
-                </span>
-              ) : t('appearance.tintNative')}
-              action={<ColorAction value={value ?? (mode === 'dark' ? NATIVE_CANVAS.dark : NATIVE_CANVAS.light)} label={title} disabled={busy} onChange={(hex) => previewPatch({ [field]: hex })} data-appearance-color={field} />}
-              menu={value ? (
-                <DropdownMenuItem disabled={saving} onSelect={() => resetField({ [field]: null })} data-appearance-reset={field}>
-                  <RotateCcw aria-hidden />{t('appearance.tintReset')}
-                </DropdownMenuItem>
-              ) : undefined}
-            />
-          );
-        })}
-      </ProviderSection>}
-      <ProviderSection title={t('appearance.widgetsTitle')}>
-        <ProviderSettingRow
-          title={t('appearance.widgetsBorderless')}
-          action={<Switch checked={native.widgetsBorderless} disabled={!variantReady} aria-label={t('appearance.widgetsBorderless')} onCheckedChange={(v) => { void persistNative({ widgetsBorderless: v }); }} data-appearance-switch="widgetsBorderless" />}
-        />
-        <ProviderSettingRow
-          title={t('appearance.widgetsTransparent')}
-          action={<Switch checked={native.widgetsTransparent} disabled={!variantReady} aria-label={t('appearance.widgetsTransparent')} onCheckedChange={(v) => { void persistNative({ widgetsTransparent: v }); }} data-appearance-switch="widgetsTransparent" />}
-        />
-      </ProviderSection>
-      <div>
-        <ProviderSection title={t('appearance.glassTitle')}>
-          <ProviderSettingRow
-            title={t('appearance.glassChrome')}
-            action={<Switch checked={native.glass} disabled={!variantReady} aria-label={t('appearance.glassChrome')} onCheckedChange={(v) => { void persistNative({ glass: v }); }} data-appearance-switch="glass" />}
-          />
-          <ProviderSettingRow
-            title={t('appearance.glassBubbles')}
-            action={<Switch checked={native.glassBubbles} disabled={!variantReady} aria-label={t('appearance.glassBubbles')} onCheckedChange={(v) => { void persistNative({ glassBubbles: v }); }} data-appearance-switch="glassBubbles" />}
-          />
-          {/* Where the glass sits: the default each island follows until its menu says otherwise. */}
-          <ProviderSettingRow
-            data-appearance-row="glassScope"
-            title={t('appearance.glassScope')}
-            action={(
-              <SegmentedChoice
-                name="glass-scope"
-                label={t('appearance.glassScope')}
-                options={GLASS_SCOPES.map((id) => ({ id, label: t(`appearance.glassScope${glassScopeKey(id)}`) }))}
-                value={native.glassScope}
-                disabled={!native.glass || !variantReady}
-                onChoose={(scope) => { void persistNative({ glassScope: scope }); }}
-              />
-            )}
-          />
-        </ProviderSection>
-        {/* Hidden until finished (`GLASS_TUNING_ENABLED`). */}
-        {GLASS_TUNING_ENABLED && <>
-          <GlassTuningSettings
-            native={native}
-            disabled={(!native.glass && !native.glassBubbles) || !variantReady}
-            scheme={scheme === 'light' ? 'light' : 'dark'}
-            onPreview={previewPatch}
-            onReset={resetField}
-          />
-          <GlassProfilesSection native={native} onApply={(settings) => resetField(settings)} />
-        </>}
-      </div>
-      <PhoneHandSetting />
-      <MascotAnimationSetting />
-      <DockIconSetting />
-      <BackgroundSettings />
-      <ProviderSection title={t('appearance.themeLayoutTitle')}>
-        <ChoiceRow
-          name="theme"
-          title={t('appearance.theme')}
-          empty={t('appearance.emptyThemes')}
-          options={themes}
-          value={selectedTheme}
-          disabled={saving}
-          onChoose={(id) => { void choose({ theme: id }); }}
-        />
-        <ChoiceRow
-          name="layout"
-          title={t('appearance.layout')}
-          empty={t('appearance.emptyLayouts')}
-          options={layouts}
-          value={selectedLayout}
-          disabled={saving}
-          onChoose={(id) => { void choose({ layout: id }); }}
-        />
-      </ProviderSection>
+        <GlassProfilesSection native={native} onApply={(settings) => resetField(settings)} />
+      </div>}
+      <SettingsSection title={t('settingsPages.appearance.mascots')}>
+        <MascotRows />
+        <DockIconRow />
+      </SettingsSection>
     </div>
   );
 }

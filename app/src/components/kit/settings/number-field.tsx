@@ -51,7 +51,16 @@ export function NumberField({ value, onValueChange, unit, min, max, step = 1, in
   const entering = useRef(false);
   const zeroed = !!zero && value === 0;
 
-  useEffect(() => { setText((now) => parse(now) === value ? now : show(value)); setRefused(false); }, [value]);
+  // A value given from outside (a cancelled draft, a default restored) takes
+  // the place of what was typed, and the row must stop saying why that was refused.
+  const wasRefused = useRef(false);
+  const tellRefusal = useRef(onRefusal);
+  useEffect(() => { wasRefused.current = refused; tellRefusal.current = onRefusal; });
+  useEffect(() => {
+    setText((now) => parse(now) === value ? now : show(value));
+    setRefused(false);
+    if (wasRefused.current) tellRefusal.current?.(null);
+  }, [value]);
   useEffect(() => {
     if (!zeroed && entering.current) { entering.current = false; input.current?.focus(); input.current?.select(); }
   }, [zeroed]);
@@ -81,7 +90,7 @@ export function NumberField({ value, onValueChange, unit, min, max, step = 1, in
   };
 
   if (zeroed) {
-    return <Select id={props.id} size="sm" disabled={disabled} sheet={sheet} className={cn('w-32', className)} value="zero"
+    return <Select id={props.id} size="sm" disabled={disabled} sheet={sheet} className={cn('min-w-32 max-w-56', className)} value="zero"
       aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']} aria-describedby={describedBy}
       options={[{ value: 'zero', label: zero.label }, { value: 'custom', label: t('kitSettings.custom') }]}
       onValueChange={() => { entering.current = true; onValueChange(zero.start); }} />;

@@ -1,5 +1,5 @@
 /**
- * Browser half: this device's opt-in, in Settings › Interface › Notifications
+ * Browser half: this device's opt-in, in Settings › Notifications
  * and at the head of the notification archive, which paints the `push` entry.
  */
 import { installPackageStyles, scopedToPackage, whileZoneVisible, type ClientContext } from '@timon/system';

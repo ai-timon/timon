@@ -149,36 +149,47 @@ test('the consent card opens a dialog that grants the plugin by name, once confi
 
     // The sheet of the shared value: the value, who can use it, and the rest under "Advanced".
     await render('secret=GH_TOKEN');
+    const unfold = () => click(document.querySelector('[data-secret-advanced] button')!);
     await until(() => document.querySelector('[data-secret-advanced]') !== null, 'the sheet to open');
     const panel = () => document.querySelector('[data-secret-panel]')?.textContent ?? '';
     assert.match(panel(), /Who can use it/);
     assert.match(panel(), /All agents · except alpha/);
     assert.match(panel(), /Change access/);
+    await unfold();
     await click(button('+ Another value for a project, an agent or a plugin')!);
     await until(() => dialogText().includes('A separate value'), 'the own-value dialog to open');
 
-    // In Settings the sheet takes the list's place inside the dialog: the page behind never moves.
+    // In Settings, page after page inside the dialog: the page behind never moves, and no second window opens.
     await React.act(async () => { root.render(null); });
     const [pushes, replaces] = [pushed.length, replaced.length];
     await render('settings=secrets&secret=API_KEY&grant=GH_TOKEN&plugin=acme', { compact: true });
+    await until(() => document.querySelector('[data-vault-open]')?.textContent?.includes('3 secrets') === true, 'the row of the vault to count them');
+    assert.equal(items().length, 0, 'the secrets themselves are one page away');
+    const open = (selector: string) => click(document.querySelector(`${selector} button`)!);
+    const openSecret = (name: string) => click(items().find((i) => i.textContent?.includes(name))!.querySelector('button')!);
+    const back = () => click(Array.from(document.querySelectorAll('button')).filter((b) => /^Back/.test(b.getAttribute('aria-label') ?? '') && !b.closest('[hidden]')).at(-1)!);
+    await open('[data-vault-open]');
     await until(() => items().length === 3, 'the list to show in Settings');
     assert.ok(!document.querySelector('[data-secret-advanced]'), 'the address of the page behind opens nothing here');
     assert.ok(!marked('effect'), 'nor does its consent card');
-    await click(items().find((i) => i.textContent?.includes('API_KEY'))!);
+    await openSecret('API_KEY');
     await until(() => document.querySelector('[data-secret-advanced]') !== null, 'the sheet to open in place');
-    assert.match(panel(), /API_KEY/);
-    const goBack = document.querySelector('[data-secret-back]')!;
-    assert.equal(goBack.textContent, 'All secrets', 'the way back names the list');
-    await click(goBack);
+    assert.ok(items()[0]!.closest('[hidden]'), 'over the list, which keeps its place');
+    await click(button('Change access')!);
+    await until(() => document.querySelector('[data-secret-panel]')!.closest('[hidden]') !== null, 'the access page to open over the sheet');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'as a page, not as a window');
+    await back();
+    await until(() => !document.querySelector('[data-secret-panel]')!.closest('[hidden]'), 'the sheet to come back');
+    await back();
     await until(() => document.querySelector('[data-secret-advanced]') === null, 'the list to come back');
     assert.deepEqual([pushed.length, replaced.length], [pushes, replaces], 'opening and closing a sheet never navigates');
 
     // The full page is in no menu: Settings opens it on request, on the same secret from a sheet.
     await click(document.querySelector('[data-secrets-expand]')!);
     assert.equal(pushed.at(-1), '/secrets');
-    await click(items().find((i) => i.textContent?.includes('API_KEY'))!);
+    await openSecret('API_KEY');
     await until(() => document.querySelector('[data-secret-panel] [data-secrets-expand]') !== null, 'the sheet to offer the full page');
-    await click(document.querySelector('[data-secret-panel] [data-secrets-expand]')!);
+    await open('[data-secret-panel] [data-secrets-expand]');
     assert.equal(pushed.at(-1), '/secrets?id=sec-broker');
   } finally {
     await React.act(async () => { root.unmount(); });

@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "rowTitle": "App independiente",
+      "rowOffer": "Se abre en su propia ventana, como {name}",
+      "row": {
+        "browser": "Instalada: su lanzador se añade desde la app de escritorio",
+        "unsupported": "Instalada: se abre en su propia ventana desde Timon",
+        "none": "Instalada en tu cuenta, no en este ordenador",
+        "installed": "Instalada en este ordenador",
+        "missing": "Falta su lanzador en este ordenador",
+        "mobile": "Instalada: añádela a la pantalla de inicio de este teléfono desde su ventana"
+      },
+      "unavailable": "No disponible mientras su plugin esté desactivado",
+      "installOpen": "Instalar como app",
+      "manage": "Gestionar la app"
+    }
+  }
+}

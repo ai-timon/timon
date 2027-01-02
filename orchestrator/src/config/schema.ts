@@ -340,6 +340,16 @@ export const PluginPolicySchema = z.object({
     /** Plugin ids refused whatever else says, signature and `approved` included. */
     denied: z.array(z.string()).default([]).describe("Plugin IDs refused mission spawning, even when signed or listed in approved."),
   }).prefault({}).describe("Approval and rate limits for plugin mission spawning."),
+  /**
+   * Questions a plugin asks a model (`ctx.models.ask`, `models:ask`). Same
+   * approval as `spawn`, and refused wherever `spawn` refuses the plugin; a window
+   * of their own, because a question without tools costs far less than a mission
+   * and a plugin that judges each turn asks one per turn.
+   */
+  models: z.object({
+    max: z.number().int().nonnegative().default(60).describe("Maximum questions one plugin may ask a model on its own in a window; zero denies them. A plugin with no mission limit has none here either."),
+    windowMs: z.number().int().positive().default(3_600_000).describe("Time window in milliseconds."),
+  }).prefault({}).describe("Rate limit for the questions plugins that declare models:ask put to a model."),
   /** Binary basenames (or absolute paths) a plugin may `host:exec`. */
   exec: z.object({ allow: z.array(z.string()).default([]).describe("Operator allowlist; an empty list refuses access.") }).prefault({}).describe("Allowed binaries for plugin host execution; built-in denials still apply."),
   /**

@@ -90,7 +90,7 @@ function MachineBanner({ machineId, machine }) {
 }
 
 // src/settings-target.ts
-var MACHINES_SETTINGS_TARGET = { category: "plugins", tab: PLUGIN };
+var MACHINES_SETTINGS_TARGET = { category: "network", tab: "machines" };
 
 // src/switcher.tsx
 function MachineIcon({ local, status }) {

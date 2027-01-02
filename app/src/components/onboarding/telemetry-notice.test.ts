@@ -1,6 +1,6 @@
 /**
  * The onboarding's line about usage statistics: shown only while they are
- * sent, its "Turn them off" writes the same preference as Settings › System ›
+ * sent, its "Turn them off" writes the same preference as Settings › Security & data ›
  * Privacy, in one click, and the line goes away. No box to tick, nothing that
  * holds the step.
  */

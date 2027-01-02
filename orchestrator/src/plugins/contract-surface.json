@@ -1,5 +1,5 @@
 {
-  "apiVersion": 44,
+  "apiVersion": 45,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -390,6 +390,15 @@
       "type": "function",
       "arity": 1,
       "since": 10
+    },
+    "chatCommands": {
+      "type": "object",
+      "since": 45
+    },
+    "chatCommands.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
     },
     "config": {
       "type": "object",
@@ -1060,6 +1069,15 @@
       "arity": 1,
       "since": 10
     },
+    "missionGroups": {
+      "type": "object",
+      "since": 45
+    },
+    "missionGroups.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
+    },
     "missions": {
       "type": "object",
       "since": 1
@@ -1101,7 +1119,7 @@
     },
     "missions.send": {
       "type": "function",
-      "arity": 2,
+      "arity": 3,
       "since": 10
     },
     "missions.spawn": {
@@ -1118,6 +1136,15 @@
       "type": "function",
       "arity": 2,
       "since": 10
+    },
+    "models": {
+      "type": "object",
+      "since": 45
+    },
+    "models.ask": {
+      "type": "function",
+      "arity": 1,
+      "since": 45
     },
     "modules": {
       "type": "object",
@@ -2531,6 +2558,7 @@
         "openSession?": "((args: SessionOpenArgs) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((proc: ChildProcessWithoutNullStreams, ask: AsideRequest) => Promise<string | null>) | undefined",
         "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
@@ -3533,6 +3561,7 @@
         "openRemoteSession?": "((args: Omit<RemoteSessionOpenArgs, \"profileId\" | \"env\" | \"launch\">) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((proc: ChildProcessWithoutNullStreams, ask: Omit<AsideRequest, \"profileId\">) => Promise<string | null>) | undefined",
         "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "nativeCompact?": "NativeCompact | undefined",
@@ -3601,6 +3630,7 @@
         "notFound?": "((stderr: string) => boolean) | undefined",
         "maxPromptBytes?": "number | undefined",
         "setModel?": "((io: SessionStdio, model: string) => Promise<boolean>) | undefined",
+        "aside?": "((io: SessionStdio, ask: AsideRequest) => Promise<string | null>) | undefined",
         "compact?": "NativeCompact | undefined",
         "rewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined"
       }
@@ -4527,6 +4557,16 @@
         "rank?": "number | undefined",
         "contextWindow?": "number | undefined",
         "isDefault?": "boolean | undefined"
+      }
+    },
+    "AsideRequest": {
+      "since": 44,
+      "signature": "AsideRequest",
+      "members": {
+        "question": "string",
+        "history": "readonly { readonly question: string; readonly answer: string; }[]",
+        "profileId": "string",
+        "signal": "AbortSignal"
       }
     }
   },

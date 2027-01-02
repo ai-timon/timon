@@ -63,6 +63,11 @@ The two **outside workstreams** lists count whole conversations. If one
 conversation started several pieces of work and one of them is linked, the
 others do not show there: have your agent link each piece as it starts it.
 
+Linked work also tells Timon which missions serve each workstream, without
+linking them one by one: see [Missions by goal](missions.md#missions-by-goal).
+The missions list shows them under their workstream, and its **…** menu puts a
+conversation in one by hand: see [The missions list](missions.md#the-missions-list).
+
 ## Let an agent keep them up to date
 
 Attach the **timon_workstreams** MCP server to the agent that leads your
@@ -80,6 +85,18 @@ projects. It gives five tools:
 Then ask for what you want: “Open a workstream for the new checkout, finished
 when a customer has paid with it”, “Where are we?”. You can keep
 as many workstreams active as you want, in as many projects as you want.
+
+The tools also tell the agent when to use them, so you do not have to write it
+in its instructions. It is asked to:
+
+- link a task or a mission to its workstream as soon as it starts it;
+- update the next step, and what the workstream waits for, each time linked
+  work reports back;
+- validate the milestones actually reached, each with its proof. A finished
+  task is not enough by itself.
+
+This is guidance, not an automatic update: if a workstream looks out of date,
+ask the agent to bring it up to date.
 
 ### Close a workstream from a conversation
 

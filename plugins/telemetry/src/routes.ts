@@ -85,7 +85,7 @@ export function registerRoutes(app: Router, preference: () => TelemetryPreferenc
     const auth = requireAuth(req, res);
     if (!auth) return;
     if (!isPersonAuth(auth)) {
-      forbidden(req, res, { kind: 'scope', reason: 'only a person changes what this installation shares', hint: 'Change it in Settings › System › Privacy.' });
+      forbidden(req, res, { kind: 'scope', reason: 'only a person changes what this installation shares', hint: 'Change it in Settings › Security & data › Privacy.' });
       return;
     }
     if (rejectIfDenied(req, res, 'settings:write')) return;

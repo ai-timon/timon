@@ -73,6 +73,8 @@ async function mount(answer: (limit: number) => unknown) {
             React.createElement(MissionsClient)))),
     );
   });
+  // The table of runs is the page's second view.
+  await React.act(async () => { Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Runs')!.click(); });
   const titles = () => Array.from(document.querySelectorAll('tbody tr.cursor-pointer')).map((tr) => tr.children[1]?.textContent ?? '');
   const text = () => document.body.textContent ?? '';
   const search = async (value: string) => {

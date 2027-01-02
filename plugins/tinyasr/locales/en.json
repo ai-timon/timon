@@ -8,6 +8,7 @@
   "download": "Download",
   "cancel": "Cancel",
   "delete": "Delete",
+  "deleteConfirm": "Delete this model ({language})?",
   "retry": "Retry",
   "notAllowed": "Your account cannot change the settings.",
   "unreachable": "Timon could not read the state of the TinyASR models.",

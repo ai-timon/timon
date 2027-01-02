@@ -10,11 +10,11 @@
 
 import { useRef, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Input } from '@/components/kit/actions/input';
+import { Radio } from '@/components/kit/actions/radio';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import type { ReasoningControl } from '@/lib/backends';
 import {
   createPayload,
@@ -31,7 +31,7 @@ import {
 } from './form';
 import { ModelEditor } from './model-editor';
 import { PictoPanel } from './picto-panel';
-import { FIELD, HINT, LABEL } from './type-scale';
+import { HINT } from './type-scale';
 
 /** `thinkingControls`: what a model of this protocol can be set by — levels
  *  always, a budget or a switch when the dialect sends them. */
@@ -52,15 +52,15 @@ export async function errorText(res: Response): Promise<string> {
 }
 
 const TONE_CLASS: Record<Verdict['tone'], string> = {
-  ok: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-warning',
-  error: 'text-destructive',
+  ok: 'text-kit-success',
+  warn: 'text-kit-warning',
+  error: 'text-kit-destructive',
 };
 
 export function VerdictLine({ verdict }: { verdict: Verdict | null }): ReactElement | null {
   if (!verdict) return null;
   return (
-    <span role="status" className={cn('text-xs', TONE_CLASS[verdict.tone])}>
+    <span role="status" className={cn('text-kit-small', TONE_CLASS[verdict.tone])}>
       {t(verdict.key, verdict.vars)}
     </span>
   );
@@ -168,6 +168,33 @@ export function connectionEditable(form: BackendForm | null): boolean {
   return !form?.id || (!managed && form.connectionEditable !== false);
 }
 
+const PROTOCOLS = ['anthropic', 'openai-responses'] as const;
+
+/** Which of the two protocols an address speaks. One nothing here can run stays listed, and says why it is refused. */
+export function ProtocolChoice({ value, protocols, onChange }: {
+  value: BackendForm['protocol'];
+  protocols: readonly ProtocolOption[];
+  onChange: (protocol: BackendForm['protocol']) => void;
+}): ReactElement {
+  const installed = (protocol: string): boolean => protocols.find((option) => option.protocol === protocol)?.installed ?? true;
+  return (
+    <Radio
+      label={t('backendsSettings.fields.protocol')}
+      help={t(`backendsSettings.protocolHints.${value}`)}
+      value={value}
+      onValueChange={(next) => {
+        if (installed(next)) onChange(next as BackendForm['protocol']);
+        else toast.error(t('backendsSettings.errors.protocolUnavailable'));
+      }}
+      options={PROTOCOLS.map((protocol) => ({
+        value: protocol,
+        label: <span className={installed(protocol) ? undefined : 'opacity-kit-disabled'}>{t(`backendsSettings.protocols.${protocol}`)}</span>,
+        help: installed(protocol) ? undefined : t('backendsSettings.errors.protocolUnavailable'),
+      }))}
+    />
+  );
+}
+
 export function EndpointFields({ form, protocols, patch }: {
   form: BackendForm;
   protocols: readonly ProtocolOption[];
@@ -176,58 +203,28 @@ export function EndpointFields({ form, protocols, patch }: {
   const host = destinationHost(form.baseUrl);
   const managed = !!form.origin && form.origin !== 'file';
   return (
-    <div className="space-y-4">
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="backend-name">{t('backendsSettings.fields.name')}</Label>
-        <Input className={FIELD} id="backend-name" value={form.name} autoComplete="off" onChange={(e) => patch({ name: e.target.value })}
-          // i18n-exempt: a provider's brand name, given as an example, the same in every language
-          placeholder="DeepSeek" />
-      </div>
-      <div className="space-y-1.5">
-        <span className={cn(LABEL, 'block')}>{t('backendsSettings.fields.picto')}</span>
+    <div className="flex min-w-0 flex-col gap-5">
+      <Input id="backend-name" label={t('backendsSettings.fields.name')} value={form.name} autoComplete="off" onChange={(e) => patch({ name: e.target.value })}
+        // i18n-exempt: a provider's brand name, given as an example, the same in every language
+        placeholder="DeepSeek" />
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-kit-ui text-kit-foreground">{t('backendsSettings.fields.picto')}</span>
         <PictoPanel
           value={{ icon: form.icon, brand: form.brand }}
           onChange={(picto) => patch(picto)}
         />
       </div>
       {connectionEditable(form) && <>
-      <fieldset className="space-y-1.5">
-        <legend className={LABEL}>{t('backendsSettings.fields.protocol')}</legend>
-        <div className="flex flex-wrap gap-4 pt-1.5">
-          {(['anthropic', 'openai-responses'] as const).map((protocol) => {
-            const installed = protocols.find((option) => option.protocol === protocol)?.installed ?? true;
-            return (
-              <label key={protocol} className={cn('flex items-center gap-2 text-[13px]', !installed && 'opacity-50')}>
-                <input
-                  type="radio" name="backend-protocol" className="accent-primary"
-                  checked={form.protocol === protocol}
-                  onChange={() => installed ? patch({ protocol }) : toast.error(t('backendsSettings.errors.protocolUnavailable'))}
-                />
-                {t(`backendsSettings.protocols.${protocol}`)}
-                {!installed && <span className="text-[12px]">{t('backendsSettings.errors.protocolUnavailable')}</span>}
-              </label>
-            );
-          })}
-        </div>
-        <p className={HINT}>{t(`backendsSettings.protocolHints.${form.protocol}`)}</p>
-      </fieldset>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="backend-url">{t('backendsSettings.fields.baseUrl')}</Label>
-        <Input
-          className={FIELD}
-          id="backend-url" type="url" inputMode="url" autoComplete="off" value={form.baseUrl}
-          placeholder={form.protocol === 'anthropic' ? 'https://api.deepseek.com/anthropic' : 'https://openrouter.ai/api/v1'}
-          onChange={(e) => patch({ baseUrl: e.target.value })}
-        />
-        {host ? <p className={HINT}>{t('backendsSettings.destinationNotice', { host })}</p> : null}
-      </div>
-      <div className="space-y-1.5">
-        <Label className={LABEL} htmlFor="backend-key">{t('backendsSettings.fields.key')}</Label>
-        <Input className={FIELD} id="backend-key" type="password" autoComplete="off" value={form.key} onChange={(e) => patch({ key: e.target.value })} />
-        <p className={HINT}>
-          {t(form.id ? 'backendsSettings.keyHintEdit' : 'backendsSettings.keyHint')}
-        </p>
-      </div>
+      <ProtocolChoice value={form.protocol} protocols={protocols} onChange={(protocol) => patch({ protocol })} />
+      <Input
+        id="backend-url" type="url" inputMode="url" autoComplete="off" value={form.baseUrl}
+        label={t('backendsSettings.fields.baseUrl')}
+        help={host ? t('backendsSettings.destinationNotice', { host }) : undefined}
+        placeholder={form.protocol === 'anthropic' ? 'https://api.deepseek.com/anthropic' : 'https://openrouter.ai/api/v1'}
+        onChange={(e) => patch({ baseUrl: e.target.value })}
+      />
+      <Input id="backend-key" type="password" autoComplete="off" label={t('backendsSettings.fields.key')} help={t(form.id ? 'backendsSettings.keyHintEdit' : 'backendsSettings.keyHint')}
+        value={form.key} onChange={(e) => patch({ key: e.target.value })} />
       </>}
       {managed && <p className={HINT}>{t('backendsSettings.managedHint')}</p>}
       <ModelEditor

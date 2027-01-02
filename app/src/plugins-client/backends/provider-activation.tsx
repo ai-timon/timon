@@ -9,9 +9,8 @@
  */
 import { useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Switch } from '@/components/kit/actions/switch';
+import { Dialog } from '@/components/kit/overlays/dialog';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
@@ -96,30 +95,26 @@ export function ProviderActivation(): ReactElement | null {
 
   return (
     <>
-      <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground" title={pluginOff ? t('providerPage.activation.pluginOff', { settingsPath: settingsPath('plugins') }) : undefined}>
+      <label className="flex shrink-0 items-center gap-2 text-kit-small text-kit-muted-foreground" title={pluginOff ? t('providerPage.activation.pluginOff', { settingsPath: settingsPath('plugins') }) : undefined}>
         {t(on ? 'providerPage.activation.on' : 'providerPage.activation.off')}
         <Switch checked={on && !pluginOff} disabled={busy || pluginOff} data-provider-activation
           aria-label={t('backendsSettings.toggle', { name: provider.name })} onCheckedChange={() => void toggle()} />
       </label>
-      <Dialog open={confirming !== null} onOpenChange={(open) => { if (!open && !busy) setConfirming(null); }}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-          {confirming ? <>
-            <DialogHeader>
-              <DialogTitle className="text-base">{t('backendsSettings.disableTitle', { name: provider.name })}</DialogTitle>
-              <DialogDescription className="max-w-2xl text-xs leading-relaxed">{t('backendsSettings.disableHint')}</DialogDescription>
-            </DialogHeader>
-            {USAGE_KINDS.map((kind) => (confirming[kind].length ? (
-              <div key={kind} className="text-[13px]" data-usage={kind}>
-                <span className="font-medium">{t(`backendsSettings.usages.${kind}`)}</span>
-                <ul className="mt-1 list-inside list-disc">{confirming[kind].map((row) => <li key={row.id}>{row.label}</li>)}</ul>
-              </div>
-            ) : null))}
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(null)}>{t('common.cancel')}</Button>
-              <Button size="sm" disabled={busy} onClick={() => void apply(true)}>{t('backendsSettings.disable')}</Button>
-            </DialogFooter>
-          </> : null}
-        </DialogContent>
+      <Dialog
+        open={confirming !== null}
+        onOpenChange={(open) => { if (!open) setConfirming(null); }}
+        title={t('backendsSettings.disableTitle', { name: provider.name })}
+        description={t('backendsSettings.disableHint')}
+        action={t('backendsSettings.disable')}
+        busy={busy}
+        onAction={() => void apply(true)}
+      >
+        {confirming ? USAGE_KINDS.map((kind) => (confirming[kind].length ? (
+          <div key={kind} data-usage={kind}>
+            <span className="font-semibold text-kit-foreground">{t(`backendsSettings.usages.${kind}`)}</span>
+            <ul className="mb-0 mt-1 list-inside list-disc ps-0">{confirming[kind].map((row) => <li key={row.id}>{row.label}</li>)}</ul>
+          </div>
+        ) : null)) : null}
       </Dialog>
     </>
   );

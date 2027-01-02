@@ -1,13 +1,14 @@
-import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
-import { BellRing, BellOff, Loader2, Send } from 'lucide-react';
-import { apiErrorMessage, cn } from '@timon/ui';
+import { createElement, useCallback, useEffect, useState } from 'react';
+import { MoreHorizontal, Send } from 'lucide-react';
+import { SettingsSection } from '@timon/system';
+import { apiErrorMessage, KitIconButton, KitMenu, KitSettingsRow, KitSwitch } from '@timon/ui';
 import { t } from './strings.js';
 
 /**
  * Web Push opt-in, per DEVICE.
  *
  * The browser refuses to create a subscription without a user gesture: there
- * is no subscribing silently on load, hence this explicit button. The state
+ * is no subscribing silently on load, hence this explicit switch. The state
  * shown is THIS device's (the subscription lives in the local browser), not a
  * global setting: the same account on two phones = two subscriptions.
  */
@@ -58,6 +59,9 @@ function deviceLabel(): string {
 
 type State = 'loading' | 'unsupported' | 'disabled' | 'off' | 'on' | 'denied';
 
+/** Why this device cannot be subscribed from here. */
+const OBSTACLE: Partial<Record<State, string>> = { unsupported: 'unsupported', disabled: 'disabled', denied: 'denied' };
+
 export function PushToggle() {
   const [state, setState] = useState<State>('loading');
   const [busy, setBusy] = useState(false);
@@ -68,7 +72,7 @@ export function PushToggle() {
     if (typeof window === 'undefined') return;
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       // Insecure context (http:// outside localhost) or a browser without push:
-      // the API is not even exposed, no point showing a button that will fail.
+      // the API is not even exposed, no point offering a switch that will fail.
       setState('unsupported');
       return;
     }
@@ -177,87 +181,24 @@ export function PushToggle() {
     }
   }, []);
 
-  const box = 'rounded-xl border border-border/60 bg-panel-card/80 px-4 py-3';
-
-  if (state === 'loading') {
-    return (
-      <div className={cn(box, 'flex items-center gap-2 text-muted-foreground')}>
-        <Loader2 className="size-4 animate-spin" />
-        <span className="text-xs">{t('loading')}</span>
-      </div>
-    );
-  }
-
-  if (state === 'unsupported') {
-    return (
-      <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('unsupported')}</p>
-      </div>
-    );
-  }
-
-  if (state === 'disabled') {
-    return (
-      <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('disabled')}</p>
-      </div>
-    );
-  }
-
-  if (state === 'denied') {
-    return (
-      <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('denied')}</p>
-      </div>
-    );
-  }
-
+  const obstacle = OBSTACLE[state];
+  const ready = state === 'on' || state === 'off';
   return (
-    <div className={cn(box, 'flex flex-wrap items-center gap-2')}>
-      <span className="flex items-center gap-2 text-xs">
-        <span
-          className={cn(
-            'size-2 rounded-full',
-            state === 'on' ? 'bg-emerald-400' : 'bg-muted-foreground/40',
-          )}
-        />
-        {state === 'on' ? t('on') : t('off')}
-      </span>
-      <div className="ml-auto flex items-center gap-2">
-        {state === 'on' ? (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={sendTest}
-              className="flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-            >
-              <Send className="size-3" /> {t('test')}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={disable}
-              className="flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-            >
-              <BellOff className="size-3" /> {t('turnOff')}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={enable}
-            className="flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1 text-[11.5px] text-primary transition-colors hover:bg-primary/25 disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="size-3 animate-spin" /> : <BellRing className="size-3" />}
-            {t('turnOn')}
-          </button>
+    <SettingsSection title={t('title')} scope={t('scope')}>
+      <KitSettingsRow
+        variant="switch"
+        title={t('receive')}
+        description={<span role="status">{message ?? t(obstacle ?? 'receiveHint')}</span>}
+        disabled={obstacle !== undefined}
+        aside={state === 'on' && (
+          <KitMenu title={t('more')} groups={[{ items: [{ label: t('test'), icon: <Send />, onSelect: () => { void sendTest(); } }] }]}
+            trigger={<KitIconButton size="sm" icon={<MoreHorizontal />} aria-label={t('more')} disabled={busy} className="text-kit-muted-foreground" />} />
         )}
-      </div>
-      {message && (
-        <p className="w-full text-[11px] text-muted-foreground">{message}</p>
-      )}
-    </div>
+        control={(p) => (
+          <KitSwitch {...p} disabled={p.disabled || busy || !ready} checked={state === 'on'}
+            onCheckedChange={(on: boolean) => { void (on ? enable() : disable()); }} />
+        )}
+      />
+    </SettingsSection>
   );
 }

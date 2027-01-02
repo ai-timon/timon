@@ -183,6 +183,19 @@ export type HostRequestAnswer = {
         [field: string]: HostRequestValue;
     };
 };
+/** A side question on a live session (`SessionStrategy.aside`). */
+export type AsideRequest = {
+    readonly question: string;
+    /** Earlier side exchanges on the same conversation, oldest first. The session does not hold them. */
+    readonly history: readonly {
+        readonly question: string;
+        readonly answer: string;
+    }[];
+    /** The profile the process runs: a CLI that serves several endpoints may answer on some of them only. */
+    readonly profileId: string;
+    /** Aborted when nobody waits any more (time limit, process gone): give the request up and resolve `null`. */
+    readonly signal: AbortSignal;
+};
 /** A pasted / attached image accompanying a user turn. `media_type` is
  *  the MIME (image/png, image/jpeg, …), `data` is base64-encoded
  *  contents (no `data:` prefix). Claude forwards these inline over
@@ -1233,6 +1246,8 @@ export interface Dialect {
     /** Cf. `Backend.setModel`. Absent = the dialect cannot switch live;
      *  the caller falls back to persisting the override. */
     setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+    /** Cf. `SessionStrategy.aside`. Absent = a side question is answered from the transcript. */
+    aside?(proc: ChildProcessWithoutNullStreams, ask: AsideRequest): Promise<string | null>;
     /** Cf. `Backend.answerHostRequest`. */
     answerHostRequest?(proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer): void;
     /** Cf. `Backend.maxPromptBytes`. */
@@ -1253,7 +1268,7 @@ export interface Dialect {
  * session outlives its turns (`persistentProcess` is implied), and its end ends
  * the mission (`finishMissionOnExit` is implied).
  */
-export type RemoteDialect = Omit<Dialect, 'persistentProcess' | 'finishMissionOnExit' | 'defaultCmd' | 'buildSpawn' | 'writeUserInput' | 'parseLine' | 'openSession' | 'isSessionNotFoundError' | 'setModel' | 'maxPromptBytes'> & {
+export type RemoteDialect = Omit<Dialect, 'persistentProcess' | 'finishMissionOnExit' | 'defaultCmd' | 'buildSpawn' | 'writeUserInput' | 'parseLine' | 'openSession' | 'isSessionNotFoundError' | 'setModel' | 'aside' | 'maxPromptBytes'> & {
     readonly transport: 'remote';
     /** Called at every launch of a mission, once its credentials are resolved.
      *  Must not open a connection before `start()`; must not throw — a failure
@@ -1388,6 +1403,14 @@ export interface Backend {
      * orchestrator side (cf. `setMissionModel`).
      */
     setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+    /**
+     * Answers a side question on the live process (cf. `SessionStrategy.aside`),
+     * during a turn too. Resolves `null` when it has no answer.
+     *
+     * OPTIONAL: absent ⇒ the caller asks the same model apart, from the
+     * recorded transcript.
+     */
+    aside?(proc: ChildProcessWithoutNullStreams, ask: Omit<AsideRequest, 'profileId'>): Promise<string | null>;
     /**
      * Answers a `host_request` the live process emitted and waits on, by
      * `requestId`. Must not throw, and must do nothing once the process's stdin

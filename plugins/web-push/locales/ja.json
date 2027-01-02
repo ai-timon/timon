@@ -4,13 +4,13 @@
   "disabledHere": "このデバイスの通知をオフにしました。",
   "enabled": "このデバイスの通知をオンにしました。",
   "failed": "失敗",
-  "loading": "プッシュ…",
-  "off": "このデバイスの通知はオフです",
-  "on": "このデバイスの通知はオンです",
   "sent": "{count} 台のデバイスに送信しました。",
   "serverRefused": "サーバーがサブスクリプションを拒否しました。",
-  "test": "テスト",
-  "turnOff": "オフにする",
-  "turnOn": "このデバイスの通知をオンにする",
-  "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。"
+  "test": "テストを送信",
+  "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
+  "title": "プッシュ通知",
+  "scope": "このデバイス",
+  "receive": "通知を受け取る",
+  "receiveHint": "Timon を閉じていても届きます",
+  "more": "その他の操作"
 }

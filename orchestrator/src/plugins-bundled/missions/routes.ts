@@ -10,11 +10,9 @@
  */
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
-import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
-import { missionModel } from '../../agent-config.js';
+import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, listedAgentProjects, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
-import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
@@ -31,7 +29,10 @@ import { missionContextUsage } from '../../mission-context-usage.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
 import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-origin.js';
 import { parseTimeBound } from '../../mission-search.js';
-import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
+import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix, periodResults, type MissionSearchResult } from '../../mission-search-results.js';
+import { ALL_TIME, findMissionsByTitle, isTimeZone, listActiveMissions, missionActiveDays, placeMissions } from '../../mission-find.js';
+import { assignMissionToGroup, MISSION_GROUP_ID } from '../../mission-groups/registry.js';
+import { missionGroupsView, missionsOfGroup } from '../../mission-groups/view.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingForms, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
 import { sendPastForms, sendPersonMessage } from '../../form-delivery.js';
@@ -39,6 +40,8 @@ import type { QuestionActor } from '../../question-bus.js';
 import { decideAccess } from '../../command-requests/terminal-access.js';
 import { resolve } from '../../settings.js';
 import { expandSlashCommand } from '../../slash.js';
+import { ChatCommandError, listChatCommands, runChatCommand, writtenByPerson, type ChatCommandOutcome } from '../../chat-commands.js';
+import { identityFromRequest, type PluginRequestIdentity } from '../../plugins/als.js';
 import {
   composeChatTurn,
   discardChatAttachments,
@@ -48,7 +51,8 @@ import {
 } from '../../chat-attachments.js';
 import { attachmentsRefusal } from '../../backends/capabilities.js';
 import { forkMission, summarizeMission } from '../../summary.js';
-import { forkTitleFor, missionNameOf } from '../../mission-title-fork.js';
+import { ASIDE_HISTORY_MAX, ASIDE_QUESTION_MAX_CHARS, AsideBodySchema, AsideError, askAside, type AsideAnswer } from '../../mission-aside.js';
+import { forkTitleFor } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
@@ -77,17 +81,16 @@ import { resolvedPermissionModeFor } from '../../backends/catalog.js';
 import type { UserEventOrigin } from '../../user-origin.js';
 import type { MissionTitleOrigin } from '../../mission-title-source.js';
 import type { PromptPresentation } from '../../prompt-presentation.js';
-import { servedIconUrl } from '../../uploads.js';
 import { TitleModelBodySchema, effectiveTitleModel, instanceTitleModel, parseTitleModelChoice, serializeTitleModelChoice, titleBackends, titleChoiceRefusal } from '../../mission-title-model.js';
 import { apiError } from '../../api-error.js';
 import { timonToolAccess } from '../../mcp-tool-access.js';
 import { MAX_TOOLSET_NAMES, McpToolsetBodySchema, readMissionToolset, writeMissionToolset } from '../../mcp-toolset-store.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
-import { projectWritesOf } from '../../cross-project-writes.js';
 import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
 import { registerElicitationRoutes } from './elicitation-routes.js';
 import { stopComparedMissions } from './compare-routes.js';
+import { missionRowShaper } from './list-row.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -105,12 +108,46 @@ const REPORT_REFUSALS: Record<Extract<DeclaredOutcome, { ok: false }>['reason'],
   already_reported: 'this turn already sent its report: nothing more to send until your next turn',
 };
 
-/** The Missions widget's search (`GET /api/missions/find`). */
-const MissionFindQuerySchema = z.object({
-  q: z.string().trim().min(1).max(500),
-  limit: z.coerce.number().int().min(1).max(50).default(30),
+/** `<instant>,<mission id>`: where a page of missions ends. */
+const MISSION_LIST_CURSOR = /^(\d{1,15}),([A-Za-z0-9._:-]{1,128})$/;
+
+const MissionTimeBoundSchema = z.string().trim().min(1).max(40).transform((raw, ctx) => {
+  const at = parseTimeBound(raw);
+  // Refused rather than ignored: a period misread would show every mission.
+  if (at === null) ctx.addIssue({ code: 'custom', message: 'expected Unix milliseconds, an ISO date or a duration such as 7d' });
+  return at ?? 0;
+});
+const MissionAgentsQuery = {
   agent: z.string().min(1).max(200).optional(),
   project: z.string().min(1).max(200).optional(),
+};
+
+/** The Missions widget's search (`GET /api/missions/find`): words, a period, or both. */
+const MissionFindQuerySchema = z.object({
+  q: z.string().trim().min(1).max(500).optional(),
+  /** The missions at work in the period, both bounds included. */
+  since: MissionTimeBoundSchema.optional(),
+  until: MissionTimeBoundSchema.optional(),
+  /** The missions of one group (`GET /api/missions/groups`), by its id. */
+  group: z.string().regex(MISSION_GROUP_ID, 'expected <plugin>:<group id>').optional(),
+  /** `next` of the page before. Without words only: a search by words is one page, by relevance. */
+  before: z.string().regex(MISSION_LIST_CURSOR, 'expected <active_at>,<mission id>')
+    .transform((cursor) => {
+      const [, at, id] = MISSION_LIST_CURSOR.exec(cursor) as RegExpExecArray;
+      return { at: Number(at), id: id as string };
+    }).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+  ...MissionAgentsQuery,
+}).strict()
+  .refine((query) => query.q !== undefined || query.since !== undefined || query.until !== undefined || query.group !== undefined, 'give words (q), a period (since, until) or a group')
+  .refine((query) => query.since === undefined || query.until === undefined || query.since <= query.until, 'since must not be after until')
+  .refine((query) => query.q === undefined || query.before === undefined, 'before does not page through a search by words');
+
+/** The days of a month with a mission at work (`GET /api/missions/days`). */
+const MissionDaysQuerySchema = z.object({
+  month: z.string().regex(/^(19|20)\d\d-(0[1-9]|1[0-2])$/, 'expected YYYY-MM'),
+  tz: z.string().min(1).max(64).refine(isTimeZone, 'unknown time zone').default(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+  ...MissionAgentsQuery,
 }).strict();
 
 /** Fragments read per mission shown: a mission holds several matching turns,
@@ -188,13 +225,6 @@ function missionExcerpt(mission: string | null): string {
   return flat.length > 160 ? `${flat.slice(0, 159)}\u2026` : flat;
 }
 
-/** Characters of the brief the LIST carries. The chat rail refetches the list
- *  every 10 s and only paints a title, yet full briefs made up 1.25 MB of a
- *  1.4 MB response (2026-09-26). Every list consumer shows at most 200
- *  characters, after a `TASK_ID: <uuid>` line; the full text stays on
- *  `GET /api/missions/:id`. Newlines are kept: clients pick the first line. */
-export const MISSION_LIST_PREVIEW_CHARS = 300;
-
 /** The chat's default pick: the first running candidate (they come most
  *  recent first), else the most recent one. */
 export function pickLatestMission<T extends { id: string }>(
@@ -202,16 +232,6 @@ export function pickLatestMission<T extends { id: string }>(
   running: (id: string) => boolean,
 ): T | undefined {
   return candidates.find((m) => running(m.id)) ?? candidates[0];
-}
-
-export function missionPreview(mission: string | null): string {
-  const text = mission ?? '';
-  if (text.length <= MISSION_LIST_PREVIEW_CHARS) return text;
-  let end = MISSION_LIST_PREVIEW_CHARS - 1;
-  // Never split a surrogate pair: half an emoji serialises as U+FFFD.
-  const code = text.charCodeAt(end - 1);
-  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
-  return `${text.slice(0, end)}\u2026`;
 }
 
 /**
@@ -257,8 +277,23 @@ const SpansQuerySchema = z.object({
  * (TIM-0161). `before` is the `next_cursor` of the previous page.
  */
 export const MISSION_LIST_MAX = 1000;
-const MISSION_LIST_CURSOR = /^(\d{1,15}),([A-Za-z0-9._:-]{1,128})$/;
 const MISSION_IDS_MAX = 200;
+const MissionIdsQuery = z.string().max(MISSION_IDS_MAX * 129).transform((value) => value.split(',').filter(Boolean))
+  .pipe(z.array(z.string().min(1).max(128)).min(1).max(MISSION_IDS_MAX));
+
+/** Where a person puts a mission (`POST /api/missions/:id/group`). */
+const MissionGroupBodySchema = z.object({
+  group: z.string().regex(MISSION_GROUP_ID),
+  remove: z.boolean().default(false),
+}).strict();
+
+/** What the missions are for (`GET /api/missions/groups`). */
+const MissionGroupsQuerySchema = z.object({
+  /** Comma-separated: place these missions, instead of every mission of the groups returned. */
+  ids: MissionIdsQuery.optional(),
+  /** `1`: also the groups closed for more than a week. */
+  all: z.enum(['0', '1']).optional().transform((v) => v === '1'),
+}).strict();
 const MissionListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MISSION_LIST_MAX).default(100),
   task_id: z.string().min(1).max(128).optional(),
@@ -291,8 +326,7 @@ const MissionListQuerySchema = z.object({
    * screen that enriches a few known rows (the task queue) without reading
    * the latest hundreds. An older daemon ignores it and sends the page.
    */
-  ids: z.string().max(MISSION_IDS_MAX * 129).transform((value) => value.split(',').filter(Boolean))
-    .pipe(z.array(z.string().min(1).max(128)).min(1).max(MISSION_IDS_MAX)).optional(),
+  ids: MissionIdsQuery.optional(),
   /**
    * `agent`: per agent, the sums of the page (`agent_totals`), and in
    * `missions` only the rows the Agents canvas still draws (running ones and
@@ -427,6 +461,9 @@ const ForkBodySchema = z.object({
 /** What the fork route runs; a seam so its test spawns nothing. */
 export type ForkRunner = (opts: Parameters<typeof forkMission>[0]) => Promise<{ missionId: string; cached: boolean }>;
 
+/** What the side question route runs; a seam so its test asks no model. */
+export type AsideRunner = (mission: MissionRow, ask: z.infer<typeof AsideBodySchema>) => Promise<AsideAnswer>;
+
 /**
  * The account whose archive a request reads and writes: a person at a screen
  * (session, paired device). An agent, the CLI's daemon token or a plugin job
@@ -434,6 +471,16 @@ export type ForkRunner = (opts: Parameters<typeof forkMission>[0]) => Promise<{ 
  */
 function archiveOwner(req: Request): string | null {
   return isPersonAuth(req.auth) && req.auth.user ? req.auth.user.id : null;
+}
+
+function refuseQuery(res: Response, error: z.ZodError): void {
+  res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
+}
+
+/** The agents a query names, or those of its project; `undefined` for every agent. */
+function agentsAsked({ agent, project }: { agent?: string; project?: string }): string[] | undefined {
+  if (agent) return [agent];
+  return project ? [...listedAgentProjects()].filter(([, slug]) => slug === project).map(([name]) => name) : undefined;
 }
 
 /** The cursor of the page after the one ending on `row`. */
@@ -529,6 +576,8 @@ const SteerBodySchema = z.object({
   images: z.array(z.object({ media_type: z.string().max(100), data: z.string() })).max(20).optional(),
   /** The earlier message this instruction answers (`reply-to.ts`). */
   reply_to: z.unknown().optional(),
+  /** As in `MissionTurnBody`. */
+  commands: z.unknown().optional(),
 });
 
 /** A follow-up turn as the composer sends it (`POST /api/agents/:id/send`). */
@@ -545,6 +594,9 @@ export type MissionTurnBody = {
   /** `{ event_id }` of the earlier message of this mission the turn answers
    *  (`reply-to.ts`). */
   reply_to?: unknown;
+  /** `false`: the person's session sends a text someone else wrote (a page the
+   *  agent made). No plugin command runs on it (`chat-commands.ts`). */
+  commands?: unknown;
 };
 
 /**
@@ -568,10 +620,27 @@ export function sendMissionTurn(
   /** The person who wrote it, when one did: their message sets aside the form the
    *  agent waits on (`form-delivery.ts`). Left out, the form stays open. */
   writer?: QuestionActor,
+  /** Who made the request, for the plugin command the message may name. Left out, a command stays text. */
+  caller?: PluginRequestIdentity,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // From the request on: the sender's indicator is up, and expanding a command
   // or re-testing a quota comes before anything the turn state can show.
-  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer, writer));
+  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer, writer, caller));
+}
+
+/** Who a message's plugin command runs for; nobody when the text is not the person's own. */
+function commandCaller(req: Request, body: { commands?: unknown; voiceContext?: unknown }): PluginRequestIdentity | undefined {
+  return writtenByPerson(body) ? identityFromRequest(req) : undefined;
+}
+
+/** A plugin command broke: the message went nowhere, and the person still has it. */
+function chatCommandFailure(err: ChatCommandError): { status: number; body: Record<string, unknown> } {
+  return { status: 502, body: { ...apiError('chat_command_failed', err.message, { command: err.command }) } };
+}
+
+/** The agent's folder, where its project skills live; nothing for an agent whose config cannot be read. */
+function readableAgentCwd(agent: string): string | undefined {
+  try { return loadConfig(agent).cwd ?? undefined; } catch { return undefined; }
 }
 
 /** Who a person's message comes from, for the form it may set aside. */
@@ -590,6 +659,7 @@ const ContinueSessionSchema = z.object({
   attachments: z.unknown().optional(),
   pasted: z.unknown().optional(),
   voiceContext: z.unknown().optional(),
+  commands: z.unknown().optional(),
 });
 
 /**
@@ -613,7 +683,8 @@ async function spawnOrContinueSession(req: Request, res: Response): Promise<void
   const { images, attachments, pasted, voiceContext } = parsed.data;
   const input = parsed.data.mission ?? parsed.data.input ?? '';
   const origin = agentCallerOrigin(req);
-  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer, writerOf(req, origin));
+  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer, writerOf(req, origin),
+    commandCaller(req, parsed.data));
   if (outcome.status >= 300) {
     res.status(outcome.status).json(outcome.body);
     return;
@@ -630,6 +701,7 @@ async function deliverMissionTurn(
   shown: ShownTurn | undefined,
   viewer: DbViewer | null,
   writer: QuestionActor | undefined,
+  caller: PluginRequestIdentity | undefined,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // Resolved first, before a backend is even chosen: a reply to a message this
   // mission does not hold is refused, never sent without its quote.
@@ -643,10 +715,16 @@ async function deliverMissionTurn(
   if (attachmentRefusal) {
     return { status: 400, body: { ...apiError('attachments_unsupported', attachmentRefusal) } };
   }
-  const sendCwd = m.cwd_override
-    ?? (() => { try { return loadConfig(m.agent_name).cwd; } catch { return undefined; } })()
-    ?? undefined;
-  const slash = shown ? null : await expandSlashCommand(body.input, { cwd: sendCwd });
+  const sendCwd = m.cwd_override ?? readableAgentCwd(m.agent_name);
+  let command: ChatCommandOutcome | null = null;
+  try {
+    if (!shown) command = await runChatCommand(body.input, caller, { missionId: m.id, agent: m.agent_name, newConversation: false, cwd: sendCwd });
+  } catch (err) {
+    if (err instanceof ChatCommandError) return chatCommandFailure(err);
+    throw err;
+  }
+  if (command?.kind === 'done') return { status: 200, body: { ok: true, command: command.receipt } };
+  const slash = shown ? null : command?.slash ?? await expandSlashCommand(body.input, { cwd: sendCwd });
   if (slash?.skill) console.log(`[slash] send mission ${m.id.slice(0, 8)} with skill /${slash.skill}`);
   const skipped: SkippedAttachment[] = [];
   const persisted = shown ? [] : persistChatAttachments(m.id, body.attachments, skipped);
@@ -813,6 +891,7 @@ export function registerRoutes(
   delegate = createDelegationHandler(),
   compactDeps: CompactDeps = defaultCompactDeps(),
   runFork: ForkRunner = forkMission,
+  runAside: AsideRunner = askAside,
 ): void {
   /**
    * Technical stop of one agent or one project (`scope-stop.ts`). Explicit
@@ -894,6 +973,17 @@ export function registerRoutes(
     }
     dbApi.userMissionTitleModelSet(userId, value === null ? null : serializeTitleModelChoice(value));
     res.json({ value: value === null ? null : parseTitleModelChoice(serializeTitleModelChoice(value)), effective: effectiveTitleModel(userId).choice });
+  });
+
+  /**
+   * The plugin commands the caller may type in the chat, for its `/` menu.
+   * Explicit authentication, and each account sees those of the plugins it may
+   * use. A caller with no account (the daemon token alone) runs none: empty.
+   */
+  app.get('/api/chat/commands', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ commands: auth.user ? listChatCommands(auth.user.id) : [] });
   });
 
   app.post('/api/missions', spawnOrContinueSession);
@@ -992,124 +1082,8 @@ export function registerRoutes(
     // the viewer's scope: a child whose parent fell outside the page would
     // otherwise be drawn flat by the Missions widget.
     const ancestorRows = withAncestors ? missingMissionAncestors([...rows, ...pinnedRows], (ids) => scope.listMissionRowsByIds(ids)) : [];
-    const projectWrites = projectWritesOf([...rows, ...pinnedRows, ...ancestorRows].map((m) => m.id));
+    const shape = missionRowShaper(scope, archivedFor, [...rows, ...pinnedRows, ...ancestorRows].map((m) => m.id));
     timing.mark('db');
-    // Group pending permission requests by mission so each card can flag
-    // "action required" and deep-link to the earliest unresolved request.
-    const pendingByMission = new Map<string, { id: string; created_at: number }>();
-    for (const p of listPendingPermissions()) {
-      const cur = pendingByMission.get(p.mission_id);
-      if (!cur || p.created_at < cur.created_at) {
-        pendingByMission.set(p.mission_id, { id: p.id, created_at: p.created_at });
-      }
-    }
-      // Cache loadConfig per request: several missions often share the same
-      // agent, avoiding N reads of the same config.json from disk.
-    const cfgCache = new Map<string, ReturnType<typeof loadConfig>>();
-    const cfgFor = (name: string) => {
-      let c = cfgCache.get(name);
-      if (!c) { try { c = loadConfig(name); } catch { c = {}; } cfgCache.set(name, c); }
-      return c;
-    };
-    // The name of a fork's source, read within the viewer's scope: a viewer
-    // only learns the name of a mission it may see. Forks are few: per source, once.
-    const forkSourceNames = new Map<string, string | null>();
-    const forkSourceName = (id: string): string | null => {
-      if (!forkSourceNames.has(id)) {
-        const src = scope.getMission(id);
-        forkSourceNames.set(id, src ? missionNameOf(src) || null : null);
-      }
-      return forkSourceNames.get(id) ?? null;
-    };
-    const shape = (m: (typeof rows)[number]) => {
-      const pa = pendingByMission.get(m.id) ?? null;
-      const cfg = cfgFor(m.agent_name);
-      // Whether the caller archived or pinned it. Read per row: an ancestor
-      // (`?ancestors=1`) is read past the archive filter, so the filter alone
-      // does not say it.
-      const own = dbApi.missionUserState(archivedFor, m.id);
-      // Read off the row (mission_stats): per-row lookups here were most of
-      // the cost of a 300-row page. Same predicate as `missionTurnEnded`.
-      const resultModel = m.stats_ready === 1 ? m.last_result_model : dbApi.getLastResultModel(m.id);
-      const alive = isRunning(m.id);
-      // A replay Timon still owes keeps the turn open (TODO #666).
-      const { turnActive, turnComplete } = clientTurnState(
-        m.id, m.last_result_id !== null && m.last_result_id > (m.last_user_id ?? -1),
-      );
-      const fine = missionLiveness({
-        status: m.status, process_alive: alive, turn_active: turnActive,
-        turn_complete: turnComplete, interrupted_reason: m.interrupted_reason,
-      });
-      return {
-        id: m.id,
-        agent_name: m.agent_name,
-        mission: missionPreview(m.mission),
-        status: m.status,
-        started_at: m.started_at,
-        ended_at: m.ended_at,
-        exit_code: m.exit_code,
-        source_channel: m.source_channel,
-        origin: m.origin,
-        // TIM-0118: who the mission belongs to, joined on the already scoped
-        // rows — a viewer only learns the owner of a mission it already sees.
-        owner: m.owner_user_id && m.owner_name !== null
-          ? { id: m.owner_user_id, name: m.owner_name, avatar_url: m.owner_avatar_url }
-          : null,
-        total_cost_usd: m.total_cost_usd,
-        tokens_in: m.tokens_in,
-        tokens_out: m.tokens_out,
-        span_tools: m.span_tools,
-        span_errors: m.span_errors,
-        duration_ms: m.duration_ms,
-        running: alive,
-        // `running` = process alive; on a persistent backend it remains so
-        // between turns. "Is it thinking NOW?" lives in memory, in the turn
-        // state — without this field, the chat rail could animate only the open
-        // mission (its own SSE stream), showing just one of two active missions.
-        turn_active: turnActive,
-        turn_complete: turnComplete,
-        // The four facts above, folded into one label (mission-liveness.ts).
-        liveness: fine.liveness,
-        interrupted_reason: fine.interrupted_reason,
-        ...dbApi.missionPendingWork(m.id, m.agent_name, m.status),
-        event_count: m.event_count,
-        // The other projects this mission wrote into: a badge in either list (TODO #1239).
-        project_writes: projectWrites.get(m.id) ?? [],
-        pending_action_at: pa?.created_at ?? null,
-        pending_action_id: pa?.id ?? null,
-        task_id: m.task_id,
-        task_title: m.task_title,
-        title: m.title ?? null,
-        title_source: m.title_source ?? null,
-        // The backend CLI's own session (claude session, codex thread…), for
-        // diagnosis. Same scoped rows as the rest of the list: a viewer only
-        // ever reads the session of a mission it already sees.
-        session_id: m.session_id ?? null,
-        // The mission that launched this one (mission_spawn, or the series
-        // orchestrator for a Kanban task): the chat rail groups by it.
-        parent_mission_id: m.parent_mission_id ?? null,
-        // The agent that launched it: the Agents canvas draws the delegation
-        // between the two while it runs. The launcher's mission may be off
-        // the page, its agent's name is what the canvas needs.
-        parent_agent: m.parent_agent ?? null,
-        // The conversation this one was forked from, and its name when the
-        // viewer sees it: the row shows the link.
-        forked_from: m.forked_from ?? null,
-        forked_from_title: m.forked_from ? forkSourceName(m.forked_from) : null,
-        archived: own.archived_at !== null,
-        pinned: own.pinned_at !== null,
-        pinned_at: own.pinned_at,
-        task_type: m.task_type,
-        last_event_at: m.last_event_at,
-        agent_display_name: readAgentDisplayName(cfg.display_name),
-        agent_emoji: cfg.emoji ?? null,
-        agent_color: cfg.color ?? null,
-        agent_icon_url: servedIconUrl(cfg.icon_url),
-        agent_role: cfg.role ?? null,
-        agent_role_emoji: null,
-        model: resultModel ?? missionModel(cfg, m),
-      };
-    };
     const missions = rows.map(shape);
     // Per-row reads (liveness, pending work, event count, agent config).
     timing.mark('enrich');
@@ -1241,46 +1215,95 @@ export function registerRoutes(
   });
 
   /**
-   * The Missions widget's search: by id (full or prefix) and full text over
-   * the brief and the user/assistant turns, one row per mission, in the
-   * viewer's scope. `/api/missions/search` stays the agent tool's: it
-   * answers per fragment, with guillemets an agent reads.
+   * The Missions widget's search: by id (full or prefix), by title, and full text
+   * over the brief and the user/assistant turns, one row per mission, in the
+   * viewer's scope. `since` / `until` keep the missions at work in that period;
+   * without words they list them, the last one that moved first, page by page
+   * (`next`); `group` keeps those of one group. `/api/missions/search` stays the agent tool's: it answers per
+   * fragment, with guillemets an agent reads, and its bounds date the fragment.
    *
    * Explicit authentication: an anonymous caller is refused even where the
    * API is still open (first-run setup).
    */
-  app.get('/api/missions/find', (req, res) => {
+  app.get('/api/missions/find', async (req, res) => {
     if (!requireAuth(req, res)) return;
     const query = MissionFindQuerySchema.safeParse(req.query);
     if (!query.success) {
-      res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
+      refuseQuery(res, query.error);
       return;
     }
-    const { q, limit, agent, project } = query.data;
-    const agents = agent
-      ? [agent]
-      : project
-        ? listAgents().filter((a) => a.project === project).map((a) => a.name)
-        : undefined;
-    const scope = scopedDb(viewerFromRequest(req));
-    const prefix = missionIdPrefix(q);
+    const { q, since, until, before, limit, group } = query.data;
+    const agents = agentsAsked(query.data);
+    const period = { since: since ?? ALL_TIME.since, until: until ?? ALL_TIME.until };
+    const viewer = viewerFromRequest(req);
     try {
-      const idMatches = prefix ? scope.findMissionsByIdPrefix({ prefix, agents, limit }) : [];
-      const hits = scope.searchMissions({
-        q,
-        agents,
-        limit: Math.min(200, limit * FIND_FRAGMENTS_PER_ROW),
-        marks: { open: EXCERPT_OPEN, close: EXCERPT_CLOSE },
-      });
-      const progress = dbApi.missionSearchProgress();
-      // `indexing`: until the backfill is done, no result does not mean none exists.
+      const ids = group === undefined ? undefined : await missionsOfGroup(viewer, req.auth?.user?.id ?? null, group);
+      if (ids === null) {
+        res.status(404).json(apiError('mission_group_not_found', 'no such group of missions'));
+        return;
+      }
+      let found: MissionSearchResult[];
+      let next: string | null = null;
+      if (q === undefined) {
+        const active = listActiveMissions(viewer, { period, agents, ids, before, limit: limit + 1 });
+        const last = active.length > limit ? active[limit - 1] : undefined;
+        if (last) next = `${last.active_at},${last.mission_id}`;
+        found = periodResults(active.slice(0, limit));
+      } else {
+        const scope = scopedDb(viewer);
+        const narrow = { agents, ids, ...(since === undefined && until === undefined ? {} : { activeIn: period }) };
+        const marks = { open: EXCERPT_OPEN, close: EXCERPT_CLOSE };
+        const prefix = missionIdPrefix(q);
+        found = groupMissionResults(
+          prefix ? scope.findMissionsByIdPrefix({ prefix, limit, ...narrow }) : [],
+          scope.searchMissions({ q, limit: Math.min(200, limit * FIND_FRAGMENTS_PER_ROW), marks, ...narrow }),
+          limit,
+          findMissionsByTitle(viewer, { q, limit, marks, ...narrow }),
+        );
+      }
+      const places = placeMissions(viewer, found.map((r) => r.mission_id), period);
       // An archived mission still answers a search: the widget badges it (TODO #1228).
       const archivedFor = archiveOwner(req);
-      const results = groupMissionResults(idMatches, hits, limit)
-        .map((r) => ({ ...r, archived: dbApi.missionArchivedAt(archivedFor, r.mission_id) !== null }));
-      res.json({ q, results, indexing: !progress.done });
+      const results = found.map((r) => ({ ...r, ...places.get(r.mission_id), archived: dbApi.missionArchivedAt(archivedFor, r.mission_id) !== null }));
+      // `indexing`: until the backfill is done, no result does not mean none exists.
+      res.json({ q: q ?? null, results, next, indexing: !dbApi.missionSearchProgress().done });
     } catch (err) {
       res.status(500).json(apiError('mission_search_failed', 'mission search failed', { detail: (err as Error).message }));
+    }
+  });
+
+  /** The days of a month a calendar marks: a mission of the viewer's scope was at work. */
+  app.get('/api/missions/days', (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = MissionDaysQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      refuseQuery(res, query.error);
+      return;
+    }
+    const { month, tz } = query.data;
+    res.json({
+      month, tz,
+      days: missionActiveDays(viewerFromRequest(req), { month, timeZone: tz, agents: agentsAsked(query.data) }),
+      indexing: !dbApi.missionSearchProgress().done,
+    });
+  });
+
+  /**
+   * What the missions are for: the groups plugins keep (`ctx.missionGroups`),
+   * and the missions behind the work each names, found through their tasks too.
+   * Empty without such a plugin: a screen shows its plain list then.
+   */
+  app.get('/api/missions/groups', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = MissionGroupsQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      refuseQuery(res, query.error);
+      return;
+    }
+    try {
+      res.json(await missionGroupsView(viewerFromRequest(req), req.auth?.user?.id ?? null, query.data));
+    } catch (err) {
+      res.status(500).json(apiError('mission_groups_failed', 'the groups of missions could not be read', { detail: (err as Error).message }));
     }
   });
 
@@ -1667,7 +1690,7 @@ export function registerRoutes(
       return;
     }
     const origin = agentCallerOrigin(req);
-    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer, writerOf(req, origin));
+    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer, writerOf(req, origin), commandCaller(req, body));
     if (outcome.status < 300 && personWrote(req, origin)) dbApi.markMissionUserEngaged(m.id);
     res.status(outcome.status).json(outcome.body);
   });
@@ -1696,8 +1719,25 @@ export function registerRoutes(
         : apiError('reply_target_not_found', reply.error));
       return;
     }
-    const turn = reply.target
-      ? composeChatTurn({ expanded: parsed.data.input }, [], undefined, undefined, reply.target)
+    let command: ChatCommandOutcome | null = null;
+    try {
+      command = await runChatCommand(parsed.data.input, commandCaller(req, parsed.data), {
+        missionId: owned.id, agent: owned.agentName, newConversation: false,
+        cwd: scopedDb(viewerFromRequest(req)).getMission(owned.id)?.cwd_override ?? readableAgentCwd(owned.agentName),
+      });
+    } catch (err) {
+      if (!(err instanceof ChatCommandError)) throw err;
+      const failure = chatCommandFailure(err);
+      res.status(failure.status).json(failure.body);
+      return;
+    }
+    if (command?.kind === 'done') {
+      dbApi.markMissionUserEngaged(owned.id);
+      res.json({ ok: true, command: command.receipt });
+      return;
+    }
+    const turn = reply.target || command
+      ? composeChatTurn(command?.slash ?? { expanded: parsed.data.input }, [], undefined, undefined, reply.target)
       : { text: parsed.data.input, presentation: undefined };
     try {
       const origin = agentCallerOrigin(req);
@@ -1851,6 +1891,39 @@ export function registerRoutes(
   });
 
   /**
+   * Puts a mission in a group a plugin keeps (`GET /api/missions/groups`), or
+   * takes it out of it. The plugin writes it, and may not offer it (409). For a
+   * person at a screen: an agent links its work with the plugin's own tools.
+   */
+  app.post('/api/missions/:id/group', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = archiveOwner(req);
+    if (!userId) {
+      res.status(403).json(apiError('mission_group_person_only', 'only a signed-in person places a mission in a group'));
+      return;
+    }
+    const body = MissionGroupBodySchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json(apiError('mission_group_body_invalid', 'expected { group, remove? }'));
+      return;
+    }
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    try {
+      const outcome = await assignMissionToGroup(viewerFromRequest(req), userId, { ...body.data, missionId: owned.id });
+      if (outcome === 'not_found') res.status(404).json(apiError('mission_group_not_found', 'no such group of missions'));
+      else if (outcome === 'read_only') res.status(409).json(apiError('mission_group_read_only', 'this plugin does not let a mission be placed from here'));
+      else if (outcome === 'failed') res.status(502).json(apiError('mission_group_failed', 'the plugin could not place the mission'));
+      else {
+        auditRequest(req, body.data.remove ? 'mission.group.remove' : 'mission.group.add', owned.id);
+        res.json({ ok: true, id: owned.id, group: body.data.remove ? null : body.data.group });
+      }
+    } catch (err) {
+      res.status(500).json(apiError('mission_groups_failed', 'the groups of missions could not be read', { detail: (err as Error).message }));
+    }
+  });
+
+  /**
    * Deletes a mission for good (TODO #252): its rows, by the table of
    * `mission-purge.ts`, in one transaction, then its folders and the
    * transcripts its CLI kept of its sessions outside the Timon home. Not
@@ -1960,6 +2033,44 @@ export function registerRoutes(
       res.json(out);
     } catch (err) {
       res.status(400).json(apiError('fork_failed', (err as Error).message, { detail: (err as Error).message }));
+    }
+  });
+
+  /**
+   * A side question on a conversation (`/btw`, `mission-aside.ts`): one answer
+   * from its context, with no tool, and nothing written in it. Explicit
+   * authentication, then the control rule of the writes: an account the
+   * conversation is only shared with gets the 404 of a missing one.
+   */
+  app.post('/api/missions/:id/aside', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const viewer = viewerFromRequest(req);
+    const mission = scopedDb(viewer).getMission(req.params.id as string);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    // The answer is a model call on the owner's quota: reading is not enough.
+    // `launch` on the agent's project, as for a fork, and the right to start
+    // work for an account that only reaches this row by reading every mission.
+    if (rejectIfAgentDenied(req, res, mission.agent_name, 'launch')) return;
+    if (viewer?.id !== mission.owner_user_id && rejectIfDenied(req, res, 'missions:spawn')) return;
+    const parsed = AsideBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('aside_body_invalid',
+        `expected { question (1 to ${ASIDE_QUESTION_MAX_CHARS} characters), history? (${ASIDE_HISTORY_MAX} { question, answer } at most) }`,
+        { max: ASIDE_QUESTION_MAX_CHARS }));
+      return;
+    }
+    try {
+      res.json(await runAside(mission, parsed.data));
+    } catch (err) {
+      const { message } = err as Error;
+      const reason = err instanceof AsideError ? err.reason : 'failed';
+      if (reason === 'in_progress') res.status(409).json(apiError('aside_in_progress', message));
+      else if (reason === 'remote_backend') res.status(422).json(apiError('aside_remote_backend', message));
+      else if (reason === 'timeout') res.status(504).json(apiError('aside_timeout', message));
+      else res.status(400).json(apiError('aside_failed', message, { detail: message }));
     }
   });
 

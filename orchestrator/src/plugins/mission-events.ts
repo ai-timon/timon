@@ -75,7 +75,13 @@ export function pluginMissionEventFromBus(ev: BusEvent, facts: MissionFacts): Pl
     case 'mission_started':
       return Object.freeze({ kind: 'mission_started', missionId: ev.missionId, agent: ev.agent, at: ev.at, origin: originOf(ev.channel, ev.ownerUserId) });
     case 'turn_complete':
-      return Object.freeze({ kind: 'turn_complete', missionId: ev.missionId, agent: facts.agent, outcome: ev.outcome === 'failed' || ev.outcome === 'cancelled' ? ev.outcome : 'completed' });
+      return Object.freeze({
+        kind: 'turn_complete', missionId: ev.missionId, agent: facts.agent,
+        outcome: ev.outcome === 'failed' || ev.outcome === 'cancelled' ? ev.outcome : 'completed',
+        ...(ev.quota ? { quota: Object.freeze({ ...ev.quota }) } : {}),
+      });
+    case 'turn_stranded':
+      return Object.freeze({ kind: 'turn_complete', missionId: ev.missionId, agent: facts.agent, outcome: 'failed', quota: Object.freeze({ ...ev.quota }) });
     case 'mission_title_changed':
       return Object.freeze({ kind: 'mission_title_changed', missionId: ev.missionId, agent: facts.agent, title: ev.title, source: ev.source, origin: ev.origin });
     case 'mission_outcome':
@@ -141,7 +147,8 @@ class PluginMissionEventHub {
   }
 
   private readonly onBus = (ev: BusEvent): void => {
-    if (!isPluginMissionEventKind(ev.kind) || !this.handlers.get(ev.kind)?.size) return;
+    const kind = ev.kind === 'turn_stranded' ? 'turn_complete' : ev.kind;
+    if (!isPluginMissionEventKind(kind) || !this.handlers.get(kind)?.size) return;
     const facts = this.factsOf(ev as BusEvent & { missionId: string });
     if (!facts) return;
     let translated: PluginMissionEvent | null;

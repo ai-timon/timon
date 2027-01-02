@@ -1,24 +1,27 @@
 'use client';
 
 /**
- * Settings › System › Privacy, its own part: how long Timon keeps the mission
- * history and the raw memory facts on the computer. One row per setting, the
- * duration at the left, "Change" at the right (a dialog), "Keep everything"
- * and "Back to the default" in the "…" menu. The rows come from the dialog's
- * settings load, and save through its door, like every other row.
+ * Settings › Security & data › Privacy, its own part: how long Timon keeps the mission
+ * history and the raw memory facts on the computer. One row per setting: what
+ * the duration means at the left, the number at the right, which also offers
+ * to keep everything. The rows come from the window's settings load, and save
+ * through its door, like every other row.
  *
  * Also the stand-in for the usage statistics row when the `telemetry` package is
  * not running: the plugin's own half is not mounted then, so the row would
  * vanish and leave the user hunting for a switch that is already off.
  */
-import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import { ExternalLink } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useState, type ReactElement } from 'react';
+import { ExternalLink, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { Tooltip } from '@/components/kit/overlays/tooltip';
+import { NumberField } from '@/components/kit/settings/number-field';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { settingRangeError, type Setting } from '@/components/settings/settings-row';
+import type { Setting } from '@/components/settings/settings-row';
 import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
 import { toggleFailureMessage } from '@/lib/plugin-gallery';
@@ -28,6 +31,9 @@ import {
 } from '@/lib/telemetry-preference';
 import { RETENTION_ROWS, retentionRowView, retentionStatus, type RetentionCopy } from '@/lib/privacy-retention';
 
+/** Offered on leaving "Keep everything" when the default itself keeps everything. */
+const KEEP_START_DAYS = 90;
+
 export function PrivacySettings({ rows, saving, onSave }: {
   rows: readonly Setting[];
   saving: string | null;
@@ -36,7 +42,6 @@ export function PrivacySettings({ rows, saving, onSave }: {
   const me = useMe();
   // A daemon too old to say is yes, as `meCan` reads it: its route refuses for itself.
   const canWrite = me !== null && (me.can === null || me.can['settings:write'] !== false);
-  const [editing, setEditing] = useState<{ setting: Setting; copy: RetentionCopy } | null>(null);
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const shown = RETENTION_ROWS.flatMap((row) => {
     const setting = byKey.get(row.key);
@@ -45,62 +50,49 @@ export function PrivacySettings({ rows, saving, onSave }: {
   if (shown.length === 0) return null;
 
   return (
-    <div className="max-w-2xl">
-      <ProviderSection title={t('privacySettings.section')}>
-        {shown.map(({ setting, copy }) => {
-          const view = retentionRowView(setting);
-          const status = retentionStatus(copy, view);
-          const busy = saving === setting.key;
-          const writable = canWrite && view.lockedBy === null;
-          const menu = writable && (view.canKeepAll || view.canReset) ? (
-            <>
-              {view.canKeepAll && (
-                <DropdownMenuItem disabled={busy} onSelect={() => { onSave(setting.key, '0'); }} data-privacy-keep-all="">
-                  {t('privacySettings.keepAll')}
-                </DropdownMenuItem>
-              )}
-              {view.canReset && (
-                <DropdownMenuItem disabled={busy} onSelect={() => { onSave(setting.key, null); }} data-privacy-reset="">
-                  {t('privacySettings.reset', { days: view.defaultDays })}
-                </DropdownMenuItem>
-              )}
-            </>
-          ) : undefined;
-          return (
-            <ProviderSettingRow
-              key={setting.key}
-              data-privacy-row={setting.key}
-              title={t(`privacySettings.${copy}.title`)}
-              status={(
-                <span>
-                  {t(status.key, status.values)}
-                  {status.lock ? ` · ${t(status.lock)}` : ''}
-                </span>
-              )}
-              action={writable ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8"
-                  disabled={busy}
-                  onClick={() => { setEditing({ setting, copy }); }}
-                >
-                  {t('privacySettings.change')}
-                </Button>
-              ) : undefined}
-              menu={menu}
-              menuLabel={t('privacySettings.more')}
-            />
-          );
-        })}
-      </ProviderSection>
-      <RetentionDialog
-        editing={editing}
-        onClose={() => { setEditing(null); }}
-        onSave={(key, value) => { setEditing(null); onSave(key, value); }}
-      />
-    </div>
+    <SettingsSection title={t('privacySettings.section')}>
+      {shown.map(({ setting, copy }) => (
+        <RetentionRow key={setting.key} setting={setting} copy={copy} busy={saving === setting.key} canWrite={canWrite} onSave={onSave} />
+      ))}
+    </SettingsSection>
+  );
+}
+
+function RetentionRow({ setting, copy, busy, canWrite, onSave }: {
+  setting: Setting;
+  copy: RetentionCopy;
+  busy: boolean;
+  canWrite: boolean;
+  onSave: (key: string, value: string | null) => void;
+}): ReactElement {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const view = retentionRowView(setting);
+  const status = retentionStatus(copy, view);
+  const writable = canWrite && view.lockedBy === null;
+  const back = t('privacySettings.reset', { days: view.defaultDays });
+  return (
+    <SettingsRow
+      variant="field"
+      data-privacy-row={setting.key}
+      hint={setting.key}
+      title={t(`privacySettings.${copy}.title`)}
+      description={`${t(status.key, status.values)}${status.lock ? ` · ${t(status.lock)}` : ''}`}
+      error={refusal}
+      aside={writable && view.canReset ? (
+        <Tooltip label={back}>
+          <IconButton size="sm" icon={<RotateCcw />} title="" aria-label={back} disabled={busy} className="text-kit-muted-foreground"
+            onClick={() => { onSave(setting.key, null); }} data-privacy-reset="" />
+        </Tooltip>
+      ) : undefined}
+      // Read only, the line under the title already says how long: a dead field would say it twice.
+      control={writable ? (p) => (
+        <NumberField {...p} integer disabled={p.disabled || busy} value={view.days} unit={t('privacySettings.days')}
+          min={Math.max(1, setting.min ?? 1)} max={setting.max ?? undefined}
+          zero={{ label: t('privacySettings.keepAll'), start: view.defaultDays || KEEP_START_DAYS }}
+          onRefusal={setRefusal}
+          onValueChange={(days) => { onSave(setting.key, String(days)); }} />
+      ) : undefined}
+    />
   );
 }
 
@@ -149,7 +141,7 @@ export function TelemetryOffSettings({ state, superadmin, onChanged }: {
   };
 
   return (
-    <div className="max-w-2xl space-y-2" data-telemetry-off={state}>
+    <div className="flex flex-col gap-2" data-telemetry-off={state}>
       <ProviderSection title={t('telemetrySettings.title')}>
         <ProviderSettingRow
           data-telemetry-row=""
@@ -157,11 +149,8 @@ export function TelemetryOffSettings({ state, superadmin, onChanged }: {
           status={<span>{telemetryOffStatusKeys(state).map((key) => t(key)).join(' · ')}</span>}
           action={reenable ? (
             <Button
-              type="button"
               size="sm"
-              variant="outline"
-              className="h-8"
-              disabled={busy}
+              loading={busy}
               onClick={() => { void turnOn(); }}
               data-telemetry-reenable=""
             >
@@ -178,59 +167,7 @@ export function TelemetryOffSettings({ state, superadmin, onChanged }: {
           menuLabel={t('telemetrySettings.more')}
         />
       </ProviderSection>
-      {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
+      {error && <p role="alert" className="m-0 px-1 text-kit-small text-kit-destructive">{error}</p>}
     </div>
-  );
-}
-
-function RetentionDialog({ editing, onClose, onSave }: {
-  editing: { setting: Setting; copy: RetentionCopy } | null;
-  onClose: () => void;
-  onSave: (key: string, value: string) => void;
-}): ReactElement {
-  const [draft, setDraft] = useState('');
-  useEffect(() => {
-    if (editing) setDraft(String(retentionRowView(editing.setting).days));
-  }, [editing]);
-  const error = editing ? settingRangeError(editing.setting, draft) : null;
-  const valid = draft.trim() !== '' && Number.isInteger(Number(draft)) && error === null;
-
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
-    if (editing && valid) onSave(editing.setting.key, String(Number(draft)));
-  };
-
-  return (
-    <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-sm">
-        <form onSubmit={submit} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>{editing ? t(`privacySettings.${editing.copy}.title`) : ''}</DialogTitle>
-          </DialogHeader>
-          <label className="flex items-center gap-2 text-[13px]">
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={editing?.setting.min ?? 0}
-              max={editing?.setting.max ?? undefined}
-              step={1}
-              value={draft}
-              aria-invalid={error !== null || undefined}
-              aria-label={t('privacySettings.days')}
-              onChange={(event) => { setDraft(event.target.value); }}
-              className="w-28 tabular-nums"
-              autoFocus
-            />
-            <span className="text-muted-foreground">{t('privacySettings.days')}</span>
-          </label>
-          <p className="text-[12px] text-muted-foreground">{t('privacySettings.zeroKeeps')}</p>
-          {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>{t('privacySettings.cancel')}</Button>
-            <Button type="submit" disabled={!valid}>{t('privacySettings.save')}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

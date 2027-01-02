@@ -12,7 +12,7 @@ import { useContext, useEffect, useState, type ReactElement, type ReactNode } fr
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
-import type { MarketplacePageValue } from '@/components/marketplace/marketplace-context';
+import { useMarketplacePage, type MarketplacePageValue } from '@/components/marketplace/marketplace-context';
 import { CatalogPermissionLines, CatalogTrustBadge } from '@/components/plugin-install-catalog';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { PluginTeamMembers } from '@/components/plugin-team-installations';
@@ -29,6 +29,7 @@ import { ProGate, ProUpgradeActions, useProStanding } from '@/components/plugins
 import { ProBadge } from '@/components/plugins-area/pro-badge';
 import { replaceAddress } from '@/components/plugins-area/screen-parts';
 import { DirectoryAction, EnableSwitch, ViewRow } from '@/components/plugins-area/view-row';
+import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatBytes, formatDate } from '@/lib/intl';
 import { t } from '@/lib/i18n';
@@ -43,11 +44,12 @@ import { useTeamAgents } from '@/lib/team-packs';
 import { cn } from '@/lib/utils';
 import { PluginMediaContext, PluginViewContext } from './context';
 import { Gallery } from './gallery';
-import { Actions, StandingWord, type ActionsProps } from './header-actions';
+import { Actions, PageMenu, StandingWord, type ActionsProps } from './header-actions';
 import { pageModel, type PageModel } from './model';
 import { Fact, Identifiers, Island, Note, OutLink } from './parts';
 import { PermissionsTab } from './permissions-tab';
 import { pluginPlaces } from './places';
+import { pluginAppLabel, PluginAppSection, usePluginApp, type PluginApp } from './plugin-app';
 import { SettingsTab } from './settings-tab';
 import { VersionsTab } from './versions-tab';
 import { FitsInto, WhereItAppears } from './where-it-appears';
@@ -119,7 +121,13 @@ function Warnings({ model, page, view, unread }: {
 function ProActions(props: ActionsProps): ReactElement | null {
   const standing = useProStanding();
   if (standing.licensed === null) return null;
-  return standing.licensed ? <Actions {...props} /> : <ProUpgradeActions standing={standing} />;
+  if (standing.licensed) return <Actions {...props} />;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ProUpgradeActions standing={standing} />
+      <PageMenu {...props} />
+    </div>
+  );
 }
 
 function PageGate({ view }: { view: PluginView | null }): ReactElement | null {
@@ -299,12 +307,19 @@ export function Showcase({ model, text }: { model: PageModel; text: ReactNode })
   );
 }
 
-function Overview({ model, page, view }: { model: PageModel; page: MarketplacePageValue | null; view: PluginView | null }): ReactElement {
+function Overview({ model, page, view, app }: {
+  model: PageModel;
+  page: MarketplacePageValue | null;
+  view: PluginView | null;
+  app: PluginApp;
+}): ReactElement {
   const area = useOptionalPluginsArea();
   const isTeam = model.kinds.includes('team');
   const agents = useTeamAgents(model.id, isTeam && view?.card.enabled === true);
   return (
     <div className="flex flex-col gap-7" data-testid="page-tab-overview">
+      {/* Above the pictures: found without scrolling. */}
+      <PluginAppSection app={app} />
       {/* In the reader's language, ahead of the catalog's README. */}
       {shippedWords(model.id) && (
         <section className="flex flex-col gap-3">
@@ -337,6 +352,7 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
   const unread = local !== page ? page?.error?.message ?? null : null;
   const model = pageModel(local, view, media);
   const known = local ? local.plugin !== null : view !== null;
+  const app = usePluginApp({ pluginId: model.id, name: model.name, active: view?.bundled !== true, pluginHere: model.present });
 
   const versions = local?.versions ?? [];
   const tabs: PageTab[] = [
@@ -358,7 +374,7 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
 
       {known && (
         <div className="mt-4 flex flex-col gap-5">
-          <Header model={model} page={local} view={view} area={area} onSettings={() => setTab('settings')} />
+          <Header model={model} page={local} view={view} area={area} app={app} onSettings={() => setTab('settings')} />
           {model.description && <p className="m-0 max-w-[62ch] text-[16.5px] leading-normal">{model.description}</p>}
           {view?.bundled && model.kinds.length === 1 && model.kinds[0] === 'behavior' && !model.description && (
             <p className="m-0 text-[14px] text-muted-foreground">{t('pluginsPage.backendHint')}</p>
@@ -379,10 +395,10 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
             </TabsList>
             <div className="mt-3 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
               <div className="min-w-0">
-                <TabsContent value="overview" className="mt-0"><Overview model={model} page={local} view={view} /></TabsContent>
+                <TabsContent value="overview" className="mt-0"><Overview model={model} page={local} view={view} app={app} /></TabsContent>
                 {view?.installed && area && (
                   <TabsContent value="settings" className="mt-0">
-                    <SettingsTab view={view} canUninstall={area.canInstall} onRemoved={area.reload} />
+                    <SettingsTab view={view} app={app} canUninstall={area.canInstall} onRemoved={area.reload} />
                   </TabsContent>
                 )}
                 <TabsContent value="permissions" className="mt-0"><PermissionsTab model={model} view={view} /></TabsContent>
@@ -402,19 +418,37 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
           </Tabs>
         </div>
       )}
+      {app.dialog}
     </div>
   );
 }
 
 /**
  * Under a `marketplace.page` a plugin redraws: what only this machine can do
- * with an installed plugin stays the product's, whoever paints the page.
+ * with an installed plugin stays the product's, whoever paints the page. The
+ * app of a plugin that is gone stays there too, to be removed.
  */
 export function InstalledControls(): ReactElement | null {
   const view = useContext(PluginViewContext);
+  const page = useMarketplacePage();
   const area = useOptionalPluginsArea();
   const [tab, setTab] = useTab();
-  if (!view?.installed || !area) return null;
+  const id = view?.id ?? page?.id ?? '';
+  const app = usePluginApp({
+    pluginId: id,
+    name: view?.name ?? page?.plugin?.label ?? id,
+    active: id !== '' && view?.bundled !== true,
+    pluginHere: Boolean(view?.installed),
+  });
+  if (!area) return null;
+  if (!view?.installed) {
+    return app.installed ? (
+      <div className={cn(AREA_COLUMN, 'pb-16 pt-5')} data-testid="plugin-manage">
+        <PluginAppSection app={app} />
+        {app.dialog}
+      </div>
+    ) : null;
+  }
   const shown = tab === 'permissions' ? 'permissions' : 'settings';
   return (
     <div className={cn(AREA_COLUMN, 'pb-16 pt-5')} data-testid="plugin-manage">
@@ -424,14 +458,21 @@ export function InstalledControls(): ReactElement | null {
             <TabsTrigger value="settings" className={TOUCH_TARGET}>{t('pluginsPlugin.tabs.settings')}</TabsTrigger>
             <TabsTrigger value="permissions" className={TOUCH_TARGET}>{t('pluginsPlugin.tabs.permissions')}</TabsTrigger>
           </TabsList>
+          {/* The redrawn page has no menu of ours: the app is offered beside the switch. */}
           <span className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground">
+            {app.view && (
+              <Button type="button" size="sm" variant="outline" className={cn('mr-2 text-foreground', TOUCH_TARGET)} onClick={app.open} data-testid="manage-app">
+                {t(pluginAppLabel(app))}
+              </Button>
+            )}
             {view.name}
             <EnableSwitch view={view} />
           </span>
         </div>
-        <TabsContent value="settings" className="mt-3"><SettingsTab view={view} canUninstall={area.canInstall} onRemoved={area.reload} /></TabsContent>
+        <TabsContent value="settings" className="mt-3"><SettingsTab view={view} app={app} canUninstall={area.canInstall} onRemoved={area.reload} /></TabsContent>
         <TabsContent value="permissions" className="mt-3"><PermissionsTab model={pageModel(null, view, null)} view={view} /></TabsContent>
       </Tabs>
+      {app.dialog}
     </div>
   );
 }

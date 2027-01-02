@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "rowTitle": "Zelfstandige app",
+      "rowOffer": "Opent in een eigen venster, als {name}",
+      "row": {
+        "browser": "Geïnstalleerd: de starter voeg je toe vanuit de desktop-app",
+        "unsupported": "Geïnstalleerd: opent vanuit Timon in een eigen venster",
+        "none": "Geïnstalleerd in je account, niet op deze computer",
+        "installed": "Geïnstalleerd op deze computer",
+        "missing": "De starter ontbreekt op deze computer",
+        "mobile": "Geïnstalleerd: voeg de app vanuit het eigen venster toe aan het beginscherm van deze telefoon"
+      },
+      "unavailable": "Niet beschikbaar zolang de plugin uitstaat",
+      "installOpen": "Installeren als app",
+      "manage": "App beheren"
+    }
+  }
+}

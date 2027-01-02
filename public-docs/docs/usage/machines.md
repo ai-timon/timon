@@ -13,12 +13,12 @@ The [Timon mobile app](mobile-app.md) does not go through this plugin: connect t
 
 Machines ships with Timon and is **off by default**. Turn it on from its card in **Marketplace**, on the computer whose interface you use. The machines you drive do not need it: they only need to authorize your computer as a [connected device](connected-devices.md). You can also uninstall it: the machines you paired are kept, and reinstalling it finds them again.
 
-Once on, it adds **Settings → Plugins → Machines** and a machine selector at the foot of the navigation menu.
+Once on, it adds **Settings → Devices & network → Machines** and a machine selector at the foot of the navigation menu.
 
 ## Add a machine
 
-1. **On the other machine**, signed in directly on it, open **Settings → Access & network → Devices** and choose **Authorize a new device**. A one-time code appears, valid 5 minutes. When that machine's daemon is published with `tailscale serve`, the card also shows the address to enter; when it is not, **Make this machine reachable** publishes it on your tailnet only (never on the internet) and shows that address — installing Tailscale and signing it in first if needed ([Connected devices](connected-devices.md#make-this-machine-reachable)).
-2. **On this computer**, open **Settings → Plugins → Machines** → **Add a machine** (or **Settings → Access & network → Devices** → **Enter a code from another machine**, which leads there), and enter:
+1. **On the other machine**, signed in directly on it, open **Settings → Devices & network → Devices** and choose **Authorize a new device**. A one-time code appears, valid 5 minutes. When that machine's daemon is published with `tailscale serve`, the card also shows the address to enter; when it is not, **Make this machine reachable** publishes it on your tailnet only (never on the internet) and shows that address — installing Tailscale and signing it in first if needed ([Connected devices](connected-devices.md#make-this-machine-reachable)).
+2. **On this computer**, open **Settings → Devices & network → Machines** → **Add a machine** (or **Settings → Devices & network → Devices** → **Enter a code from another machine**, which leads there), and enter:
    - the **address of the other machine's daemon**, for example `https://my-server.my-tailnet.ts.net:8443`: the address alone, with no login, query or fragment, and its final form (a redirect is refused);
    - the **pairing code**;
    - a **name**, if you want one other than the machine's own.
@@ -68,7 +68,7 @@ The **built-in browser** of a project, opened from a browser or the installed we
 
 ## States and warnings
 
-Each machine shows a state in the selector and in **Settings → Plugins → Machines**: *Online*, *Unreachable*, *Access revoked*, *Certificate refused*, *Error*, or *Not checked yet*. **Check now** asks again.
+Each machine shows a state in the selector and in **Settings → Devices & network → Machines**: *Online*, *Unreachable*, *Access revoked*, *Certificate refused*, *Error*, or *Not checked yet*. **Check now** asks again.
 
 | What happens | What you see |
 | --- | --- |
@@ -93,7 +93,7 @@ On another machine, a third-party plugin's interface loads only if **the same si
 
 ## Rename or remove a machine
 
-In **Settings → Plugins → Machines**, **Rename** changes the name shown here only. **Remove** revokes this computer's access on that machine and erases what this browser kept for it. If the machine cannot be reached at that moment, it is removed here anyway: revoke this computer in that machine's **Settings → Access & network → Devices**.
+In **Settings → Devices & network → Machines**, **Rename** changes the name shown here only. **Remove** revokes this computer's access on that machine and erases what this browser kept for it. If the machine cannot be reached at that moment, it is removed here anyway: revoke this computer in that machine's **Settings → Devices & network → Devices**.
 
 ## Security
 

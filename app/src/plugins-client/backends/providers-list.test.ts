@@ -243,7 +243,7 @@ test('a default set in the config file is shown and cannot be changed here', asy
   const m = await mount(s);
   try {
     await m.render(m.React.createElement(m.list.ProvidersList, { onOpen: () => {} }));
-    await m.until(() => /config/i.test(document.querySelector('[data-default-provider] p')?.textContent ?? ''), 'the lock');
+    await m.until(() => /config/i.test(document.querySelector('[data-default-provider]')?.textContent ?? ''), 'the lock');
     const trigger = document.querySelector('[data-default-provider] button[role="combobox"]');
     assert.ok(trigger?.hasAttribute('disabled') || trigger?.getAttribute('data-disabled') !== null);
     assert.match(trigger?.textContent ?? '', /Codex/);

@@ -110,7 +110,7 @@ An invitation token is a credential: whoever holds it can choose the account's p
 
 ### The people directory (API 20)
 
-When a superadmin shares a subscription account in **Settings → Providers**, the people they can pick come from `GET /api/users/directory`. By default Timon lists every account of the install. The plugin that holds the provider can serve that list instead, to leave out people or name them its own way:
+When a superadmin shares a subscription account in **Settings → AI models → Providers**, the people they can pick come from `GET /api/users/directory`. By default Timon lists every account of the install. The plugin that holds the provider can serve that list instead, to leave out people or name them its own way:
 
 ```js
 const stop = ctx.accountProvider.serveDirectory(({ userId }) =>

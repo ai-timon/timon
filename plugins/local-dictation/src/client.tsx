@@ -8,7 +8,7 @@
  * thing it has that a third party has not.
  *
  * The component registered with the engine is the speech model's pane:
- * Settings › Interface › Voice dictation paints it under the engine's card
+ * Settings › Voice › Dictation paints it under the engine's card
  * (TODO #492). A start without a model is answered with the consent card.
  * The card goes through the product's single toaster rather than the
  * `overlay` slot: the composer's microphone works regardless of which chrome
