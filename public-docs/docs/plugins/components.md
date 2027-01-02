@@ -116,6 +116,7 @@ answered, the card leaves `waiting` and takes its place in the conversation.
 | --- | --- | --- |
 | Several fields compared across many items | `Table` | A table on a phone: a list of `ListRow` |
 | A list of conversations, TIMs, people | `ListRow` | |
+| The work a row of that list has started | `ListRow level={2}` under it, without a head | A third level |
 | A turn of a conversation | `MessageBubble`, with `ReplyQuote` | |
 | A tool a TIM used | `ToolCard` | |
 | Code, a command, an output | `CodeBlock` | |
@@ -172,7 +173,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `Skeleton` | `variant` (`line`, `block`, `avatar`, `pill`) |
 | `StatePanel` | `variant`, then `title`, `description`, its action (`actionLabel`, `actionIcon`, `onAction`) or `onRetry` and `cause` |
 | `Table` | `label`, `columns` (`numeric`, `sortable`, `muted`), `rows`, `sort`, `onSort`; `variant="selectable"` adds `selected`, `onSelectionChange`, `checkbox` |
-| `ListRow` | `title`, `head`, `subtitle`, `time`, `status`, `onClick` or `href` |
+| `ListRow` | `title`, `head`, `subtitle`, `time`, `status`, `onClick` or `href`; `titleLines={2}`, `subtitleLines={2}` for texts that would be cut in a narrow list; `level={2}` for what belongs to the row above it |
 | `SettingsRow` | `title`, optional `description`, `variant` (`switch`, `select`, `segmented`, `stacked`, `field`, `action`, `value`, `link` with `onOpen`), `control={(props) => …}`; `head`, `aside` for quiet actions, `error`, `below`, `highlighted` |
 | `NotificationFeed` | `items` (each may carry an `action`, a small button under its text), `onOpen`, `onMarkRead` |
 | `Dialog` | `open`, `onOpenChange`, `title`, `action`, `onAction(formData)`, `icon` for an alert, `scene` for a creation |

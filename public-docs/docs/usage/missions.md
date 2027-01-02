@@ -25,13 +25,15 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
+To keep the agent working turn after turn until a result is proven, see [Work until a goal is met](goal.md).
+
 Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the agents are behind a button in the bottom corner: see [A conversation on a phone](#a-conversation-on-a-phone).
 
 If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
-When the **Missions** widget is unavailable in the layout, use the three-line **Open the missions list** button in the message box. It opens the agent's 15 most recently launched missions outside the archive. The list opens above the box. Pick a mission to switch to it, or press Escape or click outside to dismiss the list.
+When the **Missions** widget is unavailable in the layout, use the three-line **Open the missions list** button in the message box. It opens the agent's 15 latest conversations outside the archive, one that waits for you first. The list opens above the box. Pick a mission to switch to it, or press Escape or click outside to dismiss the list.
 
 Press ↑ in the message box to bring back the prompts you already sent to this agent, one by one, and ↓ to come back toward the latest — past it, you find what you were typing. In a message shown on several lines, ↑ works from the start of the text and ↓ from its end; elsewhere the arrows move the cursor as usual, and they browse the `/` menu while it is open. The last 50 prompts per agent are kept in this browser only.
 
@@ -49,7 +51,7 @@ On a phone, the conversation gets the screen and the rest is one tap away:
 - **The wheel opens on At hand**: the agents you pinned and those in a conversation with you, not the ones busy with tasks or routines (unless one has a question for you); the ones that wait for you come first, then those at work, each with a dot, then your pinned agents. Tap one to write to it, press and hold it to pin or hide it. A hidden agent comes back with its next mission. The main agent of a project is named after its project there: `atlas` for `atlas.main`.
 - **Write without leaving the page**: a tap on an agent opens a box over the page. **Ask** sends your message to its current conversation, or starts one if it has none; **Inform** does the same and tells it that no reply is needed. If the agent has asked you a question, the box shows it, and you answer there; what you have started to answer is kept, in the box and in the conversation, and **Open the conversation** under the question shows what led to it. If the message cannot be sent, your text stays in the box and **Retry** sends it again. The arrows at the top of the box open the whole conversation. An agent that waits for an authorisation opens its conversation directly: you see what it wants to do before you decide.
 - **The magnifier** of the wheel finds any agent by its name or its project, and opens the same box.
-- **Left-handed?** **Settings → Interface → Appearance → On this phone → Hand** puts that button in the left corner. The choice is kept on this phone only.
+- **Left-handed?** **Settings → Interface → General → On this phone → Hand** puts that button in the left corner. The choice is kept on this phone only.
 - **Move the button** when it floats over a page: press and hold it until it lifts, then drag it. It settles on the nearest edge, left or right, at the height where you let go, never so high that the wheel would leave the screen. Let go near the bottom, it returns to its corner, and so does **Put it back** in **On this phone**. In its corner, the page keeps its last lines clear of it; higher up, it floats over the page. On a phone held sideways, it stays in the corner.
 - **On the cockpit**, while a chat card is on screen, the agents of that card that are not at hand come after them in **At hand**, and a **+** next to the centre of the wheel puts another one on the card; a tap on one of them changes the agent of the card.
 - **The menu** scrolls, with **LLM quotas** at its top.
@@ -68,7 +70,9 @@ A swipe that starts on something that moves sideways itself (code, a table, a ro
 
 ## Your conversations and automated missions
 
-The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices. For regional and global Amazon Bedrock inference profiles, Timon uses the underlying Claude model for this estimate.
+The **Missions** page opens on **Conversations**, the same list as in the chat, for every project (see [The missions list](#the-missions-list)). **Runs** shows the table of every mission, one row each, with its duration, its tokens and its cost.
+
+The table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices. For regional and global Amazon Bedrock inference profiles, Timon uses the underlying Claude model for this estimate.
 
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
@@ -80,22 +84,43 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 | **Another agent** | An agent that delegated the work, or that woke this one with a message. |
 | **System** | Timon itself: recovery after a crash, documentation, workflows, and the scheduled jobs of a plugin. |
 
-**Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
+**Automated** keeps everything except your own conversations. In the missions list, untick **Automated missions** in the filter menu to show only your own conversations.
 
-The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
+In that table, a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. The mission of a routine, a trigger or a task you created yourself stands on its own, and the work it starts sits under it. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own. Missions of routines and triggers saved under an unrelated mission by an earlier version are moved out of it at the same time.
 
-## The missions list of the chat
+## The missions list
 
-The top of the list says what it shows, such as **All · 300** or **coder · 12**. The funnel button next to it opens the filter menu, and wears a dot when a choice differs from the default:
+The Missions widget, the Missions page, the message box's popup, the cockpit's **Recent missions** and an empty chat of Multichat show the same rows. A row is a conversation, not a run: a task, its review and its merge, or a mission an agent delegated, are folded under the conversation that started them.
 
+A row is the agent's face, the title on one line and when the conversation last moved: the hour today, the date before. Hover the face to read which agent it is, its project when it is another one, its workstream, and who or what started the mission. A second, smaller line only appears when there is something to say: the conversation waits for you, is **Working** or **Failed**, or it started tasks.
+
+From top to bottom, the list shows:
+
+- **For you**: what waits for your answer, your approval or a permission, the oldest first. It is there even when it sits deep in a conversation or in a folded workstream, and a click opens it on the card to answer. A mission you archived comes back here, and only here, while it waits for you.
+- **Pinned**: the missions you [pinned](#pinning-a-mission).
+- **Workstreams**, when the [Chantiers](jobs.md) plugin is on: one row each, with a ring for its progress (0 without milestones) and how many of its missions wait for you. Click one to unfold its conversations, and the tasks started for it from elsewhere; your choice is remembered. The workstream of the open conversation unfolds by itself.
+- your other conversations, by day, the one that moved last first. **Show more** reads the older ones.
+- **Routines**: one row per routine, which opens its latest run. **4 runs** under it unfolds them all, each by its date. A row says when the latest run failed, and a run that waits for you is in **For you**.
+
+Click the heading **Pinned** or **Workstreams** to fold its section and save space; click it again to unfold it. Your choice is remembered, and what waits for you stays at the top of the list.
+
+Without that plugin the list is the same, without the workstreams. When they cannot be read, a line says so and your missions stay listed.
+
+A line such as **5 tasks · 1 failed** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click. A thin line ties them to their conversation, as it ties the conversations of a workstream to it.
+
+Point at a row, or reach it with the keyboard, to pin it, stop it, or open its menu (**…**), which a right click also opens. On a phone, **…** is always there. The menu opens the conversation beside the page, renames, forks, shares, copies its id, pins, archives or deletes it. Under a conversation, a task keeps the name it has on the board: only a mission an agent delegated can be renamed there. **Workstream** puts it in one of your open workstreams, or takes it out of the one you put it in; a conversation that is there through its task shows a check mark and stays.
+
+The funnel, in the search field, opens the filter menu, and wears a dot when a choice differs from the default:
+
+- **Search by date** opens a calendar in the menu itself; the arrow at its top goes back to the other choices (see [Searching past missions](#searching-past-missions)).
 - **Show** switches between **Current missions** and **Archives**, the missions you archived (see [Archiving a mission](#archiving-a-mission)).
-- **Role** keeps the missions of one role, with the number of each. A mission whose agent has no role is under **other**.
-- **Automated missions** shows the missions you did not start yourself (on by default).
-- **Group by orchestrator** puts each mission under the highest mission that launched it, directly or not: a task, its review, its merge, what they spawned, the orchestrator's own wake-ups to read their results, and a mission a plugin started for one of them all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator heads its group even when it is older than the missions the list loaded, or belongs to another project. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission nothing launched stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
-- **Unfold sub-agents** opens every group by default (off by default; available while **Group by orchestrator** is on).
-- **Avatar** shows the agent's face on each row (on by default).
+- **Agent** keeps the conversations of one agent of the list, in this window only.
+- **Workstreams** shows their section, when a plugin keeps some. Without it, their missions are listed with the others.
+- **Pinned conversations** shows their section. Without it, they are listed with the others and keep their pin.
+- **Automated missions** shows the missions you did not start yourself.
+- **Avatar** shows the agent's face on each row.
 
-These choices are remembered for your account, except the role, which applies to this window only. While an agent works, a ring pulses around its avatar, or a dot beside the title when avatars are hidden; an orchestrator's avatar pulses while one of the missions under it works. The pen next to the funnel starts a new conversation.
+The last four are on by default, and remembered for your account. While an agent works, a ring pulses around its avatar. The pen next to the funnel starts a new conversation.
 
 `GET /api/missions?origin=user` (or `automated`, `task`, `routine`, `agent`, `system`) applies the same filter, and each mission carries its `origin`.
 
@@ -104,11 +129,30 @@ These choices are remembered for your account, except the role, which applies to
 The field at the top of the list finds a mission among all those your account can see, in every project:
 
 - type the start of its id (four characters at least, such as `51e1a754`), or the whole id, to find it by id;
+- type words of its title, or of its task's title, as the list shows it now;
 - type words to find the missions where they were said: in the first message or in what you and the agent wrote. Tool output is not searched. Several words must all appear, `"rate limit"` in quotes looks for the exact phrase, and `deploy*` for every word starting with `deploy`.
 
-There is one row per mission: its title, an excerpt with the words found highlighted (or the id, for a search by id), its agent and when it was said. Click a row to open the mission; Enter opens the first one. The icon on the right of a row copies the mission's id. Empty the field, or press Escape, to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
+**Search by date**, in the filter menu of the field, finds missions by date: choose **Today**, **Yesterday**, **Last 7 days** or **This month**, or click a day, then a second one for a period. A dot marks the days that had missions. Dates and words work together: **code** and 24–31 December keep what was said about code in that week. The period appears as a tag above the results; its cross removes it.
+
+There is one row per mission, grouped by day, the latest first: its title, the hour, and under them an excerpt with the words found highlighted (or the id, for a search by id). Archived missions are there too, marked **Archived**. Click a row to open the mission; Enter opens the first one. Empty the field to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
 
 From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`limit` from 1 to 50, 30 by default, and optionally `agent` or `project`). Agents search with the `mission_search` tool.
+
+`since` and `until` keep the missions at work in a period: those that started in it or in which something was said. Each takes Unix milliseconds, an ISO date or a duration such as `7d`, with or without `q`. Without `q`, the missions of the period are listed, the last one that moved first, and `next` is passed back as `before` to read the next page, until it is `null`. Each row carries `match` (`id`, `title`, `text` or `period`), `active_at` (when the mission last moved within the period), its `project` and `conversation_id`, the mission at the head of its conversation.
+
+`GET /api/missions/days?month=2026-12&tz=Europe/Paris` returns in `days` the days of that month with at least one mission at work, such as `["2026-12-03", "2026-12-04"]`. `tz` is the time zone the days are counted in, the computer's by default; `agent` and `project` narrow it too.
+
+### Missions by goal
+
+When a plugin keeps your goals, as [Chantiers](jobs.md) does with its workstreams, Timon knows which missions serve each of them. You link a task to a workstream, and its missions follow: the ones that ran it, its review and its merge, and what they started. Nothing has to be linked mission by mission.
+
+`GET /api/missions/groups` returns:
+
+- `groups`: the open ones, then those closed in the last 7 days (`all=1` for every one). Each has its `id`, `title`, `project`, `progress`, `note` (the next step), `closed_at`, whether you can place a mission in it (`assignable`), the number of its `missions`, how many are `working`, the ids of those `waiting` for a person, and `last_activity_at`;
+- `memberships`: for each mission id, its `group` and how it was found (`via`): `mission`, `task`, `todo`, `series` or `parent`. A conversation that only launched the work is under `started`, possibly for several groups, and is not counted in `missions`. Pass `ids=<id>,<id>,…` (up to 200) to ask about these missions only; without it, the latest 2,000 missions of the groups returned are placed, and `truncated` is `true` when there are more;
+- `failing`: the plugins that did not answer, whose groups are missing.
+
+`GET /api/missions/find?group=<group id>` lists the missions of one group, the last one that moved first, and combines with `q`, `since`, `until`, `limit` and `before`. `GET /api/missions/groups/works?group=<group id>` gives the same missions sorted out: its `conversations`, then the `works` started from a conversation outside the group, each with the `conversation_id` it belongs to. `POST /api/missions/<id>/group` with `{ "group": "<group id>" }` places a mission in an `assignable` group, and `"remove": true` takes it out; only a signed-in person can. Without such a plugin, `groups` is empty. Plugin authors: [Group missions by goal](../plugins/mission-groups.md).
 
 ### Reading the whole list through the API
 
@@ -128,11 +172,29 @@ From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`l
 
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
 
+### Reading the missions by conversation through the API
+
+`GET /api/missions` counts every run. `GET /api/missions/conversations` counts conversations instead: a mission nothing launched, with everything that descends from it. The conversation that moved last comes first, whichever of its missions moved. `limit` takes 1 to 100 (40 by default), and `has_more`, `next_cursor` and `before` page through the conversations as they do for the missions. `agent`, `project`, `origin` and `archived` filter them: `agent` and `project` keep a conversation as soon as one of its missions matches, `origin` and `archived` look at its first mission.
+
+Each of the `conversations` carries the fields of a mission, its `project`, and a `conversation` object:
+
+- `last_activity_at`: when anything in it last moved;
+- `state`: `waiting`, `working`, `failed` or `idle`, for the conversation itself without the works it started;
+- `works`: how many works it started (`total`), and how many are `waiting`, `working` or `failed`. A Kanban task counts as one work with its review, its merge, its documentation and its iterations, and it is `failed` while one of them is blocked and none runs. The single merge of a group of tasks is a work of its own;
+- `work_projects`: the projects these works run in;
+- `waiting`: everything in it that waits for a person, oldest first, however deep: its `kind` (`permission`, `question` or `approval`), its mission, its task and since when.
+
+The first page also carries `waiting_conversations`, every conversation where something waits for a person, even old or archived, and `pinned_conversations`, those you pinned. A conversation is never in two of these arrays at once. Neither comes with `archived=only`.
+
+`GET /api/missions/<id>/works` returns the works of one conversation: those that wait for a person first, then those in progress, those that failed, and the rest. Each has its `title`, `project`, `state`, `waiting`, the `step` its task is at, all its `missions`, and the `mission` to open. `limit` takes 1 to 200 (50 by default).
+
+Both only return what your account can see, and an anonymous request is refused (401).
+
 ### Pinning a mission
 
-To keep a mission at the top of the chat's Missions list, right-click it and choose **Pin**. Pinned missions come first, the most recently pinned on top, then the others by latest activity; a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
+To keep a mission at the top of the missions list, click the pin of its row, or right-click it and choose **Pin**. Pinned missions have their own section, the most recently pinned on top; only what waits for you comes before them. Where they show outside that section, a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
 
-When the list is grouped by orchestrator, a group moves to the top when its head is pinned; a pinned mission inside a group stays in its group. The filters apply to pinned missions too: hiding automated missions or choosing a role hides the pinned ones that do not match.
+The filters apply to pinned missions too: hiding automated missions or choosing an agent hides the pinned ones that do not match.
 
 Pins are yours alone: another account that sees the mission does not see your pin. Archiving a pinned mission unpins it, and pinning a mission takes it out of your archive.
 
@@ -142,7 +204,7 @@ Through the API, `POST /api/missions/<id>/pin` and `POST /api/missions/<id>/unpi
 
 To take a mission out of your list without stopping or deleting it, right-click it and choose **Archive**. A dialog says what it does first: the mission leaves your list, but its conversation stays in the database, what the agents learned from it stays in their memory, agents still find it when they search past missions, and if it is running, it keeps running. Tick **Don't show this message again** to archive directly the next times; **Show closed cards again**, in the **…** menu of **Settings › System › Updates**, brings the message back.
 
-Archiving is yours alone: another account that sees the mission keeps it in its list. A chat opened on an agent no longer lands on a mission you archived. To find one again, choose **Archives** under **Show** in the filter menu: you can open it from there, and **Restore** in its right-click menu puts it back in your list. A search in the list finds archived missions too, with an **Archived** badge: right-click one to **Restore** it from the results.
+Archiving is yours alone: another account that sees the mission keeps it in its list. A chat opened on an agent no longer lands on a mission you archived. To find one again, choose **Archives** under **Show** in the filter menu: you can open it from there, and **Restore** in its right-click menu puts it back in your list. A search in the list finds archived missions too, marked **Archived**: right-click one to **Restore** it from the results.
 
 Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/unarchive` archive and restore a mission for the signed-in account. An anonymous request is refused, and so is an agent's or the command line's, which have no archive.
 
@@ -158,7 +220,7 @@ Through the API, `POST /api/missions/<id>/purge`, with an empty JSON body, delet
 
 To continue a conversation in a new one while keeping the original as it is, right-click it in the chat's Missions list and choose **Fork**. Timon first summarises the conversation (a notice waits with you meanwhile), then starts a new mission on the same agent, seeded with that summary, and opens it in an island to the right of the page; with no workspace on screen, the chat switches to it. The new mission is named after its source, `<source title> (fork)`, and you can rename it like any other.
 
-A forked mission shows a small fork mark in the list; hover it to read which conversation it came from. If that conversation is not one you can see, the mark only says it came from another one.
+Hover the face of a forked mission in the list to read which conversation it came from. If that conversation is not one you can see, it only says that it came from another one.
 
 Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
 
@@ -284,10 +346,10 @@ An anonymous request is refused (401), and a mission you cannot read answers 404
 The lists name a mission by its title, in this order of precedence:
 
 1. the one you typed (**Rename** in the chat list's right-click menu), or the one an agent gave it with the `mission_rename` tool: the most recent applies, and Timon never replaces it;
-2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under another mission;
+2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under a mission that has a title; otherwise it takes the title of the task whose result it brings, or the first line of the message it delivers, followed by `(+n)` when `n` more messages came with it;
 3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
-Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
+Without any, the first line of the message is shown. In the chat's mission list, a title stays on one line and ends with an ellipsis when it is longer; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
 The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**; on a phone, its line then reads **Conversation**.
 
@@ -417,6 +479,30 @@ Each accepted steer returns how it landed: `method: "live"` when the agent reads
 
 An agent in a team is also held to its team: it can read, write to, steer, stop or change its own missions, those of the agents of its team, of the agent that launched it and of the agent it reports to. Any other mission answers `mission_not_found`, even one it launched itself. This does not limit you, nor an agent that is in no team.
 
+## Asking a side question
+
+To ask something about a conversation without disturbing the agent, start your message with `/btw`:
+
+```text
+/btw why did it choose a cache here?
+```
+
+The answer shows in a **Side question** panel above the message box. The agent keeps working, it sees neither the question nor the answer, and nothing is added to the conversation. It works at any moment: during a turn, between two turns, or while a question or a permission request waits for you, which `/btw` never answers.
+
+- Write in the panel's field to go on. Up to 20 earlier exchanges go along with each new question.
+- **Copy the answer** is next to each answer. When a question failed, **Ask again** sends it once more.
+- The cross, or Escape, closes the panel. `/btw` alone opens it again, with its exchanges.
+
+The answer comes from the conversation only, without any tool: it cannot read a file, run a command or change anything. To have something done, send an ordinary message.
+
+Good to know:
+
+- The exchanges stay in the page: they are kept when you look at another conversation, and gone when you reload.
+- One side question at a time per conversation. A question takes at most 4,000 characters and no attachment; a passage added with **Quote in chat** goes with it.
+- Each question is a call to the conversation's model and counts toward your subscription. With Claude, Timon asks the running session when it can, which is faster; otherwise it sends the conversation, shortened in the middle when it is very long.
+- Side questions are not available with a remote provider.
+- If you have a skill named `btw`, the built-in command wins in the chat.
+
 ## Copying and replying to a message
 
 Hover a message to show its buttons; each one says what it does when you point at it. Under an agent's message:
@@ -499,6 +585,8 @@ An agent can also show a table, a chart or a form as an interactive card, and wa
 Timon refuses SVG files, files in hidden folders, plain `http://` addresses, IP addresses, `localhost` and local network names, custom ports, and addresses that carry a login. The agent receives the reason and can correct its request.
 
 When you invoke a skill with `/skill` in a follow-up message to an agent on Codex, Grok or Copilot, the chat folds its procedure into a «Skill /name» line you can expand, instead of pasting the whole text in your bubble.
+
+A plugin can add its own commands to the same `/` menu, marked **plugin** and **cmd**. The plugin answers the command itself or hands the agent a message, whichever provider the agent runs on. When one of your skills has the same name, your skill keeps it and the menu offers the command as `/plugin:command`. Only a message you type runs a command: the same text written by an agent stays text.
 
 Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as a collapsed **Reasoning** block above the answer.
 
@@ -722,7 +810,7 @@ The dialog opens once for each refusal: close it and it stays closed. The strip 
 
 An agent cannot run **Sign in with Chrome** itself. When it lands on Google's refusal page, it asks you to run it, then carries on once you say the sign-in is copied.
 
-Chrome has to be installed on that computer, outside a snap or flatpak package (their sandbox cannot keep a Timon profile). If none is found, the dialog says so; you can point Timon at another one with the **Chrome used to sign in** setting (`TIMON_CHROME_PATH`, in **Settings → Access & network → Browser**, or as an environment variable). The window opens on the computer that runs Timon, so from a phone or another computer you need to be in front of it.
+Chrome has to be installed on that computer, outside a snap or flatpak package (their sandbox cannot keep a Timon profile). If none is found, the dialog says so; you can point Timon at another one with the **Chrome used to sign in** setting (`TIMON_CHROME_PATH`, in **Settings → Tools → Browser**, or as an environment variable). The window opens on the computer that runs Timon, so from a phone or another computer you need to be in front of it.
 
 Only cookies are copied. A site that keeps its sign-in in the page's own storage (many apps built on Firebase do) is not signed in by **Sign in with Chrome**.
 

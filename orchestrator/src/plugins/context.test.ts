@@ -362,6 +362,8 @@ test('a mission a plugin spawns for a calling mission is placed under it, never 
   const person = { auth: { kind: 'session', user: null, isSuperadmin: true, permissions: ['*'] } } as unknown as express.Request;
   await runPluginRequest(identityFromRequest(person), () => plugin.missions.spawn(smuggled));
   assert.deepEqual(parents, [undefined, 'caller-mission', undefined]);
+  const asking = (language?: string) => identityFromRequest({ headers: { 'accept-language': language } } as unknown as express.Request).locale;
+  assert.deepEqual(['fr', 'pt-BR,en;q=0.5', '*', '../etc', undefined].map(asking), ['fr', 'pt-BR', undefined, undefined, undefined]);
   await root.fiber.dispose();
 });
 
@@ -780,6 +782,29 @@ test('a data source needs its permission, and stops answering when its plugin un
   const plugin = createPluginContext(ctx, { manifest: { ...manifestOf('tube', ['data-sources:provide']) }, version: '1.0.0' }, host);
   plugin.dataSources.register(source);
   assert.deepEqual(registered, ['tube/views']);
+  await dispose();
+  assert.equal(withdrawn, 1);
+  await root.fiber.dispose();
+});
+
+test('a source of mission groups needs its permission, and is withdrawn when its plugin unloads', async () => {
+  const root = new Context();
+  const { ctx, dispose } = await pluginFiber(root);
+  const registered: string[] = [];
+  let withdrawn = 0;
+  const host = fakeHost({
+    missionGroups: {
+      register: (pluginId) => {
+        registered.push(pluginId);
+        return { changed() {}, dispose() { withdrawn += 1; } };
+      },
+    },
+  });
+  const without = createPluginContext(ctx, { manifest: manifestOf('silent', []), version: '1.0.0' }, host);
+  assert.throws(() => without.missionGroups.register({ read: () => [] }), PluginPermissionError);
+  const plugin = createPluginContext(ctx, { manifest: manifestOf('goals', ['mission-groups:provide']), version: '1.0.0' }, host);
+  plugin.missionGroups.register({ read: () => [] });
+  assert.deepEqual(registered, ['goals']);
   await dispose();
   assert.equal(withdrawn, 1);
   await root.fiber.dispose();

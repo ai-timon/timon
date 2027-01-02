@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, other {# 件のリクエストが回答待ち}}"
   },
   "profile": {
-    "eyebrow": "アカウント",
     "title": "プロフィール",
-    "description": "名前、写真、サインインに使うメールアドレス、パスワード。",
     "identityTitle": "アイデンティティ",
     "identityDescription": "インスタンス全体でのあなたの表示方法。",
+    "pictureTitle": "写真",
+    "avatarAdjust": "切り抜きを調整",
+    "signInTitle": "サインイン",
     "firstName": "名",
     "lastName": "姓",
-    "save": "保存",
-    "saving": "保存中…",
     "saved": "プロフィールを更新しました。",
     "saveError": "プロフィールを更新できませんでした。",
     "nameRequired": "名前は必須です。",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "リンクをコピーできませんでした。"
   },
   "licensePage": {
-    "eyebrow": "アカウント",
     "title": "ライセンス",
-    "description": "このインストールのライセンスと、キーの入力場所。",
     "currentTitle": "現在のライセンス",
     "plan": "プラン",
     "planUnnamed": "名前のないプラン",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — ライセンス不要",
     "noneDescription": "Timon は、アクティブなスーパー管理者 1 名であれば、すべての機能とプラグインをローカルで利用できます。キー、登録、更新は不要です。ライセンスを有効化するのは、アカウントを追加する場合だけです。",
     "buy": "{domain} でライセンスを見る",
+    "offersTitle": "ほかのプラン",
+    "offersOpen": "見る",
     "replaceTitle": "ライセンスを置き換え",
     "machineTitle": "このマシン",
     "machineDescription": "ライセンスを共有する他のインストールと区別できるよう、このインストールに名前を付けてください。名前は一度だけ設定でき、変更できません。",
@@ -523,13 +522,10 @@
     "retry": "再試行"
   },
   "activate": {
-    "title": "Timon を有効化",
-    "description": "受け取ったアクティベーションキー (ライセンスサーバーと交換) またはライセンストークン (ローカルで検証、ネットワーク不要) を貼り付けてください。",
     "rejected": "ライセンスが拒否されました",
     "deviceMismatch": "このデバイスは {device} です",
     "installed": "ライセンスをインストールしました — エディション {edition}。モジュールを更新しています。",
     "checking": "確認中…",
-    "submit": "ライセンスをインストール",
     "downgradeConfirm": "このライセンスはインストール済みのものより権利が少なくなります ({current} → {next})。それでも置き換えますか？",
     "downgradeCancelled": "現在のライセンスを維持しました。"
   },
@@ -558,7 +554,6 @@
     "handLeft": "左",
     "agentsButton": "エージェントのボタン",
     "putBack": "元の位置に戻す",
-    "themeLayoutTitle": "テーマとレイアウト",
     "tintNative": "標準のグレー",
     "tintLightTitle": "ライトモードの色合い",
     "tintDarkTitle": "ダークモードの色合い",
@@ -566,11 +561,7 @@
     "primaryTitle": "アクセントカラー",
     "styleRow": "スタイル",
     "zoomRow": "テキストとコントロール",
-    "done": "完了",
-    "change": "変更",
     "zoomTitle": "インターフェースのサイズ",
-    "zoomIn": "大きく",
-    "zoomOut": "小さく",
     "zoomReset": "リセット",
     "zoomError": "インターフェースのサイズを変更できませんでした。",
     "theme": "テーマ",
@@ -579,14 +570,12 @@
     "emptyLayouts": "このアカウントで利用できるレイアウトはありません。",
     "saveError": "外観を保存できませんでした",
     "styleTitle": "スタイルと色",
-    "primaryColor": "カスタムのアクセントカラー",
     "primaryShades": "ダークモードとライトモードで使うアクセント",
     "primaryReset": "スタイルの色を使う",
     "tintLevels": "この色から生成した背景レベル",
     "tintReset": "標準のグレーに戻す",
     "glassTitle": "すりガラス",
     "glassChrome": "ウィジェット、上部バー、ナビゲーション",
-    "glassBubbles": "チャットの吹き出し",
     "glassBlur": "ぼかし",
     "glassTransparency": "透明度",
     "glassTint": "ガラスの色",
@@ -634,10 +623,6 @@
     "glassScopeIsland": "アイランド全体",
     "glassScopeWidgets": "ウィジェット",
     "glassScopeBoth": "両方",
-    "widgetsTitle": "ウィジェットのスタイル",
-    "widgetsBorderless": "枠線なし",
-    "widgetsTransparent": "透明な背景",
-    "mascotsTitle": "マスコット",
     "mascotsAnimate": "マスコットをアニメーション",
     "mascotsStyle": "マスコットのスタイル",
     "mascotsStyle3d": "3D",
@@ -687,7 +672,6 @@
       "color": "背景色",
       "themeColor": "テーマの色",
       "preview": "プレビュー",
-      "previewHint": "不透明なパネルは読みやすいままです。",
       "patterns": {
         "hexagons": "六角形",
         "grid": "グリッド",
@@ -797,7 +781,6 @@
   },
   "agentTrash": {
     "title": "削除したエージェント",
-    "help": "削除したエージェントは、設定、システムプロンプト、アイデンティティドキュメント、メモリとともにここで保管されます。復元すると同じ名前で元に戻ります。",
     "off": "ごみ箱はオフです。エージェントの削除は取り消せません。",
     "keptForever": "完全に削除するまで保管されます。",
     "keptDays": "削除から {days} 日後に完全に削除されます。",
@@ -810,7 +793,6 @@
     "restore": "復元",
     "restoreLabel": "{name} を復元",
     "restored": "{name} を復元しました",
-    "purge": "完全に削除",
     "purgeLabel": "{name} を完全に削除",
     "purgeConfirm": "{name} を完全に削除しますか？以後、ファイルは復元できません。",
     "purged": "{name} を完全に削除しました",
@@ -820,17 +802,7 @@
     "deletedToast": "{name} をごみ箱に移動しました"
   },
   "resourceMemory": {
-    "title": "メモリのプリセット",
-    "detected": "検出された RAM: {ram} GB · 自動の既定値: {tier} GB クラス (予約済み RAM に対して 10% の許容)。",
-    "class": "RAM クラス",
-    "mission": "ミッションごと",
-    "day": "全ミッション、日中",
-    "night": "全ミッション、夜間",
-    "apply": "{ram} GB のメモリプリセットを適用",
-    "saving": "保存中…",
-    "gb": "{value} GB",
     "help": "RAM クラスを選ぶと、これら 3 つの上限を保存します。各フィールドは後から編集できます。環境変数と設定ファイルの値が優先されます。上限は次回のガードのチェック時に更新されます。上限を下げると、すでに上限を超えているプロセスが停止することがあります。",
-    "saved": "プリセットを保存しました。実際に適用される値は上のフィールドに表示されます。",
     "error": "プリセットを適用または再読み込みできませんでした。設定を確認して、もう一度お試しください。"
   },
   "settingsPage": {
@@ -838,7 +810,6 @@
     "saveError": "保存できませんでした",
     "resetToDefault": "既定値に戻す",
     "saved": "保存しました",
-    "notificationsDescription": "このデバイス。サブスクリプションはグローバル設定ではなく、このブラウザーに保存されます。",
     "categories": "カテゴリー",
     "selectCategory": "カテゴリー",
     "modified": "変更済み",
@@ -851,7 +822,8 @@
     "outOfRange": "{min}〜{max}",
     "belowMin": "{min} 以上",
     "aboveMax": "{max} 以下",
-    "secretConfigured": "シークレット設定済み"
+    "secretConfigured": "シークレット設定済み",
+    "restoreDefault": "既定値に戻す"
   },
   "devicesSettings": {
     "description": "別の Timon インターフェースから、あなたのアカウントの権限でこのマシンを開けるデバイス。ワンタイムコードで承認し、いつでも取り消せます。",
@@ -1092,34 +1064,32 @@
   "settingsDialog": {
     "backToSettings": "設定に戻る",
     "navGroup": {
+      "personal": "個人",
       "agents": "エージェント",
+      "connections": "接続",
       "machine": "このコンピューター"
     },
     "close": "閉じる",
     "unsavedKept": "最後の変更はまだ保存されていません。保存するか、× または Escape で閉じて破棄してください。",
     "category": {
-      "instructions": "指示",
       "interface": "インターフェース",
       "models": "AI モデル",
       "missions": "ミッション",
-      "resources": "リソース",
       "memory": "メモリ",
-      "network": "アクセスとネットワーク",
+      "network": "デバイスとネットワーク",
+      "integrations": "連携",
+      "tools": "ツール",
       "system": "システム",
-      "secrets": "シークレット",
-      "plugins": "プラグイン"
+      "security": "セキュリティとデータ",
+      "plugins": "プラグイン",
+      "notifications": "通知",
+      "voice": "音声",
+      "agents": "エージェント"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Timon のプリアンブル",
-        "global": "グローバルな指示"
-      },
       "interface": {
         "appearance": "外観",
-        "language": "言語",
-        "notifications": "通知",
-        "voice": "音声",
-        "terminal": "ターミナル"
+        "general": "一般"
       },
       "models": {
         "backends": "プロバイダー",
@@ -1130,39 +1100,50 @@
       "missions": {
         "execution": "実行",
         "permissions": "権限",
-        "cleanup": "クリーンアップ"
-      },
-      "resources": {
-        "confinement": "制限",
-        "schedule": "日中 / 夜間"
+        "cleanup": "クリーンアップ",
+        "capacity": "処理能力"
       },
       "memory": {
         "injection": "注入",
         "capture": "取り込み",
-        "synthesis": "統合",
         "promotion": "昇格と減衰",
-        "dreaming": "ドリーム",
-        "scoring": "スコアリング",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "夜間の処理"
       },
       "network": {
-        "webui": "Web インターフェース",
         "devices": "デバイス",
         "mobile-app": "モバイルアプリ",
-        "urls": "URL とプッシュ",
-        "browser": "ブラウザー"
+        "machines": "マシン",
+        "webui": "Web インターフェース",
+        "urls": "アドレス"
       },
       "system": {
-        "installation": "インストール",
         "updates": "アップデート",
-        "backup": "バックアップとごみ箱",
-        "diagnostics": "ログと保持期間",
+        "installation": "インストール",
         "desktop": "デスクトップアプリ",
-        "privacy": "プライバシー"
+        "diagnostics": "ログと保持期間"
       },
-      "secrets": {
-        "vault": "保管庫",
+      "notifications": {
+        "alerts": "通知"
+      },
+      "voice": {
+        "dictation": "音声入力",
+        "calls": "通話"
+      },
+      "agents": {
+        "instructions": "指示"
+      },
+      "integrations": {
         "connections": "接続"
+      },
+      "tools": {
+        "browser": "ブラウザー",
+        "terminal": "ターミナル"
+      },
+      "security": {
+        "vault": "保管庫",
+        "privacy": "プライバシー",
+        "backup": "バックアップとごみ箱"
       }
     }
   },
@@ -1177,10 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
-        "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
-        "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
-        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+        "general": "言語 ロケール 日本語 英語 翻訳 language locale english translation サイズ 拡大 Enter 手"
       },
       "models": {
         "backends": "claude codex プロバイダー LLM API モデル 既定 順序 provider model サブスクリプション アカウント サインイン ログイン 接続 再接続 複数 chatgpt プラン デバイスコード subscription account login add catalog registry acp endpoint compatible openai anthropic url api key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1188,46 +1166,52 @@
         "breaker": "サーキットブレーカー 無益なターン 待機 circuit breaker",
         "quotas": "使用量 上限 クレジット サブスクリプション プラン リセット usage limits credits"
       },
-      "instructions": {
-        "preamble": "システムプロンプト ルール エージェント プリアンブル system prompt preamble",
-        "global": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt"
-      },
       "missions": {
         "execution": "同時実行 並列 実行中 ミッション 上限 起動 スイープ concurrency parallel",
         "permissions": "承認 自動 モード 許可 拒否 ツール プロンプト タイムアウト approve allow deny",
-        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle"
-      },
-      "resources": {
-        "confinement": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard",
-        "schedule": "日中 夜間 時間 nice CPU クォータ day night"
+        "cleanup": "リーパー ワークツリー git 削除 アイドル 古い タイムアウト ハング 停止 無言 ターン 予算 reaper worktree idle",
+        "capacity": "RAM メモリ CPU ガード 上限 cgroup systemd プリセット memory guard 日中 夜間 時間 nice CPU クォータ day night"
       },
       "memory": {
         "obsidian": "ボールト ノート セカンドブレイン フォルダー パス vault notes",
         "injection": "想起 注入 コンテキスト ダイジェスト プロンプト recall inject context",
         "capture": "事実 学び 抽出 facts learnings",
-        "synthesis": "統合 ルール 夜間 synthesize rules",
         "promotion": "昇格 減衰 忘却 半減期 しきい値 promote decay",
-        "dreaming": "ドリーム 夜 アイデア 機会 dreams ideas",
-        "scoring": "スコア ランク 関連性 score relevance"
+        "night": "統合 ルール 夜間 synthesize rules スコア ランク 関連性 score relevance ドリーム 夜 アイデア 機会 dreams ideas"
       },
       "network": {
-        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
         "devices": "デバイス ペアリング コード 承認 取り消し 接続済み マシン リモート スマートフォン タブレット セッション device pairing",
         "mobile-app": "モバイル アプリ スマートフォン 携帯 iphone ios android qr コード リレー tailscale cloudflare ペアリング 接続 スキャン 通知",
-        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host",
-        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image"
+        "webui": "リモートアクセス tailscale 公開 ポート LAN 待ち受け パスワード 共有 remote access public port",
+        "urls": "URL ドメイン traefik https http ホスト オリジン プッシュ vapid domain host"
       },
       "system": {
-        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "updates": "アップデート 更新 新しいバージョン 確認 ダウンロード インストーラー リリースノート 自動 update",
-        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash",
-        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug",
+        "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
         "desktop": "アンインストール 削除 electron アプリ uninstall remove",
-        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics"
+        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug"
       },
-      "secrets": {
-        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
+      "notifications": {
+        "alerts": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound vapid"
+      },
+      "voice": {
+        "dictation": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
+        "calls": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話 tts"
+      },
+      "agents": {
+        "instructions": "システムプロンプト ルール 言語 コミット スタイル すべてのエージェント claude.md agents.md system prompt システムプロンプト ルール エージェント プリアンブル system prompt preamble"
+      },
+      "integrations": {
         "connections": "プラグイン 接続 サービス ゲートウェイ URL API キー 承認 ネットワーク plugin connections approval"
+      },
+      "tools": {
+        "browser": "chrome devtools playwright プロキシ docker イメージ Web proxy image",
+        "terminal": "シェル コンソール ターミナル フォント shell console pty font"
+      },
+      "security": {
+        "vault": "API キー トークン パスワード 認証情報 保管庫 環境変数 api keys tokens credentials vault",
+        "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics",
+        "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash"
       }
     },
     "rowKeywords": {
@@ -1241,7 +1225,9 @@
       "TIMON_GPT_LIVE_ENABLED": "音声 会話 openai リアルタイム voice realtime",
       "TIMON_GPT_LIVE_PACE": "音声 会話 話す速さ 速度 ゆっくり 速い",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "フォーム 質問 期限 有効期限 タイムアウト カウントダウン 自律 timeout form"
-    }
+    },
+    "results": "検索結果",
+    "tryAnother": "別の言葉で試してください。"
   },
   "fallbackSettings": {
     "preferred": "優先プロバイダー",
@@ -1250,7 +1236,6 @@
     "change": "フォールバックモデルを変更",
     "defaultModel": "既定のモデル",
     "noneShort": "最終手段なし",
-    "description": "バックエンドのクォータが尽きると、それに依存するミッションとタスクは連鎖的に停止せず、フォールバックのバックエンドで再開します。",
     "model": "フォールバックモデル",
     "modelDescription": "タスク、シリーズ、モデル対応表のいずれも有効な対象を提示できないときに、最終手段として使うバックエンドとモデル。",
     "backendDefault": "{backend} · 既定のモデル",
@@ -1593,6 +1578,7 @@
     "workingHintQueue": "Enter で次のターンのキューに追加 · {mod}+Enter で誘導",
     "steerUnavailableQueued": "このエージェントは今は方向を変えられません — メッセージをターン終了時のキューに追加しました",
     "messageQueuedInline": "メッセージをキューに追加しました — 現在のターンの終了時に送信されます",
+    "commandDone": "/{name}：完了",
     "voiceDictationUnavailable": "このブラウザーでは音声入力を利用できません。",
     "voiceDictationDesktopUnavailable": "このデスクトップアプリでは音声入力を利用できません。Timon を更新してください。またはこのコンピューターは対応していません。Chrome または Edge で Timon を開くと動作します。",
     "dictationUnavailable": "音声入力を利用できません: {error}",
@@ -1830,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "グローバルな指示",
-    "description": "すべてのエージェントに求めること。起動のたびに Timon のプリアンブルの直後に送られます: 使用言語、コミットの書き方、テストの方法など。プロジェクトのルールはプロジェクトの AGENTS.md に、エージェント固有のものはそのアイデンティティドキュメントに書きます。",
-    "path": "ファイル: {path}",
-    "limit": "{tokens} · 最大 {max} 文字",
-    "empty": "まだ何もありません。すべてのエージェントはあなたの指示なしで開始します。",
     "loading": "指示を読み込み中…",
     "error": "指示を読み込めませんでした: {message}"
   },
@@ -2202,7 +2184,6 @@
     "gone": "{name} という名前のシークレットはありません。",
     "saved": "シークレットを保存しました。",
     "confirmDelete": "{name} を削除しますか？これを使っているエージェントはアクセスを失います。",
-    "confirmDeleteValue": "{name} のこの値を削除しますか？",
     "notConfigured": "未設定",
     "newTitle": "新しいシークレット",
     "newHint": "プロジェクト、エージェント、プラグインに公開するまで、誰も受け取りません。",
@@ -2323,10 +2304,8 @@
       "none": "選択肢がありません"
     },
     "access": {
-      "receivedBy": "受け取り先",
       "remove": "削除",
-      "addRecipient": "追加",
-      "deleteValue": "この値を削除"
+      "addRecipient": "追加"
     },
     "apart": {
       "title": "別の値",
@@ -2357,6 +2336,10 @@
         "erase": "消去",
         "fill": "ブラウザで入力"
       }
+    },
+    "vault": {
+      "count": "{count, plural, other {シークレット # 件}}",
+      "countToCheck": "要確認 {count} 件"
     }
   },
   "pluginsPage": {
@@ -2526,7 +2509,6 @@
     "emptyBody": "実行中または待機中のタスクはありません。"
   },
   "systemSettings": {
-    "description": "このマシンでの Timon の実行方法。このタブはスーパー管理者だけに表示されます。",
     "forbidden": "インストール情報を表示できるのはスーパー管理者だけです。",
     "loadError": "インストール情報を読み取れません。デーモンが実行中か確認してください。",
     "unknown": "不明",
@@ -2599,6 +2581,8 @@
     "dataTitle": "エクスポートとインポート",
     "exportWhy": "データフォルダーに書き出す、データのポータブルなアーカイブ。シークレットは含まれません。",
     "export": "データをエクスポート",
+    "exportAction": "エクスポート",
+    "import": "アーカイブをインポート",
     "exporting": "エクスポート中…",
     "exported": "アーカイブを書き出しました: {path}",
     "exportFailed": "エクスポートに失敗しました。",
@@ -2611,14 +2595,12 @@
     "reportPreparing": "準備中…",
     "saveReport": "レポートを保存",
     "showReport": "レポートを表示",
-    "hideReport": "レポートを隠す",
     "openLogs": "ログフォルダーを開く",
     "openAbout": "Timon とサードパーティライセンスについて",
     "reportCopied": "診断をコピーしました: サポートへの問い合わせ (Discord、メール) に貼り付けてください。",
     "reportCopyFailed": "クリップボードがコピーを拒否しました: 下のレポートを選択して手動でコピーするか、保存してください。",
     "reportSaved": "レポートを {name} としてダウンロードしました。",
     "reportFailed": "レポートを準備できませんでした。",
-    "findingsTitle": "検出された問題",
     "findingsNone": "既知の問題は検出されませんでした。",
     "logsFolder": "ログフォルダー",
     "logsFolderHint": "デーモンとアプリで 1 日 1 ファイル、既定で 14 日間保持されます (「ログの保持期間」設定)。新しい行は各ファイルの末尾にあります。"
@@ -2819,7 +2801,6 @@
       "close": "閉じる",
       "loading": "音声入力エンジンの状態を読み込み中…",
       "unavailable": "このコンピューターではローカルの音声入力を利用できません。",
-      "progressLabel": "音声モデルのダウンロード",
       "downloading": "ダウンロード中… {total} 中 {received}",
       "paused": "{total} 中 {received} で一時停止",
       "verifying": "ダウンロードしたファイルを確認中…",
@@ -2835,11 +2816,9 @@
     },
     "settings": {
       "models": "モデル",
-      "manage": "管理",
       "description": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする {size} の音声モデルを使います。",
       "descriptionNoSize": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする音声モデルを使います。",
-      "notDownloaded": "音声モデルはダウンロードされていません。",
-      "delete": "音声モデルを削除"
+      "notDownloaded": "音声モデルはダウンロードされていません。"
     },
     "voice": {
       "language": "言語",
@@ -2933,7 +2912,6 @@
     "hint": "「システムの言語」は、ブラウザーまたはコンピューターの言語に従います。変更するとページが再読み込みされます。"
   },
   "voiceSettings": {
-    "title": "音声入力",
     "pushToTalk": "キーを押している間だけ話す",
     "pushToTalkDescription": "キーを押している間は音声入力が開き、離すとすぐに閉じます。オフの場合は、マイクボタンで切り替えます。",
     "keyDescription": "押し続けたいキーを押してください。Escape でキャンセル。文字を入力するキーは使えません — メッセージの入力を妨げるためです。",
@@ -2978,7 +2956,6 @@
         "none": "なし"
       }
     },
-    "intro": "すべての LLM プロバイダーとそのモデルを管理します。変更は Timon を再起動せずに適用されます。",
     "saved": "プロバイダーを更新しました。",
     "keyHintEdit": "保存済みのキーを維持するには空欄のままにしてください。入力すると保管庫のキーが置き換えられ、二度と表示されません。",
     "picto": {
@@ -3220,22 +3197,13 @@
     "ownedBy": "所有者: {name}"
   },
   "missionRail": {
-    "summary": "{filter} · {count}",
-    "all": "すべて",
-    "otherRole": "その他",
     "filter": "ミッションを絞り込む",
-    "role": "ロール",
     "display": "表示",
     "automated": "自動化されたミッション",
-    "groupByOrchestrator": "オーケストレーターごとにグループ化",
-    "expandSubagents": "サブエージェントを展開",
     "avatar": "アバター",
     "open": "開く",
     "newMission": "新しいミッション",
     "working": "作業中",
-    "expandGroup": "{count} 件のミッションを表示",
-    "collapseGroup": "{count} 件のミッションを隠す",
-    "contextHead": "参考として表示: {role} のミッションではありません",
     "kill": "このミッションを停止",
     "killConfirm": "このミッションを停止しますか？エージェントはターンの途中で停止されます。",
     "noMissions": "ミッションはありません。最初のメッセージで作成されます。",

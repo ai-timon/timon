@@ -214,15 +214,15 @@ test('Settings → Appearance: the style choice stores the choice, and say so wh
   const { resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { AgentMascotHost } = await import('./agent-mascot');
   const { mascotStylePref } = await import('./mascot-style-pref');
-  const { MascotAnimationSetting } = await import('@/plugins-client/ui-theme-appearance');
+  const { MascotRows } = await import('@/plugins-client/ui-theme-appearance');
   resetSlotsForTests();
   const w = await mount(t, { webgl2: true });
   await w.act(async () => { await mascotStylePref().set('3d'); });
   await w.render(React.createElement('div', null,
-    React.createElement(MascotAnimationSetting),
+    React.createElement(MascotRows),
     React.createElement(AgentMascotHost, { look: { shape: 'gem' }, size: 40 })));
-  const radio = (style: string) => w.document.querySelector<HTMLButtonElement>(`[data-choice="mascot-style"] [data-option="${style}"]`)!;
-  const pressed = (style: string) => radio(style).getAttribute('aria-pressed') === 'true';
+  const radio = (style: string) => Array.from(w.document.querySelectorAll<HTMLButtonElement>('[data-choice="mascot-style"] [role=radio]')).find((b) => b.textContent === style.toUpperCase())!;
+  const pressed = (style: string) => radio(style).getAttribute('aria-checked') === 'true';
   assert.equal(pressed('3d'), true, '3D by default');
   assert.equal(pressed('2d'), false);
   assert.ok(!w.document.querySelector('[data-mascot-style-no-webgl]'), 'no warning where 3D draws');
@@ -236,8 +236,8 @@ test('Settings → Appearance: the style choice stores the choice, and say so wh
 });
 
 test('Settings → Appearance: without WebGL2 the setting warns that mascots stay 2D', async (t) => {
-  const { MascotAnimationSetting } = await import('@/plugins-client/ui-theme-appearance');
+  const { MascotRows } = await import('@/plugins-client/ui-theme-appearance');
   const w = await mount(t, { webgl2: false });
-  await w.render(React.createElement(MascotAnimationSetting));
+  await w.render(React.createElement(MascotRows));
   assert.ok(w.document.querySelector('[data-mascot-style-no-webgl]'));
 });

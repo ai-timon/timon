@@ -1,5 +1,5 @@
 /**
- * Settings › System › Privacy, the part of this package: one row,
+ * Settings › Security & data › Privacy, the part of this package: one row,
  * "Share anonymous usage statistics", its state at the left, "Turn off" or
  * "Turn on" at the right, what is sent and the privacy notice in the "…"
  * menu. When the environment (`TIMON_TELEMETRY`) or `timon.config.json`

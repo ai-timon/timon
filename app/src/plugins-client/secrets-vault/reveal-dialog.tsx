@@ -11,17 +11,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
 import { t } from '@/lib/i18n';
+import { VaultStep } from './vault-frame';
 
 /** How long a revealed value stays on screen. */
 const AUTO_HIDE_MS = 30_000;
@@ -111,62 +104,39 @@ export function RevealDialog({
   }
 
   return (
-    <Dialog open={secret !== null} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('secretsPage.reveal.title', { name: secret?.name ?? '' })}</DialogTitle>
-          <DialogDescription>
-            {t(value === null ? 'secretsPage.reveal.askPassword' : 'secretsPage.reveal.autoHide', {
-              seconds: String(AUTO_HIDE_MS / 1000),
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        {value === null ? (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <Input
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={password}
-              placeholder={t('secretsPage.reveal.passwordPlaceholder')}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={close}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" disabled={busy || !password}>
-                {t('secretsPage.reveal.confirm')}
-              </Button>
-            </DialogFooter>
-          </form>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {/* code-font: the value is a token to read character by character */}
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 font-mono text-[12px]">
-              {shown ? value : '•'.repeat(Math.min(value.length, 40))}
-            </pre>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setShown((s) => !s)}>
-                {t(shown ? 'secretsPage.reveal.hide' : 'secretsPage.reveal.show')}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => void copy()}>
-                {t('secretsPage.reveal.copy')}
-              </Button>
-              <Button type="button" onClick={close}>
-                {t('secretsPage.reveal.close')}
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+    <VaultStep
+      open={secret !== null}
+      title={t('secretsPage.reveal.title', { name: secret?.name ?? '' })}
+      description={t(value === null ? 'secretsPage.reveal.askPassword' : 'secretsPage.reveal.autoHide', {
+        seconds: String(AUTO_HIDE_MS / 1000),
+      })}
+      onClose={close}
+      onSubmit={() => { if (value === null) void submit(); }}
+      footer={value === null ? <>
+        <Button variant="ghost" onClick={close}>{t('common.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={busy} disabled={!password}>{t('secretsPage.reveal.confirm')}</Button>
+      </> : <>
+        <Button onClick={() => setShown((s) => !s)}>{t(shown ? 'secretsPage.reveal.hide' : 'secretsPage.reveal.show')}</Button>
+        <Button onClick={() => void copy()}>{t('secretsPage.reveal.copy')}</Button>
+        <Button variant="primary" onClick={close}>{t('secretsPage.reveal.close')}</Button>
+      </>}
+    >
+      {value === null ? (
+        <Input
+          type="password"
+          label={t('secretsPage.reveal.passwordPlaceholder')}
+          autoComplete="current-password"
+          autoFocus
+          value={password}
+          error={error}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      ) : (
+        // code-font: the value is a token to read character by character
+        <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-kit-item bg-kit-surface-sunken p-3 font-mono text-kit-small text-kit-foreground">
+          {shown ? value : '•'.repeat(Math.min(value.length, 40))}
+        </pre>
+      )}
+    </VaultStep>
   );
 }

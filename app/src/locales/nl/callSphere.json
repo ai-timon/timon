@@ -1,8 +1,6 @@
 {
   "callSphere": {
     "title": "Gespreksbol",
-    "more": "Meer tonen",
-    "less": "Minder tonen",
     "choose": "Kies een stijl voor de gespreksbol",
     "from": "Van {plugin}",
     "unavailable": "De gekozen stijl is nu niet beschikbaar. De standaardstijl wordt gebruikt.",

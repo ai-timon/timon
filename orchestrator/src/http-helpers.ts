@@ -18,6 +18,8 @@ import { loadConfig, spawnAgent } from './agent.js';
 import { COMPARE_CHANNEL, COMPARE_CHANNEL_RESERVED } from './compare-missions.js';
 import { dbApi } from './db.js';
 import { expandSlashCommand } from './slash.js';
+import { ChatCommandError, runChatCommand, writtenByPerson, type ChatCommandOutcome } from './chat-commands.js';
+import { identityFromRequest } from './plugins/als.js';
 import { delegationRefusal } from './delegation-guard.js';
 import {
   composeChatTurn,
@@ -45,6 +47,8 @@ type SpawnBody = {
   input?: string;
   source_channel?: string;
   source_meta?: unknown;
+  /** `false`: the text is not the person's own, no plugin command runs on it. */
+  commands?: unknown;
   /**
    * Explicit session control:
    *   undefined → auto: orchestrator resumes the agent's latest session
@@ -245,10 +249,26 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
     return;
   }
   const slashCwd = agentConfig?.cwd;
-  const slash = await expandSlashCommand(rawMission, { cwd: slashCwd });
   // The id is drawn HERE, not by `spawnAgent`: the attachments of this first
   // turn live under it, and their paths are inside the message it spawns with.
+  // A plugin command is told it too: what it starts belongs to that conversation.
   const missionId = randomUUID();
+  let command: ChatCommandOutcome | null;
+  try {
+    command = await runChatCommand(rawMission, writtenByPerson(body) ? identityFromRequest(req) : undefined, {
+      missionId, agent, newConversation: true, cwd: slashCwd,
+    });
+  } catch (err) {
+    if (!(err instanceof ChatCommandError)) throw err;
+    res.status(502).json(apiError('chat_command_failed', err.message, { command: err.command }));
+    return;
+  }
+  // Answered by the plugin alone: no conversation to open.
+  if (command?.kind === 'done') {
+    res.status(200).json({ ok: true, command: command.receipt });
+    return;
+  }
+  const slash = command?.slash ?? await expandSlashCommand(rawMission, { cwd: slashCwd });
   const skipped: SkippedAttachment[] = [];
   const persisted = persistChatAttachments(missionId, body.attachments, skipped);
   const turn = composeChatTurn(slash, persisted, body.pasted, body.voiceContext);

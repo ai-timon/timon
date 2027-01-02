@@ -412,6 +412,12 @@ export function sseHandler(req: Request, res: Response): void {
       writeEvent('notifications_changed', ev, true);
       return;
     }
+    // The screens read the groups again behind their route: nothing of them travels here.
+    if (ev.kind === 'mission_groups_changed') {
+      if (filter !== null || !viewer) return;
+      if (ev.ownerUserId === null || ev.ownerUserId === viewer.id) writeEvent('mission_groups_changed', { kind: ev.kind });
+      return;
+    }
     // A proposal of a project's forge moved: global stream only, for a viewer
     // who may read the proposals (`forge-proposal-routes.ts`). Ids only.
     if (ev.kind === 'forge_proposals_changed') {

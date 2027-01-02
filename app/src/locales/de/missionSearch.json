@@ -1,0 +1,23 @@
+{
+  "missionSearch": {
+    "placeholder": "Suchen",
+    "label": "Missionen nach Id oder Gesagtem suchen",
+    "clear": "Suche löschen",
+    "searching": "Suche läuft…",
+    "failed": "Die Suche ist fehlgeschlagen. Versuchen Sie es gleich noch einmal.",
+    "none": "Keine Mission passt zu „{q}“.",
+    "indexing": "Der Verlauf wird noch indiziert: Ältere Missionen können fehlen.",
+    "count": "{count, plural, one {# Mission} other {# Missionen}}",
+    "archived": "Archiviert",
+    "byDate": "Nach Datum suchen",
+    "activeDay": "mit Missionen",
+    "noneThen": "Keine Mission gefunden.",
+    "countMore": "{count, plural, one {Die neueste Mission} other {Die neuesten # Missionen}}",
+    "period": {
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "week": "Letzte 7 Tage",
+      "month": "Dieser Monat"
+    }
+  }
+}

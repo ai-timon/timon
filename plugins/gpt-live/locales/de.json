@@ -1,5 +1,5 @@
 {
-  "enable": "Unterhaltungsmodus aktivieren",
+  "enable": "GPT-Live-Gespräch",
   "toggleFailed": "Die Einstellung konnte nicht geändert werden.",
   "pace": "Sprechtempo",
   "paceCalm": "Ruhig",
@@ -13,5 +13,6 @@
   "hostAccount": "Codex auf diesem Computer",
   "codexSignedOut": "Codex ist nicht mit ChatGPT angemeldet.",
   "codexReady": "Bereit: Ihre ChatGPT-Anmeldung wird verwendet (Codex {version}).",
-  "disabled": "GPT-Live ist in den Einstellungen ausgeschaltet."
+  "disabled": "GPT-Live ist in den Einstellungen ausgeschaltet.",
+  "paceHint": "Ab dem nächsten Anruf"
 }

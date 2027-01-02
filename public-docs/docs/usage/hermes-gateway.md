@@ -33,7 +33,7 @@ Timon accepts plain `http://` only for an address on your own machine, your loca
 ## Connect it
 
 1. Turn the plugin on: it ships with Timon, switched off. An administrator enables **Hermes Gateway** from the **Marketplace** page, or runs `timon plugin enable hermes-gateway` (see [Marketplace](./plugins-gallery.md)).
-2. In **Settings → Secrets → Connections**, choose **Add a connection** and pick **Hermes Gateway**:
+2. In **Settings → Integrations → Connections**, choose **Add a connection** and pick **Hermes Gateway**:
    - the gateway's address (`https://…`, or `http://…` for a local or Tailscale address, with *This service is on my machine or local network* ticked);
    - **Hermes profile**: leave it empty for the default profile, or give the profile name;
    - **API server key**: the `API_SERVER_KEY` of that profile.
@@ -57,7 +57,7 @@ An agent tied to one gateway serves **your account only**: anyone else who talks
 
 ## Change a gateway
 
-To change a gateway's address, profile, key or *local network* setting, choose **Edit** on its connection in **Settings → Secrets → Connections**. The form opens with its current values, except the key: leave **API server key** empty to keep the current one, or type the new key to replace it. A new address (another host or port) or a change of *local network* waits for an administrator's approval again, and the form says so before you save; a new profile or path on the same address does not.
+To change a gateway's address, profile, key or *local network* setting, choose **Edit** on its connection in **Settings → Integrations → Connections**. The form opens with its current values, except the key: leave **API server key** empty to keep the current one, or type the new key to replace it. A new address (another host or port) or a change of *local network* waits for an administrator's approval again, and the form says so before you save; a new profile or path on the same address does not.
 
 ## What works
 

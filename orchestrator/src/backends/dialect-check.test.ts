@@ -43,6 +43,7 @@ test('each declared capability without its member is named', () => {
   assert.match(problemsOf({ permissionsByAgent: () => true }), /permissionsByAgent.*protocol/);
   assert.match(problemsOf({ persistentProcess: false, openSession: () => ({}) }), /openSession.*persistentProcess: true/);
   assert.match(problemsOf({ setModel: async () => true }), /setModel.*persistentProcess/);
+  assert.match(problemsOf({ aside: async () => null }), /aside.*persistentProcess/);
   // A process per turn that is not resumable ACROSS missions still resumes between two turns of one mission.
   assert.equal(problemsOf({ sessionStore: 'per-mission', sessionResumable: false, isSessionNotFoundError: () => true }), '');
   assert.match(problemsOf({ sessionStore: 'global', sessionResumable: false }), /resumable by construction/);

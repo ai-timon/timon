@@ -1,5 +1,5 @@
 {
-  "enable": "Enable conversation mode",
+  "enable": "GPT-Live conversation",
   "toggleFailed": "The setting could not be changed.",
   "pace": "Speaking pace",
   "paceCalm": "Calm",
@@ -13,5 +13,6 @@
   "hostAccount": "Codex on this computer",
   "codexSignedOut": "Codex is not signed in with ChatGPT.",
   "codexReady": "Ready: your ChatGPT sign-in is used (Codex {version}).",
-  "disabled": "GPT-Live is turned off in the settings."
+  "disabled": "GPT-Live is turned off in the settings.",
+  "paceHint": "From the next call"
 }

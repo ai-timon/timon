@@ -20,6 +20,7 @@ Your plugin can read how a user arranged their screen, ask them to change it, se
 | `layout:presets` | `ctx.layout.widgets.presetSave`, `islands.presetSave` — saves the current arrangement as a named preset of the user's Layouts menu |
 | `chat:media` | `ctx.chat.showMedia` (sensitive: Timon fetches an address or reads a file for you; an https source also needs `http:outbound`) |
 | `chat:command` | `ctx.chat.proposeCommand`, `ctx.chat.commandRequests.get` (sensitive: the user may paste the command into their terminal) |
+| `chat:commands:register` | `ctx.chatCommands.register` (sensitive: your plugin reads what follows its command). See [Chat commands and questions to a model](chat-commands.md) |
 | `onboarding:read` | `ctx.onboarding.profile()` |
 
 ## Whose screen

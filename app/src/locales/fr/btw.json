@@ -1,0 +1,18 @@
+{
+  "btw": {
+    "title": "Question annexe",
+    "command": "Poser une question annexe sans interrompre l'agent",
+    "commandArgument": "<question>",
+    "commandBadge": "intégrée",
+    "first": "Poser une question annexe…",
+    "followUp": "Poser une autre question…",
+    "ask": "Demander",
+    "pending": "Réponse en cours…",
+    "copy": "Copier la réponse",
+    "retry": "Redemander",
+    "close": "Fermer",
+    "unreachable": "La question annexe n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez.",
+    "noConversation": "Commencez d'abord la conversation : une question annexe porte sur ce qui s'y est dit.",
+    "noAttachments": "Une question annexe ne prend pas de pièce jointe. Retirez-la, ou envoyez un message ordinaire."
+  }
+}

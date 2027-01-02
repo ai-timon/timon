@@ -353,8 +353,17 @@ import type { Capability } from '../host/types.js';
  * 44 — live figures for the blank widgets: `ctx.dataSources.register` and its
  * permission `data-sources:provide`. The plugin fetches, Timon reads it for one
  * account, only while a widget that uses it is on screen.
+ *
+ * 45 — what missions are for: `ctx.missionGroups.register` and its permission
+ * `mission-groups:provide`. The plugin names groups and their work, Timon finds
+ * the missions behind it.
+ * Also 45 — a slash command in the chat (`ctx.chatCommands.register`, permission
+ * `chat:commands:register`) and one question to a model without tools
+ * (`ctx.models.ask`, permission `models:ask`). Both on every backend. Same wave,
+ * so that work survives an exhausted quota: `turn_complete` says when a turn
+ * stopped on one (`quota`), and `ctx.missions.send` takes `fallback`.
  */
-export const PLUGIN_API_VERSION = 44;
+export const PLUGIN_API_VERSION = 45;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -388,6 +397,11 @@ export const CONTRACTS_API_VERSION = 39;
 
 /** First contract that knows `ctx.dataSources` and the `data-sources:provide` permission. */
 export const DATA_SOURCES_API_VERSION = 44;
+
+/** First contract that knows `ctx.missionGroups` and the `mission-groups:provide` permission. */
+export const MISSION_GROUPS_API_VERSION = 45;
+/** First contract that knows `ctx.chatCommands`, `ctx.models` and their permissions. */
+export const CHAT_COMMANDS_API_VERSION = 45;
 
 /** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
 export const GOOGLE_API_VERSION = 22;
@@ -445,6 +459,7 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'voice.engine': 40, 'speech.engine': 40, 'call.bubble': 40,
   'mcp.lead': 42,
   'call.sphere.style': 43,
+  'mission.row': 45,
   notices: 17,
   'notices.card': 17,
   'updates.dialog': 17,
@@ -655,6 +670,12 @@ export const PLUGIN_PERMISSIONS = [
   'mcp:attach',
   // API 44 — live figures for the blank widgets (`ctx.dataSources`).
   'data-sources:provide',
+  // API 45 — what missions are for (`ctx.missionGroups`).
+  'mission-groups:provide',
+  // API 45 — a slash command in the chat (`ctx.chatCommands`). Sensitive.
+  'chat:commands:register',
+  // API 45 — one question to a model, without tools (`ctx.models`).
+  'models:ask',
 ] as const;
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 
@@ -698,6 +719,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'questions:answer', // validates dangerous tool requests on the owner's behalf
   'chat:media', // puts a picture or video in the owner's conversation; an https source makes the daemon fetch it
   'chat:command', // proposes a command the owner may paste into their terminal
+  'chat:commands:register', // reads what a person types after its slash command and decides what the agent receives
   'agents:docs:read', // an agent's instructions
   'agents:docs:write', // rewrites an agent's instructions
   'agents:export', // the whole definition of any agent the account may read: instructions, documents, routines
@@ -757,6 +779,14 @@ export const SIGNED_ONLY_PLUGIN_PERMISSIONS = Object.freeze([
   'contracts:implement', // whoever answers a contract receives what its owner sends
 ] as const satisfies readonly PluginPermission[]);
 
+/**
+ * Whether a manifest asks to spend the machine's AI subscriptions, by missions or
+ * by questions to a model: the operator's approval for starting missions covers both.
+ */
+export function spendsSubscriptions(permissions: readonly string[]): boolean {
+  return permissions.includes('missions:spawn') || permissions.includes('models:ask');
+}
+
 /** The sensitive ones among `permissions`, in their order. */
 export function sensitivePermissions(permissions: readonly string[]): string[] {
   return permissions.filter((permission) => SENSITIVE.has(permission));
@@ -771,6 +801,7 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'call:bubble', // displays the current call and its recent turns
   'call:sphere', // draws the call sphere from who is heard and how loud, no content
   'missions:spawn', // the caller's own missions, bounded by the operator's `pluginPolicy.spawn`
+  'models:ask', // a text the plugin already holds, to a model with no tool; bounded by `pluginPolicy.spawn` and `pluginPolicy.models`
   'missions:read', // the caller's missions and their skeleton, no content
   'kanban:write', // creates and updates tasks on the caller's own board
   'kanban:read', // the caller's own tasks
@@ -790,6 +821,7 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'usage:read', // aggregated usage figures
   'usage:collect', // reports usage for a backend
   'data-sources:provide', // offers figures of its own to a widget; it reads nothing of Timon's
+  'mission-groups:provide', // names groups of its own; it reads no mission and learns nothing of them
   'events:register', // declares events in the plugin's own namespace
   'events:publish', // publishes events in the plugin's own namespace
   'contracts:define', // names a contract in the plugin's own namespace; only signed plugins can answer it
@@ -1905,6 +1937,13 @@ export function readManifest(
   }
   if (manifest.permissions.includes('data-sources:provide') && manifest.apiVersion < DATA_SOURCES_API_VERSION) {
     return fail('manifest', `permission \`data-sources:provide\` needs \`apiVersion: ${DATA_SOURCES_API_VERSION}\` or later`);
+  }
+  if (manifest.permissions.includes('mission-groups:provide') && manifest.apiVersion < MISSION_GROUPS_API_VERSION) {
+    return fail('manifest', `permission \`mission-groups:provide\` needs \`apiVersion: ${MISSION_GROUPS_API_VERSION}\` or later`);
+  }
+  if (manifest.apiVersion < CHAT_COMMANDS_API_VERSION) {
+    const newer = manifest.permissions.find((permission) => permission === 'chat:commands:register' || permission === 'models:ask');
+    if (newer) return fail('manifest', `permission \`${newer}\` needs \`apiVersion: ${CHAT_COMMANDS_API_VERSION}\` or later`);
   }
   if (manifest.implements?.length && !manifest.permissions.includes('contracts:implement')) {
     return fail('manifest', '`implements` requires permission `contracts:implement`');

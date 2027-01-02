@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
+import { PillTabs } from '@/components/kit/actions/pill-tabs';
+import { SettingsRow } from '@/components/kit/display/settings-row';
 import { t } from '@/lib/i18n';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { SegmentedChoice } from '@/components/settings/row-controls';
 import { chooseDockIcon, DOCK_ICONS, readDockIcon, type DockIcon } from '@/lib/dock-icon';
 
 const DOCK_ICON_OPTIONS: Record<DockIcon, { label: string; picture: string }> = {
@@ -17,7 +17,7 @@ const DOCK_ICON_OPTIONS: Record<DockIcon, { label: string; picture: string }> = 
  * runs. Rendered only where the shell answers, so the web, Windows, Linux
  * and a window showing another machine never see it.
  */
-export function DockIconSetting(): ReactElement | null {
+export function DockIconRow(): ReactElement | null {
   const [icon, setIcon] = useState<DockIcon | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -40,24 +40,18 @@ export function DockIconSetting(): ReactElement | null {
   };
 
   return (
-    <div data-dock-icon-setting="">
-      <ProviderSection title={t('appearance.dockIconTitle')}>
-        <ProviderSettingRow
-          // eslint-disable-next-line @next/next/no-img-element -- a static file of public/, shown at its own size
-          leading={<img src={DOCK_ICON_OPTIONS[icon].picture} alt="" width={32} height={32} className="size-8" />}
-          title={t('appearance.dockIconRow')}
-          action={(
-            <SegmentedChoice
-              name="dock-icon"
-              label={t('appearance.dockIconTitle')}
-              options={DOCK_ICONS.map((id) => ({ id, label: t(DOCK_ICON_OPTIONS[id].label) }))}
-              value={icon}
-              disabled={saving}
-              onChoose={(next) => { void choose(next); }}
-            />
-          )}
-        />
-      </ProviderSection>
-    </div>
+    <SettingsRow
+      data-dock-icon-setting=""
+      variant="segmented"
+      // eslint-disable-next-line @next/next/no-img-element -- a static file of public/, shown at its own size
+      head={<img src={DOCK_ICON_OPTIONS[icon].picture} alt="" width={32} height={32} className="size-8" />}
+      title={t('appearance.dockIconTitle')}
+      description={t('appearance.dockIconRow')}
+      control={({ disabled, ...p }) => (
+        <PillTabs {...p} aria-label={t('appearance.dockIconTitle')} aria-disabled={disabled || saving || undefined} size="xs" data-choice="dock-icon"
+          options={DOCK_ICONS.map((id) => ({ value: id, label: t(DOCK_ICON_OPTIONS[id].label) }))}
+          value={icon} onValueChange={(id) => { void choose(id as DockIcon); }} />
+      )}
+    />
   );
 }

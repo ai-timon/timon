@@ -425,15 +425,14 @@
     "pluginLinksWaiting": "{count, plural, one {# pedido aguardando} other {# pedidos aguardando}}"
   },
   "profile": {
-    "eyebrow": "Conta",
     "title": "Perfil",
-    "description": "Seu nome, sua foto, o endereço com o qual você entra e sua senha.",
     "identityTitle": "Identidade",
     "identityDescription": "Como você aparece em toda a instância.",
+    "pictureTitle": "Foto",
+    "avatarAdjust": "Ajustar o enquadramento",
+    "signInTitle": "Login",
     "firstName": "Nome",
     "lastName": "Sobrenome",
-    "save": "Salvar",
-    "saving": "Salvando…",
     "saved": "Perfil atualizado.",
     "saveError": "Não foi possível atualizar o perfil.",
     "nameRequired": "Um nome é obrigatório.",
@@ -458,9 +457,7 @@
     "emailLinkCopyFailed": "Não foi possível copiar o link."
   },
   "licensePage": {
-    "eyebrow": "Conta",
     "title": "Licença",
-    "description": "Com o que esta instalação funciona e onde informar uma chave.",
     "currentTitle": "Licença atual",
     "plan": "Plano",
     "planUnnamed": "Plano sem nome",
@@ -473,6 +470,8 @@
     "noneTitle": "Free — nenhuma licença necessária",
     "noneDescription": "O Timon funciona localmente com todos os recursos e plugins, para um superadmin ativo. Nenhuma chave, cadastro ou renovação é necessário. Ative uma licença apenas para adicionar contas.",
     "buy": "Ver licenças em {domain}",
+    "offersTitle": "Outras ofertas",
+    "offersOpen": "Ver",
     "replaceTitle": "Substituir a licença",
     "machineTitle": "Esta máquina",
     "machineDescription": "Dê um nome a esta instalação para distingui-la das outras que compartilham a licença. O nome é definido uma única vez e não pode ser alterado.",
@@ -523,13 +522,10 @@
     "retry": "Tentar novamente"
   },
   "activate": {
-    "title": "Ativar o Timon",
-    "description": "Cole a chave de ativação que você recebeu (trocada com o servidor de licenças) ou um token de licença (verificado localmente, sem precisar de rede).",
     "rejected": "Licença rejeitada",
     "deviceMismatch": "este dispositivo é {device}",
     "installed": "Licença instalada — edição {edition}. Os módulos estão sendo atualizados agora.",
     "checking": "Verificando…",
-    "submit": "Instalar a licença",
     "downgradeConfirm": "Esta licença concede menos do que a instalada ({current} → {next}). Substituir mesmo assim?",
     "downgradeCancelled": "A licença atual foi mantida."
   },
@@ -558,7 +554,6 @@
     "handLeft": "Esquerda",
     "agentsButton": "Botão dos agentes",
     "putBack": "Voltar ao lugar",
-    "themeLayoutTitle": "Tema e layout",
     "tintNative": "Cinzas nativos",
     "tintLightTitle": "Tom do modo claro",
     "tintDarkTitle": "Tom do modo escuro",
@@ -566,11 +561,7 @@
     "primaryTitle": "Cor de destaque",
     "styleRow": "Estilo",
     "zoomRow": "Texto e controles",
-    "done": "Concluído",
-    "change": "Alterar",
     "zoomTitle": "Tamanho da interface",
-    "zoomIn": "Maior",
-    "zoomOut": "Menor",
     "zoomReset": "Redefinir",
     "zoomError": "Não foi possível alterar o tamanho da interface.",
     "theme": "Tema",
@@ -579,14 +570,12 @@
     "emptyLayouts": "Nenhum layout disponível nesta conta.",
     "saveError": "Não foi possível salvar a aparência",
     "styleTitle": "Estilo e cor",
-    "primaryColor": "Cor de destaque personalizada",
     "primaryShades": "Destaque usado nos modos escuro e claro",
     "primaryReset": "Usar a cor do estilo",
     "tintLevels": "Níveis de fundo derivados desta cor",
     "tintReset": "Usar os cinzas nativos",
     "glassTitle": "Vidro fosco",
     "glassChrome": "Widgets, barra superior e navegação",
-    "glassBubbles": "Balões do chat",
     "glassBlur": "Desfoque",
     "glassTransparency": "Transparência",
     "glassTint": "Cor do vidro",
@@ -634,10 +623,6 @@
     "glassScopeIsland": "Ilha inteira",
     "glassScopeWidgets": "Widgets",
     "glassScopeBoth": "Ambos",
-    "widgetsTitle": "Estilo dos widgets",
-    "widgetsBorderless": "Sem bordas",
-    "widgetsTransparent": "Fundo transparente",
-    "mascotsTitle": "Mascotes",
     "mascotsAnimate": "Animar os mascotes",
     "mascotsStyle": "Estilo dos mascotes",
     "mascotsStyle3d": "3D",
@@ -687,7 +672,6 @@
       "color": "Cor de fundo",
       "themeColor": "Cor do tema",
       "preview": "Pré-visualização",
-      "previewHint": "Os painéis opacos continuam legíveis.",
       "patterns": {
         "hexagons": "Hexágonos",
         "grid": "Grade",
@@ -797,7 +781,6 @@
   },
   "agentTrash": {
     "title": "Agentes excluídos",
-    "help": "Um agente excluído aguarda aqui com sua configuração, prompt de sistema, documentos de identidade e memória. Restaurar o devolve com o mesmo nome.",
     "off": "A lixeira está desativada: excluir um agente é definitivo.",
     "keptForever": "Mantidos até você excluí-los definitivamente.",
     "keptDays": "Excluídos definitivamente {days, plural, one {# dia} other {# dias}} após a exclusão.",
@@ -810,7 +793,6 @@
     "restore": "Restaurar",
     "restoreLabel": "Restaurar {name}",
     "restored": "{name} restaurado",
-    "purge": "Excluir definitivamente",
     "purgeLabel": "Excluir {name} definitivamente",
     "purgeConfirm": "Excluir {name} definitivamente? Seus arquivos não poderão ser recuperados depois.",
     "purged": "{name} excluído definitivamente",
@@ -820,17 +802,7 @@
     "deletedToast": "{name} movido para a lixeira"
   },
   "resourceMemory": {
-    "title": "Predefinições de memória",
-    "detected": "RAM detectada: {ram} GB · Padrão automático: classe de {tier} GB (tolerância de 10% para a RAM reservada).",
-    "class": "Classe de RAM",
-    "mission": "Por missão",
-    "day": "Todas as missões, dia",
-    "night": "Todas as missões, noite",
-    "apply": "Aplicar a predefinição de memória de {ram} GB",
-    "saving": "Salvando…",
-    "gb": "{value} GB",
     "help": "Escolha uma classe de RAM para salvar estes três limites. Você pode editar cada campo depois. Os valores de ambiente e de configuração mantêm a prioridade. Os limites são atualizados no próximo ciclo do guarda; reduzi-los pode encerrar um processo que já esteja acima do limite.",
-    "saved": "Predefinição salva. Os valores efetivos aparecem nos campos acima.",
     "error": "Não foi possível aplicar ou recarregar a predefinição. Verifique as configurações e tente novamente."
   },
   "settingsPage": {
@@ -838,7 +810,6 @@
     "saveError": "Não foi possível salvar",
     "resetToDefault": "Restaurar o padrão",
     "saved": "Salvo",
-    "notificationsDescription": "Este dispositivo. A assinatura fica neste navegador, não em uma configuração global.",
     "categories": "Categorias",
     "selectCategory": "Categoria",
     "modified": "modificada",
@@ -851,7 +822,8 @@
     "outOfRange": "Entre {min} e {max}",
     "belowMin": "No mínimo {min}",
     "aboveMax": "No máximo {max}",
-    "secretConfigured": "Segredo configurado"
+    "secretConfigured": "Segredo configurado",
+    "restoreDefault": "Restaurar o valor padrão"
   },
   "devicesSettings": {
     "description": "Dispositivos que podem abrir esta máquina a partir de outra interface do Timon, com os direitos da sua conta. Autorize um com um código de uso único e revogue quando quiser.",
@@ -1092,34 +1064,32 @@
   "settingsDialog": {
     "backToSettings": "Voltar às configurações",
     "navGroup": {
+      "personal": "Pessoal",
       "agents": "Agentes",
+      "connections": "Conexões",
       "machine": "Este computador"
     },
     "close": "Fechar",
     "unsavedKept": "Sua última alteração ainda não foi salva. Salve-a ou feche com × ou Escape para descartá-la.",
     "category": {
-      "instructions": "Instruções",
       "interface": "Interface",
       "models": "Modelos de IA",
       "missions": "Missões",
-      "resources": "Recursos",
       "memory": "Memória",
-      "network": "Acesso e rede",
+      "network": "Dispositivos e rede",
+      "integrations": "Integrações",
+      "tools": "Ferramentas",
       "system": "Sistema",
-      "secrets": "Segredos",
-      "plugins": "Plugins"
+      "security": "Segurança e dados",
+      "plugins": "Plugins",
+      "notifications": "Notificações",
+      "voice": "Voz",
+      "agents": "Agentes"
     },
     "tab": {
-      "instructions": {
-        "preamble": "Preâmbulo do Timon",
-        "global": "Instruções globais"
-      },
       "interface": {
         "appearance": "Aparência",
-        "language": "Idioma",
-        "notifications": "Notificações",
-        "voice": "Voz",
-        "terminal": "Terminal"
+        "general": "Geral"
       },
       "models": {
         "backends": "Provedores",
@@ -1130,39 +1100,50 @@
       "missions": {
         "execution": "Execução",
         "permissions": "Permissões",
-        "cleanup": "Limpeza"
-      },
-      "resources": {
-        "confinement": "Confinamento",
-        "schedule": "Dia / noite"
+        "cleanup": "Limpeza",
+        "capacity": "Capacidade"
       },
       "memory": {
         "injection": "Injeção",
         "capture": "Captura",
-        "synthesis": "Síntese",
         "promotion": "Promoção e declínio",
-        "dreaming": "Sonhos",
-        "scoring": "Pontuação",
-        "obsidian": "Obsidian"
+        "obsidian": "Obsidian",
+        "night": "Trabalho noturno"
       },
       "network": {
-        "webui": "Interface web",
         "devices": "Dispositivos",
         "mobile-app": "App móvel",
-        "urls": "URLs e push",
-        "browser": "Navegador"
+        "machines": "Máquinas",
+        "webui": "Interface web",
+        "urls": "Endereços"
       },
       "system": {
-        "installation": "Instalação",
         "updates": "Atualizações",
-        "backup": "Backups e lixeira",
-        "diagnostics": "Logs e retenção",
+        "installation": "Instalação",
         "desktop": "Aplicativo para desktop",
-        "privacy": "Privacidade"
+        "diagnostics": "Logs e retenção"
       },
-      "secrets": {
-        "vault": "Cofre",
+      "notifications": {
+        "alerts": "Notificações"
+      },
+      "voice": {
+        "dictation": "Ditado",
+        "calls": "Chamadas"
+      },
+      "agents": {
+        "instructions": "Instruções"
+      },
+      "integrations": {
         "connections": "Conexões"
+      },
+      "tools": {
+        "browser": "Navegador",
+        "terminal": "Terminal"
+      },
+      "security": {
+        "vault": "Cofre",
+        "privacy": "Privacidade",
+        "backup": "Backups e lixeira"
       }
     }
   },
@@ -1177,10 +1158,7 @@
     "tabKeywords": {
       "interface": {
         "appearance": "tema escuro claro modo cores paleta aparência visual skin dark light theme colors look",
-        "language": "idioma língua locale português francês inglês tradução language french english",
-        "notifications": "push alertas navegador som selo notificações alerts browser sound badge",
-        "voice": "microfone mic fala ditado voz whisper gpt-live conversa falar speech dictation voice talk chamada chamadas",
-        "terminal": "shell console pty fonte font"
+        "general": "idioma língua locale português francês inglês tradução language french english tamanho zoom enter mão"
       },
       "models": {
         "backends": "claude codex provedor llm api modelo padrão ordem provider model default order assinatura conta entrar login conectar reconectar várias chatgpt plano código dispositivo subscription account sign in connect several plan device code add catalog registry acp endpoint compatible openai anthropic url key secret vault program binary cli path version update install authorize security token enable disable thinking context window",
@@ -1188,46 +1166,52 @@
         "breaker": "disjuntor circuit breaker turnos estéreis sterile turns sideline",
         "quotas": "limites de uso créditos assinatura plano redefinição usage limits credits subscription plan reset"
       },
-      "instructions": {
-        "preamble": "prompt de sistema regras agentes preâmbulo system prompt rules agents preamble",
-        "global": "prompt de sistema regras idioma estilo de commit todo agente claude.md agents.md system prompt rules language commit style every agent"
-      },
       "missions": {
         "execution": "concorrência paralelo missões ativas limite despertar varredura concurrency parallel live missions limit wake sweep",
         "permissions": "aprovar aprovação modo automático permitir negar ferramentas prompt tempo limite approve approval auto mode allow deny tools timeout",
-        "cleanup": "reaper worktree git excluir ocioso antigo tempo limite travada silenciosa turno orçamento delete idle old timeout hung stuck silent turn budget"
-      },
-      "resources": {
-        "confinement": "ram memória cpu proteção limite cgroup systemd predefinição memory guard limit preset",
-        "schedule": "dia noite horas nice cota de cpu day night hours quota"
+        "cleanup": "reaper worktree git excluir ocioso antigo tempo limite travada silenciosa turno orçamento delete idle old timeout hung stuck silent turn budget",
+        "capacity": "ram memória cpu proteção limite cgroup systemd predefinição memory guard limit preset dia noite horas nice cota de cpu day night hours quota"
       },
       "memory": {
         "obsidian": "vault notas segundo cérebro pasta caminho notes second brain folder path",
         "injection": "recordar injetar contexto resumo prompt recall inject context digest",
         "capture": "fatos aprendizados extrair facts learnings extract",
-        "synthesis": "sintetizar regras noturno synthesize rules nightly",
         "promotion": "promover declínio esquecer meia-vida limiar promote decay forget half-life threshold",
-        "dreaming": "sonhos noite ideias oportunidades dreams night ideas opportunities",
-        "scoring": "pontuação classificar relevância score rank relevance"
+        "night": "sintetizar regras noturno synthesize rules nightly pontuação classificar relevância score rank relevance sonhos noite ideias oportunidades dreams night ideas opportunities"
       },
       "network": {
-        "webui": "acesso remoto tailscale público porta lan escutar senha compartilhar remote access public port listen password share",
         "devices": "dispositivo dispositivos pareado pareamento código autorizar revogar conectado máquina remoto celular tablet sessão device paired pairing code authorize revoke connected machine remote phone session",
         "mobile-app": "app aplicativo móvel celular smartphone iphone ios android código qr relay tailscale cloudflare parear conectar escanear notificações",
-        "urls": "url domínio traefik https http host origem push vapid domain origin",
-        "browser": "navegador chrome devtools playwright proxy docker imagem web image"
+        "webui": "acesso remoto tailscale público porta lan escutar senha compartilhar remote access public port listen password share",
+        "urls": "url domínio traefik https http host origem domain origin"
       },
       "system": {
-        "installation": "versão sobre instalação serviço daemon tarefa launchagent systemd caminho pasta de dados log porta exportar importar backup atualização version about installation service task path data folder port export import update",
         "updates": "atualização atualizar nova versão verificar baixar instalador notas automática",
-        "backup": "backup backups arquivo noturno restaurar manter retenção dias lixeira excluído agente recuperar desfazer limpar archive nightly restore keep retention days trash deleted agent recover undo purge",
-        "diagnostics": "diagnóstico logs depuração diversos infra solução de problemas debug misc troubleshooting",
+        "installation": "versão sobre instalação serviço daemon tarefa launchagent systemd caminho pasta de dados log porta exportar importar backup atualização version about installation service task path data folder port export import update",
         "desktop": "desinstalar remover excluir electron aplicativo uninstall remove delete app",
-        "privacy": "privacidade telemetria análise uso estatísticas anônimo rastreamento desativar privacy telemetry analytics usage statistics anonymous tracking opt out"
+        "diagnostics": "diagnóstico logs depuração diversos infra solução de problemas debug misc troubleshooting"
       },
-      "secrets": {
-        "vault": "chaves de api tokens senhas credenciais cofre variáveis de ambiente api keys passwords credentials vault environment variables",
+      "notifications": {
+        "alerts": "push alertas navegador som selo notificações alerts browser sound badge vapid"
+      },
+      "voice": {
+        "dictation": "microfone mic fala ditado voz whisper gpt-live conversa falar speech dictation voice talk chamada chamadas",
+        "calls": "microfone mic fala ditado voz whisper gpt-live conversa falar speech dictation voice talk chamada chamadas tts"
+      },
+      "agents": {
+        "instructions": "prompt de sistema regras idioma estilo de commit todo agente claude.md agents.md system prompt rules language commit style every agent prompt de sistema regras agentes preâmbulo system prompt rules agents preamble"
+      },
+      "integrations": {
         "connections": "conexões de plugins serviços gateway url chave de api aprovação rede plugin connections services api key approval network"
+      },
+      "tools": {
+        "browser": "navegador chrome devtools playwright proxy docker imagem web image",
+        "terminal": "shell console pty fonte font"
+      },
+      "security": {
+        "vault": "chaves de api tokens senhas credenciais cofre variáveis de ambiente api keys passwords credentials vault environment variables",
+        "privacy": "privacidade telemetria análise uso estatísticas anônimo rastreamento desativar privacy telemetry analytics usage statistics anonymous tracking opt out",
+        "backup": "backup backups arquivo noturno restaurar manter retenção dias lixeira excluído agente recuperar desfazer limpar archive nightly restore keep retention days trash deleted agent recover undo purge"
       }
     },
     "rowKeywords": {
@@ -1241,7 +1225,9 @@
       "TIMON_GPT_LIVE_ENABLED": "voz conversa openai tempo real voice conversation realtime",
       "TIMON_GPT_LIVE_PACE": "voz conversa ritmo velocidade lento rápido",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formulário pergunta expirar expiração tempo limite contagem regressiva autônomo form question expire expiry timeout countdown autonomous"
-    }
+    },
+    "results": "Resultados",
+    "tryAnother": "Tente outra palavra."
   },
   "fallbackSettings": {
     "preferred": "Provedor preferido",
@@ -1250,7 +1236,6 @@
     "change": "Alterar o modelo de fallback",
     "defaultModel": "Modelo padrão",
     "noneShort": "Sem último recurso",
-    "description": "Quando um backend esgota a cota, as missões e tarefas que dependem dele reiniciam em um backend de fallback em vez de morrerem em cascata.",
     "model": "Modelo de fallback",
     "modelDescription": "O backend e o modelo usados como último recurso quando nem a tarefa, nem a série, nem a matriz de equivalência de modelos propõem um destino viável.",
     "backendDefault": "{backend} · modelo padrão",
@@ -1593,6 +1578,7 @@
     "workingHintQueue": "Enter coloca na fila para o próximo turno · {mod}+Enter redireciona",
     "steerUnavailableQueued": "este agente não pode ser redirecionado agora — mensagem na fila para o fim do turno",
     "messageQueuedInline": "mensagem na fila — ela será enviada ao fim do turno atual",
+    "commandDone": "/{name}: concluído",
     "voiceDictationUnavailable": "O ditado por voz não está disponível neste navegador.",
     "voiceDictationDesktopUnavailable": "O ditado por voz não está disponível neste aplicativo para desktop: atualize o Timon ou este computador não é compatível. Ele funciona quando o Timon é aberto no Chrome ou no Edge.",
     "dictationUnavailable": "Ditado indisponível: {error}",
@@ -1830,10 +1816,6 @@
   },
   "globalInstructions": {
     "title": "Instruções globais",
-    "description": "O que você quer de todos os agentes, enviado a cada inicialização logo após o preâmbulo do Timon: seu idioma, como quer que os commits sejam escritos, como você testa. As regras de um projeto vão no AGENTS.md do projeto, as de um agente nos documentos de identidade dele.",
-    "path": "Arquivo: {path}",
-    "limit": "{tokens} · no máximo {max} caracteres",
-    "empty": "Nada ainda. Todo agente começa sem instruções suas.",
     "loading": "Lendo as instruções…",
     "error": "Não foi possível ler as instruções: {message}"
   },
@@ -2202,7 +2184,6 @@
     "gone": "Não há nenhum segredo chamado {name}.",
     "saved": "Segredo salvo.",
     "confirmDelete": "Excluir {name}? Os agentes que dependem dele perderão o acesso.",
-    "confirmDeleteValue": "Excluir este valor de {name}?",
     "notConfigured": "não configurado",
     "newTitle": "Novo segredo",
     "newHint": "Ninguém o recebe até você abri-lo a um projeto, um agente ou um plugin.",
@@ -2323,10 +2304,8 @@
       "none": "nenhum disponível"
     },
     "access": {
-      "receivedBy": "Recebido por",
       "remove": "Remover",
-      "addRecipient": "Adicionar",
-      "deleteValue": "Excluir este valor"
+      "addRecipient": "Adicionar"
     },
     "apart": {
       "title": "Um valor à parte",
@@ -2357,6 +2336,10 @@
         "erase": "Apagado",
         "fill": "Digitado no navegador"
       }
+    },
+    "vault": {
+      "count": "{count, plural, one {# segredo} other {# segredos}}",
+      "countToCheck": "{count} para verificar"
     }
   },
   "pluginsPage": {
@@ -2526,7 +2509,6 @@
     "emptyBody": "Nenhuma tarefa em andamento ou na fila."
   },
   "systemSettings": {
-    "description": "Como o Timon roda neste computador. Só o superadmin vê esta aba.",
     "forbidden": "Só o superadmin pode ver a instalação.",
     "loadError": "Não foi possível ler a instalação. Verifique se o daemon está em execução.",
     "unknown": "desconhecido",
@@ -2599,6 +2581,8 @@
     "dataTitle": "Exportar e importar",
     "exportWhy": "Um arquivo portátil dos seus dados, gravado na pasta de dados. Os segredos nunca são incluídos.",
     "export": "Exportar meus dados",
+    "exportAction": "Exportar",
+    "import": "Importar um arquivo",
     "exporting": "Exportando…",
     "exported": "Arquivo gravado: {path}",
     "exportFailed": "A exportação falhou.",
@@ -2611,14 +2595,12 @@
     "reportPreparing": "Preparando…",
     "saveReport": "Salvar relatório",
     "showReport": "Mostrar relatório",
-    "hideReport": "Ocultar relatório",
     "openLogs": "Abrir pasta de logs",
     "openAbout": "Sobre o Timon e licenças de terceiros",
     "reportCopied": "Diagnóstico copiado: cole-o no seu pedido de suporte (Discord, e-mail).",
     "reportCopyFailed": "A área de transferência recusou a cópia: selecione o relatório abaixo e copie-o manualmente, ou salve-o.",
     "reportSaved": "Relatório baixado como {name}.",
     "reportFailed": "Não foi possível preparar o relatório.",
-    "findingsTitle": "Detectado",
     "findingsNone": "Nenhum problema conhecido detectado.",
     "logsFolder": "Pasta de logs",
     "logsFolderHint": "Um arquivo por dia para o daemon e para o aplicativo, mantidos por 14 dias por padrão (a configuração Retenção de logs). As linhas mais recentes ficam no fim de cada arquivo."
@@ -2819,7 +2801,6 @@
       "close": "Fechar",
       "loading": "Lendo o estado do mecanismo de ditado…",
       "unavailable": "O ditado local não está disponível neste computador.",
-      "progressLabel": "Download do modelo de fala",
       "downloading": "Baixando… {received} de {total}",
       "paused": "Pausado em {received} de {total}",
       "verifying": "Verificando os arquivos baixados…",
@@ -2835,11 +2816,9 @@
     },
     "settings": {
       "models": "Modelos",
-      "manage": "Gerenciar",
       "description": "No aplicativo para desktop, o ditado roda neste computador: sua voz nunca sai dele. Ele usa um modelo de fala de {size}, baixado uma única vez.",
       "descriptionNoSize": "No aplicativo para desktop, o ditado roda neste computador: sua voz nunca sai dele. Ele usa um modelo de fala, baixado uma única vez.",
-      "notDownloaded": "O modelo de fala não foi baixado.",
-      "delete": "Excluir o modelo de fala"
+      "notDownloaded": "O modelo de fala não foi baixado."
     },
     "voice": {
       "language": "Idioma",
@@ -2933,7 +2912,6 @@
     "hint": "O idioma do sistema segue o idioma do seu navegador ou computador. Alterá-lo recarrega a página."
   },
   "voiceSettings": {
-    "title": "Ditado",
     "pushToTalk": "Segurar uma tecla para falar",
     "pushToTalkDescription": "O ditado abre enquanto a tecla é mantida pressionada e fecha assim que ela é solta. Sem isso, o botão do microfone o alterna.",
     "keyDescription": "Pressione a tecla que deseja segurar. Escape cancela. Teclas que digitam texto são recusadas: atrapalhariam a digitação de uma mensagem.",
@@ -2978,7 +2956,6 @@
         "none": "nenhuma"
       }
     },
-    "intro": "Gerencie todos os seus provedores de LLM e seus modelos. As alterações se aplicam sem reiniciar o Timon.",
     "saved": "Provedor atualizado.",
     "keyHintEdit": "Deixe vazio para manter a chave armazenada. Digitar uma a substitui no cofre — ela nunca é exibida de novo.",
     "picto": {
@@ -3220,22 +3197,13 @@
     "ownedBy": "Proprietário: {name}"
   },
   "missionRail": {
-    "summary": "{filter} · {count}",
-    "all": "Todas",
-    "otherRole": "outras",
     "filter": "Filtrar missões",
-    "role": "Função",
     "display": "Exibição",
     "automated": "Missões automatizadas",
-    "groupByOrchestrator": "Agrupar por orquestrador",
-    "expandSubagents": "Expandir subagentes",
     "avatar": "Avatar",
     "open": "Abrir",
     "newMission": "Nova missão",
     "working": "Trabalhando",
-    "expandGroup": "Mostrar {count, plural, one {a missão dele} other {as # missões dele}}",
-    "collapseGroup": "Ocultar {count, plural, one {a missão dele} other {as # missões dele}}",
-    "contextHead": "Exibida como contexto: não é uma missão de {role}",
     "kill": "Parar esta missão",
     "killConfirm": "Parar esta missão? O agente dela é interrompido no meio do turno.",
     "noMissions": "Nenhuma missão. A primeira mensagem criará uma.",

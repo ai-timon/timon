@@ -37,6 +37,7 @@ import { startEgressProxy } from '../../egress/service.js';
 import { pruneEgressJournal } from '../../egress/journal.js';
 import { registerEgressRoutes } from '../../egress/routes.js';
 import { registerFenceGrantRoutes } from './fence-grant-routes.js';
+import { registerConversationRoutes } from './conversation-routes.js';
 import { registerMissionShareRoutes } from './share-routes.js';
 import { registerCompareRoutes } from './compare-routes.js';
 import { undoInterruptedKeeps } from '../../compare-apply.js';
@@ -139,6 +140,8 @@ export function apply(ctx: Context): void {
   // moving them would break the front proxy, the CLI and the agents.
   // Shares first: `/api/missions/shared` must not be read as a mission id.
   registerMissionShareRoutes(ctx.http.router());
+  // Same reason: `/api/missions/conversations`.
+  registerConversationRoutes(ctx.http.router());
   registerCompareRoutes(ctx.http.router());
   // The files of a compared model that the end of the daemon left half written in a project.
   void undoInterruptedKeeps((id) => {

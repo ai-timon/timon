@@ -170,7 +170,8 @@ export type IslandContentOptions = {
   /**
    * At most one live tab per value of this param (a terminal session, a browser
    * profile), or per combination of these params (a file: its agent and path).
-   * Absent: one tab per identical set of params.
+   * Absent: one tab per identical set of params. `[]`: one tab for the type,
+   * its params only say what it shows (Settings).
    */
   singletonBy?: string | readonly string[];
   /** Stays mounted, hidden, while its tab is not the visible one. Default: unmounted. */
@@ -190,6 +191,18 @@ export type IslandContentOptions = {
    * Product-internal: not published in the SDK.
    */
   bare?: (params: IslandParams, view: { route: string }) => boolean;
+  /**
+   * px: the size its popup opens at, less where the workspace is smaller.
+   * Absent = about half the workspace. Product-internal: not published in the SDK.
+   */
+  popupSize?: { width: number; height: number };
+  /**
+   * CSS colour of its island while its tab is in front, so its header and its
+   * content read as one surface; the glass replaces it. `width` is the
+   * island's, in px: a content laid out otherwise when narrow may change it.
+   * Absent = the island's usual colour. Product-internal: not published in the SDK.
+   */
+  fill?: (width: number) => string;
   /** px, default 280. */
   minWidth?: number;
   /** px, default 160. */
@@ -856,6 +869,14 @@ export const CHAT_READ_ONLY_SLOT = 'chat.read-only';
 export const MISSION_SHARE_SLOT = 'mission.share';
 
 /**
+ * Slot of a conversation's line in every missions list: the widget, the
+ * composer's short list, the Missions page, the pickers. The occupant reads
+ * `useMissionRow()` and draws the line; the menu, the drag and the works
+ * folded under it stay with the host. A boot slot like `kanban.card`.
+ */
+export const MISSION_ROW_SLOT = 'mission.row';
+
+/**
  * Slot of a Kanban item's tile (TODO #837): one TO DO idea or one task, in a
  * board column (`card`) or a TO DO widget's list (`row`). One slot for both
  * natures — the occupant reads `useKanbanCard()`, a union on `kind`. A boot
@@ -1188,6 +1209,7 @@ function declareBootSlots(): void {
   declareSlot(CHAT_ELICITATION_SLOT, 'single');
   declareSlot(CHAT_READ_ONLY_SLOT, 'single');
   declareSlot(MISSION_SHARE_SLOT, 'single');
+  declareSlot(MISSION_ROW_SLOT, 'single');
   // Deprecated, never painted: declared so that its former occupants still load.
   declareSlot(UPDATES_BANNER_SLOT, 'single');
   declareSlot(NOTICES_SLOT, 'list');
