@@ -140,6 +140,10 @@ export function ModelComparison({ comparison: initial, without = null, onKeep, o
     grown.observe(answers.current);
     return () => grown.disconnect();
   }, [onPainted]);
+  // Side by side they are shorter than under their tabs, and the answers then make them
+  // taller again. Told at once: seen only after both, the first move of the thread, which
+  // is the browser's, would read as the reader leaving the end.
+  useLayoutEffect(() => { onPainted(); }, [sideBySide, onPainted]);
 
   return (
     <div ref={measure} className="flex w-full min-w-0 flex-col gap-3" role="group" aria-label={t('modelCompare.answers')}>

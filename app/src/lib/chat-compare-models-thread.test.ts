@@ -72,6 +72,8 @@ type Options = {
   refusal?: { status: number; body: object };
   /** The list of the comparisons cannot be read. */
   unreadable?: boolean;
+  /** The models are done by the time the comparison is there. */
+  instant?: boolean;
   /** The models of the comparison the daemon holds work in copies of the project. */
   atWork?: boolean;
   /** At work: how many files of the kept result arrived. */
@@ -149,7 +151,9 @@ async function openChat(options: Options = {}) {
       await daemon.beforePost;
       if (options.refusal) return Response.json(options.refusal.body, { status: options.refusal.status });
       daemon.message = body.message;
-      daemon.candidates = body.models.map(({ backend, model }, i) => candidate(`c${i + 1}`, backend, model, 'waiting'));
+      daemon.candidates = body.models.map(({ backend, model }, i) => (
+        options.instant ? candidate(`c${i + 1}`, backend, model, 'done', [says(5, 'Written at once.'), over(6)])
+          : candidate(`c${i + 1}`, backend, model, 'waiting')));
       return Response.json(view(), { status: 201 });
     }
     if (url === '/api/ui/missions/m1/compare?work=1') {
@@ -801,6 +805,39 @@ test('the kept answer stays on screen for who was at the end, and who was readin
       await chat.until(() => chat.cards().length === 0 && !!chat.button(SEE), 'the exchange');
       await chat.resize(1_000);
       assert.equal(box.top, to);
+    });
+  }
+});
+
+test('answers finished as soon as their cards appear are shown to their last button, and who scrolled up stays there', async () => {
+  for (const away of [false, true]) {
+    forgetAllChatMissions();
+    await inChat({ draft: 'Write the welcome text.', instant: true }, async (chat) => {
+      const el = chat.thread() as HTMLElement;
+      // Under tabs, then side by side and shorter, then taller again with the answers.
+      const height = () => (chat.cards().length === 0 ? 1_600 : chat.tabs().length > 0 ? 2_000 : chat.text().includes('Written at once.') ? 2_030 : 1_950);
+      let top = 1_000;
+      const settle = () => { top = Math.min(top, height() - 600); };
+      Object.defineProperties(el, {
+        clientHeight: { configurable: true, get: () => 600 },
+        scrollHeight: { configurable: true, get: () => { settle(); return height(); } },
+        scrollTop: { configurable: true, get: () => { settle(); return top; }, set: (next: number) => { top = Math.max(0, next); settle(); } },
+      });
+      // A browser lays the page out after each change, whether the chat reads it or not.
+      const layout = new MutationObserver(settle);
+      layout.observe(el, { childList: true, subtree: true, characterData: true });
+      el.dispatchEvent(new window.Event('scroll'));
+      let release!: () => void;
+      if (away) chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+      await chat.compareTwo();
+      await chat.until(() => !away || chat.daemon.posts.length === 1, 'the launch');
+      release?.();
+      await chat.until(() => chat.cards().length === 2, 'the cards');
+      if (away) { top = 300; el.dispatchEvent(new window.Event('scroll')); }
+      await chat.until(() => chat.text().includes('Written at once.'), 'the answers');
+      await chat.resize(1_000);
+      assert.equal(top, away ? 300 : 2_030 - 600);
+      layout.disconnect();
     });
   }
 });
