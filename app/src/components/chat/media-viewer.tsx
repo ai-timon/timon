@@ -21,6 +21,7 @@ import { chatMediaDownloadUrl, chatMediaUrl, mediaIsServed, mediaName, mediaProv
 import { t } from '@/lib/i18n';
 import { formatPercent } from '@/lib/intl';
 import { MediaThumbnail } from './media-thumbnail';
+import { ShowInChatButton } from './show-in-chat';
 import { useImageZoom } from './use-image-zoom';
 import { useMediaSwipe } from './use-media-swipe';
 
@@ -151,6 +152,7 @@ function Viewer({ items, start = 0, onMove, missionId, titleId, onClose, onClose
           <h2 id={titleId} className="max-h-[4lh] overflow-y-auto text-kit-title [overflow-wrap:anywhere]">{name}</h2>
           {block.caption && <p className="truncate text-kit-small text-kit-muted-foreground">{mediaProvenance(block)}</p>}
         </div>
+        <ShowInChatButton index={index} />
         {!failed && (
           <Tooltip label={t('chatMedia.download')}>
             <a

@@ -1,10 +1,10 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { Pin } from 'lucide-react';
+import { Image as ImageIcon, Pin } from 'lucide-react';
 
 import { Button } from '@/components/kit/actions';
-import { conversationPanelShown, PINNED_PANEL, toggleConversationPanel } from '@/lib/conversation-panels';
+import { conversationPanelShown, GALLERY_PANEL, PINNED_PANEL, toggleConversationPanel } from '@/lib/conversation-panels';
 import { t } from '@/lib/i18n';
 import { useIslandBus } from '@/lib/island-bus';
 import { setPhonePanel } from '@/lib/phone-bar';
@@ -17,6 +17,7 @@ import { setPhonePanel } from '@/lib/phone-bar';
  */
 export function ConversationPanelButtons({ missionId, pins, sheet = false }: {
   missionId: string | null;
+  /** They may pin messages here: a conversation read through a share has none. */
   pins: boolean;
   sheet?: boolean;
 }): ReactElement | null {
@@ -24,6 +25,7 @@ export function ConversationPanelButtons({ missionId, pins, sheet = false }: {
   if (!bus.present) return null;
   const buttons = [
     { panel: PINNED_PANEL, offered: pins, icon: <Pin />, label: t('pinnedMessages.title') },
+    { panel: GALLERY_PANEL, offered: true, icon: <ImageIcon />, label: t('gallery.title') },
   ];
   return (
     <>

@@ -1,7 +1,7 @@
 /**
- * Pinning a message, seen from the conversation: the button under it, the one
- * that opens the list, and the way back to a message picked there, loaded or
- * not.
+ * The lists of a conversation, seen from it: the button that pins a message,
+ * those that open the pinned messages and the gallery, and the way back to what
+ * was picked there, loaded or not.
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,9 +43,9 @@ class FakeStream {
 /**
  * `start`: how the chat is opened. `new` shows an agent with no conversation yet;
  * `gone`, the conversation m1, deleted by the time a message is sent to it.
- * Either way the message sent starts the mission m2.
+ * Either way the message sent starts the mission m2. `older`: the events of the page before the one it opens on.
  */
-async function chatDom({ access = 'control', compact = false, start = 'open' }: { access?: 'control' | 'read'; compact?: boolean; start?: 'open' | 'new' | 'gone' } = {}) {
+async function chatDom({ access = 'control', compact = false, start = 'open', running = false, older = OLDER.events }: { access?: 'control' | 'read'; compact?: boolean; start?: 'open' | 'new' | 'gone'; running?: boolean; older?: ReturnType<typeof ev>[] } = {}) {
   const { JSDOM } = await import('jsdom');
   const search = start === 'new' ? 'agent=sable' : 'mission=m1';
   const dom = new JSDOM('<div id="root"></div>', { url: `http://localhost/chat?${search}`, pretendToBeVisual: true });
@@ -53,7 +53,8 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
   // `instant`: a smooth scroll from the end of the thread is taken back there
   // by the bubbles that get their height meanwhile.
   dom.window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, how?: boolean | ScrollIntoViewOptions) {
-    shown.push(`${this.dataset.eventId} ${typeof how === 'object' ? how.behavior : ''}`);
+    const { eventId, heldEvents, imageLine } = this.dataset;
+    shown.push(`${eventId ?? heldEvents ?? imageLine} ${typeof how === 'object' ? how.behavior : ''}`);
   };
   const saved = new Map<string, PropertyDescriptor | undefined>();
   const install = (key: string, value: unknown) => {
@@ -91,6 +92,10 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
         pins: [...pinned].map((id) => ({ event_id: id, role: 'agent', timestamp: id * 10, text: `message ${id}`, pinned_at: 1 })),
       });
     }
+    if (at.pathname === '/api/ui/missions/m1/gallery') {
+      calls.push('gallery');
+      return Response.json({ mission_id: 'm1', agent_name: 'sable.main', created: [], viewed: [], documents: [], limit: 500, truncated: false });
+    }
     const change = /^\/api\/ui\/missions\/m1\/messages\/(\d+)\/(pin|unpin)$/.exec(at.pathname);
     if (change) {
       calls.push(`${init?.method} ${change[2]} ${change[1]}`);
@@ -101,7 +106,7 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
       return Response.json({ missions: start === 'new' ? [] : [{ id: 'm1', agent: 'a', started_at: 1, last_event_at: 2, running: false }] });
     }
     // The detail names its agent, as the daemon's does: the chat sends only once it knows who answers.
-    if (at.pathname === '/api/ui/missions/m1') return Response.json({ agent_name: 'sable', ...(at.searchParams.has('before') ? OLDER : TAIL), access });
+    if (at.pathname === '/api/ui/missions/m1') return Response.json({ agent_name: 'sable', ...(at.searchParams.has('before') ? { ...OLDER, events: older } : { ...TAIL, running }), access });
     return Response.json({ modules: [], ui: { hidden: [] }, agents: [], missions: [], items: [] });
   });
 
@@ -261,4 +266,92 @@ test('a message asked for before the chat is mounted is shown once it is, and on
     assert.deepEqual(chat.shown, ['12 instant'], 'nothing to scroll to');
     assert.equal(chat.calls.length, reads + 1, 'the list is read again');
   } finally { await chat.close(); }
+});
+
+const picture = (id: number, n: number) => ev(id, 'media', { type: 'media', file: `aaaaaaaa-bbbb-4ccc-8ddd-00000000000${n}.png`, kind: 'image', mime: 'image/png', source: 'file', caption: `Image ${n}` });
+const opens = (id: number, call: string, path: string) => ev(id, 'assistant', { type: 'assistant', message: { content: [{ type: 'tool_use', id: call, name: 'Read', input: { file_path: path } }] } });
+const openedImage = (id: number, call: string, made = false) => ev(id, 'user', { type: 'user', message: { content: [{
+  type: 'tool_result', tool_use_id: call, content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: `data-${call}` } }], ...(made ? { timon_produced: true } : {}),
+}] } });
+/** A turn whose images, calls and document all stand in bubbles without a word. */
+const WORDLESS = [
+  userSays(10, 'Show me the screens'),
+  opens(11, 'photo', '/shop/photo.png'), openedImage(12, 'photo'),
+  picture(13, 1), picture(14, 2),
+  opens(15, 'draft', '/shop/draft.png'), openedImage(16, 'draft', true),
+  ev(17, 'ui_document', { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', title: 'Delivery costs', status: 'shown', origin: { kind: 'agent', id: null }, bridge: 'timon', height: null, expectsReply: false }),
+  ev(18, 'result', { type: 'result', subtype: 'success', generated_media: [{ file: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000003.png', kind: 'image', mime: 'image/png' }] }),
+];
+
+test('an image, a call and a document are gone back to, in a bubble without words that changes in nothing else', async () => {
+  const { askMessageReveal } = await import('./message-reveal');
+  const chat = await chatDom({ older: WORDLESS });
+  try {
+    for (const [event, image, expected] of [
+      [13, undefined, '13 14'], [14, undefined, '13 14'], [17, undefined, '17'], [18, undefined, '18'],
+      [11, 'tool-images/12/0/0', '11'],
+      // The thread shows what the agent made at the end of its turn, not under the call.
+      [15, 'tool-images/16/0/0', 'tool-images/16/0/0'],
+    ] as const) {
+      chat.shown.length = 0;
+      await chat.React.act(async () => { askMessageReveal('m1', event, image); });
+      await chat.settle();
+      assert.deepEqual(chat.shown, [`${expected} instant`], `event ${event}`);
+    }
+    const wordless = '[data-held-events]:not([data-event-id])';
+    assert.ok(document.querySelectorAll(wordless).length >= 4);
+    for (const label of ['Pin', 'Reply']) assert.equal(document.querySelector(`${wordless} button[aria-label="${label}"]`), null, label);
+  } finally { await chat.close(); }
+});
+
+test('"Gallery" stands beside "Pinned", and alone in a conversation read through a share', async () => {
+  const { askMessageReveal } = await import('./message-reveal');
+  const own = await chatDom();
+  try {
+    assert.ok(own.button('Pinned'));
+    await own.click(own.button('Gallery'));
+    assert.deepEqual(own.opened, [{ type: '@timon/missions:gallery', params: { missionId: 'm1' } }]);
+  } finally { await own.close(); }
+
+  forgetAllChatMissions();
+  const shared = await chatDom({ access: 'read', older: WORDLESS });
+  try {
+    assert.equal(shared.button('Pinned'), undefined);
+    assert.ok(shared.button('Gallery'));
+    await shared.React.act(async () => { askMessageReveal('m1', 13); });
+    await shared.settle();
+    assert.deepEqual(shared.shown, ['13 14 instant'], 'its images lead back to the thread too');
+    await shared.React.act(async () => { askMessageReveal('m1', 9); });
+    await shared.settle();
+    assert.equal(shared.shown.length, 1);
+    assert.deepEqual(shared.calls, [], 'a message that is gone asks for no pins');
+  } finally { await shared.close(); }
+
+  forgetAllChatMissions();
+  const cell = await chatDom({ compact: true });
+  try { assert.equal(cell.button('Gallery'), undefined, 'no room for a list'); } finally { await cell.close(); }
+});
+
+test('a gallery on screen is read once for a burst of images, never for words, and not at all when nobody looks', async () => {
+  const chat = await chatDom({ running: true });
+  const { useMissionGallery } = await import('./mission-gallery');
+  const { createRoot } = await import('react-dom/client');
+  const panel = createRoot(document.body.appendChild(document.createElement('div')));
+  const later = () => chat.React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 1_050)); });
+  const reads = () => chat.calls.filter((call) => call === 'gallery').length;
+  try {
+    await chat.play('m1', picture(201, 1));
+    await later();
+    assert.equal(reads(), 0, 'no panel');
+    await chat.React.act(async () => { panel.render(chat.React.createElement(() => { useMissionGallery('m1'); return null; })); });
+    await chat.play('m1', picture(202, 2), picture(203, 3), opens(204, 'photo', '/shop/photo.png'), openedImage(205, 'photo'));
+    await later();
+    assert.equal(reads(), 1);
+    await chat.play('m1', agentSays(206, 'Here they are'));
+    await later();
+    assert.equal(reads(), 1);
+  } finally {
+    await chat.React.act(async () => { panel.unmount(); });
+    await chat.close();
+  }
 });

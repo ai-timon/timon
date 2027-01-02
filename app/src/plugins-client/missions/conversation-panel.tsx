@@ -22,8 +22,8 @@ export type PanelConversation = {
   later: boolean;
   /** No chat here to list anything of. `null`: it may still be on its way. */
   none: boolean | null;
-  /** Goes back to a message, its chat opened again with `agent` when it was closed. */
-  show(agent: string, missionId: string, eventId: number): void;
+  /** Goes back to a message, or to an `image` of its turn, its chat opened again with `agent` when it was closed. */
+  show(agent: string, missionId: string, eventId: number, image?: string): void;
 };
 
 export function usePanelConversation(): PanelConversation {
@@ -38,8 +38,8 @@ export function usePanelConversation(): PanelConversation {
     missionId: named ?? page?.currentMissionId ?? null,
     later,
     none: named || page ? false : later || null,
-    show(agent, missionId, eventId) {
-      askMessageReveal(missionId, eventId);
+    show(agent, missionId, eventId, image) {
+      askMessageReveal(missionId, eventId, image);
       if (!named) { showConversationIsland(); return; }
       const chat = islandTabOf(bus, CHAT_ISLAND_TYPE, (chatParams) => chatParams.missionId === missionId);
       if (chat) activateIslandTab(chat.id);
