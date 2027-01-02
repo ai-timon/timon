@@ -76,7 +76,9 @@ function repository(brought: Readonly<Record<string, string>> = {}, conflict = t
   ran();
   return repo;
 }
-const dirty = (repo: string) => writeFileSync(join(repo, 'g.txt'), 'edited\n');
+/** An edit of the same size: git tells another size from the index alone, and
+ *  would run the filter only on files as recent as the index, by luck. */
+const dirty = (repo: string) => writeFileSync(join(repo, 'g.txt'), 'edit\n');
 const include = (repo: string, path = join(repo, 'evil.cfg')) => config(repo, `[include]\n\tpath = ${path}\n`);
 
 /** Repositories whose merge brings the configuration a git it starts reads. */
@@ -182,16 +184,40 @@ for (const [name, arm] of Object.entries(PLACES)) {
     ran();
     const sub = join(repo, 'sub');
     assert.doesNotMatch(plain(sub, 'config', '--list', '--includes'), /^filter\.evil/m, 'the settings read beforehand do not show it');
-    spawnSync('git', ['-C', sub, 'status', '--porcelain'], { env: { ...process.env, GIT_WORK_TREE: repo } });
-    assert.equal(ran(), true, 'a plain git runs it');
-    dirty(repo);
-    const shown = await gitPorcelain(sub, false);
-    assert.equal(ran(), false, 'through the daemon');
-    assert.equal(shown, null);
-    for (const r of [await host.execAsync('git', ['-C', sub, 'status']), host.exec('git', ['status'], { cwd: sub })]) assert.match(r.stderr, /^git refused: /);
-    assert.equal(ran(), false);
+    const env = { ...process.env, GIT_WORK_TREE: repo };
+    // git 2.43 follows `commondir` from `sub`, git 2.56 from the top, where
+    // nothing is planted here: this git says which. The next test plants both.
+    const common = spawnSync('git', ['-C', sub, 'rev-parse', '--git-common-dir'], { env, encoding: 'utf8' }).stdout.trim();
+    spawnSync('git', ['-C', sub, 'status', '--porcelain'], { env });
+    assert.equal(ran(), common !== join(repo, 'g'), 'a plain git runs it');
+    await refusedFrom(repo, sub);
   });
 }
+
+/** The daemon reads no status from `sub`, and runs nothing. */
+async function refusedFrom(repo: string, sub: string): Promise<void> {
+  dirty(repo);
+  const shown = await gitPorcelain(sub, false);
+  assert.equal(ran(), false, 'through the daemon');
+  assert.equal(shown, null);
+  for (const r of [await host.execAsync('git', ['-C', sub, 'status']), host.exec('git', ['status'], { cwd: sub })]) assert.match(r.stderr, /^git refused: /);
+  assert.equal(ran(), false);
+}
+
+test('a common directory named by such a path is refused, whichever folder git takes it for', linuxGit, async () => {
+  const repo = repository();
+  plain(repo, 'config', 'core.bare', 'true');
+  PLACES['a named common directory']!(repo);
+  appendFileSync(join(repo, 'g', 'config'), EVIL);
+  const sub = join(repo, 'sub');
+  for (const [from, env] of [[sub, { GIT_WORK_TREE: repo }], [repo, { GIT_WORK_TREE: repo }], [sub, {}]] as const) {
+    dirty(repo);
+    ran();
+    spawnSync('git', ['-C', from, ...('GIT_WORK_TREE' in env ? [] : ['-c', 'core.bare=false']), 'status', '--porcelain'], { env: { ...process.env, ...env } });
+    assert.equal(ran(), true, 'a plain git runs it');
+    await refusedFrom(repo, from);
+  }
+});
 
 test('a git directory is not reached by such a path either, whatever git makes of it', linuxGit, async () => {
   for (const arm of [
