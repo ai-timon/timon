@@ -53,7 +53,7 @@ test('a refusal maps to a message, never to the daemon text', () => {
   assert.equal(deviceErrorKind({ status: 502, error: null }), 'generic');
 });
 
-test('Devices is a native tab of Access & network, shown to every viewer', () => {
+test('Devices is a native tab of Devices & network, shown to every viewer', () => {
   const layout = buildSettingsLayout({
     rows: [], includeAdvanced: true, pluginStates: new Map(), pluginLabels: new Map(),
     plugins: [], graftedGroups: new Set(), desktop: false, secrets: false, superadmin: false,

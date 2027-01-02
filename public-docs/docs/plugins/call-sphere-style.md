@@ -4,7 +4,7 @@ title: Add an orb to the call sphere
 
 During a voice call, Timon shows a sphere that moves with the voices. **A plugin can exist only to add an orb to it**: one manifest, one JavaScript file, no server code, no build step. This page has everything you need to write one, install it and remove it.
 
-Such a plugin adds a *style* to the list the person picks from in **Settings → Interface → Voice → Call sphere**, beside the Sun and Timon's own orbs. It changes the drawing and nothing else: it never hears the call, never reads what is said and cannot control it. To replace the whole call bubble instead, see [Call bubble](voice.md#call-bubble).
+Such a plugin adds a *style* to the list the person picks from in **Settings → Voice → Calls → Call sphere**, beside the Sun and Timon's own orbs. It changes the drawing and nothing else: it never hears the call, never reads what is said and cannot control it. To replace the whole call bubble instead, see [Call bubble](voice.md#call-bubble).
 
 ![Two orbs while the voice talks: Quantum, which comes with Timon, and Ripple, which a plugin adds](/img/call-sphere/speaking.webp)
 
@@ -136,7 +136,7 @@ Timon links the folder, so you can keep working on it: save `lib/client.js`, and
 
 ## Find it and choose it
 
-Open **Settings → Interface → Voice → Call sphere** and choose **See more**. The list shows four styles at first: Timon's own come first and plugin orbs after them, with **From** and the plugin's name under theirs. Once chosen, your orb is always among the first four. The previews play a short made-up call, without opening the microphone, so you can see all four activities without calling anyone.
+Open **Settings → Voice → Calls → Call sphere** and choose **See more**. The list shows six styles at first: Timon's own come first and plugin orbs after them, with **From** and the plugin's name under theirs. Once chosen, your orb is always among the first six. The previews play a short made-up call, without opening the microphone, so you can see all four activities without calling anyone.
 
 ![The whole list after See more: Timon's twelve styles, then two orbs from plugins, the template's Ripple and the Pulse of this page](/img/call-sphere/styles.webp)
 

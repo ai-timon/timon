@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { applySlash, slashSpanAt } from '@/lib/slash-caret';
+import { BTW_COMMAND } from '@/lib/btw';
 import type { ComposerDraftSetter } from '@/lib/composer-draft';
-import type { SkillItem, SkillSource } from './chat-types';
+import { t } from '@/lib/i18n';
+import type { SkillItem, SkillSource, SlashItem } from './chat-types';
 
 /** The composer's slash autocomplete: the caret it follows and the popup it opens. */
 export function useSlashMenu(
@@ -29,20 +31,29 @@ export function useSlashMenu(
    *  span instead of replacing the whole sentence. */
   const slashHere = useMemo(() => slashSpanAt(input, caret), [input, caret]);
   const slashQuery = slashHere?.query ?? null;
+  const atHead = slashHere !== null && input.slice(0, slashHere.start).trim() === '';
   // The page loads the skills only once a slash is typed; it no longer sees the draft, so it is told here.
   useEffect(() => { if (slashQuery !== null) onSlashTyped?.(); }, [slashQuery, onSlashTyped]);
   const slashSuggestions = useMemo(() => {
-    if (slashQuery === null) return [] as SkillItem[];
+    if (slashQuery === null) return [] as SlashItem[];
+    // The chat's own command is only one at the head of the message, where it
+    // wins over a skill of the same name: `send` takes it before the daemon.
+    const builtin: SlashItem[] = atHead && BTW_COMMAND.startsWith(slashQuery)
+      ? [{ id: BTW_COMMAND, source: 'builtin', description: t('btw.command'), argument_hint: t('btw.commandArgument') }]
+      : [];
     // The project's own skills come first: they are what one reaches for
     // inside a project, and the shared ones are the fallback.
     const rank: Record<SkillSource, number> = { project: 0, timon: 1, 'claude-user': 2, plugin: 3 };
-    return allSkills
+    // A plugin's commands are few, and do something: before the shared skills, which would push them out of the list.
+    const weight = (s: SkillItem) => (s.format === 'plugin-cmd' ? 0.5 : rank[s.source]);
+    const skills = allSkills
       .filter((s) => !s.shadowed
+        && !(atHead && s.id.toLowerCase() === BTW_COMMAND)
         && (s.id.toLowerCase().includes(slashQuery)
           || (s.title || '').toLowerCase().includes(slashQuery)))
-      .sort((a, b) => (rank[a.source] - rank[b.source]) || a.id.localeCompare(b.id))
-      .slice(0, 8);
-  }, [slashQuery, allSkills]);
+      .sort((a, b) => (weight(a) - weight(b)) || a.id.localeCompare(b.id));
+    return [...builtin, ...skills].slice(0, 8);
+  }, [slashQuery, atHead, allSkills]);
   const slashOpen = slashQuery !== null && !slashDismissed && slashSuggestions.length > 0;
   // Resets the selection when the list changes; re-arms the popup when
   // leaving the bare-slash state (send, space, deletion).

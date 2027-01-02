@@ -206,6 +206,11 @@
       "source": "../plugins/blank-widget"
     },
     {
+      "pkg": "@timon-ai/plugin-goal",
+      "source": "../plugins/goal",
+      "spawnLimit": null
+    },
+    {
       "pkg": "@timon-ai/plugin-company",
       "source": "../plugins/company",
       "enabledByDefault": false

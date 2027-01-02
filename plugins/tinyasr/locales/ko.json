@@ -8,6 +8,7 @@
   "download": "다운로드",
   "cancel": "취소",
   "delete": "삭제",
+  "deleteConfirm": "이 모델({language})을 삭제할까요?",
   "retry": "다시 시도",
   "notAllowed": "이 계정으로는 설정을 변경할 수 없습니다.",
   "unreachable": "TinyASR 모델의 상태를 읽을 수 없습니다.",

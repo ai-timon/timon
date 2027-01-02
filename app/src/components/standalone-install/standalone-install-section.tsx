@@ -1,11 +1,10 @@
 'use client';
 
 /**
- * The "App" section of a plugin's sheet: one row for a `page` plugin that
- * offers a standalone app, or that the person already installed as one. Its
- * title and status say where the app stands; its one action swaps the sheet
- * for the "Install as an app" view, in the same dialog, where everything else
- * lives.
+ * The "App" section of a plugin's page: one row for a plugin that offers a
+ * standalone app, or that the person already installed as one. Its title and
+ * status say where the app stands; its one action opens the "Install as an
+ * app" view, where everything else lives.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
@@ -41,10 +40,7 @@ export function useStandaloneInstallView(pluginId: string, active: boolean): { v
   return { view, reload };
 }
 
-/**
- * The row of the sheet. `view` is read by the sheet, which keeps it while it
- * swaps in the install view: `onOpen` asks for that swap.
- */
+/** The row. `view` is read by the page, which holds the install view too: `onOpen` asks for it. */
 export function StandaloneInstallSection({ pluginId, view, onOpen }: {
   pluginId: string;
   view: StandaloneInstallView | null;
@@ -53,14 +49,14 @@ export function StandaloneInstallSection({ pluginId, view, onOpen }: {
   const [launcher, setLauncher] = useState<StandaloneLauncherState | null>(null);
   const appId = view?.app?.id ?? null;
 
-  // Read each time the sheet comes back: the install view may have written or removed the launcher.
+  // Read with each new `view`: the install view may have written or removed the launcher.
   useEffect(() => {
     const desktop = standaloneDesktop();
     if (!desktop || !appId) { setLauncher(null); return; }
     let live = true;
     void desktop.state(appId).then((state) => { if (live) setLauncher(state); }).catch(() => {});
     return () => { live = false; };
-  }, [appId]);
+  }, [appId, view]);
 
   if (!view || (!view.eligible && !view.app)) return null;
   const { app, eligible } = view;

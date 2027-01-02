@@ -1,5 +1,5 @@
 {
-  "apiVersion": 44,
+  "apiVersion": 45,
   "clientContext": {
     "api": {
       "type": "function",
@@ -1188,6 +1188,10 @@
       "useCallSphere": {
         "type": "export",
         "since": 43
+      },
+      "useMissionRow": {
+        "type": "export",
+        "since": 45
       }
     },
     "api.js": {

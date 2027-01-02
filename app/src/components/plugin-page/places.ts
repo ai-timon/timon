@@ -57,6 +57,7 @@ const SLOTS: Readonly<Record<string, PlaceId>> = {
   'task.form': 'kanban',
   'todo.form': 'kanban',
   'mission.share': 'conversation',
+  'mission.row': 'conversation',
   'mascot.parts': 'agents',
   'agentimport.source': 'agents',
   'providers.cli': 'providers',

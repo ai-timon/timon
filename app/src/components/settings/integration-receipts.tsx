@@ -2,30 +2,30 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { Button } from '@/components/kit/actions/button';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
 import {
   byAttention, discardReceipt, loadIntegrationReceipts, replayFailedReceipts, replayReceipt,
   type IntegrationReceipt, type IntegrationReceiptConnection,
 } from '@/lib/integration-receipts';
+import { RowStatus } from './settings-pane';
 
-function Count({ value, labelKey, tone }: { value: number; labelKey: string; tone?: string }): ReactElement | null {
-  if (value === 0) return null;
-  return <span className={cn('rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums', tone)}>{t(labelKey, { count: value })}</span>;
-}
-
-/** Whether the service is reached now, and why not. */
-function Listener({ listener }: { listener: NonNullable<IntegrationReceiptConnection['listener']> }): ReactElement | null {
-  if (listener.state === 'off') return null;
-  return (
-    <span title={listener.reason ?? undefined} className={cn('rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground',
-      listener.state === 'error' && 'bg-destructive/15 text-destructive')}>
-      {t(`integrationReceipts.listener.${listener.state}`)}
-    </span>
-  );
+/** In one line: whether the service is reached now, and what waits. */
+function stateOf({ enabled, listener, counts }: IntegrationReceiptConnection): { state: Status; words: string } {
+  const words = [
+    !enabled ? t('integrationReceipts.disabled') : listener && listener.state !== 'off' ? t(`integrationReceipts.listener.${listener.state}`) : null,
+    counts.failed > 0 && t('integrationReceipts.countFailed', { count: counts.failed }),
+    counts.retrying > 0 && t('integrationReceipts.countRetrying', { count: counts.retrying }),
+    counts.queued > 0 && t('integrationReceipts.countQueued', { count: counts.queued }),
+  ].filter(Boolean).join(' · ');
+  const state = counts.failed > 0 || (enabled && listener?.state === 'error') ? 'blocked'
+    : counts.retrying > 0 ? 'waiting' : !enabled ? 'idle' : 'done';
+  return { state, words };
 }
 
 function ReceiptRow({ receipt, busy, act }: {
@@ -34,32 +34,33 @@ function ReceiptRow({ receipt, busy, act }: {
   act: (work: () => Promise<Response>, success: string) => Promise<void>;
 }): ReactElement {
   const failed = receipt.status === 'failed';
+  const confirm = useInlineConfirm();
+  const discard = async (): Promise<void> => {
+    if (await confirm.ask({ title: t('integrationReceipts.discardConfirm'), confirmLabel: t('confirmDialog.discard'), destructive: true })) {
+      await act(() => discardReceipt(receipt.id), 'integrationReceipts.discarded');
+    }
+  };
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-[12px]">{receipt.preview || receipt.externalId}</p>
-        <p className="text-[11px] text-muted-foreground tabular-nums">
-          {t(`integrationReceipts.stage.${receipt.stage}`)}
-          {' · '}
-          {t(failed ? 'integrationReceipts.gaveUp' : 'integrationReceipts.attempts', {
-            count: receipt.attempts, date: formatDateTime(receipt.failedAt ?? receipt.createdAt),
-          })}
-        </p>
-        {receipt.lastError && <p className="break-words text-[11px] text-destructive">{receipt.lastError}</p>}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy}
-          onClick={() => void act(() => replayReceipt(receipt.id), 'integrationReceipts.replayed')}>
+    <SettingsRow
+      variant="select"
+      className="rounded-kit-item bg-kit-surface-2"
+      title={receipt.preview || receipt.externalId}
+      description={<span className="tabular-nums">
+        {t(`integrationReceipts.stage.${receipt.stage}`)}
+        {' · '}
+        {t(failed ? 'integrationReceipts.gaveUp' : 'integrationReceipts.attempts', {
+          count: receipt.attempts, date: formatDateTime(receipt.failedAt ?? receipt.createdAt),
+        })}
+      </span>}
+      error={receipt.lastError ?? undefined}
+      aside={failed ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discard()}>{t('integrationReceipts.discard')}</Button> : undefined}
+      control={() => (
+        <Button size="sm" disabled={busy} onClick={() => void act(() => replayReceipt(receipt.id), 'integrationReceipts.replayed')}>
           {t('integrationReceipts.replay')}
         </Button>
-        {failed && (
-          <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px] text-destructive" disabled={busy}
-            onClick={() => { void confirmAction({ title: t('integrationReceipts.discardConfirm'), confirmLabel: t('confirmDialog.discard'), destructive: true }).then((yes) => { if (yes) void act(() => discardReceipt(receipt.id), 'integrationReceipts.discarded'); }); }}>
-            {t('integrationReceipts.discard')}
-          </Button>
-        )}
-      </div>
-    </div>
+      )}
+      below={confirm.question() ?? undefined}
+    />
   );
 }
 
@@ -73,36 +74,32 @@ function ConnectionBlock({ connection, onChanged }: { connection: IntegrationRec
     toast.success(t(success));
     onChanged();
   }, [onChanged]);
-  const { counts } = connection;
+  const { counts, listener } = connection;
+  const { state, words } = stateOf(connection);
   return (
-    <section className="space-y-2">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="truncate text-[13px] font-medium">{connection.transport}</h4>
-            {!connection.enabled && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t('integrationReceipts.disabled')}</span>}
-            {connection.enabled && connection.listener && <Listener listener={connection.listener} />}
-            <Count value={counts.failed} labelKey="integrationReceipts.countFailed" tone="bg-destructive/15 text-destructive" />
-            <Count value={counts.retrying} labelKey="integrationReceipts.countRetrying" tone="bg-warning/10 text-warning" />
-            <Count value={counts.queued} labelKey="integrationReceipts.countQueued" />
-          </div>
-          <p className="truncate text-[11px] text-muted-foreground">
-            {t('integrationReceipts.handledBy', { agent: connection.agent })}
-            {connection.owner && <> · {t('integrationReceipts.ownedBy', { name: connection.owner.name ?? connection.owner.email ?? connection.owner.id })}</>}
-          </p>
-          {connection.enabled && connection.listener?.state === 'error' && connection.listener.reason && (
-            <p className="break-words text-[11px] text-destructive">{connection.listener.reason}</p>
-          )}
+    <SettingsRow
+      variant="action"
+      data-integration={connection.id}
+      title={connection.transport}
+      description={<>
+        {words && <RowStatus state={state}>{words}</RowStatus>}
+        <span className="block">
+          {t('integrationReceipts.handledBy', { agent: connection.agent })}
+          {connection.owner && <> · {t('integrationReceipts.ownedBy', { name: connection.owner.name ?? connection.owner.email ?? connection.owner.id })}</>}
+        </span>
+      </>}
+      error={connection.enabled && listener?.state === 'error' ? listener.reason ?? undefined : undefined}
+      control={counts.failed > 1 ? () => (
+        <Button size="sm" disabled={busy} onClick={() => void act(() => replayFailedReceipts(connection.id), 'integrationReceipts.replayedAll')}>
+          {t('integrationReceipts.replayAll', { count: counts.failed })}
+        </Button>
+      ) : undefined}
+      below={connection.receipts.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          {connection.receipts.map((receipt) => <ReceiptRow key={receipt.id} receipt={receipt} busy={busy} act={act} />)}
         </div>
-        {counts.failed > 1 && (
-          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-[12px]" disabled={busy}
-            onClick={() => void act(() => replayFailedReceipts(connection.id), 'integrationReceipts.replayedAll')}>
-            {t('integrationReceipts.replayAll', { count: counts.failed })}
-          </Button>
-        )}
-      </div>
-      {connection.receipts.map((receipt) => <ReceiptRow key={receipt.id} receipt={receipt} busy={busy} act={act} />)}
-    </section>
+      ) : undefined}
+    />
   );
 }
 
@@ -120,13 +117,11 @@ export function IntegrationReceiptsSettings(): ReactElement | null {
   if (connections.length === 0) return null;
   const healthy = connections.every(({ counts }) => counts.failed === 0 && counts.retrying === 0);
   return (
-    <section className="space-y-3">
-      <div>
-        <h3 className="text-[13px] font-medium">{t('integrationReceipts.title')}</h3>
-        <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('integrationReceipts.description')}</p>
-      </div>
-      {healthy && <p className="text-[12px] text-muted-foreground">{t('integrationReceipts.healthy')}</p>}
-      {byAttention(connections).map((connection) => <ConnectionBlock key={connection.id} connection={connection} onChanged={refresh} />)}
-    </section>
+    <div className="flex flex-col gap-2">
+      <SettingsSection title={t('integrationReceipts.title')}>
+        {byAttention(connections).map((connection) => <ConnectionBlock key={connection.id} connection={connection} onChanged={refresh} />)}
+      </SettingsSection>
+      <p className="m-0 px-5 text-kit-small text-kit-muted-foreground">{t(healthy ? 'integrationReceipts.healthy' : 'integrationReceipts.description')}</p>
+    </div>
   );
 }

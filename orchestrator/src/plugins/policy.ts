@@ -398,18 +398,24 @@ export function setLivePluginSpawnLimit(pluginId: string, limit: number | null |
 }
 
 /**
- * How many missions a plugin may start per window: its own limit, else the shared
- * one. `null` is no limit. `spawn.max: 0` refuses every plugin, own limit or not.
+ * How many missions a plugin may start per window: the limit the operator gave it,
+ * else the one the release gives a package it ships, else the shared one. `null` is
+ * no limit. `spawn.max: 0` refuses every plugin, own limit or not.
  */
 export function pluginSpawnLimit(pluginId: string): { max: number | null; sharedMax: number; ownMax?: number | null } {
   const { max: sharedMax, byPlugin } = config().pluginPolicy.spawn;
-  if (!Object.hasOwn(byPlugin, pluginId)) return { max: sharedMax, sharedMax };
+  if (!Object.hasOwn(byPlugin, pluginId)) {
+    const shipped = MOUNTED.get(pluginId)?.spawnLimit;
+    return { max: shipped === undefined || sharedMax === 0 ? sharedMax : shipped, sharedMax };
+  }
   const ownMax = byPlugin[pluginId]!;
   return { max: sharedMax === 0 ? 0 : ownMax, sharedMax, ownMax };
 }
 
 /** Spawn timestamps per plugin, kept only for the current window. */
 const SPAWNS = new Map<string, number[]>();
+/** The same for the questions to a model (`assertModelAskAllowed`). */
+const ASKS = new Map<string, number[]>();
 /** Plugins whose refusal card has already been raised in this process. */
 const CARDED = new Set<string>();
 /** Plugins whose spawn card was looked for and closed since their last refusal. */
@@ -419,6 +425,8 @@ const CLEARED = new Set<string>();
 export type PluginSpawnStanding = {
   trust: 'builtin' | 'signed' | 'unsigned';
   declaresSpawn: boolean;
+  /** From the release's own list, never from a manifest (`ResolvedBuiltin.spawnLimit`). */
+  spawnLimit?: number | null;
   httpHosts?: readonly string[];
   /** The `mcpServers` of a manifest that declares `mcp:attach`. */
   mcpServers?: PluginMcpServerDecl[];
@@ -475,6 +483,7 @@ function vouchedSpawner(pluginId: string): boolean {
  */
 export function resetPluginPolicyState(): void {
   SPAWNS.clear();
+  ASKS.clear();
   CARDED.clear();
   CLEARED.clear();
   MOUNTED.clear();
@@ -709,6 +718,28 @@ export function assertSpawnAllowed(pluginId: string, now: number = Date.now(), v
   for (let i = 0; i < count; i++) window.push(now);
   SPAWNS.set(pluginId, window);
   answerPluginSpawnCard(pluginId);
+}
+
+/**
+ * `ctx.models.ask`: the approval of `assertSpawnAllowed`, since it spends the same
+ * subscriptions, then a window of its own (`pluginPolicy.models`). Like a mission,
+ * a question a person waits for is theirs and does not count; a limit of 0, here
+ * or on the plugin's missions, refuses it all the same.
+ */
+export function assertModelAskAllowed(pluginId: string, personWaits: boolean, now: number = Date.now()): void {
+  assertSpawnApproved(pluginId, 'ctx.models.ask');
+  const { max, windowMs } = config().pluginPolicy.models;
+  const missions = pluginSpawnLimit(pluginId).max;
+  if (missions === 0 || max === 0) {
+    throw new PluginPolicyError(pluginId, 'models:ask', `\`${missions === 0 ? 'pluginPolicy.spawn' : 'pluginPolicy.models.max'}\` allows it none`);
+  }
+  if (personWaits || missions === null) return;
+  const window = (ASKS.get(pluginId) ?? []).filter((t) => now - t < windowMs);
+  ASKS.set(pluginId, window);
+  if (window.length >= max) {
+    throw new PluginPolicyError(pluginId, 'models:ask', `quota reached (${max} questions per ${Math.round(windowMs / 60_000)} min, \`pluginPolicy.models\`)`);
+  }
+  window.push(now);
 }
 
 /**

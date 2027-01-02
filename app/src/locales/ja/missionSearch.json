@@ -1,0 +1,23 @@
+{
+  "missionSearch": {
+    "placeholder": "検索",
+    "label": "ID または会話の内容でミッションを検索",
+    "clear": "検索をクリア",
+    "searching": "検索中…",
+    "failed": "検索に失敗しました。しばらくしてからもう一度お試しください。",
+    "none": "「{q}」に一致するミッションはありません。",
+    "indexing": "履歴をインデックス中です。古いミッションが表示されないことがあります。",
+    "count": "{count, plural, other {ミッション # 件}}",
+    "archived": "アーカイブ済み",
+    "byDate": "日付で検索",
+    "activeDay": "ミッションあり",
+    "noneThen": "該当するミッションはありません。",
+    "countMore": "{count, plural, other {最新のミッション # 件}}",
+    "period": {
+      "today": "今日",
+      "yesterday": "昨日",
+      "week": "過去 7 日間",
+      "month": "今月"
+    }
+  }
+}

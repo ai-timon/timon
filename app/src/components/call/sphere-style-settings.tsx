@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useId, useState, type ReactElement } from 'react';
+import { useEffect, useState, type PointerEvent, type ReactElement } from 'react';
 import { VoiceSphereInline } from '@/components/cockpit/voice-sphere-inline';
-import { Button } from '@/components/ui/button';
+import { ChoiceGrid } from '@/components/kit/settings/choice-grid';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { scopeLabel } from '@/components/settings/settings-parts';
 import { t } from '@/lib/i18n';
 import { useCallBubbles } from '@/lib/voice/bubble';
 import type { CallActivity } from '@/lib/voice/contract';
 import { callPluginLabel } from '@/lib/voice/destination';
 import { chooseSphereStyle, useSphereStyleId } from '@/lib/voice/sphere-choice';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { useSphereLevels } from './call-sphere';
 import { SphereFigure } from './sphere-figure';
 import { useSphereStyles, type SphereStyle } from './sphere-styles';
@@ -37,7 +39,7 @@ function Sample({ style, activity, live, className }: { style: SphereStyle | und
   // The square of the call, and the box around it that the light may reach.
   const box = 'absolute -inset-[28%]';
   return (
-    <div className={cn('pointer-events-none relative shrink-0', className)} aria-hidden>
+    <div data-sphere-sample={style?.entry} className={cn('pointer-events-none relative shrink-0', className)} aria-hidden>
       <SphereFigure
         style={style}
         activity={activity}
@@ -52,56 +54,8 @@ function Sample({ style, activity, live, className }: { style: SphereStyle | und
   );
 }
 
-/** Nothing is checked when the chosen style is gone: the default one can then be chosen for good. */
-function StyleChoices({ styles, chosen, activity }: { styles: readonly SphereStyle[]; chosen: SphereStyle | undefined; activity: CallActivity }): ReactElement {
-  const name = useId();
-  const [hovered, setHovered] = useState<string | null>(null);
-  return (
-    <div role="radiogroup" aria-label={t('callSphere.choose')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {styles.map((style) => (
-        <label
-          key={style.entry}
-          onPointerEnter={() => setHovered(style.entry)}
-          onPointerLeave={() => setHovered(null)}
-          className={cn(
-            'flex min-w-0 cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl px-2 pb-3 pt-6 transition-colors',
-            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-            style === chosen ? 'bg-primary/10' : 'hover:bg-foreground/5',
-          )}
-        >
-          <Sample style={style} activity={activity} live={style === chosen || style.entry === hovered} className="size-20" />
-          <span className="flex max-w-full items-center gap-2 text-[13px] font-medium">
-            <input
-              type="radio"
-              name={name}
-              className="shrink-0 accent-primary outline-none"
-              checked={style === chosen}
-              onChange={() => chooseSphereStyle(style.id)}
-            />
-            <span className="truncate" title={style.label}>{style.label}</span>
-          </span>
-          {style.pluginId && (
-            <span className="-mt-2 max-w-full truncate text-[11px] text-muted-foreground" title={callPluginLabel(style.pluginId)}>
-              {t('callSphere.from', { plugin: callPluginLabel(style.pluginId) })}
-            </span>
-          )}
-        </label>
-      ))}
-    </div>
-  );
-}
-
-/** How many styles show before asking for more: enough to see there is a choice. */
-const AT_ONCE = 4;
-
-/** The first styles, the chosen one taking the last place when it is further down. */
-function atOnce(styles: readonly SphereStyle[], chosen: SphereStyle | undefined): readonly SphereStyle[] {
-  const first = styles.slice(0, AT_ONCE);
-  return chosen && !first.includes(chosen) ? [...first.slice(0, -1), chosen] : first;
-}
-
 /**
- * Settings › Interface › Voice: how the call sphere looks. Nothing without the
+ * Settings › Voice › Calls: how the call sphere looks. Nothing without the
  * sphere: no call package here, or a plugin's own bubble in its place.
  */
 export function CallSphereStyleSettings(): ReactElement | null {
@@ -110,28 +64,32 @@ export function CallSphereStyleSettings(): ReactElement | null {
   return <Section />;
 }
 
+/** How many styles show before asking for more: one line of the page. */
+const AT_ONCE = 6;
+
 function Section(): ReactElement {
-  const titleId = useId();
-  const listId = useId();
-  const [all, setAll] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
   const activity = useRehearsal();
   const styles = useSphereStyles();
   const chosen = useSphereStyleId();
+  // Nothing is checked when the chosen style is gone: the default one can then be chosen for good.
   const found = styles.find(({ id }) => id === chosen);
+  // The whole tile wakes its sphere, not the picture alone.
+  const hover = (event: PointerEvent<HTMLElement>) => {
+    setHovered((event.target as Element).closest('button')?.querySelector<HTMLElement>('[data-sphere-sample]')?.dataset.sphereSample ?? null);
+  };
   return (
-    <section className="max-w-2xl" aria-labelledby={titleId}>
-      <h3 id={titleId} className="text-[13px] font-semibold tracking-[-0.01em]">{t('callSphere.title')}</h3>
-      <div className="mt-2 space-y-2 rounded-xl bg-panel p-4">
-        {!found && (
-          <p role="status" className="break-words text-[12px] leading-snug text-muted-foreground">{t('callSphere.unavailable')}</p>
-        )}
-        <div id={listId}><StyleChoices styles={all ? styles : atOnce(styles, found)} chosen={found} activity={activity} /></div>
-        <div className="flex justify-center">
-          <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" aria-expanded={all} aria-controls={listId} onClick={() => setAll(!all)}>
-            {t(all ? 'callSphere.less' : 'callSphere.more')}
-          </Button>
-        </div>
-      </div>
-    </section>
+    <SettingsSection title={t('callSphere.title')} scope={scopeLabel('you')}>
+      {!found && <p role="status" className="break-words px-4 py-3 text-kit-small text-kit-muted-foreground">{t('callSphere.unavailable')}</p>}
+      <ChoiceGrid label={t('callSphere.choose')} limit={AT_ONCE} value={found?.entry ?? ''}
+        onPointerOver={hover} onPointerLeave={() => setHovered(null)}
+        onValueChange={(entry) => { const style = styles.find((one) => one.entry === entry); if (style) chooseSphereStyle(style.id); }}
+        options={styles.map((style) => ({
+          value: style.entry,
+          label: style.label,
+          note: style.pluginId ? t('callSphere.from', { plugin: callPluginLabel(style.pluginId) }) : undefined,
+          preview: <Sample style={style} activity={activity} live={style === found || style.entry === hovered} className="size-14" />,
+        }))} />
+    </SettingsSection>
   );
 }

@@ -23,7 +23,7 @@ const ROWS: (SearchableRow & { owner?: string | null })[] = [
 
 const LABELS = new Map<string, string>([
   ['models', 'AI models'], ['missions', 'Missions'], ['system', 'System'], ['interface', 'Interface'], ['plugins', 'Plugins'],
-  ['models/fallback', 'Auto switch'], ['models/breaker', 'Circuit breaker'], ['missions/execution', 'Execution'],
+  ['models/fallback', 'Auto switch'], ['models/breaker', 'Circuit breaker'], ['missions/capacity', 'Capacity'],
   ['system/diagnostics', 'Diagnostics'], ['interface/appearance', 'Thème'],
 ]);
 
@@ -93,8 +93,8 @@ test('the rows of a disabled plugin are not searchable', () => {
 test('hidden keywords make a row and a tab answer to words they do not show', () => {
   assert.deepEqual(rowKeys('concurrency'), []);
   assert.deepEqual(rowKeys('concurrency', {}, { TIMON_MAX_LIVE_MISSIONS: 'concurrency parallel' }), ['TIMON_MAX_LIVE_MISSIONS']);
-  assert.ok(!tabIds('shell').includes('missions/execution'));
-  assert.ok(tabIds('shell', {}, { 'missions/execution': 'shell' }).includes('missions/execution'));
+  assert.ok(!tabIds('shell').includes('missions/capacity'));
+  assert.ok(tabIds('shell', {}, { 'missions/capacity': 'shell' }).includes('missions/capacity'));
 });
 
 test('a pane without rows is found by its name, and by its category', () => {

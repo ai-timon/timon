@@ -153,7 +153,7 @@ test('the Connection section signs this computer in and manages the accounts of 
 
     await click(button('Add an account')!);
     await until(() => section()?.querySelector('form') !== null, 'the add form');
-    const labels = Array.from(section()!.querySelectorAll('form label > span')).map((span) => span.textContent);
+    const labels = Array.from(section()!.querySelectorAll('form label')).map((span) => span.textContent);
     // Never compare a DOM node in an assertion: printing a jsdom element on failure exhausts the memory.
     assert.deepEqual(labels, ['Name', 'For'], 'one backend to add to: nothing to choose');
     const name = section()!.querySelector('form input') as HTMLInputElement;

@@ -23,7 +23,7 @@ Timon runs two network listeners on the server:
 | **Web interface** (the page you open in a browser) | `app.listen` | `127.0.0.1:3100` | Browsers |
 | **Daemon API** | `daemon.listen` | `127.0.0.1:3000` | The `timon` command, agents, MCP clients, and the web interface itself |
 
-The defaults are a starting point: the desktop package and your own configuration can choose other ports. Read the real values from `~/.timon/timon.config.json`, from `timon app status` (it prints the web app's address and whether it is running), or from the *Daemon listener* row of **Settings → Access & network → Web interface → Technical details**. The rest of this page writes `3100` for the web interface port; replace it with yours.
+The defaults are a starting point: the desktop package and your own configuration can choose other ports. Read the real values from `~/.timon/timon.config.json`, from `timon app status` (it prints the web app's address and whether it is running), or from the *Daemon listener* row of **Settings → Devices & network → Web interface → Technical details**. The rest of this page writes `3100` for the web interface port; replace it with yours.
 
 `127.0.0.1` is the **loopback**: only programs on the server itself can reach it. Everything below keeps both listeners there and brings the *browser* to the web interface by another road.
 
@@ -87,7 +87,7 @@ Method B changes nothing in Timon. Methods A, C and D add one line (`daemon.behi
 
 ### From the interface
 
-Open the interface through the tunnel of step 0, then **Settings → Access & network → Web interface**. The tab tells you, from the server's own point of view, what is done and what is missing:
+Open the interface through the tunnel of step 0, then **Settings → Devices & network → Web interface**. The tab tells you, from the server's own point of view, what is done and what is missing:
 
 - **Remote access** shows *Tailscale not installed*, *Tailscale is stopped*, *Tailscale is connected* (Timon sees the connection but [not what it publishes](#troubleshooting)), *Not published yet* or *Ready* (with the address to open).
 - A numbered list gives the **exact commands for this server**, with the right port already filled in: install Tailscale, connect the server to your tailnet, publish Timon over HTTPS. Run them on the server; the tab ticks each step off by itself.
@@ -231,7 +231,7 @@ Add this to `~/.timon/timon.config.json` and [restart the daemon](#apply-a-confi
 }
 ```
 
-Open `https://timon.example.com`. **Settings → Access & network → Web interface → Technical details → Session cookies** should read *Secure: HTTPS ends at a reverse proxy*. Timon's own sign-in is the access control: anyone can reach the page, and only people with an account get in. If you want a second layer, restrict the proxy to your own IP addresses.
+Open `https://timon.example.com`. **Settings → Devices & network → Web interface → Technical details → Session cookies** should read *Secure: HTTPS ends at a reverse proxy*. Timon's own sign-in is the access control: anyone can reach the page, and only people with an account get in. If you want a second layer, restrict the proxy to your own IP addresses.
 
 ## Method D: Cloudflare Tunnel
 
@@ -271,7 +271,7 @@ Cloudflare Access is configured on Cloudflare's side; Timon needs nothing for it
 
 Making the web interface listen on the server's network interfaces serves it over **plain HTTP**: your password, your session and everything you type in the terminal travel in clear text, and browsers will not offer to install Timon as an app. Use it only on a network you already trust (a private LAN, a VPN), behind a firewall rule that names who can connect, verified **before** the listener changes. In every other case, use method A.
 
-Settings cannot change a listener: **Settings → Access & network → Web interface** only reads it. The order matters: **the firewall comes first, the listener second.** Until the firewall is verified, the web interface must stay on the loopback.
+Settings cannot change a listener: **Settings → Devices & network → Web interface** only reads it. The order matters: **the firewall comes first, the listener second.** Until the firewall is verified, the web interface must stay on the loopback.
 
 ### 1. Put the firewall in place and check it
 
@@ -374,7 +374,7 @@ Claude, ChatGPT, Cursor and other AI apps can use Timon's tools from the same ad
 - **One strong password per person.** Sign-in attempts are throttled and locked out after repeated failures; that slows an attacker down, it does not replace a good password.
 - **Review who holds the terminal permission.** See [Who can open a terminal](../usage/terminal.md#who-can-open-a-terminal).
 - **Revoke what you no longer use:** devices on the tailnet, AI apps you connected (**Marketplace → MCP connectors → Connected apps**), Access policies, `ufw` rules, tunnels.
-- **Run the check.** **Settings → Access & network → Web interface** shows *Security: Needs attention* when there is no account yet, when login is turned off, or when the daemon listens beyond the loopback without enforced login. `timon doctor` checks the host's tools and configuration.
+- **Run the check.** **Settings → Devices & network → Web interface** shows *Security: Needs attention* when there is no account yet, when login is turned off, or when the daemon listens beyond the loopback without enforced login. `timon doctor` checks the host's tools and configuration.
 
 ## Troubleshooting
 

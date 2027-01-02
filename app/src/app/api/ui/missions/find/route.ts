@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const qs = new URLSearchParams();
-  for (const key of ['q', 'limit', 'agent', 'project']) {
+  for (const key of ['q', 'since', 'until', 'group', 'before', 'limit', 'agent', 'project']) {
     const value = url.searchParams.get(key);
     if (value !== null) qs.set(key, value);
   }

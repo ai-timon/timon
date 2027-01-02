@@ -181,6 +181,10 @@ test('each engine says where the voice goes; a plugin\'s engine is allowed and w
     await pane.click('Allow');
     assert.match(pane.text(), /Allowed on this computer\./);
     await pane.click('Withdraw');
+    assert.match(pane.text(), /Withdraw the permission of Acme Cloud\?/);
+    assert.match(pane.text(), /Allowed on this computer\./);
+    const yes = document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-of-type')!;
+    await pane.React.act(async () => { yes.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     assert.match(pane.text(), /Not allowed yet/);
   } finally { await pane.unmount(); }
 });
@@ -220,13 +224,13 @@ test('a third-party detail link leaves the choice alone and replaces the whole V
     assert.match(pane.text(), /Acme catalog/);
     assert.doesNotMatch(pane.text(), /Voice overview/);
     assert.ok(!document.querySelector('[role="dialog"]'));
-    await pane.click('Voice');
+    await pane.click('Dictation');
     assert.equal(pane.select().textContent, 'Automatic');
     assert.match(pane.text(), /Voice overview/);
     await pane.choose(2);
     await pane.click('Manage Acme');
     assert.match(pane.text(), /Acme catalog/);
-    await pane.click('Voice');
+    await pane.click('Dictation');
     assert.match(pane.text(), /Manage Acme/);
   } finally { await pane.unmount(); }
 });

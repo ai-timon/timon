@@ -1,5 +1,5 @@
 {
-  "settingsTitle": "Sprachanrufe",
+  "settingsTitle": "Engine und Konto",
   "engine": "Sprach-Engine",
   "engineAuto": "Automatisch",
   "engineGone": "{engine} (nicht mehr installiert)",
@@ -119,5 +119,6 @@
     "last": "letzte|letzten|letzter|letztes",
     "recommended": "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
     "risky": "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*|leer|leere|leeren|leert|geleert|zu leeren|produktion|produktiv*|live schalt*|live geh*|live geschaltet|erzwing*|erzwung*|teilen|teilt|geteilt|teile ich|ich teile|freigeb*|freizugeb*|freigegeb*|widerruf*|gemergt|gemerged|zusammenführ*|zusammenzuführ*|zusammengeführ*"
-  }
+  },
+  "forYou": "Für dich"
 }

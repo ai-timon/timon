@@ -104,7 +104,7 @@ export function missionWaitReasons(snapshot: WaitSnapshot): MissionWaitReason[] 
   return reasons;
 }
 
-const inputs = db.prepare(`SELECT type, payload FROM events
+const inputs = db.prepare(`SELECT id, type, payload FROM events
   WHERE mission_id = ? AND id > ? AND id < ? AND type IN ('user', 'turn_interrupted') ORDER BY id`);
 
 /** `person` typed or said it, `results` bring back work the mission started,
@@ -116,24 +116,50 @@ export type TurnOpener = 'person' | 'results' | 'job';
 type Turn = { opener: TurnOpener; askers: readonly (AskedBy | null)[] };
 const JOB: Turn = { opener: 'job', askers: ['pilot'] };
 
+type Opening = { person: true } | { person: false; messageIds: unknown };
+/** What the events after a turn's start say of its first input. `opening` null: a stop came first. */
+type WindowScan = { upTo: number; first: { id: number; opening: Opening | null } | null };
+
+// A pilot's wait looks at each of its children again after any write, and a child
+// may have megabytes of tool results to go through. Events are only ever added behind
+// the ones already read (a rewind marks rows, it removes none), so a scan goes on from
+// where the last one stopped.
+const MAX_SCANS = 5_000;
+const scans = new Map<string, WindowScan>();
+
 /** A retry continues the original input. Tool results and nested prompts
  *  can also appear as user events, even hundreds of times in a long turn. */
-function windowTurn(missionId: string, after: number, before: number): Turn | null {
-  let messageIds: unknown;
-  let found = false;
-  for (const row of inputs.iterate(missionId, after, before) as Iterable<{ type: string; payload: string }>) {
-    let payload: unknown;
-    try { payload = JSON.parse(row.payload); } catch { continue; }
-    // Older delegated launches passed the brief on the command line.
-    // Their first persisted input may be the instruction after a steer.
-    if (row.type === 'turn_interrupted') return null;
-    if (!isTurnInput(payload) || payload.origin?.turn_retry !== undefined) continue;
-    if (isHumanInput(payload) || isChromeOrigin(payload.origin)) return { opener: 'person', askers: ['person'] };
-    messageIds = payload.origin?.message_ids;
-    found = true;
-    break;
+function windowOpening(missionId: string, after: number, before: number): Opening | null {
+  const key = `${missionId}:${after}`;
+  const scan: WindowScan = scans.get(key) ?? { upTo: after, first: null };
+  scans.delete(key);
+  scans.set(key, scan);
+  if (scans.size > MAX_SCANS) scans.delete(scans.keys().next().value!);
+  if (!scan.first) {
+    for (const row of inputs.iterate(missionId, scan.upTo, before) as Iterable<{ id: number; type: string; payload: string }>) {
+      scan.upTo = row.id;
+      let payload: unknown;
+      try { payload = JSON.parse(row.payload); } catch { continue; }
+      // Older delegated launches passed the brief on the command line.
+      // Their first persisted input may be the instruction after a steer.
+      if (row.type === 'turn_interrupted') {
+        scan.first = { id: row.id, opening: null };
+        break;
+      }
+      if (!isTurnInput(payload) || payload.origin?.turn_retry !== undefined) continue;
+      const person = isHumanInput(payload) || isChromeOrigin(payload.origin);
+      scan.first = { id: row.id, opening: person ? { person } : { person, messageIds: payload.origin?.message_ids } };
+      break;
+    }
   }
-  if (!found) return null;
+  return scan.first && scan.first.id < before ? scan.first.opening : null;
+}
+
+function windowTurn(missionId: string, after: number, before: number): Turn | null {
+  const opening = windowOpening(missionId, after, before);
+  if (!opening) return null;
+  if (opening.person) return { opener: 'person', askers: ['person'] };
+  const { messageIds } = opening;
   if (!Array.isArray(messageIds) || messageIds.length === 0) return JOB;
   return { opener: bringsOwnResults(messageIds) ? 'results' : 'job', askers: askersOf(missionId, messageIds) };
 }

@@ -308,6 +308,11 @@ export interface SystemGit {
     limit: number;
     skip: number;
   }, cached?: boolean) => Promise<GitLog>;
+  /**
+   * One value for what the folder holds, commits and uncommitted changes together: equal values mean that nothing
+   * moved. `null` outside a repository, or when git does not answer.
+   */
+  gitWorkState: (cwd: string | null | undefined) => Promise<string | null>;
   gitWorktrees: (cwd: string, cached?: boolean) => Promise<GitWorktreeList>;
   validBranchName: (name: string) => boolean;
   /**

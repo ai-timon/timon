@@ -1,5 +1,5 @@
 {
-  "enable": "启用语音通话模式",
+  "enable": "GPT-Live 对话",
   "toggleFailed": "无法更改此设置。",
   "pace": "语速",
   "paceCalm": "舒缓",
@@ -13,5 +13,6 @@
   "hostAccount": "此电脑上的 Codex",
   "codexSignedOut": "Codex 尚未使用 ChatGPT 登录。",
   "codexReady": "已就绪：使用您的 ChatGPT 登录（Codex {version}）。",
-  "disabled": "GPT-Live 已在设置中关闭。"
+  "disabled": "GPT-Live 已在设置中关闭。",
+  "paceHint": "从下次通话开始"
 }

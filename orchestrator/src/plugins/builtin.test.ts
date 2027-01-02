@@ -181,6 +181,15 @@ test('the shipped list names the quota monitor, and its source exists', () => {
   assert.ok(resolved && existsSync(join(resolved.dir, 'package.json')), 'the source tree resolves to the example package');
 });
 
+test('only the list of the release gives a package a spawn limit of its own', () => {
+  const limited = resolveBuiltins({ release: null }).filter((p) => p.spawnLimit !== undefined).map(({ pkg, spawnLimit }) => [pkg, spawnLimit]);
+  assert.deepEqual(limited, [['@timon-ai/plugin-goal', null]], 'a loop that bounds itself, and nothing else');
+  const root = mkdtempSync(join(tmpdir(), 'timon-builtin-limit-'));
+  writeFileSync(join(root, BUILTIN_LIST), JSON.stringify({ plugins: [{ pkg: PKG, source: '.', spawnLimit: 0 }] }));
+  assert.deepEqual(readBuiltinList(root), []);
+  rmSync(root, { recursive: true, force: true });
+});
+
 test('an invalid list, or a name that would escape the folder, yields no built-in', () => {
   const root = mkdtempSync(join(tmpdir(), 'timon-builtin-bad-'));
   writeFileSync(join(root, BUILTIN_LIST), JSON.stringify({ plugins: [{ pkg: '../../evil', source: '.' }] }));

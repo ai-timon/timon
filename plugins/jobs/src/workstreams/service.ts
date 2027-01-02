@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PluginContext } from '@timon-ai/sdk';
+import type { PluginContext, PluginMissionGroupAssignment } from '@timon-ai/sdk';
 import { readLinkedWork, type LinkedWorkReader } from './linked.js';
 import { computeActivity, computeProgress } from './progress.js';
 import type { CloseInput, DeliveryInput, LinkInput, ListInput, SaveInput } from './schemas.js';
@@ -33,6 +33,11 @@ export type WorkstreamService = {
    * is `not_found`.
    */
   link(input: LinkInput): Promise<WorkstreamDetail>;
+  /**
+   * Links or unlinks a mission from the list of missions, for the account Timon
+   * names: no request stands behind it, and Timon checked the mission.
+   */
+  placeMission(request: Omit<PluginMissionGroupAssignment, 'signal'>): void;
   /**
    * Confirms the proposed delivery, or clears the proposal. `forbidden` unless
    * `ctx.caller()?.kind` is `person`: an agent goes through `close`, which
@@ -89,7 +94,8 @@ const toLink = (row: LinkRow): WorkLink => ({
 
 const isClosed = (state: WorkstreamState) => state === 'delivered' || state === 'dropped';
 
-export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
+/** `onChange` hears of every write, with the account it was made for. */
+export function createWorkstreamService(ctx: PluginContext, onChange: (ownerUserId: string) => void): WorkstreamService {
   const { sql } = ctx;
 
   function owner(): string {
@@ -122,7 +128,10 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
     };
   }
   const reread = async (account: string, id: string) => detail(find(account, id), await readLinkedWork(ctx));
-  const publish = (account: string, id: string) => ctx.realtime.publish(WORKSTREAM_CHANGED, { id }, { ownerUserId: account });
+  const publish = (account: string, id: string) => {
+    ctx.realtime.publish(WORKSTREAM_CHANGED, { id }, { ownerUserId: account });
+    onChange(account);
+  };
 
   function saveMilestones(workstreamId: string, inputs: NonNullable<SaveInput['milestones']>, now: number): void {
     for (const input of inputs) {
@@ -267,6 +276,20 @@ export function createWorkstreamService(ctx: PluginContext): WorkstreamService {
       });
       publish(account, workstreamId);
       return reread(account, workstreamId);
+    },
+
+    placeMission({ ownerUserId, groupId, missionId, remove }) {
+      const now = Date.now();
+      sql.transaction(() => {
+        find(ownerUserId, groupId);
+        if (remove) sql.prepare("DELETE FROM link WHERE workstream_id = ? AND kind = 'mission' AND ref = ?").run(groupId, missionId);
+        else if (!linksOf(groupId).some(link => link.kind === 'mission' && link.ref === missionId)) {
+          sql.prepare("INSERT INTO link (id, workstream_id, milestone_id, kind, ref, label, created_at) VALUES (?, ?, NULL, 'mission', ?, NULL, ?)")
+            .run(randomUUID(), groupId, missionId, now);
+        }
+        sql.prepare('UPDATE workstream SET updated_at = ? WHERE id = ?').run(now, groupId);
+      });
+      publish(ownerUserId, groupId);
     },
 
     async decideDelivery(id, { confirm }) {
