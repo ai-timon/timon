@@ -1,0 +1,18 @@
+{
+  "gallery": {
+    "title": "Gallery",
+    "description": "The images and documents of the conversation on screen; a click opens one and leads back to its message.",
+    "images": "Images",
+    "documents": "Documents",
+    "created": "Created",
+    "viewed": "Viewed",
+    "showInChat": "See in conversation",
+    "noConversation": "Open a conversation to see its images and documents here.",
+    "empty": "The images and documents of this conversation will show here.",
+    "noImages": "No images in this conversation yet.",
+    "noDocuments": "No documents in this conversation yet.",
+    "unavailable": "You cannot see the gallery of this conversation.",
+    "loadFailed": "Could not load the gallery.",
+    "truncated": "Only the latest {count} items are shown."
+  }
+}

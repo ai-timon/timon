@@ -4,41 +4,28 @@
  * The messages the person pinned in a conversation: who said it, when, and its
  * opening words. A click goes back to the message, the cross unpins it. One
  * list for two places, which carry its title: the island the chat's button
- * opens (`lib/pinned-messages-island.ts`) and a widget.
+ * opens (`lib/conversation-panels.ts`) and a widget.
  */
 
-import { useContext, useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { X } from 'lucide-react';
 
-import { useChatRail } from '@/components/chat/chat-rails';
 import { humanSpeaker } from '@/components/chat/human-speaker';
 import { plainTextOf } from '@/components/chat/message-actions';
-import { IslandContentContext } from '@/components/islands/island-content';
 import { Button, IconButton } from '@/components/kit/actions';
 import { cn } from '@/components/kit/cn';
-import { StatePanel } from '@/components/kit/display';
 import { KIT_FILL, KIT_FOCUS_INSET } from '@/components/kit/states';
 import { useMe } from '@/hooks/use-me';
 import { useAgentLabel } from '@/lib/agent-label';
 import { actingUser } from '@/lib/auth';
-import { chatIslandContent, CHAT_ISLAND_TYPE } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { formatDateTime, formatRelativeTime } from '@/lib/intl';
-import { activateIslandTab, islandTabOf, openInIsland, showConversationIsland, useIslandBus } from '@/lib/island-bus';
-import { useAfterConversation } from '@/lib/load-priority';
 import { mdToSafeHtml } from '@/lib/markdown';
 import { loadMessagePins, setMessagePinned, useMessagePins, type MessagePins, type PinnedMessage } from '@/lib/message-pins';
-import { askMessageReveal } from '@/lib/message-reveal';
+import { PanelNote, usePanelConversation } from './conversation-panel';
 
 export function PinnedMessages(): ReactElement {
-  // Only the island of a chat that has an island of its own names a
-  // conversation: everywhere else, it is the one of the page.
-  const asked = useContext(IslandContentContext)?.params.missionId;
-  const named = typeof asked === 'string' ? asked : null;
-  const page = useChatRail();
-  const bus = useIslandBus();
-  const later = useAfterConversation();
-  const missionId = named ?? page?.currentMissionId ?? null;
+  const { missionId, later, none, show } = usePanelConversation();
   const state = useMessagePins(missionId);
   useEffect(() => { if (missionId && later) void loadMessagePins(missionId); }, [missionId, later]);
 
@@ -58,33 +45,20 @@ export function PinnedMessages(): ReactElement {
     void setMessagePinned(mission, eventId, false);
   };
 
-  const show = (agent: string, mission: string, eventId: number) => {
-    askMessageReveal(mission, eventId);
-    if (!named) { showConversationIsland(); return; }
-    const chat = islandTabOf(bus, CHAT_ISLAND_TYPE, (chatParams) => chatParams.missionId === mission);
-    if (chat) activateIslandTab(chat.id);
-    else openInIsland(chatIslandContent(agent, mission), { edge: bus.narrow ? 'center' : 'left' });
-  };
-
   const body = () => {
-    // A page without a chat, once it cannot be a chat still on its way.
-    if (!named && !page) return later ? <Note text={t('pinnedMessages.noConversation')} /> : null;
-    if (missionId === null) return <Note text={t('pinnedMessages.empty')} />;
+    if (none !== false) return none && <PanelNote text={t('pinnedMessages.noConversation')} />;
+    if (missionId === null) return <PanelNote text={t('pinnedMessages.empty')} />;
     if (state === null) return null;
-    if (state === 'refused') return <Note text={t('pinnedMessages.unavailable')} />;
+    if (state === 'refused') return <PanelNote text={t('pinnedMessages.unavailable')} />;
     if (state === 'failed') {
       const retry = <Button variant="link" onClick={() => void loadMessagePins(missionId)}>{t('chatPage.retryLoad')}</Button>;
-      return <Note text={t('pinnedMessages.loadFailed')} action={retry} />;
+      return <PanelNote text={t('pinnedMessages.loadFailed')} action={retry} />;
     }
-    if (state.pins.length === 0) return <Note text={t('pinnedMessages.empty')} />;
+    if (state.pins.length === 0) return <PanelNote text={t('pinnedMessages.empty')} />;
     return <PinList held={state} onShow={(eventId) => show(state.agent, missionId, eventId)} onUnpin={(eventId, row) => unpin(missionId, eventId, row)} />;
   };
 
   return <div ref={panel} tabIndex={-1} className="h-full min-h-0 overflow-y-auto px-2 pb-4 pt-2 text-kit-foreground outline-none">{body()}</div>;
-}
-
-function Note({ text, action }: { text: string; action?: ReactElement }): ReactElement {
-  return <StatePanel variant="empty-compact" title={text} action={action} className="px-3 py-2" />;
 }
 
 /** The words as read in the thread: an agent writes Markdown, a person plain text. No words: a picture sent alone. */

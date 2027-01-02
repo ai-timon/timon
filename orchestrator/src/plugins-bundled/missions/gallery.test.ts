@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { postTestAccount } from '../../../tests/helpers/accounts.js';
+import type { BusEvent } from '../../bus.js';
 import type { GalleryDocument, GalleryImage, MissionGallery } from '../../mission-gallery.js';
 
 const home = mkdtempSync(join(tmpdir(), 'timon-gallery-'));
@@ -24,6 +25,7 @@ const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerRoutes: registerMissionRoutes } = await import('./routes.js');
 const { attachEventsArchive, db, dbApi } = await import('../../db.js');
+const { bus } = await import('../../bus.js');
 const { generatedMediaDir } = await import('../../chat-media.js');
 const { purgeChatAttachments } = await import('../../chat-attachments.js');
 const { eraseGoogleResultsIn } = await import('../../google-content.js');
@@ -124,11 +126,11 @@ const EMPTY = { created: [], viewed: [], documents: [], limit: GALLERY_MAX, trun
 
 test('an empty conversation has an empty gallery', async () => {
   const c = conversation();
-  assert.deepEqual(await gallery(c.id), { mission_id: c.id, ...EMPTY });
+  assert.deepEqual(await gallery(c.id), { mission_id: c.id, agent_name: 'sable.main', ...EMPTY });
   c.say('Hello');
   c.answer(randomUUID(), 'text only');
   c.endTurn();
-  assert.deepEqual(await gallery(c.id), { mission_id: c.id, ...EMPTY });
+  assert.deepEqual(await gallery(c.id), { mission_id: c.id, agent_name: 'sable.main', ...EMPTY });
 });
 
 test('every source is listed in the order of the conversation, and every image opens', async () => {
@@ -175,6 +177,20 @@ test('every source is listed in the order of the conversation, and every image o
   for (const secret of ['alex', 'shop', PNG.slice(0, 20), 'secret content']) assert.ok(!text.includes(secret), secret);
 });
 
+test('an image or a document sent live names the event the gallery lists it by', async () => {
+  const c = conversation();
+  const live: (number | undefined)[] = [];
+  const listen = (event: BusEvent) => { if (event.kind === 'event' && event.missionId === c.id) live.push(event.id); };
+  bus.on('event', listen);
+  try {
+    const shown = await request(`/api/missions/${c.id}/media`, alex, { src: `data:image/png;base64,${PNG}` });
+    assert.equal(shown.status, 201);
+    c.card('Delivery costs');
+  } finally { bus.off('event', listen); }
+  const { created, documents } = await gallery(c.id);
+  assert.deepEqual(live, [created[0]!.event_id, documents[0]!.event_id]);
+});
+
 test('a title that holds a path is left out, and a call is named by its file first', async () => {
   const c = conversation();
   c.open({ name: 'view', title: 'Read /home/alex/shop/a.png' });
@@ -198,6 +214,30 @@ test('an image opened again in a turn counts once, as in the thread', async () =
   c.endTurn();
   c.open(file('C:\\shop\\a.png'));
   assert.equal((await gallery(c.id)).viewed.length, 5, 'another turn');
+});
+
+test('a turn Timon replays after its provider failed is still the same one', async () => {
+  const c = conversation();
+  const vase = { input: { file_path: '/shop/vase.png' } };
+  const failure = { cause: 'provider unreachable', provider_retries: 5, provider_max: 5, timon_retries: 0, timon_max: 3 };
+  const fails = (extra: Record<string, unknown>) =>
+    c.endTurn({ subtype: 'error_during_execution', is_error: true, transient_failure: failure, ...extra });
+  const viewed = async () => (await gallery(c.id)).viewed.length;
+  const replay = { timon_retry: { attempt: 1, max: 3, delay_ms: 10 } };
+  c.open(vase);
+  fails(replay);
+  c.put('user', { message: { role: 'user', content: 'Resume.' }, origin: { turn_retry: 1 } });
+  c.open(vase);
+  assert.equal(await viewed(), 1, 'replayed: opened again in the same turn');
+  // No replay left: the failure ends the turn.
+  fails({});
+  c.open(vase);
+  assert.equal(await viewed(), 2);
+  // The replay never ran: the turn ends there.
+  fails(replay);
+  c.put('turn_retry_abandoned', { reason: 'stopped by the user' });
+  c.open(vase);
+  assert.equal(await viewed(), 3);
 });
 
 test('an image the agent made then showed is only the one shown, unless showing it failed', async () => {
@@ -320,7 +360,7 @@ test('nothing is listed once its content is gone', async () => {
   assert.deepEqual([kept.created, names(kept.viewed), kept.documents], [[], ['a.png'], []]);
 
   assert.ok(dbApi.pruneMissionEventsBatch('events', c.id, Date.now() + DAY, false, 100, 30) > 0);
-  assert.deepEqual(await gallery(c.id), { mission_id: c.id, ...EMPTY });
+  assert.deepEqual(await gallery(c.id), { mission_id: c.id, agent_name: 'sable.main', ...EMPTY });
   purgeMissionRows(c.id);
   assert.equal((await request(`/api/missions/${c.id}/gallery`, alex)).status, 404);
 });

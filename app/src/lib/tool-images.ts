@@ -74,10 +74,14 @@ function imageName({ path, tool, title }: ToolImage): string {
     || (BROWSER_SCREENSHOT.test(tool ?? '') ? t('chatMedia.browserScreenshot') : toolLabel(tool, title));
 }
 
+export function toolImageFile({ eventId, block, index }: ToolImage): string {
+  return `tool-images/${eventId}/${block}/${index}`;
+}
+
 /** What the viewer shows of it. */
 export function toolImageBlock(image: ToolImage, agent: string): ChatMediaBlock {
   return {
-    file: `tool-images/${image.eventId}/${image.block}/${image.index}`,
+    file: toolImageFile(image),
     kind: 'image',
     mime: 'image/*',
     source: 'tool',

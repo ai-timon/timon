@@ -505,7 +505,7 @@ export async function showMissionMedia(
     const media = await addMissionMedia(mission.id, parsed.data, { roots, explain: opts.byAgent === true });
     const block = turn ? { ...media, agentTurn: turn.id } : media;
     const row = dbApi.insertEvent(mission.id, 'media', block);
-    bus.publish({ kind: 'event', missionId: mission.id, type: 'media', timestamp: row.timestamp, payload: block });
+    bus.publish({ kind: 'event', missionId: mission.id, type: 'media', timestamp: row.timestamp, payload: block, id: row.id });
     return { status: 201, body: { block } };
   } catch (err) {
     const refusal = mediaErrorResponse(err);
@@ -1608,7 +1608,7 @@ export function registerRoutes(
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
     }
-    res.json({ mission_id: mission.id, ...(await readMissionGallery(mission.id)) });
+    res.json({ mission_id: mission.id, agent_name: mission.agent_name, ...(await readMissionGallery(mission.id)) });
   });
 
   // An agent shows a media in its chat: a typed request, checked, fetched or

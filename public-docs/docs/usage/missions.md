@@ -349,6 +349,17 @@ Pinned messages are yours alone, and you find them on all your devices. They are
 
 Through the API, `GET /api/missions/<id>/message-pins` lists them for the signed-in account; the `text` of a picture sent alone is empty. `POST /api/missions/<id>/messages/<event id>/pin` and `POST /api/missions/<id>/messages/<event id>/unpin`, with an empty JSON body, pin and unpin a message. As with pinned missions, an anonymous request is refused (401), and so is an agent's or the command line's (403).
 
+### Gallery
+
+**Gallery**, next to **Pinned** at the top of the conversation, opens all its images and documents beside it, even those of messages that are not loaded yet. Click **Gallery** again to close it. Opened together, **Pinned** and **Gallery** are two tabs of the same island. On a phone, **Gallery** is among the conversation's tools too. The gallery is also a widget, which you add like **Pinned**.
+
+- **Images** shows those the agent **created** (the images and videos it showed you, and those it made), then those it **viewed** while it worked, folded: click **Viewed** to see them.
+- **Documents** lists its [HTML cards](html-cards.md), each with its date.
+
+Click an image to enlarge it and browse those of its group, or a document to open it. **See in conversation**, at the top, closes it and takes you to the message it comes from, however old it is.
+
+The list grows by itself while the agent works. It shows the latest 500 items, and not the images you sent yourself. An image read from a Google account leaves the gallery on the date it expires. A conversation someone shares with you has its gallery too; the cells of the Multichat have none.
+
 ## Stopping an agent or a whole project
 
 To stop one running mission, hover it in the chat's missions list and click the square, or right-click it and choose **Stop**; Timon asks you to confirm first.
@@ -421,7 +432,7 @@ Images written inside a message, a note or an inbox item (Markdown `![…](…)`
 
 From the API, `GET /api/missions/<id>/tool-images/<event>/<block>/<index>` returns one image an agent opened while it worked (a file it read, a screenshot). `<event>` is the id of the `user` event that holds the tool result, `<block>` the position of that `tool_result` in `message.content`, and `<index>` the position of the image in the result's `content`, both counted from 0. Anyone who can read the conversation can read it; an image read from Google is no longer served after its deadline. A `tool_result` that carries `timon_produced: true` shows a file created or changed during the same turn.
 
-`GET /api/missions/<id>/gallery` lists every image and document of a conversation, in order, to anyone who can read it: `created` (the images and videos the agent showed, and the images it made), `viewed` (the images it opened) and `documents` (its [HTML cards](html-cards.md)). Each entry gives the `event_id` of its message, a `timestamp`, a `name` (`null` when it has none) and a `mime` type. An image or a video also has a `file`, to read at `/api/missions/<id>/media/<file>`, or at `/api/missions/<id>/<file>` when its `source` is `tool`; `expires_at` says when an image read from Google stops being served. A document has an `id`, to read at `/api/ui-documents/<id>`. The images you sent are not listed. An answer holds the newest 500 entries at most (`limit`), and `truncated` is `true` when older ones were left out.
+`GET /api/missions/<id>/gallery` lists every image and document of a conversation, in order, to anyone who can read it: `created` (the images and videos the agent showed, and the images it made), `viewed` (the images it opened) and `documents` (its [HTML cards](html-cards.md)). `agent_name` is the agent of the conversation. Each entry gives the `event_id` of its message, a `timestamp`, a `name` (`null` when it has none) and a `mime` type. An image or a video also has a `file`, to read at `/api/missions/<id>/media/<file>`, or at `/api/missions/<id>/<file>` when its `source` is `tool`; `expires_at` says when an image read from Google stops being served. A document has an `id`, to read at `/api/ui-documents/<id>`. The images you sent are not listed. An answer holds the newest 500 entries at most (`limit`), and `truncated` is `true` when older ones were left out.
 
 ## Previewing files in the Files widget
 

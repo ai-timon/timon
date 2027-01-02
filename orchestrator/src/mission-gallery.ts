@@ -139,9 +139,13 @@ function readTurn(missionId: string, after: number, upTo: number): Turn {
 
 /** Gives the turn of each event asked for, in ascending order; only those are read. */
 function turnReader(missionId: string): (eventId: number) => Turn {
-  // A turn a message steered goes on past its `result`.
+  // A turn a message steered goes on past its `result`, and so does one Timon
+  // replays after its provider failed, until that replay is given up.
   const ends = (dbApi.scanMissionEvents(missionId, {
-    columns: 'id', where: `type = 'result' AND instr(payload, '"timon_steered":true') = 0 AND ${CHAT_VIEW_SQL}`, order: 'ASC',
+    columns: 'id',
+    where: `(type = 'turn_retry_abandoned' OR (type = 'result' AND instr(payload, '"timon_steered":true') = 0
+      AND instr(payload, '"timon_retry":{') = 0)) AND ${CHAT_VIEW_SQL}`,
+    order: 'ASC',
   }) as { id: number }[]).map((row) => row.id);
   let at = 0;
   let turn: Turn | null = null;

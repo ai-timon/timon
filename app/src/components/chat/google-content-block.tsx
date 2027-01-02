@@ -99,7 +99,7 @@ export function resetGoogleAccountNamesForTests(): void {
 const MAX_TIMER = 2 ** 31 - 1;
 
 /** Draws the component again once `date` is past; null waits for nothing. */
-function useWakeAt(date: number | null): void {
+export function useWakeAt(date: number | null): void {
   const [woken, setWoken] = useState(0);
   useEffect(() => {
     if (date === null) return;

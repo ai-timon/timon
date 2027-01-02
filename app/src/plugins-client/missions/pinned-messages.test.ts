@@ -5,9 +5,13 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
-import { movePinnedMessages, parsePinnedMessagesParams, pinnedMessagesShown, PINNED_MESSAGES_ISLAND_TYPE, togglePinnedMessages } from '@/lib/pinned-messages-island';
+import { conversationPanelShown, moveConversationPanels, parseConversationPanelParams, PINNED_PANEL, toggleConversationPanel } from '@/lib/conversation-panels';
 import type { ChatRailValue } from '@/components/chat/chat-rails';
 import { HOST_ROUTE, type IslandContent, type IslandParams, type IslandTab } from '@/lib/island-tree';
+
+const PINNED_MESSAGES_ISLAND_TYPE = '@timon/missions:pinned-messages';
+const togglePinnedMessages = toggleConversationPanel.bind(null, PINNED_PANEL);
+const pinnedMessagesShown = conversationPanelShown.bind(null, PINNED_PANEL);
 
 const env = makeEnv();
 
@@ -265,16 +269,16 @@ test('the panel of an island\'s chat follows it to another conversation; the pag
     { id: 'pinned', content: { type: PINNED_MESSAGES_ISLAND_TYPE, params: { missionId: 'm1' } } },
   ];
   const { moved } = workspace(tabs);
-  movePinnedMessages(null, 'm2');
-  movePinnedMessages('m9', 'm2');
-  movePinnedMessages('m1', 'm2');
+  moveConversationPanels(null, 'm2');
+  moveConversationPanels('m9', 'm2');
+  moveConversationPanels('m1', 'm2');
   assert.deepEqual(moved, [{ tab: 'pinned', params: { missionId: 'm2' } }]);
 });
 
 test('params: a conversation id, or null for the page\'s', () => {
-  assert.deepEqual(parsePinnedMessagesParams({}), { missionId: null });
-  assert.deepEqual(parsePinnedMessagesParams({ missionId: 'm-1' }), { missionId: 'm-1' });
+  assert.deepEqual(parseConversationPanelParams({}), { missionId: null });
+  assert.deepEqual(parseConversationPanelParams({ missionId: 'm-1' }), { missionId: 'm-1' });
   for (const bad of [null, 'm1', { missionId: '../x' }, { missionId: 3 }, { missionId: 'a'.repeat(129) }]) {
-    assert.equal(parsePinnedMessagesParams(bad), null);
+    assert.equal(parseConversationPanelParams(bad), null);
   }
 });

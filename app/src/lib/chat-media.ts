@@ -25,6 +25,8 @@ export type ChatMediaBlock = {
   host?: string;
   /** Of an image of a tool call (`source: 'tool'`, `tool-images.ts`): who opened it, in words. */
   origin?: string;
+  /** The stored event that brought it: where the gallery goes back to. */
+  eventId?: number;
 };
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';

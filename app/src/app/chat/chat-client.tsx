@@ -320,9 +320,10 @@ import { ChatReadOnlySlot } from '@/components/chat/read-only-chat';
 import { isOwnerOnlyCard, missionAccessOf, type MissionAccess } from '@/lib/mission-sharing';
 import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
 import { ReplyQuote, scrollToMessage } from '@/components/chat/reply-quote';
-import { PinnedMessagesButton } from '@/components/chat/pinned-messages-button';
+import { ConversationPanelButtons } from '@/components/chat/conversation-panel-buttons';
 import { loadMessagePins, useMessagePins } from '@/lib/message-pins';
-import { settleMessageReveal, useMessageReveal } from '@/lib/message-reveal';
+import { eventsHeldBy, settleMessageReveal, showsEvent, useMessageReveal } from '@/lib/message-reveal';
+import { addsToGallery, noteGalleryChange } from '@/lib/mission-gallery';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
 import { SubagentRunsBar } from '@/components/chat/subagent-runs-bar';
@@ -416,6 +417,8 @@ type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' |
  *  subsequent user event. */
 type ToolUse = {
   id: string;
+  /** The stored event that made the call: where the gallery goes back to. */
+  eventId?: number;
   /** `tool_use.input` as the agent sent it — absent stays absent, which
    *  renderToolUse tells apart from `{}`. */
   input?: Record<string, unknown>;
@@ -1808,8 +1811,10 @@ export function ChatClient({
   // and does nothing else in it (the daemon refuses every other gesture).
   const [missionAccess, setMissionAccess] = useState<{ missionId: string; access: MissionAccess } | null>(null);
   const readOnly = Boolean(currentMissionId && missionAccess?.missionId === currentMissionId && missionAccess.access === 'read');
-  /** The conversation whose messages the person may pin: their own, in a chat that has room for the list. */
-  const pinnable = !compact && !setup && !readOnly && missionAccess?.missionId === currentMissionId ? currentMissionId : null;
+  /** The conversation whose gallery the chat opens: any the person may read, in a chat that has room for a list. */
+  const browsable = !compact && !setup && missionAccess?.missionId === currentMissionId ? currentMissionId : null;
+  /** The one whose messages they may pin: their own. */
+  const pinnable = readOnly ? null : browsable;
   const showPinned = useMessagePins(pinnable) !== 'refused' && pinnable !== null;
   useEffect(() => { if (pinnable) void loadMessagePins(pinnable); }, [pinnable]);
   /** The bound mission is a chat a person started (not a task, a routine or a
@@ -3896,10 +3901,10 @@ export function ChatClient({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A pinned message picked in the list: read back to it like the deep link to a
-  // card above, then scrolled to and flashed like a quoted message.
+  // A message picked in a list of the conversation (pinned messages, gallery): read
+  // back to it like the deep link to a card above, then scrolled to and flashed like a quoted message.
   const asked = useMessageReveal();
-  const reveal = asked && asked.missionId === pinnable && routeVisible && islandActive ? asked : null;
+  const reveal = asked && asked.missionId === browsable && routeVisible && islandActive ? asked : null;
   useEffect(() => {
     // Not bound yet, or a page on its way: this runs again once it is in.
     if (!reveal || activeMissionId.current !== reveal.missionId || loadingOlder.current) return;
@@ -3907,13 +3912,14 @@ export function ChatClient({
       settleMessageReveal(reveal);
       toast.info(i18n(key));
     };
-    const index = messages.findIndex((m) => m.eventId === reveal.eventId);
+    const index = messages.findIndex((m) => showsEvent(m, reveal.eventId));
     if (index < 0) {
       const { oldestId } = historyCursor.current;
       if (!hasOlderHistory || (oldestId !== null && oldestId <= reveal.eventId)) {
         // Cut elsewhere since the list was read.
         giveUp('pinnedMessages.messageGone');
-        void loadMessagePins(reveal.missionId);
+        if (pinnable) void loadMessagePins(reveal.missionId);
+        noteGalleryChange(reveal.missionId);
         return;
       }
       void loadOlderHistory().then((added) => { if (!added) giveUp('chatPage.replyTargetNotLoaded'); });
@@ -3927,11 +3933,11 @@ export function ChatClient({
         settleMessageReveal(reveal);
         // At once: a smooth scroll starts at the end of the thread, which
         // takes it back there as the older bubbles get their height.
-        scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant');
+        scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant', reveal.image);
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [reveal, messages, threadStart, hasOlderHistory, binds, loadOlderHistory]);
+  }, [reveal, messages, threadStart, hasOlderHistory, binds, loadOlderHistory, pinnable]);
 
   const showOlderMessages = useCallback(() => {
     // The mounted window is the whole loaded thread: the next page is on the daemon.
@@ -4077,6 +4083,7 @@ export function ChatClient({
     const seenKey = eventSeenKey(meta.type, meta.timestamp);
     if (seenKey && seenEvents.current.has(seenKey)) return;
     if (seenKey) seenEvents.current.add(seenKey);
+    if (!ingestTarget.current && addsToGallery(meta.type, payload)) noteGalleryChange(activeMissionId.current);
 
     // The daemon's outcome of a compaction (docs/MISSION-COMPACT.md): it
     // closes the trace the command opened, or stands alone after a fork.
@@ -4599,7 +4606,7 @@ export function ChatClient({
       if (!document) return;
       setMessages((m) => {
         if (m.some((x) => x.uiDocument?.id === document.id)) return m;
-        return [...m, { id: 'uidoc:' + document.id, role: 'ui', t: fmtTimeAt(meta.timestamp), content: '', uiDocument: document }];
+        return [...m, { id: 'uidoc:' + document.id, role: 'ui', t: fmtTimeAt(meta.timestamp), content: '', uiDocument: document, eventId: meta.id }];
       });
       return;
     }
@@ -4756,8 +4763,9 @@ export function ChatClient({
     // a bubble; anything the stream carries that is not exactly a block is
     // dropped, not rendered.
     if (payload.type === 'media') {
-      const block = parseMediaBlock(payload);
-      if (!block) return;
+      const shown = parseMediaBlock(payload);
+      if (!shown) return;
+      const block = { ...shown, eventId: meta.id };
       const turn = turnSeq.current;
       setMessages((m) => {
         const last = m[m.length - 1];
@@ -4939,6 +4947,7 @@ export function ChatClient({
             undefined;
           newTools.push({
             id: String(b.id || crypto.randomUUID()),
+            eventId: meta.id,
             input: b.input,
             name: String(b.name),
             title: toolDisplayTitle(b),
@@ -5093,7 +5102,7 @@ export function ChatClient({
       }
       // Images codex's `image_gen` wrote during the turn: the CLI never
       // mentions them, the daemon found and kept them (chat-media.ts).
-      const generated = parseGeneratedMedia(payload.generated_media);
+      const generated = parseGeneratedMedia(payload.generated_media).map((block) => ({ ...block, eventId: meta.id }));
       if (generated.length) {
         const turn = turnSeq.current;
         setMessages((m) => [
@@ -6639,8 +6648,9 @@ export function ChatClient({
     }
     const { restored } = await r.json() as { restored: { text: string; images: Array<{ media_type: string; data: string }> } };
     setEditingId(null);
-    // What was cut took its pins off the list.
+    // What was cut took its pins and its images off the lists.
     if (pinnable) void loadMessagePins(pinnable);
+    noteGalleryChange(missionId);
     // The cached copy still holds the rewound rows, and a delta only adds.
     // Not reloaded (failed, or another conversation picked meanwhile): the new
     // text must not start a conversation of its own. It waits as the draft of
@@ -6668,6 +6678,7 @@ export function ChatClient({
       return;
     }
     if (pinnable) void loadMessagePins(pinnable);
+    noteGalleryChange(missionId);
     await bindMission(missionId, true);
   }, [bindMission, pinnable]);
   const lastMsg = messages[messages.length - 1];
@@ -6723,8 +6734,8 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
-          {/* On a phone the title is in the top bar, and the button in its sheet. */}
-          {!phone && ((appearance.showTitle && conversationTitle) || showPinned) && (
+          {/* On a phone the title is in the top bar, and the buttons in its sheet. */}
+          {!phone && ((appearance.showTitle && conversationTitle) || browsable) && (
             <div className={cn(
               'relative z-10 grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center pt-1',
               !dense && 'mx-auto w-[calc(100%-var(--chat-pad)*2)]',
@@ -6739,14 +6750,14 @@ export function ChatClient({
                   {conversationTitle}
                 </h2>
               )}
-              {showPinned && (
-                <div className="col-start-3 flex justify-end pe-2">
-                  <PinnedMessagesButton missionId={inIsland ? currentMissionId : null} />
+              {browsable && (
+                <div className="col-start-3 flex justify-end gap-2 pe-2">
+                  <ConversationPanelButtons pins={showPinned} missionId={inIsland ? currentMissionId : null} />
                 </div>
               )}
             </div>
           )}
-          {showPinned && phoneTools && createPortal(<PinnedMessagesButton sheet missionId={inIsland ? currentMissionId : null} />, phoneTools)}
+          {browsable && phoneTools && createPortal(<ConversationPanelButtons sheet pins={showPinned} missionId={inIsland ? currentMissionId : null} />, phoneTools)}
           <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise
@@ -7759,6 +7770,7 @@ function MessageBody({
         // Same columns as the bubbles above and below, avatar gutter included.
         className={cn('grid w-full min-w-0 grid-cols-1 items-start gap-3', !compact && 'sm:grid-cols-[34px_minmax(0,1fr)_34px]')}
         data-perm-id={msg.uiDocument.id}
+        data-held-events={msg.eventId}
       >
         {compact ? null : msg.uiDocument.origin.kind === 'agent'
           ? <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />
@@ -7853,6 +7865,8 @@ function MessageBody({
     <div
       // A reply's quote scrolls back to the bubble it names.
       data-event-id={msg.eventId}
+      // The gallery goes back to an image by these.
+      data-held-events={eventsHeldBy(msg).join(' ') || undefined}
       className={cn(
         // `chat-msg`: skipped by the browser while far off screen (globals.css).
         'chat-msg grid w-full min-w-0 items-start gap-3',
