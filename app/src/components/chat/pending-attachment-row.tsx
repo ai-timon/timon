@@ -8,7 +8,7 @@
 
 import { FileText, X } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/kit/actions';
 import { fmtAttachmentSize } from '@/lib/attachments';
 import { t as i18n } from '@/lib/i18n';
 import {
@@ -31,7 +31,7 @@ export function PendingAttachmentRow({
         <div
           key={item.id}
           data-pending-attachment={item.id}
-          className="group relative flex max-w-[220px] items-center gap-2 rounded-md border border-border bg-muted/30 py-1 pl-1 pr-7"
+          className="flex min-w-0 max-w-[260px] items-center gap-2 rounded-kit-item bg-kit-surface-4 p-1"
           title={item.source ? `${item.label} · ${item.source}` : item.label}
         >
           {item.kind === 'image' ? (
@@ -39,30 +39,27 @@ export function PendingAttachmentRow({
             <img
               src={attachmentPreviewUrl(item)}
               alt={i18n('chatPage.pendingImageAlt')}
-              className="size-9 shrink-0 rounded object-cover"
+              className="size-9 shrink-0 rounded-kit-inline object-cover"
             />
           ) : (
             <span className="grid size-9 shrink-0 place-items-center">
-              <FileText className="size-4 text-muted-foreground" />
+              <FileText className="size-kit-icon-size text-kit-muted-foreground" />
             </span>
           )}
-          <div className="min-w-0">
-            <div className="truncate text-[11.5px] leading-tight text-foreground">{item.label}</div>
-            <div className="text-[10px] leading-tight tabular-nums text-muted-foreground">
-              {fmtAttachmentSize(item.size)}
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-kit-ui text-kit-foreground">{item.label}</div>
+            <div className="truncate text-kit-small tabular-nums text-kit-muted-foreground">
+              {item.kind === 'image' && item.notes
+                ? i18n('chatMedia.annotate.count', { count: item.notes.count })
+                : fmtAttachmentSize(item.size)}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => removePendingAttachments(box, [item.id])}
-            className={cn(
-              'absolute right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground',
-              'opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
-            )}
+          <IconButton
+            icon={<X />}
+            size="sm"
             aria-label={i18n('chatPage.removeAttachment')}
-          >
-            <X className="size-3" />
-          </button>
+            onClick={() => removePendingAttachments(box, [item.id])}
+          />
         </div>
       ))}
     </div>

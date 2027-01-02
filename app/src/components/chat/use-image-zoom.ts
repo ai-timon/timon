@@ -32,8 +32,10 @@ const centreOf = (node: Element): Point => {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 };
 
-export function useImageZoom({ enabled = true, gestures }: {
+export function useImageZoom({ enabled = true, pan = true, gestures }: {
   enabled?: boolean;
+  /** Whether one pointer moves a zoomed image; two fingers always do. */
+  pan?: boolean;
   /**
    * The area where the wheel and the fingers zoom and move the image; it needs
    * `touch-action: none`. Without it both keep scrolling the view, and only a
@@ -151,7 +153,7 @@ export function useImageZoom({ enabled = true, gestures }: {
     const [a, b] = [...fingers.current.values()];
     if (pinch.current && a && b) {
       zoomTo(pinch.current.zoom * (apart(a, b) / pinch.current.distance), { part: pinch.current.part, at: middleOf(a, b) });
-    } else if (fingers.current.size === 1 && zoomed) {
+    } else if (pan && fingers.current.size === 1 && zoomed) {
       view.scrollLeft -= to.x - from.x;
       view.scrollTop -= to.y - from.y;
     }
