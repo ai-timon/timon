@@ -1,7 +1,6 @@
 {
   "updates": {
     "settings": {
-      "section": "バージョン",
       "title": "Timon {version}",
       "titleAvailable": "Timon {version} が利用可能",
       "titleUnknown": "Timon",
@@ -25,8 +24,6 @@
       "notes": "リリースノート",
       "download": "このコンピューター用にダウンロード",
       "allInstallers": "すべてのインストーラー",
-      "automaticOff": "自動確認をオフにする",
-      "automaticOn": "自動確認をオンにする",
       "notices": "お知らせ",
       "saveFailed": "設定を保存できませんでした。",
       "lockedEnv": "環境変数 {key} で決まっています。",
@@ -42,7 +39,9 @@
           "stable": "ベータ版で検証された後のバージョン",
           "beta": "公開されたばかりの新しいバージョン"
         }
-      }
+      },
+      "automatic": "自動確認",
+      "automaticHint": "起動時、その後 6 時間ごと"
     }
   }
 }

@@ -1,21 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Check, ChevronRight, Download, Globe, Monitor, ShieldAlert, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { CommandToRun } from '@/components/command-to-run';
+import { cn } from '@/components/kit/cn';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { PANE_LINK, PaneNote, PaneSkeleton, RowStatus, SettingsSubpageView } from '@/components/settings/settings-pane';
 import { t } from '@/lib/i18n';
 import { remoteAccessCommands } from '@/lib/remote-access';
-import { cn } from '@/lib/utils';
 import { isSecureOrigin, tailnetUrl, type WebUiAccessReport } from '@/lib/webui-access';
 
 /**
- * `WebUI` settings tab: where this interface answers, how to reach it from
- * another device through Tailscale, and whether that is safe.
+ * Settings › Devices & network › Remote access: where this interface answers,
+ * how to reach it from another device through Tailscale, and whether that is
+ * safe.
  *
- * Laid out for someone who is not a network engineer: four status tiles
- * answer "does it work, is it safe" at a glance, a numbered setup walks the
- * remote access and ticks itself off, and the raw facts sit in a collapsed
- * details block. Read-only throughout — `app.listen`, `daemon.auth`,
+ * Laid out for someone who is not a network engineer: four status rows
+ * answer "does it work, is it safe" at a glance, a page of numbered steps
+ * walks the remote access and ticks itself off, and the raw facts have a page
+ * of their own. Read-only throughout — `app.listen`, `daemon.auth`,
  * `behindTlsProxy` and `trustedProxies` stay editable where they live, and a
  * writable copy here would give two screens the same value to disagree about.
  *
@@ -26,6 +31,7 @@ import { isSecureOrigin, tailnetUrl, type WebUiAccessReport } from '@/lib/webui-
 export function WebUiSettings(): ReactElement {
   const [report, setReport] = useState<WebUiAccessReport | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
+  const [page, setPage] = useState<'setup' | 'details' | null>(null);
   // Read after mount: there is no `window` while the page renders on the
   // server, and the origin is the one fact no detection can get wrong.
   const [href, setHref] = useState<string | null>(null);
@@ -41,308 +47,222 @@ export function WebUiSettings(): ReactElement {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (state === 'loading') return <section className="max-w-3xl" aria-busy="true" />;
-  if (state === 'forbidden') return <Note>{t('webuiSettings.forbidden')}</Note>;
-  if (state === 'error' || !report) return <Note>{t('webuiSettings.loadError')}</Note>;
+  if (state === 'loading') return <PaneSkeleton rows={4} />;
+  if (state === 'forbidden') return <PaneNote>{t('webuiSettings.forbidden')}</PaneNote>;
+  if (state === 'error' || !report) return <PaneNote role="alert">{t('webuiSettings.loadError')}</PaneNote>;
+  const back = () => setPage(null);
+  if (page === 'setup') return <SetupPage report={report} onBack={back} />;
+  if (page === 'details') return <DetailsPage report={report} onBack={back} />;
 
   const origin = href ? new URL(href).origin : null;
   const secure = isSecureOrigin(href);
-  const commands = remoteAccessCommands(report.app);
   const tailnet = tailnetUrl(report.tailscale.dnsName);
   const { tailscale, security } = report;
-  const running = tailscale.installed && (tailscale.state === 'Running' || tailscale.vpnConnected === true);
-  const published = tailscale.serve.length > 0;
-  const remoteReady = running && published;
+  const steps = setupSteps(report);
+  const remoteReady = steps.running && steps.published;
   const exposed = !security.daemon.loopbackOnly;
   const securityWarn = security.users === 0
     || security.daemon.auth === 'off'
     || (exposed && !security.daemon.authEnforced);
 
   return (
-    <section className="max-w-3xl space-y-8">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatusTile
-          icon={Monitor}
-          title={t('webuiSettings.statusScreen')}
-          tone="neutral"
-          value={origin ? <code /* code-font: URL */ className="font-mono text-[13px]">{origin}</code> : '—'}
-          hint={report.app.servedByDaemon
-            ? t('webuiSettings.servedByDaemon', { host: report.app.host, port: report.app.port })
-            : t('webuiSettings.servedExternally')}
-        />
-        <StatusTile
-          icon={Globe}
-          title={t('webuiSettings.statusRemote')}
-          tone={remoteReady ? 'ok' : running ? 'warn' : 'off'}
-          value={remoteReady
-            ? t('webuiSettings.remoteReady')
-            : !tailscale.installed
-              ? t('webuiSettings.remoteAbsent')
-              : !running
-                ? t('webuiSettings.remoteStopped')
-                : tailscale.vpnConnected
-                  ? t('webuiSettings.remoteConnected')
-                  : t('webuiSettings.remoteNotPublished')}
-          hint={remoteReady && tailnet ? (
-            <a /* code-font: URL */ className="break-all font-mono underline" href={tailnet} rel="noreferrer noopener" target="_blank">
-              {tailnet}
-            </a>
-          ) : t('webuiSettings.remoteSetupHint')}
-        />
-        <StatusTile
-          icon={securityWarn ? ShieldAlert : ShieldCheck}
-          title={t('webuiSettings.statusSecurity')}
-          tone={securityWarn ? 'warn' : 'ok'}
-          value={securityWarn ? t('webuiSettings.securityWarn') : t('webuiSettings.securityOk')}
-          hint={
-            <>
-              {exposed ? t('webuiSettings.securityExposed') : t('webuiSettings.securityLocalOnly')}
-              {' · '}
-              {security.daemon.auth === 'off'
-                ? t('webuiSettings.securityLoginOff')
-                : security.daemon.authEnforced
-                  ? t('webuiSettings.securityLoginRequired')
-                  : t('webuiSettings.securityLoginNotEnforced')}
-              {' · '}
-              {security.users === 0
-                ? t('webuiSettings.securityNoAccount')
-                : t('webuiSettings.securityAccounts', { count: security.users })}
-            </>
-          }
-        />
-        <StatusTile
-          icon={Download}
-          title={t('webuiSettings.statusApp')}
-          tone={secure ? 'ok' : 'off'}
-          value={secure ? t('webuiSettings.appAvailable') : t('webuiSettings.appUnavailable')}
-          hint={secure ? t('webuiSettings.appSecure') : t('webuiSettings.appInsecure')}
-        />
-      </div>
-
-      <div>
-        <h3 className="text-[15px] font-semibold tracking-[-0.01em]">{t('webuiSettings.setupTitle')}</h3>
-        <Note>{t('webuiSettings.setupIntro')}</Note>
-        <ol className="mt-4 space-y-4">
-          <Step n={1} done={tailscale.installed} title={t('webuiSettings.step1Title', { os: osLabel(tailscale.platform) })}>
-            {!tailscale.installed && (
-              <>
-                <Note>{t('webuiSettings.step1NotPhone')}</Note>
-                {tailscale.installCommand ? (
-                  <>
-                    <CommandToRun command={tailscale.installCommand} label={t('setupPage.remoteAccessCommandLabel')} />
-                    {tailscale.platform === 'darwin' && <Note>{t('webuiSettings.step1MacHint')}</Note>}
-                  </>
-                ) : (
-                  <Note>{t('webuiSettings.step1Unknown')}</Note>
-                )}
-                <a
-                  className="mt-1 inline-block text-[12px] underline"
-                  href="https://tailscale.com/download"
-                  rel="noreferrer noopener"
-                  target="_blank"
-                >
-                  {t('setupPage.remoteAccessDownload')}
-                </a>
-              </>
-            )}
-          </Step>
-          <Step n={2} done={running} title={t('webuiSettings.step2Title')}>
-            {!running && (
-              <>
-                {tailscale.installed && (
-                  <Note>
-                    {tailscale.error
-                      ? t('webuiSettings.step2Unreadable', { detail: tailscale.error })
-                      : t('webuiSettings.step2State', { state: tailscale.state ?? '—' })}
-                  </Note>
-                )}
-                <CommandToRun command={commands.up} label={t('setupPage.remoteAccessCommandLabel')} />
-              </>
-            )}
-          </Step>
-          <Step n={3} done={published} title={t('webuiSettings.step3Title')}>
-            {/* Kept even once published: re-pointing the handler is the same
-                command, and the warning below says it replaces the old one. */}
-            {commands.serve ? (
-              <>
-                <CommandToRun command={commands.serve} label={t('setupPage.remoteAccessCommandLabel')} />
-                <Note>{t('setupPage.remoteAccessConsoleHint')}</Note>
-              </>
-            ) : (
-              <Note>{t('setupPage.remoteAccessTargetUnknown')}</Note>
-            )}
-            {published && <Note>{t('webuiSettings.step3Replace')}</Note>}
-            {tailscale.vpnConnected && <Note>{t('webuiSettings.serveUnknown')}</Note>}
-          </Step>
-          <Step n={4} done={false} title={t('webuiSettings.step4Title')}>
-            {tailnet ? (
-              <p className="text-[12px] leading-snug text-muted-foreground">
-                {t('webuiSettings.step4Body')}{' '}
-                <a /* code-font: URL */ className="break-all font-mono text-foreground underline" href={tailnet} rel="noreferrer noopener" target="_blank">
-                  {tailnet}
-                </a>
-              </p>
-            ) : (
-              <Note>{t('webuiSettings.step4NoAddress')}</Note>
-            )}
-          </Step>
-        </ol>
-      </div>
-
-      <details className="group rounded-xl border border-border/60">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
-          {t('webuiSettings.detailsTitle')}
-        </summary>
-        <dl className="flex flex-col px-4 pb-1">
-          <Fact label={t('webuiSettings.detailsAddresses')}>
-            {report.addresses.length === 0 ? (
-              <Note>{t('webuiSettings.addressesNone')}</Note>
-            ) : (
-              <ul className="space-y-0.5">
-                {report.addresses.map((row) => (
-                  <li key={`${row.iface}-${row.address}`} className="flex items-baseline gap-2">
-                    <code /* code-font: IP address */ className="font-mono">{row.address}</code>
-                    <span className="text-[11px] text-muted-foreground">{row.iface}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Note>{t('webuiSettings.addressesHint')}</Note>
-          </Fact>
-          {tailscale.dnsName && (
-            <Fact label={t('webuiSettings.detailsTailnet')}>
-              <code /* code-font: host name */ className="font-mono">{tailscale.dnsName}</code>
-            </Fact>
-          )}
-          <Fact label={t('webuiSettings.detailsServe')}>
-            {published ? (
-              <ul className="space-y-0.5">
-                {tailscale.serve.map((handler) => (
-                  <li key={handler.host}>
-                    <code /* code-font: host name */ className="font-mono">{handler.host}</code>
-                    <span className="mx-1.5 text-muted-foreground">→</span>
-                    <code /* code-font: proxy target */ className="font-mono">{handler.target}</code>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Note>{t(tailscale.vpnConnected ? 'webuiSettings.serveUnknown' : 'webuiSettings.serveNone')}</Note>
-            )}
-            <Note>{t('webuiSettings.serveHint')}</Note>
-          </Fact>
-          <Fact label={t('webuiSettings.detailsPublicUrl')}>
-            <code /* code-font: URL */ className="font-mono">{report.app.publicUrl}</code>
-          </Fact>
-          <Fact label={t('webuiSettings.detailsListener')}>
-            <code /* code-font: host and port */ className="font-mono">{security.daemon.host}:{security.daemon.port}</code>
-            {security.daemon.loopbackOnly && (
-              <span className="ml-2 text-[11px] text-muted-foreground">{t('webuiSettings.loopbackOnly')}</span>
-            )}
-          </Fact>
-          <Fact label={t('webuiSettings.detailsAuth')}>
-            <span>{security.daemon.auth}</span>
-          </Fact>
-          <Fact label={t('webuiSettings.detailsCookies')}>
-            {security.behindTlsProxy ? t('webuiSettings.tlsProxyOn') : t('webuiSettings.tlsProxyOff')}
-          </Fact>
-          <Fact label={t('webuiSettings.detailsProxies')}>
-            {security.trustedProxies.length === 0
-              ? t('webuiSettings.trustedProxiesNone')
-              : <code /* code-font: IP addresses */ className="font-mono">{security.trustedProxies.join(', ')}</code>}
-          </Fact>
-          <Fact label={t('webuiSettings.rulesTitle')}>
-            <ol className="list-decimal space-y-1 pl-4">
-              <li>{t('webuiSettings.rule1')}</li>
-              <li>{t('webuiSettings.rule2')}</li>
-              <li>{t('webuiSettings.rule3')}</li>
-            </ol>
-            <Note>{t('webuiSettings.editHint')}</Note>
-          </Fact>
-        </dl>
-      </details>
-    </section>
+    <SettingsSection>
+      <Fact label={t('webuiSettings.statusScreen')}>
+        <span className="block select-all break-all">{origin ?? '—'}</span>
+        {report.app.servedByDaemon
+          ? t('webuiSettings.servedByDaemon', { host: report.app.host, port: report.app.port })
+          : t('webuiSettings.servedExternally')}
+      </Fact>
+      <Fact
+        label={t('webuiSettings.statusRemote')}
+        state={remoteReady ? 'done' : steps.running ? 'waiting' : 'idle'}
+        value={remoteReady
+          ? t('webuiSettings.remoteReady')
+          : !tailscale.installed
+            ? t('webuiSettings.remoteAbsent')
+            : !steps.running
+              ? t('webuiSettings.remoteStopped')
+              : tailscale.vpnConnected
+                ? t('webuiSettings.remoteConnected')
+                : t('webuiSettings.remoteNotPublished')}
+      >
+        {remoteReady && tailnet && <Address url={tailnet} />}
+      </Fact>
+      <Fact label={t('webuiSettings.statusSecurity')} state={securityWarn ? 'waiting' : 'done'} value={securityWarn ? t('webuiSettings.securityWarn') : t('webuiSettings.securityOk')}>
+        {[
+          exposed ? t('webuiSettings.securityExposed') : t('webuiSettings.securityLocalOnly'),
+          security.daemon.auth === 'off'
+            ? t('webuiSettings.securityLoginOff')
+            : security.daemon.authEnforced ? t('webuiSettings.securityLoginRequired') : t('webuiSettings.securityLoginNotEnforced'),
+          security.users === 0 ? t('webuiSettings.securityNoAccount') : t('webuiSettings.securityAccounts', { count: security.users }),
+        ].join(' · ')}
+      </Fact>
+      <Fact label={t('webuiSettings.statusApp')} state={secure ? 'done' : 'idle'} value={secure ? t('webuiSettings.appAvailable') : t('webuiSettings.appUnavailable')}>
+        {secure ? t('webuiSettings.appSecure') : t('webuiSettings.appInsecure')}
+      </Fact>
+      <SettingsRow variant="link" title={t('webuiSettings.setupTitle')}
+        description={t('webuiSettings.setupProgress', { done: [steps.installed, steps.running, steps.published].filter(Boolean).length, total: 3 })}
+        onOpen={() => setPage('setup')} />
+      <SettingsRow variant="link" title={t('webuiSettings.detailsTitle')} onOpen={() => setPage('details')} />
+    </SettingsSection>
   );
 }
 
-type Tone = 'ok' | 'warn' | 'off' | 'neutral';
+/** What the machine already did of the steps. The last one, on the phone, nothing here can see. */
+function setupSteps({ tailscale }: WebUiAccessReport): { installed: boolean; running: boolean; published: boolean } {
+  return {
+    installed: tailscale.installed,
+    running: tailscale.installed && (tailscale.state === 'Running' || tailscale.vpnConnected === true),
+    published: tailscale.serve.length > 0,
+  };
+}
 
-const TONE_DOT: Readonly<Record<Tone, string>> = {
-  ok: 'bg-emerald-500',
-  warn: 'bg-warning',
-  off: 'bg-muted-foreground/40',
-  neutral: 'bg-sky-500',
-};
-
-function StatusTile({
-  icon: Icon,
-  title,
-  tone,
-  value,
-  hint,
-}: {
-  icon: LucideIcon;
-  title: string;
-  tone: Tone;
-  value: ReactNode;
-  hint: ReactNode;
-}): ReactElement {
+function SetupPage({ report, onBack }: { report: WebUiAccessReport; onBack: () => void }): ReactElement {
+  const { tailscale } = report;
+  const commands = remoteAccessCommands(report.app);
+  const tailnet = tailnetUrl(tailscale.dnsName);
+  const { running, published } = setupSteps(report);
   return (
-    <div className="rounded-xl border border-border/60 bg-background/60 p-4">
-      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-        <Icon className="size-4" aria-hidden />
-        {title}
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em]">
-        <span className={cn('size-2 shrink-0 rounded-full', TONE_DOT[tone])} aria-hidden />
-        <span className="min-w-0 break-words">{value}</span>
-      </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{hint}</p>
-    </div>
+    <SettingsSubpageView title={t('webuiSettings.setupTitle')} parent={t('settingsDialog.tab.network.webui')} onBack={onBack}>
+      <p className="m-0 px-1 text-kit-ui text-kit-foreground-2">{t('webuiSettings.setupIntro')}</p>
+      <ol className="m-0 flex list-none flex-col gap-5 rounded-kit-card bg-kit-surface-1 px-4 py-5">
+        <Step n={1} done={tailscale.installed} title={t('webuiSettings.step1Title', { os: osLabel(tailscale.platform) })}>
+          {!tailscale.installed && (
+            <>
+              <Note>{t('webuiSettings.step1NotPhone')}</Note>
+              {tailscale.installCommand ? (
+                <>
+                  <CommandToRun command={tailscale.installCommand} label={t('setupPage.remoteAccessCommandLabel')} />
+                  {tailscale.platform === 'darwin' && <Note>{t('webuiSettings.step1MacHint')}</Note>}
+                </>
+              ) : (
+                <Note>{t('webuiSettings.step1Unknown')}</Note>
+              )}
+              <a className={cn('text-kit-small', PANE_LINK)} href="https://tailscale.com/download" rel="noreferrer noopener" target="_blank">
+                {t('setupPage.remoteAccessDownload')}
+              </a>
+            </>
+          )}
+        </Step>
+        <Step n={2} done={running} title={t('webuiSettings.step2Title')}>
+          {!running && (
+            <>
+              {tailscale.installed && (
+                <Note>
+                  {tailscale.error
+                    ? t('webuiSettings.step2Unreadable', { detail: tailscale.error })
+                    : t('webuiSettings.step2State', { state: tailscale.state ?? '—' })}
+                </Note>
+              )}
+              <CommandToRun command={commands.up} label={t('setupPage.remoteAccessCommandLabel')} />
+            </>
+          )}
+        </Step>
+        <Step n={3} done={published} title={t('webuiSettings.step3Title')}>
+          {/* Kept even once published: re-pointing the handler is the same
+              command, and the warning below says it replaces the old one. */}
+          {commands.serve ? (
+            <>
+              <CommandToRun command={commands.serve} label={t('setupPage.remoteAccessCommandLabel')} />
+              <Note>{t('setupPage.remoteAccessConsoleHint')}</Note>
+            </>
+          ) : (
+            <Note>{t('setupPage.remoteAccessTargetUnknown')}</Note>
+          )}
+          {published && <Note>{t('webuiSettings.step3Replace')}</Note>}
+          {tailscale.vpnConnected && <Note>{t('webuiSettings.serveUnknown')}</Note>}
+        </Step>
+        <Step n={4} done={false} title={t('webuiSettings.step4Title')}>
+          {tailnet
+            ? <Note>{t('webuiSettings.step4Body')} <Address url={tailnet} /></Note>
+            : <Note>{t('webuiSettings.step4NoAddress')}</Note>}
+        </Step>
+      </ol>
+    </SettingsSubpageView>
   );
 }
 
-function Step({
-  n,
-  done,
-  title,
-  children,
-}: {
-  n: number;
-  done: boolean;
-  title: string;
-  children?: ReactNode;
-}): ReactElement {
+function DetailsPage({ report, onBack }: { report: WebUiAccessReport; onBack: () => void }): ReactElement {
+  const { tailscale, security } = report;
+  return (
+    <SettingsSubpageView title={t('webuiSettings.detailsTitle')} parent={t('settingsDialog.tab.network.webui')} onBack={onBack}>
+      <SettingsSection>
+        <Fact label={t('webuiSettings.detailsAddresses')}>
+          {report.addresses.length === 0
+            ? <span className="block">{t('webuiSettings.addressesNone')}</span>
+            : report.addresses.map((row) => (
+              <span key={`${row.iface}-${row.address}`} className="block text-kit-foreground-2"><span className="select-all">{row.address}</span> · {row.iface}</span>
+            ))}
+          {t('webuiSettings.addressesHint')}
+        </Fact>
+        {tailscale.dnsName && <Fact label={t('webuiSettings.detailsTailnet')}><span className="select-all break-all">{tailscale.dnsName}</span></Fact>}
+        <Fact label={t('webuiSettings.detailsServe')}>
+          {tailscale.serve.length > 0
+            ? tailscale.serve.map((handler) => <span key={handler.host} className="block break-all text-kit-foreground-2">{handler.host} → {handler.target}</span>)
+            : <span className="block">{t(tailscale.vpnConnected ? 'webuiSettings.serveUnknown' : 'webuiSettings.serveNone')}</span>}
+          {t('webuiSettings.serveHint')}
+        </Fact>
+        <Fact label={t('webuiSettings.detailsPublicUrl')}><span className="select-all break-all">{report.app.publicUrl}</span></Fact>
+        <Fact label={t('webuiSettings.detailsListener')}>
+          {security.daemon.host}:{security.daemon.port}
+          {security.daemon.loopbackOnly && ` · ${t('webuiSettings.loopbackOnly')}`}
+        </Fact>
+        <Fact label={t('webuiSettings.detailsAuth')}>{security.daemon.auth}</Fact>
+        <Fact label={t('webuiSettings.detailsCookies')}>{security.behindTlsProxy ? t('webuiSettings.tlsProxyOn') : t('webuiSettings.tlsProxyOff')}</Fact>
+        <Fact label={t('webuiSettings.detailsProxies')}>
+          {security.trustedProxies.length === 0 ? t('webuiSettings.trustedProxiesNone') : <span className="select-all break-all">{security.trustedProxies.join(', ')}</span>}
+        </Fact>
+      </SettingsSection>
+      <section className="flex flex-col gap-2 px-1 text-kit-small text-kit-muted-foreground">
+        <h3 className="m-0 text-kit-ui font-semibold text-kit-foreground-2">{t('webuiSettings.rulesTitle')}</h3>
+        <ol className="m-0 flex list-decimal flex-col gap-1 ps-5">
+          <li>{t('webuiSettings.rule1')}</li>
+          <li>{t('webuiSettings.rule2')}</li>
+          <li>{t('webuiSettings.rule3')}</li>
+        </ol>
+        <p className="m-0">{t('webuiSettings.editHint')}</p>
+      </section>
+    </SettingsSubpageView>
+  );
+}
+
+/** One fact: its name, its state in a few words when it has one, then what it means. */
+function Fact({ label, state, value, children }: { label: string; state?: Status; value?: string; children?: ReactNode }): ReactElement {
+  return (
+    <SettingsRow variant="value" title={label} description={<>
+      {state && value && <RowStatus state={state}>{value}</RowStatus>}
+      {children && <span className="block">{children}</span>}
+    </>} />
+  );
+}
+
+function Address({ url }: { url: string }): ReactElement {
+  return <a className={cn('break-all', PANE_LINK)} href={url} rel="noreferrer noopener" target="_blank">{url}</a>;
+}
+
+function Step({ n, done, title, children }: { n: number; done: boolean; title: string; children?: ReactNode }): ReactElement {
   return (
     <li className="flex gap-3">
       <span
         className={cn(
-          'grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold',
-          done ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-foreground',
+          'grid size-6 shrink-0 place-items-center rounded-full text-kit-small font-semibold tabular-nums',
+          done ? 'bg-[color:color-mix(in_srgb,var(--kit-success)_var(--kit-status-tint),transparent)] text-kit-success' : 'bg-kit-surface-3 text-kit-foreground',
         )}
+        role={done ? 'img' : undefined}
         aria-label={done ? t('webuiSettings.done') : undefined}
       >
-        {done ? <Check className="size-3.5" aria-hidden /> : n}
+        {done ? <Check className="size-kit-icon-size-sm" aria-hidden /> : n}
       </span>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className={cn('text-[13px] font-medium leading-snug', done && 'text-muted-foreground')}>{title}</p>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2 pt-0.5">
+        <p className={cn('m-0 text-kit-ui font-semibold', done ? 'text-kit-muted-foreground' : 'text-kit-foreground')}>{title}</p>
         {children}
       </div>
     </li>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }): ReactElement {
-  return (
-    <div className="grid gap-1 py-3 text-[12.5px] sm:grid-cols-[180px_1fr] sm:gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 space-y-1">{children}</dd>
-    </div>
-  );
-}
-
 function Note({ children }: { children: ReactNode }): ReactElement {
-  return <p className="mt-1 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{children}</p>;
+  return <p className="m-0 text-kit-small text-kit-muted-foreground">{children}</p>;
 }
 
 /**

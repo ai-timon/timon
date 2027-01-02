@@ -220,6 +220,25 @@ test('"Announcements" in the menu: a switch that writes TIMON_NOTICES_CHECK', as
   }
 });
 
+test('"Automatic check": a switch that writes TIMON_UPDATES_CHECK, for who may write it', async () => {
+  const automatic = () => document.querySelector('[data-update-settings-automatic] [role="switch"]');
+  const m = await mount({ status: UP_TO_DATE, canWrite: true });
+  try {
+    await m.until(() => automatic()?.getAttribute('aria-checked') === 'true', 'the switch, on');
+    await m.click(automatic());
+    await m.until(() => m.requests.includes('PUT /api/ui/settings TIMON_UPDATES_CHECK=false'), 'the write');
+  } finally {
+    await m.unmount();
+  }
+  const member = await mount({ status: UP_TO_DATE, canWrite: false });
+  try {
+    await member.until(() => row()?.getAttribute('data-update-settings') === 'upToDate', 'the status');
+    assert.equal(automatic(), null);
+  } finally {
+    await member.unmount();
+  }
+});
+
 test('the update check off: "Announcements" shows off and cannot be moved', async () => {
   const m = await mount({ status: { ...UP_TO_DATE, enabled: false, state: 'off' }, canWrite: true, notices: true });
   try {
@@ -267,27 +286,11 @@ test('"Show closed cards again" in the menu, for any account: it forgets this ac
 
 const STABLE_BUILD: UpdateStatus = { ...UP_TO_DATE, channel: 'stable', buildChannel: 'stable', channelSetting: 'auto' };
 const channelRow = () => document.querySelector('[data-update-settings-channel]');
-const channelTrigger = () => channelRow()?.querySelector('[role="combobox"]') ?? null;
+const channelChoice = (label: RegExp) => Array.from(channelRow()?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []).find((choice) => label.test(choice.textContent ?? ''));
 
-/** Opens the selector from the keyboard and picks `label`, as Radix Select allows without a pointer. */
 async function chooseChannel(m: Awaited<ReturnType<typeof mount>>, label: RegExp): Promise<void> {
-  // Radix Select scrolls its items into view and reads pointer capture, which jsdom lacks.
-  const proto = window.Element.prototype as unknown as Record<string, unknown>;
-  proto.scrollIntoView ??= () => undefined;
-  proto.hasPointerCapture ??= () => false;
-  proto.releasePointerCapture ??= () => undefined;
-  const trigger = channelTrigger();
-  assert.ok(trigger, 'the selector');
-  assert.equal(trigger.hasAttribute('disabled'), false);
-  await m.React.act(async () => {
-    trigger.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-  });
-  await m.until(() => document.querySelectorAll('[role="option"]').length === 2, 'the two channels');
-  const option = Array.from(document.querySelectorAll('[role="option"]')).find((o) => label.test(o.textContent ?? ''));
-  assert.ok(option, `the option ${String(label)}`);
-  await m.React.act(async () => {
-    option.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  });
+  assert.equal(channelChoice(label)?.disabled, false);
+  await m.click(channelChoice(label));
 }
 
 test('"Update channel": the channel read, and beta chosen writes TIMON_UPDATE_CHANNEL then checks at once', async () => {
@@ -324,7 +327,7 @@ test('"Update channel": a member without settings:write sees it, locked; an olde
   try {
     await member.until(() => channelRow()?.getAttribute('data-update-settings-channel') === 'beta', 'the channel row');
     assert.match(channelRow()?.textContent ?? '', /Beta/);
-    assert.equal(channelTrigger()?.hasAttribute('disabled'), true);
+    assert.equal(channelChoice(/Stable/)?.disabled, true);
   } finally {
     await member.unmount();
   }

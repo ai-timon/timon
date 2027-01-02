@@ -1,0 +1,50 @@
+{
+  "missionList": {
+    "forYou": "Für Sie",
+    "pinned": "Angeheftet",
+    "pinnedConversations": "Angeheftete Unterhaltungen",
+    "groups": "Vorhaben",
+    "routines": "Routinen",
+    "failed": "Fehlgeschlagen",
+    "wait": {
+      "permission": "Erlaubnis angefragt",
+      "question": "Wartet auf Ihre Antwort",
+      "approval": "Wartet auf Ihre Freigabe"
+    },
+    "step": {
+      "code": "Code",
+      "review": "Review",
+      "merge": "Merge",
+      "doc": "Dokumentation",
+      "research": "Recherche"
+    },
+    "round": "{step}, Runde {round}",
+    "works": "{count, plural, one {# Aufgabe} other {# Aufgaben}}",
+    "toSee": "{count} anzusehen",
+    "failedCount": "{count} fehlgeschlagen",
+    "finished": "{count, plural, one {# erledigte Aufgabe} other {# erledigte Aufgaben}}",
+    "runs": "{count, plural, one {# Lauf} other {# Läufe}}",
+    "steps": "{done}/{total} Meilensteine",
+    "worksLoading": "Aufgaben werden geladen…",
+    "worksFailed": "Die Aufgaben konnten nicht gelesen werden.",
+    "groupEmpty": "Noch keine Mission.",
+    "groupsFailing": "Die Vorhaben konnten nicht gelesen werden. Ihre Missionen stehen alle darunter.",
+    "seeAll": "Alle Missionen ansehen",
+    "loadMore": "Mehr anzeigen",
+    "moreFailed": "Die nächsten Missionen konnten nicht gelesen werden.",
+    "failedToLoad": "Die Missionen konnten nicht gelesen werden.",
+    "retry": "Erneut versuchen",
+    "more": "Weitere Aktionen",
+    "agent": "Agent",
+    "allAgents": "Alle",
+    "addToGroup": "Vorhaben",
+    "removeFromGroup": "Aus diesem Vorhaben nehmen",
+    "inGroupByWork": "Gehört über ihre verknüpfte Arbeit zu diesem Vorhaben",
+    "groupFailed": "Die Mission konnte nicht in das Vorhaben gelegt werden",
+    "ungroupFailed": "Die Mission konnte nicht aus dem Vorhaben genommen werden",
+    "renameFailed": "Die Mission konnte nicht umbenannt werden",
+    "viewList": "Unterhaltungen",
+    "viewRuns": "Läufe",
+    "views": "Darstellung der Missionen"
+  }
+}

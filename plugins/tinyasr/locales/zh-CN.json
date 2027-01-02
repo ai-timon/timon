@@ -8,6 +8,7 @@
   "download": "下载",
   "cancel": "取消",
   "delete": "删除",
+  "deleteConfirm": "删除此模型（{language}）？",
   "retry": "重试",
   "notAllowed": "你的账户无法更改设置。",
   "unreachable": "Timon 无法读取 TinyASR 模型的状态。",

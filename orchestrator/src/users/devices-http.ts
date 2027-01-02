@@ -139,7 +139,7 @@ function pairingIssuer(req: Request, res: Response): { userId: string; isSuperad
     forbidden(req, res, {
       kind: 'scope',
       reason: 'a pairing code is issued by a person signed in to this machine',
-      hint: 'Open Settings → Access & network → Devices on this machine, or run `timon device pair` on its host.',
+      hint: 'Open Settings → Devices & network → Devices on this machine, or run `timon device pair` on its host.',
     });
     return null;
   }
@@ -197,7 +197,7 @@ function localSuperadmin(req: Request, res: Response): boolean {
     forbidden(req, res, {
       kind: 'scope',
       reason: 'a machine is made reachable by a person signed in to it',
-      hint: 'Open Settings → Access & network → Devices on this machine.',
+      hint: 'Open Settings → Devices & network → Devices on this machine.',
     });
     return false;
   }
@@ -397,7 +397,7 @@ export function registerDeviceRoutes(app: Router, opts: DeviceRoutesOptions = {}
     createNotification({
       type: 'alert',
       title: 'New device connected',
-      body: `"${device.name}" was paired with your account. If this was not you, revoke it in Settings → Access & network → Devices.`,
+      body: `"${device.name}" was paired with your account. If this was not you, revoke it in Settings → Devices & network → Devices.`,
       ownerUserId: user.id,
       message: daemonMessage('device_paired', { name: device.name }),
     });

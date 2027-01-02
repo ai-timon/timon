@@ -52,20 +52,20 @@ Timon can play a short sound when:
 - **Approval needed**: an agent waits on you, with a permission card or a question card;
 - **Mission finished**: an agent ends its turn in a conversation you started (the missions run for Kanban tasks have their own done and blocked sounds, and do not play this one).
 
-Set them in **Settings › Interface › Notifications**, under **Sounds**:
+Set them in **Settings › Notifications**, under **Sounds**:
 
 - a switch per event turns its sound on or off (all on at first, except **Task started**);
-- the list next to it picks one of six built-in sounds, and the play button lets you hear it;
-- the folder button next to it chooses **your own sound file** for that event (see below);
+- the list next to it picks one of six built-in sounds;
+- the **…** menu lets you hear the sound, or choose **your own sound file** for that event (see below);
 - **Volume** applies to every event; at 0 the sounds are muted.
 
-**Task started** sounds once per task: not again when Timon retries it or you restart it, and not for the review, merge and documentation steps Timon adds after a task. You only hear the tasks of your own account. Its row has a second switch, **Also show a notification**, which shows a short notice with the task's title on screen — on its own, even with the sound off. It is off at first too.
+**Task started** sounds once per task: not again when Timon retries it or you restart it, and not for the review, merge and documentation steps Timon adds after a task. You only hear the tasks of your own account. The row below it, **Notification when a task starts**, shows a short notice with the task's title on screen — on its own, even with the sound off. It is off at first too.
 
 The settings are saved on your account, like the bell's.
 
 ### Your own sound
 
-Choose a file with the folder button next to an event: it then appears in that event's list under its file name, and the cross removes it. Each event keeps its own file.
+Choose a file from the **…** menu of an event: it then appears in that event's list under its file name, and the same menu removes it. Each event keeps its own file.
 
 - **Formats:** the ones your browser or the desktop app can play — WAV, MP3, OGG, FLAC and M4A/AAC in practice (Safari is the strictest: it does not play OGG).
 - **Limits:** up to 1 MiB and 10 seconds. A larger or longer file, or one that cannot be played, is refused with a message.

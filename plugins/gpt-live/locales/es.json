@@ -1,5 +1,5 @@
 {
-  "enable": "Activar el modo conversación",
+  "enable": "Conversación GPT-Live",
   "toggleFailed": "No se pudo cambiar el ajuste.",
   "pace": "Ritmo de la voz",
   "paceCalm": "Pausado",
@@ -13,5 +13,6 @@
   "hostAccount": "Codex en este equipo",
   "codexSignedOut": "Codex no ha iniciado sesión con ChatGPT.",
   "codexReady": "Listo: se usa tu sesión de ChatGPT (Codex {version}).",
-  "disabled": "GPT-Live está desactivado en los ajustes."
+  "disabled": "GPT-Live está desactivado en los ajustes.",
+  "paceHint": "Desde la próxima llamada"
 }

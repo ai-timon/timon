@@ -59,7 +59,7 @@ to 16 entries. Those models run in Timon's own engine, in the desktop app:
 your code never sees the voice. The template's single entry is a real model, a
 copy of the built-in Canary under the plugin's id; replace it with yours.
 
-Settings → Interface → Voice dictation lists it under **From plugins**. **Add
+Settings → Voice → Dictation lists it under **From plugins**. **Add
 and download** makes the desktop read the entry from the daemon and ask in a
 native box; the page only names it. Each entry needs:
 

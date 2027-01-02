@@ -15,6 +15,7 @@
  * applied there, not here.
  */
 import { cookies, headers as requestHeaders } from 'next/headers';
+import { LOCALE_COOKIE, parseLocaleChoice, resolveLocale } from '../locale-preference';
 import { machineTarget, relayFetch, targetFor, type RelayOptions } from '../machines/target';
 import { browserOriginHeaders, proxyAuthHeaders, SESSION_COOKIE } from './proxy-auth';
 import { htmlFailureAsJson } from './proxy-errors';
@@ -69,10 +70,13 @@ async function browserProxyHeaders(): Promise<Record<string, string>> {
   const headers = await sessionProxyHeaders();
   // Session metadata must describe the browser, not Node's fetch client.
   try {
-    const userAgent = (await requestHeaders()).get('user-agent');
+    const incoming = await requestHeaders();
+    const userAgent = incoming.get('user-agent');
     if (userAgent) headers['user-agent'] = userAgent;
+    // The language chosen in the settings, for what a plugin answers in the chat.
+    headers['accept-language'] = resolveLocale(parseLocaleChoice((await cookies()).get(LOCALE_COOKIE)?.value), incoming.get('accept-language'));
   } catch {
-    // Outside a request scope (build, tests): skip user-agent relay.
+    // Outside a request scope (build, tests): nothing to relay.
   }
   return headers;
 }

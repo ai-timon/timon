@@ -1,5 +1,5 @@
 {
-  "settingsTitle": "Chiamate vocali",
+  "settingsTitle": "Motore e account",
   "engine": "Motore vocale",
   "engineAuto": "Automatico",
   "engineGone": "{engine} (non più installato)",
@@ -119,5 +119,6 @@
     "last": "ultima|ultimo",
     "recommended": "consigliata|consigliato|raccomandata|raccomandato|consigli",
     "risky": "push*|cancellare*|cancella|cancelli|cancello|cancelliamo|cancellato|cancellata|cancellati|cancellate|cancellazione*|elimin*|rimuov*|rimoss*|rimoz*|togliere*|togli|tolgo|togliamo|scartare|scarta|scarto|svuot*|distrugg*|distrutt*|sovrascri*|azzer*|reimposta*|pubblic*|distribui*|rilasci*|invia*|invio|invii|mandare*|manda|mandi|mando|mandiamo|mandato|spedire|spedisc*|spedit*|caricare*|acquist*|comprare|compra|compro|pagare|paga|pago|pagamento*|permess*|permettere|permetti|autorizz*|comando|comandi|terminale|password|segret*|chiave api|pulire|pulisc*|pulito|pulita|puliamo|produzione|forzare*|forza|forzo|forzi|forziamo|forzat*|condivid*|condivis*|fondere|fondiamo|unire|unisco|unisci|unisce|unisca|uniamo"
-  }
+  },
+  "forYou": "Per te"
 }

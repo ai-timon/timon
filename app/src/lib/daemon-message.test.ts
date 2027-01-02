@@ -167,15 +167,15 @@ test('a stored sentence that sends to Settings reads the path the dialog shows n
   const stored = JSON.stringify({ code: 'device_paired', params: { name: 'Pixel' } });
   const english = { title: 'English', body: 'English' };
   const en = inLocale('en', () => daemonNotificationText(stored, english));
-  assert.equal(en.body, '"Pixel" was paired with your account. If this was not you, revoke it in Settings → Access & network → Devices.');
+  assert.equal(en.body, '"Pixel" was paired with your account. If this was not you, revoke it in Settings → Devices & network → Devices.');
   const fr = inLocale('fr', () => daemonNotificationText(stored, english));
-  assert.match(fr.body ?? '', /révoquez-le dans Paramètres → Accès & réseau → Appareils\.$/);
+  assert.match(fr.body ?? '', /révoquez-le dans Paramètres → Appareils et réseau → Appareils\.$/);
   const launch = inLocale('en', () => daemonNotificationText(
     JSON.stringify({ code: 'backend_launch_unauthorized', params: { backend: 'codex', reason: 'Changed.' } }), english));
   assert.match(launch.body ?? '', /\(Settings → AI models → Providers\)/);
   const replay = inLocale('en', () => daemonNotificationText(
     JSON.stringify({ code: 'integration_gave_up', params: { transport: 'telegram' } }), english));
-  assert.match(replay.body ?? '', /Replay it from Settings → Secrets → Connections\.$/);
+  assert.match(replay.body ?? '', /Replay it from Settings → Integrations → Connections\.$/);
 });
 
 test('a layout proposal card names its kind in French, with its project and note only when present', () => {

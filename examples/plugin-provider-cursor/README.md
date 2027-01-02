@@ -64,7 +64,7 @@ a superadmin installs the plugin from the gallery, Timon resolves the first name
 does not print Cursor's dated version (grok's `agent`, which lives in the same `~/.local/bin`) is refused with what it
 printed, and nothing is authorized. Otherwise exactly that path is added to `pluginPolicy.exec.allow`. **Read the path**
 anyway: it must be Cursor's. The same
-sheet is available later in **Settings → AI models → LLM backends → Providers** (after moving the binary, for instance).
+sheet is available later in **Settings → AI models → Providers** (after moving the binary, for instance).
 Until the program is authorized the plugin does not register, and nothing of it can run.
 
 What it can never have, authorized or not: the mission's token, your vault, and the daemon's environment. The Cursor process

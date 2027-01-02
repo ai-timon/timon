@@ -25,11 +25,14 @@ import { cn } from '@/lib/utils';
 export function SettingsDialogFrame({
   onClose,
   unsavedRef,
+  escapeRef,
   children,
 }: {
   onClose: () => void;
   /** True while a row holds a typed value that was not saved yet. */
   unsavedRef: RefObject<boolean>;
+  /** What Escape leaves inside before the dialog itself; answers `false` when there is nothing. */
+  escapeRef?: RefObject<(() => boolean) | null>;
   children: ReactNode;
 }): ReactElement {
   // The lists under the window stop reading while nobody can see them.
@@ -73,17 +76,29 @@ export function SettingsDialogFrame({
         // opened or on a toast is outside the dialog too.
         onInteractOutside={(event) => event.preventDefault()}
         // Escape typed in a popup is the popup's (it stops a reply, closes a list).
-        onEscapeKeyDown={(event) => { if (isBesideSettings(event.target)) event.preventDefault(); }}
+        onEscapeKeyDown={(event) => {
+          if (isBesideSettings(event.target) || foldOpenList(layer) || escapeRef?.current?.()) event.preventDefault();
+        }}
         className={cn(
           'flex max-w-none gap-0 overflow-hidden p-0 outline-none focus-visible:outline-none',
           'top-[calc(50%+var(--timon-vvt,0px))] h-[var(--timon-vvh,100dvh)] w-screen rounded-none',
-          'sm:h-[min(860px,calc(100dvh-3rem))] sm:w-[min(1240px,calc(100vw-3rem))] sm:rounded-xl',
+          'sm:h-[min(820px,calc(100dvh-3rem))] sm:w-[min(1000px,calc(100vw-3rem))] sm:rounded-xl',
         )}
       >
         {children}
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * Radix hears Escape before any list open inside the dialog does, and a list
+ * told that the key is taken stays open: it is folded by its own button.
+ */
+function foldOpenList(layer: HTMLElement | null): boolean {
+  const button = layer?.querySelector<HTMLElement>('[aria-expanded="true"]:is([aria-haspopup="listbox"], [aria-haspopup="menu"], [aria-haspopup="dialog"])');
+  button?.click();
+  return Boolean(button);
 }
 
 /**

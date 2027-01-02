@@ -1,9 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { AlertTriangle, ClipboardCopy, Download, FileText, FolderOpen, Info, Wrench } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Download, MoreHorizontal } from 'lucide-react';
 import { CommandToRun } from '@/components/command-to-run';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { cn } from '@/components/kit/cn';
+import { CodeBlock } from '@/components/kit/conversation/code-block';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import type { Status } from '@/components/kit/display/status-dot';
+import { Menu } from '@/components/kit/overlays/menu';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { PaneNote, PaneSkeleton, RowStatus, SettingsSubpageView } from '@/components/settings/settings-pane';
 import { desktopBridge } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
 import {
@@ -22,6 +30,8 @@ export function SystemInstallationSettings(): ReactElement {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
+  /** The page shown over the rows; `refused`: the clipboard was, the text is there to select. */
+  const [page, setPage] = useState<'import' | { report: string; refused: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch('/api/ui/system', { cache: 'no-store' });
@@ -40,43 +50,38 @@ export function SystemInstallationSettings(): ReactElement {
     return () => { active = false; };
   }, []);
 
-  if (state === 'loading') return <section className="max-w-3xl" aria-busy="true" />;
-  if (state === 'forbidden') return <Note>{t('systemSettings.forbidden')}</Note>;
-  if (state === 'error' || !info) return <Note>{t('systemSettings.loadError')}</Note>;
+  if (state === 'loading') return <PaneSkeleton rows={5} />;
+  if (state === 'forbidden') return <PaneNote>{t('systemSettings.forbidden')}</PaneNote>;
+  if (state === 'error' || !info) return <PaneNote role="alert">{t('systemSettings.loadError')}</PaneNote>;
 
   const inDesktop = desktopBridge() !== null;
   const gap = versionGap(info.version, desktopVersion);
   const listen = listenLabel(info.daemon.listen.address, info.daemon.listen.port);
+  if (page === 'import') return <ImportPage info={info} onBack={() => setPage(null)} />;
+  if (page) {
+    return (
+      <SettingsSubpageView title={t('systemSettings.supportTitle')} parent={t('settingsDialog.tab.system.installation')} onBack={() => setPage(null)}>
+        {page.refused && <p role="alert" className="m-0 px-1 text-kit-small text-kit-destructive">{t('systemSettings.reportCopyFailed')}</p>}
+        <CodeBlock code={page.report} className="[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]" />
+      </SettingsSubpageView>
+    );
+  }
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('systemSettings.description')}</p>
+    <>
+      <SupportGroup desktopVersion={desktopVersion} onShow={(report, refused) => setPage({ report, refused })} />
 
-      <SupportGroup desktopVersion={desktopVersion} />
+      <ServiceGroup info={info} onChanged={load} />
 
-      <Group title={t('systemSettings.versionTitle')}>
-        <Fact label={t('systemSettings.daemonVersion')}>{info.version}</Fact>
+      <SettingsSection title={t('systemSettings.versionTitle')}>
+        <Fact label={t('systemSettings.daemonVersion')} value={info.version} />
         {inDesktop && (
-          <Fact label={t('systemSettings.desktopVersion')}>
-            {desktopVersion ?? t('systemSettings.unknown')}
-            {gap && (
-              <>
-                <Warning>{t('systemSettings.versionGap', { daemon: info.version, desktop: desktopVersion ?? '' })}</Warning>
-                {info.service.installed && <CommandToRun command={info.service.command} />}
-              </>
-            )}
-            {desktopBridge()?.openAbout && (
-              <div className="pt-1">
-                <Button size="sm" variant="outline" onClick={() => void desktopBridge()?.openAbout?.().catch(() => { /* refused only outside the Timon window, where this pane never runs */ })}>
-                  <Info className="mr-2 size-4" aria-hidden />
-                  {t('systemSettings.openAbout')}
-                </Button>
-              </div>
-            )}
+          <Fact label={t('systemSettings.desktopVersion')} value={desktopVersion ?? t('systemSettings.unknown')}
+            below={gap && info.service.installed && <div className="px-2"><CommandToRun command={info.service.command} /></div>}>
+            {gap && <Warning>{t('systemSettings.versionGap', { daemon: info.version, desktop: desktopVersion ?? '' })}</Warning>}
           </Fact>
         )}
-        <Fact label={t('systemSettings.dataVersion')}>
-          {info.dataVersion ?? t('systemSettings.unknown')}
+        <Fact label={t('systemSettings.dataVersion')} value={info.dataVersion ?? t('systemSettings.unknown')}>
           {/* Only a packaged daemon asks before updating the data; an unmarked one
               is already flagged under Daemon, a source checkout has no gate. */}
           {info.daemon.packaged && info.dataVersionOrder !== null && info.dataVersionOrder !== 0 && (
@@ -96,63 +101,57 @@ export function SystemInstallationSettings(): ReactElement {
             channel: info.license.channel,
           })}
         </Fact>
-        <Fact label={t('systemSettings.os')}>
-          {[info.os.name, info.os.release, info.os.arch].filter(Boolean).join(' · ')}
-        </Fact>
+        <Fact label={t('systemSettings.os')}>{[info.os.name, info.os.release, info.os.arch].filter(Boolean).join(' · ')}</Fact>
         <Fact label={t('systemSettings.runtime')}>
           {info.runtime.electron
             ? t('systemSettings.runtimeElectron', { node: info.runtime.node, electron: info.runtime.electron })
             : t('systemSettings.runtimeNode', { node: info.runtime.node })}
         </Fact>
-      </Group>
+        {inDesktop && desktopBridge()?.openAbout && (
+          <SettingsRow variant="link" title={t('systemSettings.openAbout')}
+            onOpen={() => void desktopBridge()?.openAbout?.().catch(() => { /* refused only outside the Timon window, where this pane never runs */ })} />
+        )}
+      </SettingsSection>
 
-      <Group title={t('systemSettings.daemonTitle')}>
+      <SettingsSection title={t('systemSettings.daemonTitle')}>
         <Fact label={t('systemSettings.mode')}>
           {t(`systemSettings.modeValue.${info.daemon.mode}`)}
           {info.daemon.packagedRuntime && !info.daemon.packaged && <Warning>{t('systemSettings.unmarked')}</Warning>}
         </Fact>
-        <Fact label={t('systemSettings.packaged')}>
-          {t(info.daemon.packaged ? 'systemSettings.yes' : 'systemSettings.no')}
+        <Fact label={t('systemSettings.packaged')} value={t(info.daemon.packaged ? 'systemSettings.yes' : 'systemSettings.no')} />
+        <Fact label={t('systemSettings.listen')} value={listen.address}>
+          {listen.everywhere && t('systemSettings.listenEverywhere')}
         </Fact>
-        <Fact label={t('systemSettings.listen')}>
-          {listen.address}
-          {listen.everywhere && <Hint>{t('systemSettings.listenEverywhere')}</Hint>}
-        </Fact>
-        <Fact label={t('systemSettings.webApp')}>
-          {info.daemon.app.servedByDaemon
-            ? `${info.daemon.app.host}:${info.daemon.app.port}`
-            : t('systemSettings.webAppExternal')}
-        </Fact>
-        <Fact label={t('systemSettings.pid')}>
-          <span className="tabular-nums">{info.daemon.pid}</span>
-        </Fact>
-      </Group>
+        {info.daemon.app.servedByDaemon
+          ? <Fact label={t('systemSettings.webApp')} value={`${info.daemon.app.host}:${info.daemon.app.port}`} />
+          : <Fact label={t('systemSettings.webApp')}>{t('systemSettings.webAppExternal')}</Fact>}
+        <Fact label={t('systemSettings.pid')} value={String(info.daemon.pid)} />
+      </SettingsSection>
 
-      <ServiceGroup info={info} onChanged={load} />
-
-      <Group title={t('systemSettings.pathsTitle')}>
+      <SettingsSection title={t('systemSettings.pathsTitle')}>
         <Fact label={t('systemSettings.installDir')}><Path value={info.paths.installDir} /></Fact>
         <Fact label={t('systemSettings.home')}><Path value={info.paths.home} /></Fact>
         <Fact label={t('systemSettings.configFile')}><Path value={info.paths.configFile} /></Fact>
         {info.paths.logs && (
           <Fact label={t('systemSettings.logsFolder')}>
             <Path value={info.paths.logs} />
-            <Hint>{t('systemSettings.logsFolderHint')}</Hint>
+            <span className="block">{t('systemSettings.logsFolderHint')}</span>
           </Fact>
         )}
-        <Fact label={t('systemSettings.log')}>
-          {info.paths.log.kind === 'file' && <Path value={info.paths.log.path} />}
-          {info.paths.log.kind === 'journal' && (
-            <CommandToRun command={info.paths.log.command} label={t('systemSettings.logJournal')} />
-          )}
-          {info.paths.log.kind === 'console' && (
-            <span>{t(info.daemon.mode === 'embedded' ? 'systemSettings.logEmbedded' : 'systemSettings.logConsole')}</span>
-          )}
-        </Fact>
-      </Group>
+        {info.paths.log.kind === 'journal' ? (
+          <Fact label={t('systemSettings.log')}
+            below={<div className="px-2"><CommandToRun command={info.paths.log.command} label={t('systemSettings.logJournal')} /></div>} />
+        ) : (
+          <Fact label={t('systemSettings.log')}>
+            {info.paths.log.kind === 'file'
+              ? <Path value={info.paths.log.path} />
+              : t(info.daemon.mode === 'embedded' ? 'systemSettings.logEmbedded' : 'systemSettings.logConsole')}
+          </Fact>
+        )}
+      </SettingsSection>
 
-      <DataGroup info={info} />
-    </section>
+      <DataGroup onImport={() => setPage('import')} />
+    </>
   );
 }
 
@@ -186,51 +185,41 @@ function ServiceGroup({ info, onChanged }: { info: SystemInfo; onChanged: () => 
   }
 
   return (
-    <Group title={t('systemSettings.serviceTitle')}>
-      <Fact label={t('systemSettings.serviceStatus')}>
-        {t(`systemSettings.serviceState.${current}`)}
-        {current === 'stopped' && info.daemon.mode === 'embedded' && <Hint>{t('systemSettings.serviceNextLaunch')}</Hint>}
-        {service.reason && <Hint>{service.reason}</Hint>}
-      </Fact>
+    <SettingsSection title={t('systemSettings.serviceTitle')}>
+      <SettingsRow
+        variant="action"
+        title={t('systemSettings.serviceStatus')}
+        description={<>
+          <RowStatus state={SERVICE_STATE[current]}>{t(`systemSettings.serviceState.${current}`)}</RowStatus>
+          {current === 'stopped' && info.daemon.mode === 'embedded' && <span className="block">{t('systemSettings.serviceNextLaunch')}</span>}
+          {service.reason && <span className="block">{service.reason}</span>}
+          {service.action && <span className="block">{t(service.action === 'install' ? 'systemSettings.installWhy' : 'systemSettings.repairWhy')}</span>}
+        </>}
+        control={service.action && service.actionHere ? () => (
+          <Button size="sm" variant={current === 'running' ? 'secondary' : 'primary'} loading={busy} onClick={() => void install()}>
+            {t(busy
+              ? 'systemSettings.serviceBusy'
+              : service.action === 'install' ? 'systemSettings.installService' : 'systemSettings.repairService')}
+          </Button>
+        ) : undefined}
+        below={(message || (service.action && !service.actionHere)) && (
+          <div className="flex flex-col gap-2 px-2">
+            {service.action && !service.actionHere && <CommandToRun command={service.command} label={t('systemSettings.serviceFromTerminal')} />}
+            {message && <Outcome message={message} />}
+          </div>
+        )}
+      />
+      {service.installed && <SessionModeRow service={service} onChanged={onChanged} />}
       {service.name && service.supervisor && (
-        <Fact label={t(`systemSettings.supervisor.${service.supervisor}`)}>{service.name}</Fact>
+        <Fact label={t(`systemSettings.supervisor.${service.supervisor}`)}><Path value={service.name} /></Fact>
       )}
       {service.windows && (
-        <Fact label={t('systemSettings.windowsRevision')}>
-          <span className="tabular-nums">
-            {t('systemSettings.windowsRevisionValue', {
-              revision: service.windows.revision ?? '—',
-              expected: service.windows.expected,
-            })}
-          </span>
-          {service.windows.launcherMarked === false && <Hint>{t('systemSettings.windowsUnmarked')}</Hint>}
+        <Fact label={t('systemSettings.windowsRevision')}
+          value={t('systemSettings.windowsRevisionValue', { revision: service.windows.revision ?? '—', expected: service.windows.expected })}>
+          {service.windows.launcherMarked === false && t('systemSettings.windowsUnmarked')}
         </Fact>
       )}
-      {service.installed && <SessionModeFact service={service} onChanged={onChanged} />}
-      {service.action && (
-        <div className="pt-2">
-          <p className="mb-2 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-            {t(service.action === 'install' ? 'systemSettings.installWhy' : 'systemSettings.repairWhy')}
-          </p>
-          {service.actionHere ? (
-            <Button size="sm" disabled={busy} onClick={() => void install()}>
-              <Wrench className="mr-2 size-4" aria-hidden />
-              {t(busy
-                ? 'systemSettings.serviceBusy'
-                : service.action === 'install' ? 'systemSettings.installService' : 'systemSettings.repairService')}
-            </Button>
-          ) : (
-            <CommandToRun command={service.command} label={t('systemSettings.serviceFromTerminal')} />
-          )}
-        </div>
-      )}
-      {message && (
-        <div role={message.ok ? 'status' : 'alert'} className="pt-2">
-          <p className={message.ok ? 'text-[13px]' : 'text-[13px] text-destructive'}>{message.text}</p>
-          {message.command && <CommandToRun command={message.command} />}
-        </div>
-      )}
-    </Group>
+    </SettingsSection>
   );
 }
 
@@ -239,7 +228,7 @@ function ServiceGroup({ info, onChanged }: { info: SystemInfo; onChanged: () => 
  * the one gesture that flips it. On Linux, stopping at logout turns lingering
  * off for the whole account: the row says so before the click and after it.
  */
-function SessionModeFact({ service, onChanged }: { service: SystemInfo['service']; onChanged: () => Promise<void> }): ReactElement | null {
+function SessionModeRow({ service, onChanged }: { service: SystemInfo['service']; onChanged: () => Promise<void> }): ReactElement | null {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean; command: string | null } | null>(null);
   const view = sessionModeView(service);
@@ -273,24 +262,21 @@ function SessionModeFact({ service, onChanged }: { service: SystemInfo['service'
   }
 
   return (
-    <Fact label={t('systemSettings.loggedOut')}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0">
-          {t(view.keeps ? 'systemSettings.loggedOutKeeps' : 'systemSettings.loggedOutStops')}
-          {view.pending && <Hint>{t('systemSettings.loggedOutPending')}</Hint>}
-          {lingerGoesOff && !message && <Warning>{t('systemSettings.stopAtLogoutLinger')}</Warning>}
-        </span>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void change(view.next)}>
+    <SettingsRow
+      variant="select"
+      title={t('systemSettings.loggedOut')}
+      description={<>
+        {t(view.keeps ? 'systemSettings.loggedOutKeeps' : 'systemSettings.loggedOutStops')}
+        {view.pending && <span className="block">{t('systemSettings.loggedOutPending')}</span>}
+        {lingerGoesOff && !message && <Warning>{t('systemSettings.stopAtLogoutLinger')}</Warning>}
+      </>}
+      control={() => (
+        <Button size="sm" disabled={busy} onClick={() => void change(view.next)}>
           {t(view.next === 'always' ? 'systemSettings.keepRunning' : 'systemSettings.stopAtLogout')}
         </Button>
-      </div>
-      {message && (
-        <div role={message.ok ? 'status' : 'alert'} className="pt-1">
-          <p className={message.ok ? 'text-[12px]' : 'text-[12px] text-destructive'}>{message.text}</p>
-          {message.command && <CommandToRun command={message.command} />}
-        </div>
       )}
-    </Fact>
+      below={message && <div className="px-2"><Outcome message={message} /></div>}
+    />
   );
 }
 
@@ -299,10 +285,13 @@ function SessionModeFact({ service, onChanged }: { service: SystemInfo['service'
  * and `timon doctor --report`, fetched on demand — it runs the doctor, which
  * can take seconds. Logs in it are newest first; the files stay chronological.
  */
-function SupportGroup({ desktopVersion }: { desktopVersion: string | null }): ReactElement {
+function SupportGroup({ desktopVersion, onShow }: {
+  desktopVersion: string | null;
+  /** Opens the text of the report on a page of its own. */
+  onShow: (text: string, refused: boolean) => void;
+}): ReactElement {
   const [report, setReport] = useState<DiagnosticReport | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const bridge = desktopBridge();
 
@@ -336,8 +325,8 @@ function SupportGroup({ desktopVersion }: { desktopVersion: string | null }): Re
       await navigator.clipboard.writeText(loaded.text);
       setMessage({ text: t('systemSettings.reportCopied'), ok: true });
     } catch {
-      setShown(true);
-      setMessage({ text: t('systemSettings.reportCopyFailed'), ok: false });
+      // The page it opens holds the text, to select by hand.
+      onShow(loaded.text, true);
     }
   }
 
@@ -355,9 +344,9 @@ function SupportGroup({ desktopVersion }: { desktopVersion: string | null }): Re
   }
 
   async function show(): Promise<void> {
-    if (shown) { setShown(false); return; }
     setMessage(null);
-    if (await load()) setShown(true);
+    const loaded = await load();
+    if (loaded) onShow(loaded.text, false);
   }
 
   async function openLogs(): Promise<void> {
@@ -367,50 +356,44 @@ function SupportGroup({ desktopVersion }: { desktopVersion: string | null }): Re
   }
 
   return (
-    <Group title={t('systemSettings.supportTitle')}>
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('systemSettings.supportWhy')}</p>
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Button size="sm" disabled={busy} onClick={() => void copy()}>
-          <ClipboardCopy className="mr-2 size-4" aria-hidden />
-          {t(busy ? 'systemSettings.reportPreparing' : 'systemSettings.copyReport')}
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void save()}>
-          <Download className="mr-2 size-4" aria-hidden />
-          {t('systemSettings.saveReport')}
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void show()}>
-          <FileText className="mr-2 size-4" aria-hidden />
-          {t(shown ? 'systemSettings.hideReport' : 'systemSettings.showReport')}
-        </Button>
-        {bridge?.openLogsFolder && (
-          <Button size="sm" variant="outline" onClick={() => void openLogs()}>
-            <FolderOpen className="mr-2 size-4" aria-hidden />
-            {t('systemSettings.openLogs')}
-          </Button>
-        )}
-      </div>
-      {message && (
-        <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-[13px]' : 'text-[13px] text-destructive'}>{message.text}</p>
-      )}
-      {report && (
-        <div className="space-y-1 pt-1">
-          <p className="text-[13px] font-medium">{t('systemSettings.findingsTitle')}</p>
-          {report.findings.length
+    <SettingsSection>
+      <SettingsRow
+        variant="action"
+        title={t('systemSettings.supportTitle')}
+        description={<>
+          {t('systemSettings.supportWhy')}
+          {report && (report.findings.length
             ? report.findings.map((finding) => <Warning key={finding.id}>{finding.text}</Warning>)
-            : <Hint>{t('systemSettings.findingsNone')}</Hint>}
-        </div>
-      )}
-      {shown && report && (
-        // code-font: raw report and log output, copied as is into a support request
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background/70 p-3 font-mono text-[12px] leading-snug">
-          {report.text}
-        </pre>
-      )}
-    </Group>
+            : <span className="block"><RowStatus state="done">{t('systemSettings.findingsNone')}</RowStatus></span>)}
+        </>}
+        aside={(
+          <Menu title={t('systemSettings.supportTitle')} groups={[{ items: [{ label: t('systemSettings.saveReport'), icon: <Download />, onSelect: () => void save() }] }]}
+            trigger={<IconButton size="sm" icon={<MoreHorizontal />} className="text-kit-muted-foreground" disabled={busy} aria-label={t('providerPage.more')} />} />
+        )}
+        control={() => <Button size="sm" loading={busy} onClick={() => void copy()}>{t(busy ? 'systemSettings.reportPreparing' : 'systemSettings.copyReport')}</Button>}
+        below={message && <div className="px-2"><Outcome message={message} /></div>}
+      />
+      <SettingsRow variant="link" title={t('systemSettings.showReport')} disabled={busy} onOpen={() => void show()} />
+      {bridge?.openLogsFolder && <SettingsRow variant="link" title={t('systemSettings.openLogs')} onOpen={() => void openLogs()} />}
+    </SettingsSection>
   );
 }
 
-function DataGroup({ info }: { info: SystemInfo }): ReactElement {
+/** Importing replaces the database, so it runs in a terminal while Timon is stopped: the page holds the steps. */
+function ImportPage({ info, onBack }: { info: SystemInfo; onBack: () => void }): ReactElement {
+  return (
+    <SettingsSubpageView title={t('systemSettings.import')} parent={t('settingsDialog.tab.system.installation')} onBack={onBack}>
+      <p className="m-0 px-1 text-kit-ui text-kit-foreground-2">{t(info.service.installed ? 'systemSettings.importWhy' : 'systemSettings.importWhyEmbedded')}</p>
+      <ol className="m-0 flex list-none flex-col gap-2 rounded-kit-card bg-kit-surface-1 px-4 pb-4 pt-2">
+        {info.importCommands.map((command) => (
+          <li key={command}><CommandToRun command={command} label={t('systemSettings.importStep')} /></li>
+        ))}
+      </ol>
+    </SettingsSubpageView>
+  );
+}
+
+function DataGroup({ onImport }: { onImport: () => void }): ReactElement {
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -431,68 +414,57 @@ function DataGroup({ info }: { info: SystemInfo }): ReactElement {
   }
 
   return (
-    <Group title={t('systemSettings.dataTitle')}>
-      <div className="space-y-2">
-        <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('systemSettings.exportWhy')}</p>
-        <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportData()}>
-          <Download className="mr-2 size-4" aria-hidden />
-          {t(exporting ? 'systemSettings.exporting' : 'systemSettings.export')}
-        </Button>
-        {exported && (
-          <p role={exported.ok ? 'status' : 'alert'} className={exported.ok ? 'break-all text-[13px]' : 'text-[13px] text-destructive'}>
-            {exported.text}
-          </p>
+    <SettingsSection title={t('systemSettings.dataTitle')}>
+      <SettingsRow
+        variant="action"
+        title={t('systemSettings.export')}
+        description={t('systemSettings.exportWhy')}
+        control={() => (
+          <Button size="sm" loading={exporting} onClick={() => void exportData()}>{t(exporting ? 'systemSettings.exporting' : 'systemSettings.exportAction')}</Button>
         )}
-      </div>
-      <div className="space-y-1 pt-4">
-        <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-          {t(info.service.installed ? 'systemSettings.importWhy' : 'systemSettings.importWhyEmbedded')}
-        </p>
-        <ol className="space-y-1">
-          {info.importCommands.map((command) => (
-            <li key={command}><CommandToRun command={command} label={t('systemSettings.importStep')} /></li>
-          ))}
-        </ol>
-      </div>
-    </Group>
+        below={exported && <div className="px-2"><Outcome message={exported} /></div>}
+      />
+      <SettingsRow variant="link" title={t('systemSettings.import')} onOpen={onImport} />
+    </SettingsSection>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }): ReactElement {
+const SERVICE_STATE: Readonly<Record<ReturnType<typeof serviceState>, Status>> = {
+  unsupported: 'idle',
+  absent: 'idle',
+  stale: 'waiting',
+  console: 'waiting',
+  stopped: 'waiting',
+  running: 'done',
+};
+
+/** Something to read: a short value at the end of the row, a long one under its name. */
+function Fact({ label, value, below, children }: { label: string; value?: string; below?: ReactNode; children?: ReactNode }): ReactElement {
   return (
-    <div className="rounded-xl bg-panel/40 px-4 py-3">
-      <h3 className="mb-2 text-[14px] font-semibold tracking-[-0.01em]">{title}</h3>
-      <div className="space-y-2">{children}</div>
+    <SettingsRow
+      variant="value"
+      title={label}
+      description={children || undefined}
+      control={value === undefined ? undefined : () => <span className="text-end text-kit-ui tabular-nums text-kit-muted-foreground">{value}</span>}
+      below={below}
+    />
+  );
+}
+
+/** What a gesture answered, under its row, and what is left to run by hand. */
+function Outcome({ message }: { message: { text: string; ok: boolean; command?: string | null } }): ReactElement {
+  return (
+    <div role={message.ok ? 'status' : 'alert'}>
+      <p className={cn('m-0 text-kit-small [overflow-wrap:anywhere]', message.ok ? 'text-kit-foreground-2' : 'text-kit-destructive')}>{message.text}</p>
+      {message.command && <CommandToRun command={message.command} />}
     </div>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }): ReactElement {
-  return (
-    <dl className="grid gap-1 sm:grid-cols-[180px_1fr] sm:gap-4">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-[13px]">{children}</dd>
-    </dl>
-  );
-}
-
 function Path({ value }: { value: string }): ReactElement {
-  return <span className="break-all">{value}</span>;
-}
-
-function Hint({ children }: { children: ReactNode }): ReactElement {
-  return <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{children}</span>;
+  return <span className="select-all break-all">{value}</span>;
 }
 
 function Warning({ children }: { children: ReactNode }): ReactElement {
-  return (
-    <span className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-warning">
-      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </span>
-  );
-}
-
-function Note({ children }: { children: ReactNode }): ReactElement {
-  return <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{children}</p>;
+  return <span className="block text-kit-warning">{children}</span>;
 }

@@ -1,0 +1,50 @@
+{
+  "missionList": {
+    "forYou": "À vous",
+    "pinned": "Épinglées",
+    "pinnedConversations": "Conversations épinglées",
+    "groups": "Chantiers",
+    "routines": "Routines",
+    "failed": "Échec",
+    "wait": {
+      "permission": "Autorisation demandée",
+      "question": "Attend votre réponse",
+      "approval": "Attend votre accord"
+    },
+    "step": {
+      "code": "Code",
+      "review": "Relecture",
+      "merge": "Merge",
+      "doc": "Documentation",
+      "research": "Recherche"
+    },
+    "round": "{step}, passage {round}",
+    "works": "{count, plural, one {# travail} other {# travaux}}",
+    "toSee": "{count} à voir",
+    "failedCount": "{count, plural, one {# échec} other {# échecs}}",
+    "finished": "{count, plural, one {# travail terminé} other {# travaux terminés}}",
+    "runs": "{count, plural, one {# passage} other {# passages}}",
+    "steps": "{done}/{total} jalons",
+    "worksLoading": "Chargement des travaux…",
+    "worksFailed": "Les travaux n’ont pas pu être lus.",
+    "groupEmpty": "Aucune mission pour l’instant.",
+    "groupsFailing": "Les chantiers n’ont pas pu être lus. Vos missions sont toutes ci-dessous.",
+    "seeAll": "Voir toutes ses missions",
+    "loadMore": "Voir plus",
+    "moreFailed": "Les missions suivantes n’ont pas pu être lues.",
+    "failedToLoad": "Les missions n’ont pas pu être lues.",
+    "retry": "Réessayer",
+    "more": "Autres actions",
+    "agent": "Agent",
+    "allAgents": "Tous",
+    "addToGroup": "Chantier",
+    "removeFromGroup": "La retirer de ce chantier",
+    "inGroupByWork": "Dans ce chantier par le travail auquel elle est liée",
+    "groupFailed": "La mission n’a pas pu être rangée dans le chantier",
+    "ungroupFailed": "La mission n’a pas pu être retirée du chantier",
+    "renameFailed": "La mission n’a pas pu être renommée",
+    "viewList": "Conversations",
+    "viewRuns": "Exécutions",
+    "views": "Affichage des missions"
+  }
+}

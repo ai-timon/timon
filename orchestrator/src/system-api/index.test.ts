@@ -120,8 +120,8 @@ const SURFACE: Record<string, string[]> = {
   ],
   git: [
     'GIT_LOG_MAX', 'GitNoAnswerError', 'REMOTE_URL_MAX', 'REMOTE_URL_MESSAGES', 'REPO_PATH', 'addRemote', 'checkRemoteUrl', 'createRemote',
-    'discoverRepos', 'fetchRemote', 'gitCheckout', 'gitDashboard', 'gitDeleteBranch', 'gitInfo', 'gitLog', 'gitWorktrees', 'invalidateGitReads',
-    'listRemotes', 'projectCwd', 'pushRemote', 'remoteStatus', 'removeRemote', 'resolveRepoCwd', 'setRemoteUrl', 'validBranchName',
+    'discoverRepos', 'fetchRemote', 'gitCheckout', 'gitDashboard', 'gitDeleteBranch', 'gitInfo', 'gitLog', 'gitWorkState', 'gitWorktrees',
+    'invalidateGitReads', 'listRemotes', 'projectCwd', 'pushRemote', 'remoteStatus', 'removeRemote', 'resolveRepoCwd', 'setRemoteUrl', 'validBranchName',
   ],
   google: [
     'GOOGLE_ISSUERS', 'GOOGLE_OAUTH_METADATA', 'PLUGIN_GOOGLE_SCOPES', 'PluginGoogleError', 'addGooglePluginGrant', 'clientIdHash',
@@ -194,8 +194,8 @@ const SURFACE: Record<string, string[]> = {
     'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',
   ],
   missions: [
-    'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'backendOf', 'events', 'exists', 'get',
-    'notifyResourceKill', 'originOf', 'record', 'runSubagent', 'sendTurn', 'spawn', 'stream',
+    'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'backendOf', 'cwdOf', 'events', 'exists', 'get',
+    'notifyResourceKill', 'originOf', 'record', 'runSubagent', 'runnerOf', 'sendTurn', 'spawn', 'stopTurn', 'stream', 'turnActive', 'waitsFor',
   ],
   notifications: [
     'DISMISS_ON', 'agentsOf', 'centreOf', 'closePushFor', 'create', 'daemonMessage', 'dismiss', 'presentationsOf', 'resolveAnchor', 'soundsDir',

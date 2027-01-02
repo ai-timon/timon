@@ -65,15 +65,16 @@ export function AccountLinkDialog({
   );
 }
 
-function Review({
-  target, busy, onClose, onChanged, restoreFocus,
-}: {
-  target: AccountLinkDialogTarget;
-  busy: { current: boolean };
+/** What a link offers its reader, and how they answer: for the dialog here, and for the page of the account. */
+export function useAccountLinkReview(target: AccountLinkDialogTarget, { onClose, onChanged, busy: held }: {
+  /** Called once the answer is given. */
   onClose: () => void;
   onChanged?: (link: AccountLink | null) => void;
-  restoreFocus?: () => void;
-}): ReactElement {
+  /** True while an answer is on its way, for a host that must not close meanwhile. */
+  busy?: { current: boolean };
+}) {
+  const own = useRef(false);
+  const busy = held ?? own;
   const me = useMe();
   const myId = me?.user?.id ?? null;
   const superadmin = actingUser(me)?.is_superadmin === true;
@@ -84,7 +85,6 @@ function Review({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [saving, setSaving] = useState<AccountLinkAnswer | null>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -121,6 +121,20 @@ function Review({
     }
   }
 
+  return { data, link, loadError, answerError, saving, request, answerable, revocable, answer };
+}
+
+function Review({
+  target, busy, onClose, onChanged, restoreFocus,
+}: {
+  target: AccountLinkDialogTarget;
+  busy: { current: boolean };
+  onClose: () => void;
+  onChanged?: (link: AccountLink | null) => void;
+  restoreFocus?: () => void;
+}): ReactElement {
+  const { data, link, loadError, answerError, saving, request, answerable, revocable, answer } = useAccountLinkReview(target, { onClose, onChanged, busy });
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
     <DialogContent
       className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-5 overflow-y-auto rounded-lg sm:max-w-md"
@@ -182,12 +196,17 @@ function Fact({ label, children }: { label: string; children: ReactNode }): Reac
   );
 }
 
+/** Who vouches for the plugin; nothing while it is not known. */
+export function pluginSignatureLabel(plugin: PluginIdentity | null): string | null {
+  if (!plugin) return null;
+  return t(plugin.builtin || plugin.source === 'bundled' ? 'pluginsPage.builtin'
+    : plugin.signed === true ? 'pluginPermissions.signed'
+      : plugin.signed === false ? 'pluginPermissions.unsigned' : 'pluginPermissions.unknownSignature');
+}
+
 /** Everything the core knows of the link, in its own words. */
-export function AccountLinkFacts({ link, plugin, holder, showStatus }: Loaded & { showStatus: boolean }): ReactElement {
-  const signature = !plugin ? null
-    : plugin.builtin || plugin.source === 'bundled' ? 'pluginsPage.builtin'
-      : plugin.signed === true ? 'pluginPermissions.signed'
-        : plugin.signed === false ? 'pluginPermissions.unsigned' : 'pluginPermissions.unknownSignature';
+function AccountLinkFacts({ link, plugin, holder, showStatus }: Loaded & { showStatus: boolean }): ReactElement {
+  const signature = pluginSignatureLabel(plugin);
   const label = plugin?.label ?? link.pluginId;
   const until = (ms: number) => formatDateTime(ms, { dateStyle: 'medium', timeStyle: 'short' });
   return (
@@ -195,7 +214,7 @@ export function AccountLinkFacts({ link, plugin, holder, showStatus }: Loaded & 
       <Fact label={t('pluginPermissions.plugin')}>
         <dd className="m-0 mt-0.5 break-words font-medium" dir="auto">{label}</dd>
         {label !== link.pluginId && <dd className="m-0 mt-0.5 break-all text-xs text-muted-foreground" dir="ltr">{link.pluginId}</dd>}
-        {signature && <dd className="m-0 mt-0.5 text-xs text-muted-foreground">{t(signature)}</dd>}
+        {signature && <dd className="m-0 mt-0.5 text-xs text-muted-foreground">{signature}</dd>}
       </Fact>
       {holder && (
         <Fact label={t('accountLinks.facts.account')}>

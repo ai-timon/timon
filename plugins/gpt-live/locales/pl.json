@@ -1,5 +1,5 @@
 {
-  "enable": "Włącz tryb rozmowy",
+  "enable": "Rozmowa GPT-Live",
   "toggleFailed": "Nie udało się zmienić ustawienia.",
   "pace": "Tempo mówienia",
   "paceCalm": "Spokojne",
@@ -13,5 +13,6 @@
   "hostAccount": "Codex na tym komputerze",
   "codexSignedOut": "Codex nie jest zalogowany przez ChatGPT.",
   "codexReady": "Gotowe: używane jest Twoje logowanie ChatGPT (Codex {version}).",
-  "disabled": "GPT-Live jest wyłączony w ustawieniach."
+  "disabled": "GPT-Live jest wyłączony w ustawieniach.",
+  "paceHint": "Od następnej rozmowy"
 }

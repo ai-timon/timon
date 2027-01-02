@@ -136,6 +136,7 @@ test('a capability declared without the member that serves it is refused, naming
     ['nestedSandbox offArgs that are not arguments', (d) => { d.permission = { model: 'sandbox', nestedSandbox: { offArgs: ['a\0b'] } }; }, /nestedSandbox\.offArgs/],
     ['a nestedSandbox with an unknown key', (d) => { d.permission = { model: 'sandbox', nestedSandbox: { offArgs: ['-x'], replace: true } }; }, /nestedSandbox.*unknown keys "replace"/],
     ['setModel on a process per turn', (d) => { d.session = { store: 'per-mission', resumable: false, setModel: async () => true }; }, /setModel.*stdio-persistent/],
+    ['aside on a process per turn', (d) => { d.session = { store: 'per-mission', resumable: false, aside: async () => null }; }, /aside.*stdio-persistent/],
     ['a persistent process that cannot resume', (d) => { d.transport = { kind: 'stdio-persistent' }; d.session = { store: 'per-mission', resumable: false }; }, /stdio-persistent.*resumable: false/],
     ['a global store that is not resumable', (d) => { d.session = { store: 'global', resumable: false }; }, /global.*resumable by construction/],
     ['a driver codec on a one-shot process', (d) => { d.codec = { kind: 'driver', openSession: () => ({}) }; }, /driver.*stdio-persistent/],

@@ -716,7 +716,7 @@ test('a gateway too old for the floor is refused at start, naming the version to
 
 test('no connection, or no account behind the mission: start() says what to do', () => withGateway({}, async (gw) => {
   const none = open(gw, { conns: connections([]) });
-  await assert.rejects(none.driver.start(), /No Hermes gateway is configured for your account: add one in Settings › Secrets › Connections/);
+  await assert.rejects(none.driver.start(), /No Hermes gateway is configured for your account: add one in Settings › Integrations › Connections/);
   const orphan = open(gw, { owner: null });
   await assert.rejects(orphan.driver.start(), /not launched by an account/);
   const pending = open(gw, { conns: connections([connection(gw, { approval: 'pending' })]) });

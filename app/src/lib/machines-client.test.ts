@@ -1,5 +1,5 @@
 /**
- * The Machines plugin on screen: Settings → Machines pairs, renames, removes
+ * The Machines plugin on screen: Settings → Devices & network → Machines pairs, renames, removes
  * and says under which account this computer acts; the switcher names the
  * machine driven and switches through the app only.
  */
@@ -449,7 +449,7 @@ test('the menu lists this computer first, then the fleet; a choice goes to the a
       await settle(React);
       const manage = Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) => item.textContent === 'Manage connections') as HTMLElement;
       await React.act(async () => { manage.click(); });
-      assert.match(decodeURIComponent(router.pushed.at(-1) ?? ''), /settings=plugins\/machines$/);
+      assert.match(decodeURIComponent(router.pushed.at(-1) ?? ''), /settings=network\/machines$/);
     });
   } finally {
     Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true });

@@ -11,9 +11,11 @@
  * switch is disabled and says why.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
+import { Switch } from '@/components/kit/actions/switch';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
+import { PaneNote, PaneSkeleton } from '@/components/settings/settings-pane';
 import {
   DeveloperModeError, developerModeBlockedText, fetchDeveloperMode, setDeveloperMode, type DeveloperModeState,
 } from '@/lib/developer-mode';
@@ -48,9 +50,9 @@ export function DeveloperModeSettings(): ReactElement {
     }
   };
 
-  if (status === 'loading') return <section className="max-w-3xl" aria-busy="true" />;
-  if (status === 'forbidden') return <Note>{t('developerMode.forbidden')}</Note>;
-  if (status === 'error' || !state) return <Note>{t('developerMode.loadError')}</Note>;
+  if (status === 'loading') return <PaneSkeleton rows={1} />;
+  if (status === 'forbidden') return <PaneNote>{t('developerMode.forbidden')}</PaneNote>;
+  if (status === 'error' || !state) return <PaneNote role="alert">{t('developerMode.loadError')}</PaneNote>;
 
   const blocked = developerModeBlockedText(state);
   // Off is always reachable: a mode left on under a licence that no longer
@@ -59,39 +61,17 @@ export function DeveloperModeSettings(): ReactElement {
   const disabled = saving || (!state.effective && !state.available);
 
   return (
-    <section className="max-w-3xl space-y-4" data-testid="developer-mode-settings">
-      <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-        <div className="min-w-0 flex-1">
-          <label htmlFor="developer-mode-switch" className="text-[13px] font-medium leading-snug">
-            {t('developerMode.label')}
-          </label>
-          <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-            {t('developerMode.description')}
-          </p>
-        </div>
-        <Switch
-          id="developer-mode-switch"
-          checked={state.effective}
-          disabled={disabled}
-          aria-describedby={blocked ? 'developer-mode-blocked' : undefined}
-          onCheckedChange={(checked) => { void flip(checked); }}
-        />
-      </div>
-
-      {blocked && (
-        <p id="developer-mode-blocked" role="status" className="m-0 max-w-[65ch] rounded-md bg-muted/60 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
-          {blocked}
-        </p>
-      )}
-
-      <div className="flex max-w-[65ch] gap-2.5 rounded-md bg-warning/10 px-3 py-2.5 text-[12px] leading-relaxed text-warning">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <p className="m-0">{t('developerMode.warning')}</p>
-      </div>
-    </section>
+    <SettingsSection data-testid="developer-mode-settings">
+      <SettingsRow
+        variant="switch"
+        title={t('developerMode.label')}
+        description={<>
+          {blocked ?? t('developerMode.description')}
+          {/* Said before the switch is turned on, not after: this is the door unsigned code comes through. */}
+          {!blocked && <span className="block text-kit-warning">{t('developerMode.warning')}</span>}
+        </>}
+        control={(p) => <Switch {...p} id="developer-mode-switch" checked={state.effective} disabled={disabled} onCheckedChange={(checked) => { void flip(checked); }} />}
+      />
+    </SettingsSection>
   );
-}
-
-function Note({ children }: { children: string }): ReactElement {
-  return <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{children}</p>;
 }

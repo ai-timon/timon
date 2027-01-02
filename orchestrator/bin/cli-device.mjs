@@ -53,7 +53,7 @@ export function pairingText({ code, expiresAt, email, address, daemonPort, platf
     `Pairing code${email ? ` for ${email}` : ''}: ${code}`,
     `Valid until ${clock(expiresAt)} (5 minutes), single use. Treat it like a password.`,
     '',
-    'On the other computer: Settings → Plugins → Machines → Add a machine.',
+    'On the other computer: Settings → Devices & network → Machines → Add a machine.',
   ];
   if (address) {
     lines.push(`Machine address: ${address}`);
