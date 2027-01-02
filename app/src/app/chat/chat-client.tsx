@@ -84,7 +84,8 @@ import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEX
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
 import { holdWhileVisible, type HiddenStreamHold } from '@/lib/hidden-stream';
-import { SEND_RETRY_DELAY_MS, missionGone } from '@/lib/mission-gone';
+import { missionGone } from '@/lib/mission-gone';
+import { postTurn, sendTurn, startMission } from '@/lib/mission-turn';
 import { agentRoleKey, resolveRole } from '@/lib/roles';
 import {
   useBackendCatalog,
@@ -3779,11 +3780,7 @@ export function ChatClient({
       return 'queued';
     };
     try {
-      const res = await fetch('/api/ui/missions/' + mid + '/send', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ input: text + '\n' }),
-      });
+      const res = await postTurn(mid, { input: text + '\n' });
       // The agent is still talking: out at the end of its turn, like a typed message.
       if (res.status === 409) return queue(i18n('chatPage.messageQueuedInline'));
       if (res.status === 429) return queue(quotaNotice(await res.json().catch(() => ({}) as Record<string, unknown>)));
@@ -5158,11 +5155,7 @@ export function ChatClient({
       if (next.imgs.length) {
         body.images = next.imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 }));
       }
-      const r = await fetch('/api/ui/missions/' + mid + '/send', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const r = await postTurn(mid, body);
       if (r.status === 409) {
         setQueue(putBack(queuedTurns.current, next));
         return false;
@@ -5735,33 +5728,14 @@ export function ChatClient({
 
     try {
       if (!activeMissionId.current) {
-        const res = await fetch('/api/ui/missions', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(spawnBody()),
-        });
+        const res = await startMission(spawnBody());
         if (!res.ok) throw new Error(await spawnFailure(res));
         const j = await res.json();
         noteSkippedAttachments(j);
         showStartedMission(j.mission_id);
       } else {
         const mid = activeMissionId.current;
-        const postSend = () => fetch(
-          '/api/ui/missions/' + mid + '/send',
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(sendBody()),
-          },
-        );
-        let res = await postSend();
-        // Only `mission_not_found` means the conversation is gone. Any other
-        // 404 is a mission that still exists, caught while its process was
-        // being replaced: try once more before saying so (TIM-0167).
-        if (res.status === 404 && !(await missionGone(res))) {
-          await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_DELAY_MS));
-          res = await postSend();
-        }
+        const res = await sendTurn(mid, sendBody());
         if (res.ok) {
           contextSent.current = true;
           // The mission may have died (restart / crash) and was just
@@ -5847,11 +5821,7 @@ export function ChatClient({
           activeStream.current?.close();
           activeStream.current = null;
           activeMissionId.current = null;
-          const fresh = await fetch('/api/ui/missions', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(spawnBody()),
-          });
+          const fresh = await startMission(spawnBody());
           if (!fresh.ok) throw new Error(await spawnFailure(fresh));
           const j = await fresh.json();
           noteSkippedAttachments(j);
