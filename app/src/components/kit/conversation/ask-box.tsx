@@ -98,8 +98,15 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
     return () => document.removeEventListener('keydown', keyboard);
   }, [shortcut, onOpenChange, open, sent, picking, inline]);
   useEffect(() => {
-    if (open && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
-  }, [open]);
+    const active = document.activeElement;
+    if (open) {
+      if (active instanceof HTMLElement) opener.current = active;
+      return;
+    }
+    // Closed by its caller, a message having left: the focus must not stay in a box that is gone.
+    if (!inline && (!active || active === document.body || box.current?.contains(active))) opener.current?.focus();
+    opener.current = null;
+  }, [open, inline]);
   const picked = useRef(false);
   useEffect(() => {
     if (sent) setJoined(pageJoined);
@@ -172,11 +179,15 @@ export function AskBox({ variant = 'desktop', open, onOpenChange, shortcut = def
                 {!sending && <ChevronDown aria-hidden="true" className="size-kit-icon-size-sm shrink-0 text-kit-muted-foreground" />}
               </button>}
             <span className="ml-auto flex shrink-0 gap-0.5">
-              {!sending && (phone || !error) && <IconButton size={small} aria-label={t('kitConversation.expand')} className={phone ? 'size-kit-touch-target' : undefined} onClick={onOpenConversation} icon={<Maximize2 />} />}
+              {!question && !sending && (phone || !error) && <IconButton size={small} aria-label={t('kitConversation.expand')} className={phone ? 'size-kit-touch-target' : undefined} onClick={onOpenConversation} icon={<Maximize2 />} />}
               <IconButton size={small} aria-label={t('kitConversation.close')} className={phone ? '-mr-2 size-kit-touch-target' : undefined} onClick={dismiss} icon={<X />} />
             </span>
           </div>
-          {question ?? <>
+          {/* What led to a question is in the conversation: said in words there, in place of the arrows above. */}
+          {question ? <>
+            {question}
+            <Button variant="link" className={target} disabled={!!sending} onClick={onOpenConversation}>{t('kitConversation.expand')}</Button>
+          </> : <>
           {error && <p id={id + '-error'} role="alert" className="flex items-center gap-2 text-kit-small text-kit-destructive">
             <CircleAlert aria-hidden="true" className="size-kit-icon-size-sm shrink-0" />{error}
           </p>}

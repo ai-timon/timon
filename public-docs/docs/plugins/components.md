@@ -195,7 +195,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `ComposerContext` | `project`, `branch`, `folder`, `model`, `renderSheet`, `onCopy`, `onChangeContext` |
 | `ContextRing` | `used`, `limit` (`null` when unknown), `renderPanel` |
 | `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation`, `answer`, `pageJoined`, `question` (what the TIM asks, such as a `DecisionCard`, in the place of the message) |
-| `DecisionCard` | `question`, `primary`, `secondary`, `onAnswer`; or `questions`, `onAnswers` |
+| `DecisionCard` | `question`, `primary`, `secondary`, `onAnswer`; or `questions`, `onAnswers`; `progress` and `onProgressChange` together to keep the answers yourself, so that they outlive the card |
 | `PermissionCard` | `name`, `command`, `effect`, `seconds`, `onDecide` |
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |

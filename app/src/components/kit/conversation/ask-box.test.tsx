@@ -59,8 +59,28 @@ test('a question takes the place of the message, and the conversation stays one 
     onOpenConversation={() => { opened += 1; }} onSubmit={() => {}} onChange={() => {}} value="Draft" question={<p id="asked">Which photo?</p>} />);
   assert.ok(page.get('[role=dialog] #asked'));
   assert.ok(!page.document.querySelector('textarea'));
-  await page.click(page.get('[aria-label="Open the conversation"]'));
+  const ways = Array.from(page.document.querySelectorAll('button')).filter((el) => /Open the conversation/.test(el.textContent! + el.getAttribute('aria-label')));
+  assert.deepEqual(ways.map((el) => el.textContent), ['Open the conversation'], 'said once, in words, under the question');
+  assert.ok(page.get('#asked').compareDocumentPosition(ways[0]!) & 4, 'under it');
+  await page.click(ways[0]!);
   assert.equal(opened, 1);
+  await page.unmount();
+});
+
+test('closed by its caller once the message has left, the box gives the focus back, and takes it from nobody', async () => {
+  const recipient = { id: 'a', name: 'Indigo' };
+  const view = (open: boolean) => <><button id="open" /><button id="else" /><AskBox variant="phone" open={open} onOpenChange={() => {}}
+    recipient={recipient} recipients={[recipient]} onRecipient={() => {}} onOpenConversation={() => {}} onSubmit={() => {}} onChange={() => {}} value="" /></>;
+  const page = await mount(view(false));
+  page.get('#open').focus();
+  await page.render(view(true));
+  assert.equal(page.document.activeElement, page.get('textarea'));
+  await page.render(view(false));
+  assert.equal(page.document.activeElement, page.get('#open'));
+  await page.render(view(true));
+  page.get('#else').focus();
+  await page.render(view(false));
+  assert.equal(page.document.activeElement, page.get('#else'));
   await page.unmount();
 });
 
