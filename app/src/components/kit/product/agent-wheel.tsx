@@ -1,15 +1,21 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/components/mascot/reduced-motion';
 import { agentLabel } from '@/lib/agent-display-name-rule';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import { cn } from '../cn';
-import { KIT_FILL, KIT_FOCUS, KIT_PRESS } from '../states';
 import { agentName, headOf, type KitAgent } from './agent-head';
+import { useWheelShortcut, WheelButton } from './agent-wheel-button';
+import type { WheelPlace } from './agent-wheel-geometry';
+import { WheelRings } from './agent-wheel-rings';
+import type { WheelAgent, WheelProject } from './agent-wheel-types';
+
+export type { WheelPlace } from './agent-wheel-geometry';
+export type { WheelAgent, WheelProject } from './agent-wheel-types';
 
 export interface AgentWheelProps extends ComponentProps<'div'> {
   agents: readonly KitAgent[];
@@ -18,13 +24,54 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   /** Optional Alt + letter binding, assigned by the host. */
   shortcut?: string;
   onChoose: (agent: KitAgent) => void;
-  onShowAll: () => void;
+  /** Opens the list of every agent: "All" on one ring, the search on two. Without it, neither shows. */
+  onShowAll?: () => void;
+
+  /**
+   * Two rings: the projects around the TIMs of the one chosen. `agents` are then
+   * those the button stands for. Everything below only applies with it.
+   */
+  projects?: readonly WheelProject[];
+  /** The project it opens on, by its id; the first one by default. */
+  project?: string;
+  /** For a page that keeps the project on screen itself: `project` is then the one shown, at any time. */
+  onProject?: (project: string) => void;
+  /** Shows the "+", with the id of the project on screen (`''` when `projects` is empty). */
+  onNew?: (project: string) => void;
+  /** A "+" of the page's own, in place of that one: it leaves the wheel open, for what it adds to come in. */
+  add?: ReactNode;
+  /** A long press, a right click or the menu key on an agent, and where to open its menu. */
+  onMenu?: (agent: WheelAgent, at: { x: number; y: number }) => void;
+  /** Draws an agent's head, in place of its `face`. */
+  renderHead?: (agent: KitAgent, size: number) => ReactNode;
+  /**
+   * A button of the page to open around, in place of the floating one; `null`
+   * until it exists. It gets the gestures: it must not answer clicks itself.
+   */
+  anchor?: HTMLElement | null;
+  /** For a page that keeps the wheel open or closed itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /**
+   * Lets a person press and hold the button, then drag it along either edge. Says
+   * where it was let go; the page keeps that and puts the button there.
+   */
+  onMove?: (place: WheelPlace) => void;
 }
 
 const LIMIT = 4;
 const SWEEP = 90;
 
-export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className, ...props }: AgentWheelProps) {
+/** TIMs at hand in the corner of the thumb: one ring of them, or two with `projects`. */
+export function AgentWheel(props: AgentWheelProps) {
+  if (props.projects) return <WheelRings {...props} />;
+  return <OneRing {...props} />;
+}
+
+function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className,
+  // Without `projects` these mean nothing, and must not reach the page.
+  projects: _projects, project: _project, onProject: _onProject, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange, onMove: _onMove,
+  ...props }: AgentWheelProps) {
   const id = useId();
   const fab = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -41,7 +88,7 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
   const selected = agents.find(agent => agent.name === chosen);
   if (selected && !visible.includes(selected)) visible[LIMIT - 1] = selected;
   // The full list only takes a place on the arc when some TIMs have none.
-  const options: (KitAgent | null)[] = agents.length > LIMIT ? [...visible, null] : visible;
+  const options: (KitAgent | null)[] = onShowAll && agents.length > LIMIT ? [...visible, null] : visible;
   const current = Math.min(cursor, options.length - 1);
   const show = () => {
     setClosing(false);
@@ -59,7 +106,7 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
     close();
     const agent = visible[index];
     if (agent) onChoose(agent);
-    else onShowAll();
+    else onShowAll?.();
   };
 
   useEffect(() => {
@@ -70,16 +117,7 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
       else animation.finished.then(() => setClosing(false), () => setClosing(false));
     }
   }, [open, closing]);
-  useEffect(() => {
-    if (!shortcut || !agents.length) return;
-    const invoke = (event: KeyboardEvent) => {
-      if (!event.altKey || event.repeat || event.key.toLowerCase() !== shortcut.toLowerCase() || event.defaultPrevented) return;
-      event.preventDefault();
-      fab.current?.click();
-    };
-    document.addEventListener('keydown', invoke);
-    return () => document.removeEventListener('keydown', invoke);
-  }, [shortcut, agents.length]);
+  useWheelShortcut(() => fab.current, shortcut, agents.length > 0);
 
   if (typeof document === 'undefined' || !agents.length) return null;
   const angle = (x: number, y: number) => {
@@ -157,13 +195,8 @@ export function AgentWheel({ agents, variant = 'right-handed', chosen, onChoose,
         })}
       </div>
     </>}
-    <button ref={fab} type="button" aria-label={label} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? id : undefined}
-      aria-keyshortcuts={shortcut ? 'Alt+' + shortcut : undefined}
-      onMouseDown={event => event.preventDefault()} onClick={open ? close : show}
-      className={cn('relative flex size-kit-fab-size items-center justify-center rounded-full shadow-kit-2 [--kit-fill:var(--kit-surface-3)]', KIT_FILL, KIT_FOCUS, KIT_PRESS)}>
-      {open ? <X aria-hidden="true" className="size-5" />
-        : agents.slice(0, 2).map(agent => <span key={agent.name} className="inline-flex [&+span]:-ml-2">{headOf(agent, 24)}</span>)}
-      {!open && !!waiting && <span className="absolute right-0.5 top-0.5 grid h-kit-badge-size min-w-kit-badge-size place-items-center rounded-kit-chip bg-kit-warning px-1 text-kit-micro font-[650] tabular-nums text-kit-primary-foreground">{waiting}</span>}
-    </button>
+    <WheelButton ref={fab} agents={agents} open={open} waiting={waiting} head={headOf} shortcut={shortcut} aria-label={label}
+      aria-haspopup="listbox" aria-controls={open ? id : undefined}
+      onMouseDown={event => event.preventDefault()} onClick={open ? close : show} />
   </div>, document.body);
 }

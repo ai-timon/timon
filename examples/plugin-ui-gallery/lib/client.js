@@ -1477,6 +1477,14 @@ var team2 = [
   ...["Hazel", "Reed", "Clover", "Juniper", "Wren", "Basil"].map((name, i) => ({ name, state: states[(i * 2 + 2) % 5] }))
 ];
 var allNames = team2.map((agent) => agent.name).join(" · ");
+var projects2 = [
+  { id: "waiting", name: "Waiting for you", color: "var(--kit-warning)", icon: /* @__PURE__ */ React10.createElement(Icon, { path: "M12 8v5M12 16.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" }), agents: [{ ...indigo2, detail: "Do I keep the 16 px margin?" }] },
+  { id: "hand", name: "At hand", icon: star, agents: team2 },
+  { id: "shop", name: "Shop", color: "#3b82f6", agents: [{ ...sable2, detail: "Reads the product sheets" }, moss] },
+  { id: "trip", name: "A long way around the lake", color: "var(--kit-tag-teal-ink)", agents: team2.slice(3, 9) },
+  { id: "podcast", name: "Podcast", color: "#db2777", agents: [] },
+  { id: "garden", name: "Garden", color: "var(--kit-tag-violet-ink)", icon: plus, agents: [maple, alex] }
+];
 var title = (name) => name[0].toUpperCase() + name.slice(1);
 var portrait = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cda3"/><stop offset="1" stop-color="#6e3a27"/></linearGradient></defs><path fill="url(#g)" d="M0 0h48v48H0z"/><circle cx="24" cy="20" r="8" fill="#fff3e6"/><path fill="#fff3e6" d="M8 48c0-11 7-17 16-17s16 6 16 17z"/></svg>');
 var kinds2 = [
@@ -1573,13 +1581,16 @@ var product = {
   AgentWheel({ report }) {
     const [left, change] = React10.useState(false);
     const [few, limit] = React10.useState(false);
+    const [rings, turn] = React10.useState(true);
     const [chosen, choose] = React10.useState(sable2.name);
-    return /* @__PURE__ */ React10.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React10.createElement(Stack, null, /* @__PURE__ */ React10.createElement(Switch5, { label: "Left hand", checked: left, onCheckedChange: change }), /* @__PURE__ */ React10.createElement(Switch5, { label: "Three TIMs: no “All”", checked: few, onCheckedChange: limit }), /* @__PURE__ */ React10.createElement(Note, null, "Chosen: ", chosen), /* @__PURE__ */ React10.createElement(
+    return /* @__PURE__ */ React10.createElement(Row, { label: "Open the wheel in the bottom corner" }, /* @__PURE__ */ React10.createElement(Stack, null, /* @__PURE__ */ React10.createElement(Switch5, { label: "Two rings: the projects around their TIMs", checked: rings, onCheckedChange: turn }), /* @__PURE__ */ React10.createElement(Switch5, { label: "Left hand", checked: left, onCheckedChange: change }), !rings && /* @__PURE__ */ React10.createElement(Switch5, { label: "Three TIMs: no “All”", checked: few, onCheckedChange: limit }), /* @__PURE__ */ React10.createElement(Note, null, "Chosen: ", chosen), /* @__PURE__ */ React10.createElement(
       AgentWheel,
       {
-        agents: few ? team2.slice(0, 3) : team2,
+        key: String(rings),
+        agents: few && !rings ? team2.slice(0, 3) : team2,
         chosen,
         variant: left ? "left-handed" : "right-handed",
+        ...rings && { projects: projects2, project: "hand", onNew: (id) => report("New TIM: " + id), onMenu: (agent) => report("Menu: " + agent.name) },
         onChoose: (agent) => {
           choose(agent.name);
           report(agent.name);

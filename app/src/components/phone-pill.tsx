@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 const FACE = {
   sm: { frame: 'size-6 text-[10.5px]', dot: 'size-2' },
   md: { frame: 'size-8 text-[13px]', dot: 'size-2' },
-  wheel: { frame: 'size-9 text-[14px]', dot: 'size-2.5' },
+  wheel: { frame: 'size-10 text-[15px]', dot: 'size-2.5' },
 } as const;
 
 export type PhoneFaceSize = keyof typeof FACE;

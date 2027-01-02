@@ -26,15 +26,19 @@ const SIZE: Record<Size, string> = {
   md: 'text-[12px] px-2 py-1 gap-1.5',
 };
 
-const ICON: Record<Size, string> = {
+/** `lg`: the logo alone, on the ring of projects of a phone. */
+type LogoSize = Size | 'lg';
+
+const ICON: Record<LogoSize, string> = {
   xs: 'size-2.5',
   sm: 'size-3',
   md: 'size-3.5',
+  lg: 'size-5',
 };
 
 // Size (px) of the emoji/image logo — a touch bigger than the lucide icon
 // to stay readable.
-const LOGO_PX: Record<Size, number> = { xs: 11, sm: 13, md: 15 };
+const LOGO_PX: Record<LogoSize, number> = { xs: 11, sm: 13, md: 15, lg: 20 };
 
 export function ProjectBadge({
   project,
@@ -86,7 +90,7 @@ export function ProjectBadge({
   );
 }
 
-export function ProjectLogo({ icon, size }: { icon?: string | null; size: Size }) {
+export function ProjectLogo({ icon, size }: { icon?: string | null; size: LogoSize }) {
   if (!icon) return <Folder className={ICON[size]} />;
   if (isUrl(icon)) {
     const px = LOGO_PX[size];

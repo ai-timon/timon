@@ -632,7 +632,7 @@ function BrainDisc() {
   if (error) {
     return /* @__PURE__ */ createElement2("div", { className: "flex min-h-0 flex-1 flex-col overflow-hidden" }, /* @__PURE__ */ createElement2(VaultSwitcher, { value: vault, onChange: chooseVault, onVaultsChanged: () => setVaultsVersion((n) => n + 1) }), /* @__PURE__ */ createElement2("div", { className: "flex min-h-0 flex-1 items-center justify-center text-xs text-destructive" }, t("ui.discError", { error })));
   }
-  return /* @__PURE__ */ createElement2("div", { className: "flex min-h-0 flex-1 flex-col overflow-hidden" }, /* @__PURE__ */ createElement2(VaultSwitcher, { value: vault, onChange: chooseVault, onVaultsChanged: () => setVaultsVersion((n) => n + 1) }), /* @__PURE__ */ createElement2("div", { className: "relative min-h-0 flex-1 overflow-hidden" }, /* @__PURE__ */ createElement2("div", { ref: hostRef, className: "absolute inset-0" }), openNoteId && /* @__PURE__ */ createElement2(
+  return /* @__PURE__ */ createElement2("div", { className: "flex min-h-0 flex-1 flex-col overflow-hidden" }, /* @__PURE__ */ createElement2(VaultSwitcher, { value: vault, onChange: chooseVault, onVaultsChanged: () => setVaultsVersion((n) => n + 1) }), /* @__PURE__ */ createElement2("div", { className: "relative min-h-0 flex-1 overflow-hidden" }, /* @__PURE__ */ createElement2("div", { ref: hostRef, className: "absolute inset-0 [&_#vg-cam]:!right-3 [&_.vault-graph]:[--controls-inset:max(12px,var(--timon-phone-room-b,0px))]" }), openNoteId && /* @__PURE__ */ createElement2(
     VaultNotePanel,
     {
       noteId: openNoteId,
