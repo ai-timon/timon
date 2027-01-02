@@ -82,6 +82,21 @@ export async function prepareWorktreeDependencies(repoCwd: string, worktreePath:
   }
 }
 
+/** What a model working in a worktree must know of the dependencies `prepareWorktreeDependencies` linked. */
+export function sharedDependenciesDirective(sourceRepo: string): string {
+  return `\n\n## Shared dependencies — mandatory safety rule\n\n` +
+    `Installed package node_modules directories are shared through links to \`${sourceRepo}\`. ` +
+    `The worktree isolates source code, not these dependencies. ` +
+    `Do NOT run \`npm ci\`, \`npm install\`, \`npm rebuild\` or \`electron-rebuild\` ` +
+    `in this worktree: they can erase or overwrite the live repository's dependencies ` +
+    `and stop the daemon and running missions. This overrides generic installation advice. ` +
+    `Run typechecks and tests from each package with its local tools: its own ` +
+    `\`typecheck\` and \`test\` scripts when it has them (\`npm run typecheck\`, \`npm test\`), ` +
+    `because their pre-steps generate files git ignores, which a fresh worktree does not have; ` +
+    `otherwise its local tsc (\`npx tsc --noEmit\`). Never use a global TypeScript compiler. ` +
+    `If dependencies are missing, report the missing prerequisite instead of installing them.`;
+}
+
 /** Tracked file at a repository's root listing the ignored folders a task worktree shares with the main clone. */
 export const WORKTREE_LINKS_FILE = '.worktreelinks';
 

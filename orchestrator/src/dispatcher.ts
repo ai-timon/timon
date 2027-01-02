@@ -30,7 +30,7 @@ import {
 import { whenProvidersLoaded } from './backends/registry.js';
 import {
   createWorktree, gitRepoProbe, currentBranch, refreshWorktreeBase, prepareWorktreeDependencies,
-  refreshMergeMessage, integrateMergeMessage, branchExists, worktreeDiskGate,
+  refreshMergeMessage, integrateMergeMessage, branchExists, worktreeDiskGate, sharedDependenciesDirective,
   type WorktreeInfo, type RefreshOutcome,
 } from './worktree.js';
 import { DiskPause, diskGateMessage, type DiskGate } from './disk-gate.js';
@@ -656,17 +656,7 @@ export function worktreeDirective(
   if (!wt) return '';
   // Always repeat this on retries: existing links are preserved by preparation.
   const parts: string[] = [
-    `\n\n## Shared dependencies — mandatory safety rule\n\n` +
-    `Installed package node_modules directories are shared through links to \`${wt.sourceRepo}\`. ` +
-    `The worktree isolates source code, not these dependencies. ` +
-    `Do NOT run \`npm ci\`, \`npm install\`, \`npm rebuild\` or \`electron-rebuild\` ` +
-    `in this worktree: they can erase or overwrite the live repository's dependencies ` +
-    `and stop the daemon and running missions. This overrides generic installation advice. ` +
-    `Run typechecks and tests from each package with its local tools: its own ` +
-    `\`typecheck\` and \`test\` scripts when it has them (\`npm run typecheck\`, \`npm test\`), ` +
-    `because their pre-steps generate files git ignores, which a fresh worktree does not have; ` +
-    `otherwise its local tsc (\`npx tsc --noEmit\`). Never use a global TypeScript compiler. ` +
-    `If dependencies are missing, report the missing prerequisite instead of installing them.`,
+    sharedDependenciesDirective(wt.sourceRepo),
   ];
   const refresh = lastRefresh.get(task.id);
   if (refresh?.status === 'conflict') {
