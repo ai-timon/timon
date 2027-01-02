@@ -83,7 +83,7 @@ import { apiError } from '../../api-error.js';
 import { timonToolAccess } from '../../mcp-tool-access.js';
 import { MAX_TOOLSET_NAMES, McpToolsetBodySchema, readMissionToolset, writeMissionToolset } from '../../mcp-toolset-store.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
-import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
+import { findMessage, findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
 import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
 import { registerElicitationRoutes } from './elicitation-routes.js';
@@ -1875,7 +1875,7 @@ export function registerRoutes(
       agent_name: owned.agentName,
       owner: dbApi.missionOwner(scopedDb(viewerFromRequest(req)).getMission(owned.id)?.owner_user_id ?? null),
       pins: dbApi.listMessagePins(userId, owned.id).flatMap((pin) => {
-        const message = findReplyTarget(owned.id, pin.event_id);
+        const message = findMessage(owned.id, pin.event_id);
         return message ? [{ ...message, text: message.text.slice(0, PIN_TEXT_CHARS), pinned_at: pin.pinned_at }] : [];
       }),
     });
@@ -1887,7 +1887,7 @@ export function registerRoutes(
     if (!owned) return;
     const eventId = messageIdOf(req, res);
     if (eventId === null) return;
-    if (!findReplyTarget(owned.id, eventId)) {
+    if (!findMessage(owned.id, eventId)) {
       res.status(404).json(apiError('message_not_found', 'no message with that id in this conversation'));
       return;
     }

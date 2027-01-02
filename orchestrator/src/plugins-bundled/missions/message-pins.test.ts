@@ -233,3 +233,47 @@ test('no pin outlives its mission, purged or deleted, nor a message the retentio
   assert.ok(dbApi.pruneMissionEventsBatch('events', expired.id, Date.now() + 86_400_000, false, 100, 30) > 0);
   assert.equal(rowsOf(expired.id), 0);
 });
+
+// A screenshot sent with no words is a bubble of its own, with the Pin button under it.
+test('a message made of an image only can be pinned', async () => {
+  const c = conversation();
+  const picture = dbApi.insertEvent(c.id, 'user', {
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }] },
+  }).id;
+  assert.equal((await pin(c.id, picture, alex)).status, 200);
+  assert.deepEqual(await idsOf(c.id, alex), [picture]);
+});
+
+test('an agent running for the person neither reads nor changes their pins', async () => {
+  const { issueMissionApiToken } = await import('../../users/api-tokens.js');
+  const c = conversation();
+  await pin(c.id, c.reply, alex);
+  const agent = { bearer: issueMissionApiToken(c.id) };
+  assert.equal((await call('GET', `/api/missions/${c.id}/message-pins`, agent)).status, 403);
+  assert.equal((await pin(c.id, c.question, agent)).status, 403);
+  assert.equal((await unpin(c.id, c.reply, agent)).status, 403);
+  assert.deepEqual(await idsOf(c.id, alex), [c.reply]);
+});
+
+test('hostile ids and a hostile conversation id are refused without a row or a crash', async () => {
+  const c = conversation();
+  for (const id of ['0', '-1', '1.5', 'NaN', 'Infinity', '9'.repeat(30), '1%27%20OR%201%3D1', '%00', '..%2F..']) {
+    const status = (await pin(c.id, id, alex)).status;
+    assert.ok(status === 400 || status === 404, `${id}: ${status}`);
+  }
+  for (const mission of ['%27%20OR%201%3D1--', '..%2F..%2Fx', 'x'.repeat(4000)]) {
+    assert.equal((await call('GET', `/api/missions/${mission}/message-pins`, alex)).status, 404);
+    assert.equal((await pin(mission, c.reply, alex)).status, 404);
+  }
+  assert.equal(rowsOf(c.id), 0);
+});
+
+test('many pins sent at once leave one row each, and a very long message is cut in the list', async () => {
+  const c = conversation();
+  const long = dbApi.insertEvent(c.id, 'user', { type: 'user', message: { role: 'user', content: 'x'.repeat(200_000) } }).id;
+  const all = await Promise.all(Array.from({ length: 30 }, () => pin(c.id, long, alex)));
+  assert.ok(all.every((r) => r.status === 200));
+  assert.equal(rowsOf(c.id), 1);
+  assert.equal((await pinsOf(c.id, alex)).pins[0]!.text.length, 600);
+});
