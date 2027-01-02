@@ -189,3 +189,17 @@ test('a first read that fails says the run cannot be shown, as before', async (t
   assert.doesNotMatch(w.text(), /Sable revision/);
   assert.match(w.text(), /not found|Back/i);
 });
+
+test('the human card keeps its answer buttons reachable: a bounded scrolling question, fixed actions, a card that does not shrink', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const source = await readFile(join(process.cwd(), '..', 'plugins', 'workflows', 'src', 'run-page.tsx'), 'utf8');
+  const tag = (marker: string) => source.split('\n').find((line) => line.includes(marker)) ?? '';
+  const question = tag('data-human-question');
+  assert.match(question, /max-h-/);
+  assert.match(question, /overflow-y-auto/);
+  assert.match(question, /break-words|overflow-wrap:anywhere/);
+  assert.match(question, /whitespace-pre-wrap/);
+  assert.match(tag('data-human-actions'), /shrink-0/);
+  assert.match(tag('data-human-card'), /shrink-0/);
+});

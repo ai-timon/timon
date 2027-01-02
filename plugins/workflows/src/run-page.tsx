@@ -86,10 +86,10 @@ function HumanCard({ runId, node, question, options, onAnswered }: { runId: stri
   };
   const choices = options.length > 0 ? options : ['approved', 'rejected'];
   return (
-    <div className="m-2 rounded-xl border border-[hsl(var(--warning)/0.5)] bg-[hsl(var(--warning)/0.08)] p-3">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[hsl(var(--warning))]"><UserCheck className="size-3.5" />{t('workflows.human.title')}</div>
-      <p className="mt-1.5 text-[12px] leading-snug">{question}</p>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
+    <div data-human-card className="m-2 flex max-h-[60%] shrink-0 flex-col rounded-xl border border-[hsl(var(--warning)/0.5)] bg-[hsl(var(--warning)/0.08)] p-3">
+      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[hsl(var(--warning))]"><UserCheck className="size-3.5" />{t('workflows.human.title')}</div>
+      <p data-human-question className="mt-1.5 max-h-48 min-h-0 overflow-y-auto whitespace-pre-wrap break-words text-[12px] leading-snug [overflow-wrap:anywhere]">{question}</p>
+      <div data-human-actions className="mt-2.5 flex shrink-0 flex-wrap gap-1.5">
         {choices.map((choice) => (
           <Button key={choice} size="sm" variant={choice === 'rejected' ? 'outline' : 'default'} className="h-7 text-[11px]" disabled={busy !== null} onClick={() => void answer(choice)}>
             {busy === choice && <LoaderCircle className="mr-1 size-3 animate-spin" />}{choice}
@@ -181,7 +181,7 @@ export function WorkflowRunPage({ slug, runId }: { slug: string; runId: string }
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 bg-card px-3">
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-card px-3 py-1">
         <Link href={`/workflows/${encodeURIComponent(slugValue)}`} className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />{workflow?.name ?? slug}</Link>
         <span className="text-muted-foreground/40">/</span>
         <h1 className="text-[13px] font-semibold">{t('workflows.run')} <span className="tabular-nums text-muted-foreground">{run.id.slice(0, 8)}</span></h1>
@@ -209,8 +209,8 @@ export function WorkflowRunPage({ slug, runId }: { slug: string; runId: string }
         <Link href={`/workflows/${encodeURIComponent(slugValue)}`} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"><ExternalLink className="size-3.5" />{t('workflows.openInBuilder')}</Link>
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col bg-card">
-          <div className="flex items-center gap-2 px-4 py-2.5">
+        <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-card">
+          <div className="flex shrink-0 items-center gap-2 px-4 py-2.5">
             <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t('workflows.trace')}</h2>
             <span className="ml-auto truncate text-[11px] text-muted-foreground">{selectedLabel ?? t('workflows.wholeRun')}</span>
             {selection && <button type="button" onClick={() => setSelection(null)} className="text-[10.5px] text-primary hover:underline">{t('workflows.wholeRun')}</button>}
