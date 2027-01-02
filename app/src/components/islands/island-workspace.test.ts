@@ -615,7 +615,7 @@ test('on a chat page with no room left, the content opened with a share is the o
   // And so is one that joins its island, whatever had the focus.
   const beside = w.bus.islandTabsOnScreen().find((tab) => tab.content.params.id === 'panel')!.id;
   await w.act(() => { assert.ok(w.bus.openInIsland({ type: FAKE, params: { id: 'second' } }, { edge: 'right', share: 0.32, beside })); });
-  assert.equal(document.querySelector('[data-board="panel"]'), null);
+  assert.ok(!document.querySelector('[data-board="panel"]'));
   assert.ok(document.querySelector('[data-board="second"]'));
 });
 
