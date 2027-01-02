@@ -1,12 +1,18 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { wheelPoint, type WheelRing } from '@/lib/phone-agents';
 import { cn } from '../cn';
-import { MIDDLE, TIM_BAND, TIM_RING, WHEEL_REACH, WHEEL_ROOM, wheelArc, wheelSide, type WheelHand } from './agent-wheel-geometry';
+import { MIDDLE, TIM_BAND, TIM_RING, WHEEL_CORNER, WHEEL_REACH, WHEEL_ROOM, wheelArc, wheelSide, type WheelHand } from './agent-wheel-geometry';
 import { WHEEL_COLOR, wheelColor, type WheelProject } from './agent-wheel-types';
 
 /** Past the outer edge, for the shadow (px). */
 const SHADOW_ROOM = 42;
 const BOX = WHEEL_REACH + SHADOW_ROOM + WHEEL_ROOM;
+/**
+ * Taller than wide: a phone with a home bar holds the button higher than
+ * `WHEEL_ROOM`. Down to the highest a corner goes, the foot of the box is
+ * always out of the window.
+ */
+const BOX_HEIGHT = WHEEL_REACH + SHADOW_ROOM + WHEEL_CORNER;
 /** How far the light of the project spreads on the ring of the TIMs, and where it comes from (px). */
 const LIGHT_RADIUS = 118;
 const LIGHT_FROM = 200;
@@ -31,11 +37,11 @@ export function WheelBand({ id, ring, width, hand, from, children }: {
   children?: ReactNode;
 }) {
   const left = hand === 'left' ? -WHEEL_ROOM : WHEEL_ROOM - BOX;
-  const top = WHEEL_ROOM - BOX;
+  const top = WHEEL_CORNER - BOX_HEIGHT;
   const sweep = from === null ? 0 : (from === 'beside' ? -90 : 90) * wheelSide(hand);
   const edge = (side: 1 | -1) => (ring.radius + (side * width) / 2) / (ring.radius + width / 2);
-  return <div aria-hidden="true" className={cn('pointer-events-none absolute', from === null ? '[&>svg]:overflow-visible' : 'overflow-hidden')} style={{ left, top, width: BOX, height: BOX }}>
-    <svg viewBox={`${left} ${top} ${BOX} ${BOX}`} width={BOX} height={BOX}
+  return <div aria-hidden="true" className={cn('pointer-events-none absolute', from === null ? '[&>svg]:overflow-visible' : 'overflow-hidden')} style={{ left, top, width: BOX, height: BOX_HEIGHT }}>
+    <svg viewBox={`${left} ${top} ${BOX} ${BOX_HEIGHT}`} width={BOX} height={BOX_HEIGHT}
       className={cn('[filter:drop-shadow(0_8px_14px_var(--kit-scrim))] motion-safe:spin-in-[var(--wheel-from)]', WHEEL_FADE_IN)}
       style={{ ...wheelFrom(sweep), transformOrigin: `${-left}px ${-top}px` }}>
       <defs>

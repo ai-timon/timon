@@ -393,6 +393,39 @@ test('the rings sweep in from behind the corner; out of it they only fade, or a 
   }
 });
 
+test('wherever a button stands in its corner, the edges that cut its rings are out of the window', async () => {
+  for (const variant of ['right-handed', 'left-handed'] as const) {
+    const page = await wheel({ variant });
+    const { innerWidth: width, innerHeight: height } = page.document.defaultView!;
+    // From the foot of the window to the middle of the button: on its own, over the home bar of a phone, with islands too, as high as the corner goes.
+    for (const foot of [43, 69, 78, 103]) {
+      page.fab().getBoundingClientRect = () => ({ left: variant === 'right-handed' ? width - 68 : 20, top: height - foot - 24, width: 48, height: 48 }) as DOMRect;
+      await page.click(page.fab());
+      const centre = page.get('[data-kit-wheel] [role="dialog"]').style;
+      const frames = Array.from(page.document.querySelectorAll('[data-kit-wheel] svg > defs')).map(({ parentElement: band }) => {
+        const { style } = band!.parentElement!;
+        const left = parseFloat(centre.left) + parseFloat(style.left);
+        return {
+          cut: band!.parentElement!.classList.contains('overflow-hidden'),
+          foot: parseFloat(centre.top) + parseFloat(style.top) + parseFloat(style.height),
+          side: variant === 'right-handed' ? left + parseFloat(style.width) - width : -left,
+          // The drawing has the size of its frame, or the rings would be scaled.
+          drawn: band!.getAttribute('viewBox') === [style.left, style.top, style.width, style.height].map(parseFloat).join(' '),
+        };
+      });
+      await page.click(page.fab());
+      await wait(150);
+      assert.equal(frames.length, 2);
+      for (const frame of frames) {
+        assert.ok(frame.cut && frame.drawn, `${variant}, ${foot} px`);
+        assert.ok(frame.foot >= height, `${variant}, ${foot} px: cut ${height - frame.foot} px above the foot`);
+        assert.ok(frame.side >= 0, `${variant}, ${foot} px: cut inside the edge`);
+      }
+    }
+    await page.unmount();
+  }
+});
+
 test('press, wait, then drag: the button goes where it is let go, and nothing opens', async () => {
   const places: unknown[] = [];
   const page = await wheel({ onMove: (place) => { places.push(place); } });

@@ -61,7 +61,7 @@ export function wheelCentre(button: Point, view: { width: number; height: number
 export type WheelPlace = { hand: WheelHand; height: number | null };
 
 /** Nearer the foot of the window than this, a button covers its own corner: it goes back into it (px). */
-const CORNER = 104;
+export const WHEEL_CORNER = 104;
 
 /**
  * The middle of a button put at `y`: never so high that its open wheel would
@@ -69,7 +69,7 @@ const CORNER = 104;
  */
 export function wheelHeight(y: number, viewHeight: number): number | null {
   const at = Math.max(y, WHEEL_REACH);
-  return at > viewHeight - CORNER ? null : at;
+  return at > viewHeight - WHEEL_CORNER ? null : at;
 }
 
 /** The place nearest to where a button was let go: the wheel opens from an edge, never from the middle. */
