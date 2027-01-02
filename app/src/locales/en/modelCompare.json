@@ -5,6 +5,7 @@
     "back": "Back to the model choice",
     "scope": "2 or 3 models, one request each. No file is changed, and they answer without the agent's memory or the web.",
     "run": "Compare {count} models",
+    "starting": "The comparison is starting: you can send once the models have your request.",
     "blocked": {
       "noConversation": "Send a first message, then compare.",
       "turn": "Available once the current answer is finished.",

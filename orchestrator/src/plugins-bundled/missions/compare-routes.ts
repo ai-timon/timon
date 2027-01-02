@@ -45,11 +45,15 @@ import { rejectIfAgentDenied } from '../../users/sharing-gate.js';
 const MIN_MODELS = 2;
 const MAX_MODELS = 3;
 
+const MAX_MESSAGE = 20_000;
+
 const CompareBodySchema = z.object({
-  message: z.string().trim().min(1).max(20_000),
+  // Its length is refused apart (`MAX_MESSAGE`): the person who wrote it reads the limit.
+  message: z.string().trim().min(1),
   models: z.array(z.object({
     backend: z.string().trim().min(1).max(100),
-    model: z.string().trim().min(1).max(200),
+    // Never the name of an option: it would be read as one on the command line of the provider.
+    model: z.string().trim().min(1).max(200).regex(/^[^-]/),
   }).strict()).max(20),
 }).strict();
 
@@ -326,7 +330,11 @@ export function registerCompareRoutes(app: IRouter): void {
     if (!origin) return;
     const parsed = CompareBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError('invalid_body', 'expected { message, models: [{ backend, model }] } (message: 1 to 20000 characters)'));
+      res.status(400).json(apiError('invalid_body', 'expected { message, models: [{ backend, model }] }'));
+      return;
+    }
+    if (parsed.data.message.length > MAX_MESSAGE) {
+      res.status(400).json(apiError('compare_message_too_long', `the request is longer than ${MAX_MESSAGE} characters`, { max: MAX_MESSAGE }));
       return;
     }
     if (rejectIfAgentDenied(req, res, origin.agent_name, 'launch')) return;

@@ -70,6 +70,8 @@ type Options = {
   turnActive?: boolean;
   /** What POST /compare answers in place of a comparison. */
   refusal?: { status: number; body: object };
+  /** The list of the comparisons cannot be read. */
+  unreadable?: boolean;
 };
 
 async function openChat(options: Options = {}) {
@@ -113,6 +115,9 @@ async function openChat(options: Options = {}) {
     /** Held until resolved. */
     beforeKeep: Promise.resolve() as Promise<void>,
     uncut: null as Row[] | null,
+    /** Held until resolved: a launch that takes its time. */
+    beforePost: Promise.resolve() as Promise<void>,
+    sentElsewhere: [] as unknown[],
   };
   const view = () => ({
     group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
@@ -121,9 +126,11 @@ async function openChat(options: Options = {}) {
   install('fetch', async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/ui/missions?')) return Response.json({ missions: [{ id: 'm1', agent: 'sable', started_at: 1, last_event_at: 2, running: false }] });
     if (url === '/api/ui/missions/m1/compare') {
+      if (options.unreadable) return Response.json({ error: 'down' }, { status: 503 });
       if (init?.method !== 'POST') return Response.json({ backends: ['claude', 'codex'], groups: daemon.candidates.length ? [{ group: 'g1', started_at: 1 }] : [] });
       const body = JSON.parse(String(init.body)) as { message: string; models: { backend: string; model: string }[] };
       daemon.posts.push(body);
+      await daemon.beforePost;
       if (options.refusal) return Response.json(options.refusal.body, { status: options.refusal.status });
       daemon.message = body.message;
       daemon.candidates = body.models.map(({ backend, model }, i) => candidate(`c${i + 1}`, backend, model, 'waiting'));
@@ -179,6 +186,16 @@ async function openChat(options: Options = {}) {
         owner: { id: 'u-alex', name: 'Alex' }, events: daemon.rows, backend_override: 'claude', model_override: 'opus',
       });
     }
+    if (url.startsWith('/api/ui/missions/m2?')) {
+      return Response.json({
+        running: false, turn_active: false, agent_name: 'sable', access: 'control', owner: { id: 'u-alex', name: 'Alex' },
+        events: [user(1, 'Sort the photos.'), says(2, 'They are sorted.'), over(3)], backend_override: 'claude', model_override: 'opus',
+      });
+    }
+    if (url === '/api/ui/missions/m2/send') {
+      daemon.sentElsewhere.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true });
+    }
     if (url.startsWith('/api/ui/agents/')) return Response.json({ agent: { name: 'sable', backend: 'claude', model: 'opus' } });
     if (url.startsWith('/api/ui/backends/catalog')) return Response.json(CATALOG);
     if (url.startsWith('/api/ui/layout')) return Response.json({ layout: null, updatedAt: 1 });
@@ -216,7 +233,7 @@ async function openChat(options: Options = {}) {
   const Chat = ChatClient as React.FunctionComponent<Record<string, unknown>>;
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
   const root = createRoot(document.getElementById('root')!);
-  await React.act(async () => {
+  const show = (mission: string) => React.act(async () => {
     root.render(
       React.createElement(AppRouterContext.Provider, { value: router as never },
         React.createElement(PathnameContext.Provider, { value: '/chat' },
@@ -224,10 +241,11 @@ async function openChat(options: Options = {}) {
             React.createElement(WorkspaceLayoutProvider, { initial: workspace, children:
               React.createElement(ChatAppearanceProvider, { children:
                 React.createElement(WidgetHost, null, React.createElement(Chat, {
-                  forcedAgent: 'sable', forcedMission: 'm1', ...(options.compact ? { compact: true } : { inIsland: true }),
+                  forcedAgent: 'sable', forcedMission: mission, ...(options.compact ? { compact: true } : { inIsland: true }),
                 })) }) })))),
     );
   });
+  await show('m1');
   // Read once per page: again, now that the stub answers.
   await React.act(async () => { await refreshMe(); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
@@ -241,7 +259,7 @@ async function openChat(options: Options = {}) {
   };
   const field = () => document.querySelector('textarea')!;
   return {
-    daemon, until, thread, button, click, field, errors,
+    daemon, until, thread, button, click, field, errors, show,
     text: () => thread().textContent!,
     async write(box: HTMLTextAreaElement, text: string) {
       await React.act(async () => {
@@ -673,4 +691,145 @@ test('a reader of a shared conversation, and a multichat cell, see the kept exch
       assert.ok(!chat.button(SEE));
     });
   }
+});
+
+test('keeping an answer by keyboard leaves the focus somewhere', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    keepButton(chat, 1)!.focus();
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.equal(document.activeElement, chat.button(SEE), 'the focus fell to the page with the card');
+  });
+});
+
+test('words being written while the answer is kept keep the focus', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    let release!: () => void;
+    chat.daemon.beforeKeep = new Promise((resolve) => { release = resolve; });
+    await chat.click(keepButton(chat, 1));
+    chat.field().focus();
+    release();
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.equal(document.activeElement, chat.field());
+  });
+});
+
+/**
+ * The layout of a browser, which jsdom has none of: the cards leave for a shorter thread, the
+ * position is held to its end, and only then do the new bubbles get their whole height.
+ */
+function layOut(chat: Chat, top: number) {
+  const el = chat.thread() as HTMLElement;
+  const box = { top, left: false };
+  const settle = () => {
+    if (box.left || chat.cards().length > 0) return;
+    box.left = true;
+    box.top = Math.min(box.top, 1_500 - 600);
+  };
+  const height = () => (box.left ? 1_800 : 2_000);
+  Object.defineProperties(el, {
+    clientHeight: { configurable: true, get: () => 600 },
+    scrollHeight: { configurable: true, get: () => { settle(); return height(); } },
+    scrollTop: {
+      configurable: true,
+      get: () => { settle(); return box.top; },
+      set: (next: number) => { settle(); box.top = Math.max(0, Math.min(next, height() - 600)); },
+    },
+  });
+  return { el, box };
+}
+
+test('the kept answer stays on screen for who was at the end, and who was reading higher is not moved', async () => {
+  for (const [from, to] of [[1_400, 1_200], [700, 700]] as const) {
+    forgetAllChatMissions();
+    await inChat({ held: three() }, async (chat) => {
+      await readyToKeep(chat);
+      const { el, box } = layOut(chat, 1_400);
+      const scrolled = () => el.dispatchEvent(new window.Event('scroll'));
+      scrolled();
+      // Past the moment the page takes its own moves for.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      box.top = from;
+      scrolled();
+      await chat.click(keepButton(chat, 1));
+      await chat.until(() => chat.cards().length === 0 && !!chat.button(SEE), 'the exchange');
+      await chat.resize(1_000);
+      assert.equal(box.top, to);
+    });
+  }
+});
+
+test('a render does not take back who just left the end, when the comparisons cannot be read', async () => {
+  await inChat({ unreadable: true }, async (chat) => {
+    const { el, box } = layOut(chat, 1_200);
+    el.dispatchEvent(new window.Event('scroll'));
+    // The browser moves the thread before it says so: the render falls in between.
+    box.top = 1_000;
+    await chat.show('m1');
+    assert.equal(box.top, 1_000);
+  });
+});
+
+test('a network failure while keeping is said in the reader\'s words', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    chat.daemon.beforeKeep = Promise.reject(new TypeError('Failed to fetch'));
+    chat.daemon.beforeKeep.catch(() => {});
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.errors.length === 1, 'the failure');
+    assert.equal(chat.errors[0], 'Cannot reach Timon. Check your connection and try again.');
+  });
+});
+
+test('Enter while the models are being started does not hand the same request to the agent', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    let release!: () => void;
+    chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.posts.length === 1, 'the launch');
+    await chat.press(chat.field(), 'Enter');
+    const sent = chat.daemon.sent.length;
+    assert.equal(sendButton(WAITING)?.disabled, true, 'the button says what it waits for');
+    release();
+    await chat.until(() => chat.cards().length === 2, 'the cards');
+    assert.equal(sent, 0, 'sent to the agent, which may change files, while a read-only comparison starts');
+    assert.ok(!sendButton(WAITING));
+  });
+});
+
+const WAITING = 'The comparison is starting: you can send once the models have your request.';
+const sendButton = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+test('a launch that fails leaves the words in the field, ready to be sent', async () => {
+  await inChat({ refusal: { status: 500, body: { error: 'no' } } }, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    await chat.compareTwo();
+    await chat.until(() => chat.errors.length === 1, 'the failure');
+    assert.equal(chat.field().value, 'Write the welcome text.');
+    await chat.press(chat.field(), 'Enter');
+    await chat.until(() => chat.daemon.sent.length === 1, 'the message');
+  });
+});
+
+test('another conversation can send while the models are being started in this one', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), 'Write the welcome text.');
+    let release!: () => void;
+    chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.posts.length === 1, 'the launch');
+    await chat.show('m2');
+    await chat.until(() => chat.text().includes('They are sorted.'), 'the other conversation');
+    assert.ok(!sendButton(WAITING));
+    await chat.write(chat.field(), 'Thank you.');
+    await chat.press(chat.field(), 'Enter');
+    await chat.until(() => chat.daemon.sentElsewhere.length === 1, 'the message');
+    await chat.show('m1');
+    await chat.until(() => chat.text().includes('It is ready.') && !!sendButton(WAITING), 'the wait, still there');
+    release();
+    await chat.until(() => !sendButton(WAITING), 'the end of the wait');
+  });
 });

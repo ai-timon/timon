@@ -9,6 +9,7 @@ import { pickLabel } from '@/components/model-picker/picker-model';
 import { apiErrorMessage, parseApiError, responseErrorMessage } from './api-error';
 import { currentLlm, modelsFor, type BackendCatalog } from './backends';
 import { cursorAfterPage, historyPageUrl, NO_HISTORY, parseHistoryEvents, type HistoryEvent } from './chat-history-page';
+import { t } from './i18n';
 
 export const MIN_COMPARED = 2;
 export const MAX_COMPARED = 3;
@@ -46,9 +47,18 @@ export class CompareError extends Error {
   constructor(message: string, readonly code: string | null) { super(message); }
 }
 
+/** `fetch`, its failure told in the reader's words: the browser's own are English and technical. */
+async function ask(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new CompareError(t('skillForm.network'), null);
+  }
+}
+
 /** The body of an answer, or a `CompareError`. */
 async function read<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, { cache: 'no-store', ...init });
+  const res = await ask(url, { cache: 'no-store', ...init });
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);
     throw new CompareError(apiErrorMessage(body, { status: res.status }), parseApiError(body)?.code ?? null);
@@ -97,7 +107,7 @@ export async function pendingComparisons(missionId: string): Promise<Comparison[
 }
 
 export async function stopCandidate(missionId: string): Promise<void> {
-  const res = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}`, { method: 'DELETE' });
+  const res = await ask(`/api/ui/missions/${encodeURIComponent(missionId)}`, { method: 'DELETE' });
   // 404: it ended by itself meanwhile, which is what was asked.
   if (!res.ok && res.status !== 404) throw new Error(await responseErrorMessage(res));
 }

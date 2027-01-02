@@ -164,7 +164,7 @@ Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its
 
 ### Comparing several models
 
-To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. The request leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
+To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. On a long conversation the models may take a moment to start: the send button turns and nothing can be sent until they have your request. The request then leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
 
 Each answer shows its model, its state and how long it took, and can be stopped on its own with **Stop**. A model that fails or has no quota left does not affect the others. Close the page and come back: the comparison is still there.
 
@@ -200,7 +200,7 @@ One answer can be kept per comparison. Keeping answers 409, and changes nothing,
 
 Follow an answer on its mission's stream, and stop it like any mission, with `DELETE /api/missions/<mission_id>`. A model out of quota stays at `quota`: Timon never replaces it with another, and the others go on. These missions appear in no list, search or automation; what they cost counts in the usage. Deleting the conversation for good deletes them too.
 
-Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
+Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. Nor does a request longer than 20,000 characters (400, `compare_message_too_long`). A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
 
 ### Sharing a conversation
 
