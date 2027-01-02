@@ -6,7 +6,7 @@
  */
 import type { ModelPick } from '@/components/model-picker';
 import { pickLabel } from '@/components/model-picker/picker-model';
-import { responseErrorMessage } from './api-error';
+import { apiErrorMessage, parseApiError, responseErrorMessage } from './api-error';
 import { currentLlm, modelsFor, type BackendCatalog } from './backends';
 import { cursorAfterPage, historyPageUrl, NO_HISTORY, parseHistoryEvents, type HistoryEvent } from './chat-history-page';
 
@@ -41,10 +41,18 @@ const compareUrl = (missionId: string, rest = ''): string => `/api/ui/missions/$
 const groupUrl = (missionId: string, group: string): string => compareUrl(missionId, `/${encodeURIComponent(group)}`);
 export const comparisonStreamUrl = (missionId: string, group: string): string => `${groupUrl(missionId, group)}/stream`;
 
-/** The body of an answer, or an `Error` whose message is for the reader. */
+/** A refusal of the daemon: its message is for the reader, its code says which one it is. */
+export class CompareError extends Error {
+  constructor(message: string, readonly code: string | null) { super(message); }
+}
+
+/** The body of an answer, or a `CompareError`. */
 async function read<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(url, { cache: 'no-store', ...init });
-  if (!res.ok) throw new Error(await responseErrorMessage(res));
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    throw new CompareError(apiErrorMessage(body, { status: res.status }), parseApiError(body)?.code ?? null);
+  }
   return await res.json() as T;
 }
 
@@ -62,6 +70,24 @@ export async function startComparison(missionId: string, message: string, models
 
 export const readComparison = (missionId: string, group: string): Promise<Comparison> => read(groupUrl(missionId, group));
 
+/** The request and the answer of `candidate` join the conversation, which goes on with its model. */
+export async function keepAnswer({ mission_id, group }: Pick<Comparison, 'mission_id' | 'group'>, candidate: string): Promise<void> {
+  await read(`${groupUrl(mission_id, group)}/keep`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mission_id: candidate }),
+  });
+}
+
+/** Where a kept answer comes from: the mark the daemon writes on its message. */
+export type KeptFrom = { group: string; missionId: string };
+
+export function readKeptFrom(raw: unknown): KeptFrom | undefined {
+  const mark = raw as { group?: unknown; mission_id?: unknown } | null | undefined;
+  return typeof mark?.group === 'string' && typeof mark.mission_id === 'string'
+    ? { group: mark.group, missionId: mark.mission_id } : undefined;
+}
+
 /** The comparisons of a conversation no answer was kept from, the oldest first. */
 export async function pendingComparisons(missionId: string): Promise<Comparison[]> {
   const { groups } = await read<{ groups?: { group: string }[] }>(compareUrl(missionId));
@@ -77,8 +103,9 @@ export async function stopCandidate(missionId: string): Promise<void> {
 }
 
 /**
- * Where each comparison stands in the thread: before the first turn that came
- * after it (the key is that message's id), at the end without one (`null`). One
+ * Where each comparison stands in the thread: before the first message, or cut,
+ * that came after it (the key is its id), at the end without one (`null`). Only
+ * there can an answer still be kept: anywhere else the daemon refuses it. One
  * whose place is in the older messages not shown yet comes with them.
  */
 export function placeComparisons(
