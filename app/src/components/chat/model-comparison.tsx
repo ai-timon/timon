@@ -389,10 +389,11 @@ function AnswerCard({ candidate, name, asked, elapsed, live: { text: live, began
         </p>
       )}
       {asks.map((ask) => (
-        // Made for the width of the page: in a column, its longest buttons take two lines.
+        // Made for the width of the page: in a column, the command a button covers goes under its words.
         <div key={ask.request_id} className={cn(
-          '-mx-2 min-w-0 rounded-kit-item bg-warning/10 p-2 text-kit-ui [&_[data-card-actions]_button]:h-auto',
-          '[&_[data-card-actions]_button]:min-h-7 [&_[data-card-actions]_button]:whitespace-normal [&_[data-card-actions]_button]:px-2 [&_[data-card-actions]_button]:text-start',
+          '-mx-2 min-w-0 rounded-kit-item bg-warning/10 p-2 text-kit-ui [&_[data-card-actions]_button]:h-auto [&_[data-card-actions]_button]:min-h-7',
+          '[&_[data-card-actions]_button]:max-w-full [&_[data-card-actions]_button]:flex-wrap [&_[data-card-actions]_button]:justify-start [&_[data-card-actions]_button]:gap-y-0 [&_[data-card-actions]_button]:px-2 [&_[data-card-actions]_button]:py-1',
+          '[&_[data-approval-motif]]:max-w-full [&_[data-approval-motif]]:whitespace-normal [&_[data-approval-motif]]:text-start [&_[data-approval-motif]]:[overflow-wrap:anywhere]',
         )}>
           {drawAsk?.(ask, { missionId, name }, () => void onChanged())}
         </div>
