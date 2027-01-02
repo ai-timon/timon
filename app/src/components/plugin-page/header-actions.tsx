@@ -2,13 +2,14 @@
 
 /**
  * What stands at the right of a plugin's name: the one main action, then "…"
- * with what stops or removes the plugin. A plugin turned off has a single
- * gesture, turning it on; the word beside its name says why.
+ * with its app and what stops or removes the plugin. A plugin turned off has a
+ * single gesture, turning it on, unless the person has its app; the word
+ * beside its name says why.
  */
 import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, MoreHorizontal, Power, Trash2 } from 'lucide-react';
+import { AppWindow, Loader2, MoreHorizontal, Power, Trash2 } from 'lucide-react';
 import type { MarketplacePageValue } from '@/components/marketplace/marketplace-context';
 import type { PluginsArea } from '@/components/plugins-area/area-data';
 import { standing } from '@/components/plugins-area/view-row';
@@ -19,6 +20,7 @@ import { canUninstallPlugin } from '@/lib/plugin-uninstall';
 import type { PluginView } from '@/lib/plugin-view';
 import { PLUGINS_INSTALLED } from '@/lib/plugins-routes';
 import { primaryAction, type PageModel } from './model';
+import { pluginAppLabel, type PluginApp } from './plugin-app';
 import { useHasSettings } from './settings-tab';
 import { useUninstall } from './uninstall-row';
 
@@ -27,6 +29,7 @@ export type ActionsProps = {
   page: MarketplacePageValue | null;
   view: PluginView | null;
   area: PluginsArea | null;
+  app: PluginApp;
   onSettings: () => void;
 };
 
@@ -49,17 +52,23 @@ export function StandingWord({ view }: { view: PluginView | null }): ReactElemen
   );
 }
 
-function PageMenu({ view, area }: { view: PluginView; area: PluginsArea }): ReactElement | null {
+/**
+ * The plugin's own entries only while it is on. The app's stands whatever
+ * became of the plugin, turned off, refused or gone: it is how the app is
+ * removed.
+ */
+export function PageMenu({ model, view, area, app }: Pick<ActionsProps, 'model' | 'view' | 'area' | 'app'>): ReactElement | null {
   const router = useRouter();
   const uninstall = useUninstall({
-    pluginId: view.id,
-    name: view.name,
-    onRemoved: () => { router.push(PLUGINS_INSTALLED); void area.reload().catch(() => {}); },
+    pluginId: model.id,
+    name: model.name,
+    onRemoved: () => { router.push(PLUGINS_INSTALLED); void area?.reload().catch(() => {}); },
   });
-  const stops = canToggle(view, area);
-  const removes = area.canInstall && view.installed !== null && canUninstallPlugin(view.installed);
-  if (!stops && !removes) return null;
-  const busy = uninstall.busy || area.busy === view.id;
+  const on = area !== null && view?.installed && view.card.enabled === true ? { area, view, installed: view.installed } : null;
+  const stops = on !== null && canToggle(on.view, on.area);
+  const removes = on !== null && on.area.canInstall && canUninstallPlugin(on.installed);
+  if (!stops && !removes && !app.view) return null;
+  const busy = uninstall.busy || area?.busy === model.id;
   return (
     <>
       {/* Not modal: an item opens a dialog, which a modal menu would leave unclickable while it closes. */}
@@ -71,16 +80,22 @@ function PageMenu({ view, area }: { view: PluginView; area: PluginsArea }): Reac
             variant="ghost"
             className="bg-card text-muted-foreground"
             disabled={busy}
-            aria-label={t('pluginsPlugin.more', { name: view.name })}
-            title={t('pluginsPlugin.more', { name: view.name })}
+            aria-label={t('pluginsPlugin.more', { name: model.name })}
+            title={t('pluginsPlugin.more', { name: model.name })}
             data-testid="page-more"
           >
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : <MoreHorizontal aria-hidden />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
+          {app.view && (
+            <DropdownMenuItem className={TOUCH} onSelect={app.open} data-testid="page-app">
+              <AppWindow aria-hidden />
+              {t(pluginAppLabel(app))}
+            </DropdownMenuItem>
+          )}
           {stops && (
-            <DropdownMenuItem className={TOUCH} onSelect={() => area.toggle?.(view.id, false)} data-testid="page-turn-off">
+            <DropdownMenuItem className={TOUCH} onSelect={() => area?.toggle?.(model.id, false)} data-testid="page-turn-off">
               <Power aria-hidden />
               {t('pluginsArea.losses.disable')}
             </DropdownMenuItem>
@@ -98,7 +113,7 @@ function PageMenu({ view, area }: { view: PluginView; area: PluginsArea }): Reac
   );
 }
 
-export function Actions({ model, page, view, area, onSettings }: ActionsProps): ReactElement {
+export function Actions({ model, page, view, area, app, onSettings }: ActionsProps): ReactElement {
   const hasSettings = useHasSettings(view);
   const canManage = page ? page.canManage : area?.canInstall === true;
   const action = primaryAction(model, page, canManage);
@@ -136,7 +151,7 @@ export function Actions({ model, page, view, area, onSettings }: ActionsProps): 
             {t('pluginsPlugin.turnOn')}
           </Button>
         )}
-        {here && area && on && <PageMenu view={here} area={area} />}
+        <PageMenu model={model} view={view} area={area} app={app} />
       </div>
       {model.update?.asksMore && (
         <span className="text-[12px] text-warning">{t('pluginsPage.discover.updateAsksMore')}</span>

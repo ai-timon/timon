@@ -116,10 +116,12 @@ export function AppIconImage({ src, size, className }: { src: string; size: numb
   );
 }
 
-export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, onClose, onLockedChange }: {
+export function StandaloneInstallPanel({ view, pluginLabel, pluginHere = true, onChanged, onBack, onClose, onLockedChange }: {
   view: StandaloneInstallView;
   /** The plugin's name on its sheet: the way back and the uninstall confirmation say it. */
   pluginLabel: string;
+  /** False once the plugin is uninstalled: the confirmation no longer says it stays. */
+  pluginHere?: boolean;
   /** The record changed: the caller reads the list again. */
   onChanged: () => void;
   /** Back to the plugin's sheet, in the same dialog. */
@@ -589,7 +591,7 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
           {asking ? (
             <div className="rounded-lg bg-muted px-3 py-2.5" data-standalone-confirm>
               <p className="m-0 text-[13px] font-medium">{t('pluginsPage.standalone.uninstallAsk', { name: app.name })}</p>
-              <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t('pluginsPage.standalone.uninstallKeeps', { plugin: pluginLabel })}</p>
+              {pluginHere && <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t('pluginsPage.standalone.uninstallKeeps', { plugin: pluginLabel })}</p>}
             </div>
           ) : null}
           {errorLine}

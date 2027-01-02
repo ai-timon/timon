@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "rowTitle": "App autonoma",
+      "rowOffer": "Si apre in una finestra propria, come {name}",
+      "row": {
+        "browser": "Installata: il suo avvio si aggiunge dall’app desktop",
+        "unsupported": "Installata: si apre in una finestra propria da Timon",
+        "none": "Installata nel tuo account, non su questo computer",
+        "installed": "Installata su questo computer",
+        "missing": "Il suo avvio manca su questo computer",
+        "mobile": "Installata: aggiungila alla schermata Home di questo telefono dalla sua finestra"
+      },
+      "unavailable": "Non disponibile finché il suo plugin è disattivato",
+      "installOpen": "Installa come app",
+      "manage": "Gestisci l’app"
+    }
+  }
+}
