@@ -87,6 +87,7 @@ import { Slot, SlotSingle } from '@/lib/plugin-host/render';
 import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { contextLimitFor, nextStandardLimit } from './chat-format';
 import { AccountUsageStatus } from '@/components/account-usage-status';
+import { groupWindowsFor } from '@/lib/account-usage';
 import { useProviderAccess } from '@/hooks/use-me';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { asFieldText, asInsertMarkup, spliceText } from '@/lib/text-splice';
@@ -973,7 +974,7 @@ function ChatComposer() {
         * (negative margin, z-index under the pill): reads as a
         * double bottom rather than a full-width StatusLine. Fades
         * away on its own as long as no rate-limit is known. */}
-      {!dense && appearance.showUsage && <UsageStrip liveStats={liveStats} wide={narrow} />}
+      {!dense && appearance.showUsage && <UsageStrip liveStats={liveStats} model={effModel} wide={narrow} />}
     </div>
   );
 }
@@ -1668,12 +1669,16 @@ const CAP_LABELS: Record<CapKey, { label: string; title: string }> = {
  * strip stuck below the composer. Deliberately WITHOUT the mission's
  * in/out tokens (already visible in ComposerTopBar) — here it's the
  * global subscription limit, not the cost of the current conversation.
+ * An account split into model groups shows the group the next turn draws on.
  */
-const UsageStrip = memo(function UsageStrip({
+export const UsageStrip = memo(function UsageStrip({
   liveStats,
+  model,
   wide = false,
 }: {
   liveStats: LiveStats;
+  /** The selected model; empty when the backend picks its own default. */
+  model: string;
   /** Follows the composer: full width when the column is shrunk. */
   wide?: boolean;
 }) {
@@ -1694,9 +1699,18 @@ const UsageStrip = memo(function UsageStrip({
       </div>
     );
   }
-  const caps = (['five_hour', 'seven_day', 'monthly'] as const)
-    .map((k) => ({ k, rl: liveStats.rateLimits[k] }))
-    .filter((x): x is { k: CapKey; rl: RateLimitInfo } => !!x.rl);
+  const caps: { k: string; label: string; title: string; rl: RateLimitInfo }[] = [
+    ...(['five_hour', 'seven_day', 'monthly'] as const).flatMap((k) => {
+      const rl = liveStats.rateLimits[k];
+      return rl ? [{ k, label: i18n(CAP_LABELS[k].label), title: i18n(CAP_LABELS[k].title), rl }] : [];
+    }),
+    ...groupWindowsFor(liveStats.rateLimits.grouped, model || liveStats.model).map(({ name, group, utilization, resetsAt }) => ({
+      k: `group:${name}`,
+      label: name,
+      title: i18n('composerUsage.cap.groupTitle', { group }),
+      rl: { status: 'allowed', resetsAt, utilization },
+    })),
+  ];
   const eu = liveStats.extraUsage?.isEnabled ? liveStats.extraUsage : null;
   if (caps.length === 0 && !eu) return null;
 
@@ -1707,11 +1721,11 @@ const UsageStrip = memo(function UsageStrip({
 
   return (
     <div className={cn(
-      'relative z-0 -mt-2 flex shrink-0 items-center justify-center gap-x-4 gap-y-1 overflow-x-auto whitespace-nowrap rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums text-muted-foreground shadow-md scrollbar-none',
+      // `safe`: named groups can outgrow the strip, and a plain centre would push its start out of reach.
+      'relative z-0 -mt-2 flex shrink-0 items-center [justify-content:safe_center] gap-x-4 gap-y-1 overflow-x-auto whitespace-nowrap rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums text-muted-foreground shadow-md scrollbar-none',
       !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
     )}>
-      {caps.map(({ k, rl }) => {
-        const { label, title } = CAP_LABELS[k];
+      {caps.map(({ k, label, title, rl }) => {
         const pct = typeof rl.utilization === 'number' ? Math.round(rl.utilization) : null;
         const pctCls = pct === null ? '' :
           pct >= 90 ? 'text-destructive' :
@@ -1719,8 +1733,8 @@ const UsageStrip = memo(function UsageStrip({
           'text-foreground';
         const fs = friendlyStatus(rl.status);
         return (
-          <span key={k} title={i18n(title)} className="shrink-0">
-            {i18n('composerUsage.capLabel', { cap: i18n(label) })}{' '}
+          <span key={k} title={title} className="shrink-0">
+            {i18n('composerUsage.capLabel', { cap: label })}{' '}
             {pct !== null ? <span className={pctCls}>{pct}%</span> : <span className={fs.cls}>{fs.label}</span>}
             {rl.resetsAt > 0 && (
               <span className="text-muted-foreground/70"> · {i18n('composerUsage.reset', { when: fmtUntil(rl.resetsAt * 1000) })}</span>

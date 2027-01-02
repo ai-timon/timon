@@ -7,7 +7,7 @@
  * crossed `import type` would produce.
  */
 
-import type { AccountUsageView } from '@/lib/account-usage';
+import type { AccountUsageView, GroupedUsage } from '@/lib/account-usage';
 
 export type Agent = {
   name: string;
@@ -210,6 +210,9 @@ export type LiveStats = {
     /** Monthly allowance (Copilot premium requests): only the usage poll
      *  feeds it, no stream event carries it. */
     monthly?: RateLimitInfo;
+    /** Windows of an account split into model groups (Antigravity): the usage
+     *  poll replaces them whole, no stream event carries them. */
+    grouped?: GroupedUsage;
   };
   /** Anthropic overage tier — extra paid credits consumed once the
    *  subscription quota is exhausted. Same OAuth usage endpoint

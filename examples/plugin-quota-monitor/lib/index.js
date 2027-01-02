@@ -19,23 +19,29 @@ const LATEST_PREFIX = 'latest:'
  *  enough that 90 days stay a few thousand rows. */
 const BUCKET_MS = 15 * 60_000
 const DAY_MS = 24 * 60 * 60_000
+/** How long a kept reading may stand in for a failing probe. The shortest
+ *  common window lasts five hours: past that, the figure may describe a window
+ *  that is over, even when the provider gave no reset time. */
+const STALE_TTL_MS = 5 * 60 * 60_000
 
 export const name = 'quota-monitor'
 
 /** Highest real utilisation across every window and the credit pool. `null`
- *  when nothing is known — never 0, which would read as "plenty left". */
-export function usageRisk(usage) {
+ *  when nothing is known — never 0, which would read as "plenty left". A window
+ *  whose reset time has passed is a known 0: its quota is whole again. */
+export function usageRisk(usage, now = Date.now()) {
   if (!usage) return null
   const values = Object.values(usage.windows ?? {})
     .filter((window) => window && Number.isFinite(window.utilization))
-    .map((window) => window.utilization)
+    .map((window) => (window.resets_at && Date.parse(window.resets_at) <= now ? 0 : window.utilization))
   if (usage.extra?.is_enabled && Number.isFinite(usage.extra.utilization)) values.push(usage.extra.utilization)
   return values.length ? Math.max(...values) : null
 }
 
-/** A transient probe failure must not erase the last trustworthy reading. */
+/** A transient probe failure must not erase the last trustworthy reading, and
+ *  a lasting one must not show it forever: past `STALE_TTL_MS` it is dropped. */
 export async function preserveLastUsage(ctx, entry, at) {
-  const risk = usageRisk(entry.usage)
+  const risk = usageRisk(entry.usage, at)
   const key = `${LATEST_PREFIX}${entry.backend}`
   if (entry.available && risk !== null) {
     await ctx.storage.kv.set(key, { at, usage: entry.usage, risk })
@@ -43,11 +49,13 @@ export async function preserveLastUsage(ctx, entry, at) {
   }
   if (entry.error) {
     const previous = await ctx.storage.kv.get(key)
-    if (previous && typeof previous.at === 'number' && previous.usage && typeof previous.risk === 'number') {
+    if (previous && typeof previous.at === 'number' && previous.usage && typeof previous.risk === 'number'
+      && at - previous.at <= STALE_TTL_MS) {
       return {
         ...entry,
         usage: previous.usage,
-        risk: previous.risk,
+        // Not the risk kept with it: a window may have reset since.
+        risk: usageRisk(previous.usage, at),
         state: 'stale',
         stale: true,
         staleAt: previous.at,
@@ -65,12 +73,14 @@ export async function preserveLastUsage(ctx, entry, at) {
 }
 
 /** Keep polling while a probe can still change. A missing CLI session will
- *  not appear by retrying: stop as soon as any visible entry is disconnected,
- *  even when another backend is only unsupported. The browser half applies
- *  the same rule (it cannot import this file: the client is served as a
- *  single module). */
+ *  not appear by retrying, nor will a probe that does not exist: once a visible
+ *  entry is disconnected, stop unless another one is measured or failing. A
+ *  signed-out provider never freezes the figures of the others. The browser
+ *  half applies the same rule (it cannot import this file: the client is served
+ *  as a single module). */
 export function quotaShouldKeepPolling(entries) {
   return !entries.some((entry) => entry.state === 'disconnected')
+    || entries.some((entry) => entry.state !== 'disconnected' && entry.state !== 'unsupported')
 }
 
 function readSettings(ctx) {

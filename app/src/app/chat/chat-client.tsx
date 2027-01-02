@@ -96,7 +96,7 @@ import {
   isSessionResumable,
   backendLabel,
 } from '@/lib/backends';
-import { interpretUsageResponse, usageShouldKeepPolling } from '@/lib/account-usage';
+import { groupedUsage, interpretUsageResponse, usageShouldKeepPolling } from '@/lib/account-usage';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import { copyButtonHtml, currentHighlighterVersion, highlightCode } from '@/lib/markdown';
 import { agentTextHtml, createObjectHtmlCache, useAgentTextHtml, useHighlighterVersion } from '@/components/chat/bubble-html';
@@ -2301,7 +2301,8 @@ export function ChatClient({
         }
         if (view.kind !== 'ok') return;
         const rec = body as {
-          windows?: Record<string, { utilization: number; resets_at: string | null } | null>;
+          windows?: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>;
+          modelGroups?: Record<string, string>;
           extra?: {
             is_enabled: boolean;
             utilization: number;
@@ -2344,6 +2345,7 @@ export function ChatClient({
               five_hour: merge(s.rateLimits.five_hour, j.five_hour),
               seven_day: merge(s.rateLimits.seven_day, j.seven_day),
               monthly: merge(s.rateLimits.monthly, j.monthly),
+              grouped: groupedUsage(rec),
             },
             extraUsage: j.extra_usage
               ? {

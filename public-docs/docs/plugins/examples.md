@@ -2798,7 +2798,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-quota-monitor`. Manifest ID: `quota-monitor`. Minimum API: **17**.
 
-The monitor combines host storage/settings with topbar, widget and settings surfaces. Its compact view renders concentric usage rings per provider — short-term hourly or daily utilization inside and weekly or monthly utilization outside, or a single ring when one window is reported — around a scaled brand mark with fallbacks for Mistral Vibe and other known backends; Gemini's daily quota keeps its source period label. Warning and critical thresholds remain configurable in the plugin settings. This function computes risk only from known finite measurements. Unknown usage remains null. The full template also preserves the last known reading during transient failures. Timon ships this package built in and enabled, so an installed copy with the same manifest ID is ignored: to experiment, copy the folder and change `timon.id` first.
+The monitor combines host storage/settings with topbar, widget and settings surfaces. Its compact view renders concentric usage rings per provider — short-term hourly or daily utilization inside and weekly or monthly utilization outside, or a single ring when one window is reported — around a scaled brand mark with fallbacks for Mistral Vibe and other known backends; Gemini's daily quota keeps its source period label. Warning and critical thresholds remain configurable in the plugin settings. This function computes risk only from known finite measurements. Unknown usage remains null, and a window whose reset time has passed counts as 0. An account with one quota per model group shows the rings of the group closest to its limit. The full template also preserves the last known reading during transient failures, for five hours at most. Timon ships this package built in and enabled, so an installed copy with the same manifest ID is ignored: to experiment, copy the folder and change `timon.id` first.
 
 Measured providers render in a two-column tile grid with bottom-aligned quota bars above compact unprobed rows. Its seven-day trend stays visible — above the provider tiles in a wide card and pinned at the bottom of the 472 px compact popover — using a high-contrast dual-theme palette with visible point markers even on single snapshots, and a high-contrast hover tooltip along the timeline without a static legend.
 
@@ -2806,14 +2806,14 @@ Permissions: `usage:read`, `storage`, `settings`. Read the [related guide](ui-ki
 
 `timon plugin add ./examples/plugin-quota-monitor` installs this package on the target instance.
 
-From `examples/plugin-quota-monitor/lib/index.js`, line 27 (excerpt):
+From `examples/plugin-quota-monitor/lib/index.js`, line 32 (excerpt):
 
 ```js
-export function usageRisk(usage) {
+export function usageRisk(usage, now = Date.now()) {
   if (!usage) return null
   const values = Object.values(usage.windows ?? {})
     .filter((window) => window && Number.isFinite(window.utilization))
-    .map((window) => window.utilization)
+    .map((window) => (window.resets_at && Date.parse(window.resets_at) <= now ? 0 : window.utilization))
   if (usage.extra?.is_enabled && Number.isFinite(usage.extra.utilization)) values.push(usage.extra.utilization)
   return values.length ? Math.max(...values) : null
 }
