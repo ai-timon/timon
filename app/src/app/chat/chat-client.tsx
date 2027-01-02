@@ -6191,6 +6191,13 @@ export function ChatClient({
   const compares = !compact && !readOnly;
   const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
   const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null, keptGroups);
+  // The cards are taller than the exchange that replaces them, and its bubbles get their
+  // height later: the browser moves the thread up in between, which would read as the
+  // reader leaving its end. Put there first, before anything measures that move.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) pinToEnd(el);
+  }, [comparisons, pinToEnd]);
   /** The cards leave in the render that brings the exchange: both come from the rows read here. */
   const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
     try {

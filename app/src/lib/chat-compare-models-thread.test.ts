@@ -690,6 +690,51 @@ test('a reader of a shared conversation, and a multichat cell, see the kept exch
   }
 });
 
+/**
+ * The layout of a browser, which jsdom has none of: the cards leave for a shorter thread, the
+ * position is held to its end, and only then do the new bubbles get their whole height.
+ */
+function layOut(chat: Chat, top: number) {
+  const el = chat.thread() as HTMLElement;
+  const box = { top, left: false };
+  const settle = () => {
+    if (box.left || chat.cards().length > 0) return;
+    box.left = true;
+    box.top = Math.min(box.top, 1_500 - 600);
+  };
+  const height = () => (box.left ? 1_800 : 2_000);
+  Object.defineProperties(el, {
+    clientHeight: { configurable: true, get: () => 600 },
+    scrollHeight: { configurable: true, get: () => { settle(); return height(); } },
+    scrollTop: {
+      configurable: true,
+      get: () => { settle(); return box.top; },
+      set: (next: number) => { settle(); box.top = Math.max(0, Math.min(next, height() - 600)); },
+    },
+  });
+  return { el, box };
+}
+
+test('the kept answer stays on screen for who was at the end, and who was reading higher is not moved', async () => {
+  for (const [from, to] of [[1_400, 1_200], [700, 700]] as const) {
+    forgetAllChatMissions();
+    await inChat({ held: three() }, async (chat) => {
+      await readyToKeep(chat);
+      const { el, box } = layOut(chat, 1_400);
+      const scrolled = () => el.dispatchEvent(new window.Event('scroll'));
+      scrolled();
+      // Past the moment the page takes its own moves for.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      box.top = from;
+      scrolled();
+      await chat.click(keepButton(chat, 1));
+      await chat.until(() => chat.cards().length === 0 && !!chat.button(SEE), 'the exchange');
+      await chat.resize(1_000);
+      assert.equal(box.top, to);
+    });
+  }
+});
+
 test('a network failure while keeping is said in the reader\'s words', async () => {
   await inChat({ held: three() }, async (chat) => {
     await readyToKeep(chat);
