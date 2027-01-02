@@ -37,7 +37,7 @@ export function ComputerUseBanner({
       role="status"
       {...BESIDE_SETTINGS}
       data-computer-use-banner={stopped ? 'stopped' : waiting ? 'screen-locked' : 'active'}
-      className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-warning/10 px-3.5 py-2.5 text-[12.5px] text-warning shadow-lg backdrop-blur"
+      className="fixed bottom-[max(1rem,var(--timon-phone-room-b,0px))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-warning/10 px-3.5 py-2.5 text-[12.5px] text-warning shadow-lg backdrop-blur"
     >
       <MousePointer2 className="size-4 shrink-0" aria-hidden />
       <span>{stopped ? t('computerIndicator.stoppedTitle') : waiting ? t('computerIndicator.screenLocked') : t('computerIndicator.title')}</span>

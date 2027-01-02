@@ -341,7 +341,8 @@ export default function BrainDisc() {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
      <VaultSwitcher value={vault} onChange={chooseVault} onVaultsChanged={() => setVaultsVersion((n) => n + 1)} />
      <div className="relative min-h-0 flex-1 overflow-hidden">
-      <div ref={hostRef} className="absolute inset-0" />
+      {/* The camera's buttons stand above the one of a phone's agents; their height is also the room a note's card leaves them. */}
+      <div ref={hostRef} className="absolute inset-0 [&_#vg-cam]:!right-3 [&_.vault-graph]:[--controls-inset:max(12px,var(--timon-phone-room-b,0px))]" />
       {openNoteId && (
         <VaultNotePanel
           noteId={openNoteId}

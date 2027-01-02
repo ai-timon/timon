@@ -59,7 +59,7 @@ export function MachineBanner({ machineId, machine }: { machineId: string; machi
   return (
     <div
       role={unreachable ? 'alert' : 'status'}
-      className="fixed bottom-4 left-1/2 z-40 flex w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl bg-popover px-4 py-3 text-[13px] text-popover-foreground shadow-elev-3"
+      className="fixed bottom-[max(1rem,var(--timon-phone-room-b,0px))] left-1/2 z-40 flex w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl bg-popover px-4 py-3 text-[13px] text-popover-foreground shadow-elev-3"
     >
       <p className="m-0 min-w-0 flex-1 leading-snug">
         {unreachable

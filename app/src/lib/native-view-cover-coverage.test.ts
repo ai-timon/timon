@@ -44,11 +44,13 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/topbar.tsx': 'the bar\'s own icons, moved into the single bar of a phone, in place',
   'components/phone-bar-item.tsx': 'a widget\'s icon in the single bar of a phone, in place',
   'components/phone-bar-agents.tsx': 'the agents of a chat card in the single bar of a phone, in place',
+  'components/phone-wheel.tsx': 'the button of a phone\'s agents, there for good; the library\'s agent-wheel-open.tsx poses the marker',
   'components/chat/composer.tsx': 'the composer\'s header, moved into the single bar of a phone, in place',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',
   'components/islands/widget-card-island.tsx': 'a widget left its column as a tile, painted inside the place of its island',
+  'components/kit/product/agent-wheel-rings.tsx': 'the button of the closed wheel, there for good; agent-wheel-open.tsx poses the marker',
   'components/widget-host/column-view.tsx': 'a Column strip portalled into the chrome of its own island',
 };
 

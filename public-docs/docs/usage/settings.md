@@ -327,7 +327,7 @@ Appearance is laid out like the other settings pages: each section is a card of 
 
 **Mascots** in Appearance sets how agents' mascots look: **Animate mascots** lets them move (off, they show their state with their eyes only), and **Mascot style** draws them in **3D** (the default) or **2D**. A browser that cannot draw in 3D shows them in 2D, and the setting says so. See [What a mascot shows](agents.md#what-a-mascot-shows).
 
-**On this phone** in Appearance, on a phone only, says which **Hand** you hold it with: **Right** (the default) or **Left**. It is the side of the button that opens your agents, see [A conversation on a phone](missions.md#a-conversation-on-a-phone). The choice is kept on that phone.
+**On this phone** in Appearance, on a phone only, says which **Hand** you hold it with: **Right** (the default) or **Left**. It is the side of the button that opens your agents, see [A conversation on a phone](missions.md#a-conversation-on-a-phone). The choice is kept on that phone. When you have moved that button up, **Put it back** returns it to its corner.
 
 **Dock icon** in Appearance, in the desktop app on macOS only, chooses the icon the Dock shows for Timon while the app runs: **Classic**, in Timon's colours, or **Dark**, in black and white. The change is immediate and kept for the next launches. Finder, and the Dock before Timon starts, keep the classic icon: it belongs to the signed app.
 

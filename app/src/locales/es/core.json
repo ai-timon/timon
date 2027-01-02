@@ -556,6 +556,8 @@
     "hand": "Mano",
     "handRight": "Derecha",
     "handLeft": "Izquierda",
+    "agentsButton": "Botón de los agentes",
+    "putBack": "Volver a su sitio",
     "themeLayoutTitle": "Tema y diseño",
     "tintNative": "Grises nativos",
     "tintLightTitle": "Tinte del modo claro",

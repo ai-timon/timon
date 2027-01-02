@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-The Files widget no longer changes Timon's own files, nor shows its private ones, when an agent's folder contains Timon's data folder.
+In the Files widget, Timon's own data folder now opens only its working folders, plus the files of agents, skills and projects as read-only.
