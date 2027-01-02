@@ -6234,6 +6234,14 @@ export function ChatClient({
     const owner = draftOwner;
     const request = textWithQuotes(draft, quotes).trim();
     if (!missionId || !request) return false;
+    // A side question or a plugin's command is not a request for the models, which
+    // would read it as words: it goes the way Enter sends it.
+    const typed = /^\/(\S+)/.exec(request)?.[1]?.toLowerCase();
+    if (btwQuestion(draft) !== null
+      || (typed && [...chatCommands, ...commandRows(chatCommands, allSkills)].some(({ id }) => id === typed))) {
+      void sendRef.current();
+      return true;
+    }
     setStartingComparisons((now) => new Set(now).add(missionId));
     try {
       const started = await startComparison(missionId, request, models, mode);

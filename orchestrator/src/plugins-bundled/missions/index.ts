@@ -140,9 +140,9 @@ export function apply(ctx: Context): void {
   // moving them would break the front proxy, the CLI and the agents.
   // Shares first: `/api/missions/shared` must not be read as a mission id.
   registerMissionShareRoutes(ctx.http.router());
+  registerCompareRoutes(ctx.http.router());
   // Same reason: `/api/missions/conversations`.
   registerConversationRoutes(ctx.http.router());
-  registerCompareRoutes(ctx.http.router());
   // The files of a compared model that the end of the daemon left half written in a project.
   void undoInterruptedKeeps((id) => {
     const mission = dbApi.getMission(id);
