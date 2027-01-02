@@ -1351,7 +1351,7 @@ const TOOLS = [
         workspace: { type: 'string', description: 'Workspace the project belongs to, e.g. "Design Studio". Must exist unless create_workspace is true.' },
         speech: { type: 'string', description: 'Short pitch of the project, shown on its card.' },
         create_workspace: { type: 'boolean', description: 'Create `workspace` when it does not exist yet. Default false: an unknown name is refused.' },
-        with_orchestrator: { type: 'boolean', description: 'Also create the project\'s orchestrator (`<slug>.main`, role orchestrator, your backend) unless one exists; the project\'s agents then report to it. Needs `cwd`. Returned as `orchestrator` (null when it could not be created).' },
+        with_orchestrator: { type: 'boolean', description: 'Also create the project\'s orchestrator (`<slug>.main`, role orchestrator, your backend) unless one exists; the project\'s agents then report to it. Needs `cwd`, and an agent that may already hand work to every agent. Returned as `orchestrator` (null when it could not be created).' },
       },
       required: ['slug'],
     },

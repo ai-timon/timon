@@ -30,7 +30,27 @@
  *   include) is replaced by the value system or global configuration gives it,
  *   else by a neutral one. The user's own credential helper, SSH command or Git
  *   LFS keep working; the one a mission planted in `.git/config` never runs.
- *   Pure ref reads skip the scan: they run nothing configurable.
+ *   Pure ref reads skip the scan: they run nothing configurable, once the next
+ *   rule holds.
+ * - **No lazy fetch**: in a repository that says it is a partial clone, any
+ *   command that misses an object, `rev-list` included, starts a `git fetch`,
+ *   hence `core.sshCommand`. Only a scanned call may do so (`offlineGitEnv`).
+ * - **No automatic housekeeping**: it runs commands and writes in places the
+ *   repository names (`gc.recentObjectsHook`, `gc.repackFilterTo`), and grows
+ *   with each git. The git of the user and of the agents still does it.
+ * - **One configuration per call**: what was scanned is what git reads, and
+ *   what any git it starts reads. Where those settings may lie is the job of
+ *   `git-config-files.ts`. A repository whose settings depend on a
+ *   condition (`includeIf`) is refused whatever the command, and no call has
+ *   git start another one in another worktree that was not read: the files of a
+ *   new worktree are written by a second call, made and scanned from inside it
+ *   (`addWorktree`), and a worktree is removed by the very path that was read
+ *   (`gitPlace`).
+ * - **No merge that starts a git once it has written files**: that one reads the
+ *   `.gitmodules` the merge brought, whose submodules nobody named
+ *   (`mergeConfig`). Nothing is put aside either (`merge.autostash`).
+ * - **Where git writes** is the job of `git-place.ts`, which `generic.ts` asks
+ *   before each call. Only settings that name a place are replaced here.
  * - **PATH** loses every entry a mission can write (`mission-writable.ts`), so
  *   the `ssh`, `gpg` or `git-lfs` git starts cannot be one a mission planted.
  *
@@ -59,10 +79,12 @@
  *   folder outside the Timon home is known only as the working directory of
  *   the call.
  */
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, posix, resolve, win32 } from 'node:path';
 import { fencedSystemFolders, missionWritableProblem, missionWritableRoots } from './mission-writable.js';
 import { hostCache } from './host-cache.js';
+import { gitReach, gitWorkDir, parseCall, worktreeFolders } from './git-call.js';
 
 /** A configuration value and the scope git read it from. `value` is null for
  *  a key written without `=` (an implicit `true`). */
@@ -70,7 +92,7 @@ export type GitConfigEntry = { scope: string; key: string; value: string | null 
 
 /** Scopes a mission cannot write once fenced. `command` is `-c` or
  *  `GIT_CONFIG_PARAMETERS` from the daemon's own environment. */
-const TRUSTED_SCOPES: ReadonlySet<string> = new Set(['system', 'global', 'command']);
+export const TRUSTED_SCOPES: ReadonlySet<string> = new Set(['system', 'global', 'command']);
 
 /** The values `git lfs install` writes: kept from any scope, so a repository
  *  set up with `git lfs install --local` still reads its files as content. */
@@ -96,6 +118,9 @@ const LFS_PROGRAM_KEY = /^lfs\.(customtransfer\..+\.path|extension\..+\.(clean|s
 /** A credential helper given by name alone: no path, no `!command`, no option. */
 const BARE_HELPER_NAME = /^[A-Za-z][\w-]*$/;
 
+/** `[includeIf "<condition>"] path`, listed by git whether the condition holds or not. */
+const CONDITIONAL_INCLUDE = /^includeif\./;
+
 type KeyRule = {
   match: RegExp;
   /** The value to pass when no trusted scope sets one. */
@@ -120,8 +145,10 @@ type KeyRule = {
  * `credential.helper`, `credential.<url>.helper`, `gpg.program`,
  * `gpg.{openpgp,x509,ssh}.program`, `gpg.ssh.defaultKeyCommand`,
  * `submodule.*.update`, `remote.*.{uploadpack,receivepack}`,
- * `lfs.customtransfer.*.path`, `lfs.extension.*.{clean,smudge}`, and `hook.*`
- * (hooks declared in the configuration by later gits: refused).
+ * `lfs.customtransfer.*.path`, `lfs.extension.*.{clean,smudge}`, `hook.*`
+ * (hooks declared in the configuration by later gits: refused),
+ * `gc.recentObjectsHook` (refused), and `includeIf.*` (refused: it may bring
+ * any of these in after the scan).
  *
  * Fixed for every call (`fixedGitConfig`, `neutralGitCall`): `core.fsmonitor`,
  * `core.hooksPath`, `core.editor`, `sequence.editor`, `core.pager` and
@@ -139,8 +166,8 @@ type KeyRule = {
  *   from system and global configuration only.
  * - `alias.*`: an alias never shadows a built-in command, and the daemon runs
  *   built-in commands only.
- * - `gc.*`, `maintenance.*`: the automatic housekeeping they start is git's
- *   own commands, which inherit the overrides of the call.
+ * - The rest of `gc.*`, and `maintenance.*`: read by the housekeeping, which
+ *   the daemon's git never starts (`fixedGitConfig`).
  * - `diff.tool`, `difftool.*`, `merge.tool`, `mergetool.*`, `sendemail.*`,
  *   `imap.tunnel`, `instaweb.*`, `web.browser`, `browser.*.cmd`, `man.*.cmd`,
  *   `interactive.diffFilter`: read only by commands the daemon never runs.
@@ -154,6 +181,14 @@ const KEY_RULES: readonly KeyRule[] = [
   { match: /^core\.askpass$/, neutral: () => '' },
   { match: /^core\.alternaterefscommand$/, neutral: () => NEUTRAL_ALTERNATE_REFS_COMMAND },
   { match: /^hook\./, neutral: () => '', refuse: true },
+  // Settings that come and go with the folder, the branch or the remotes: what
+  // is read before the call is not what git, or a git it starts, reads next.
+  { match: CONDITIONAL_INCLUDE, neutral: () => '', refuse: true },
+  // A shell command `gc` runs. Git runs every value it finds: none can be
+  // replaced.
+  { match: /^gc\.recentobjectshook$/, neutral: () => '', refuse: true },
+  // Not a program but a place: `gc` writes packs there.
+  { match: /^gc\.repackfilterto$/, neutral: () => '' },
   {
     match: /^filter\..+\.(clean|smudge|process)$/,
     neutral: () => '',
@@ -190,10 +225,15 @@ const KEY_RULES: readonly KeyRule[] = [
     neutral: () => 'checkout',
     keep: (_key, value) => !value?.startsWith('!'),
   },
+  // Not a program but a place: git writes the cookies it receives to
+  // `http.cookieFile`, any file on disk.
+  { match: /^http\.(.+\.)?savecookies$/, neutral: () => 'false' },
 ];
 
 /** Subcommands that only read refs, objects or settings: nothing they do runs a
- *  configured command, so they skip the scan (the fixed overrides still apply). */
+ *  configured command, so they skip the scan (the fixed overrides still apply).
+ *  Those that also write refs are scanned when they do: a later git runs the
+ *  `reference-transaction` hook the configuration declares. */
 const SCAN_FREE: ReadonlySet<string> = new Set([
   'rev-parse', 'rev-list', 'merge-base', 'for-each-ref', 'show-ref', 'symbolic-ref',
   'config', 'ls-tree', 'var', 'version', 'check-ignore', 'check-ref-format',
@@ -276,7 +316,76 @@ export function fixedGitConfig(): string[] {
     'fetch.recurseSubmodules=false',
     'push.recurseSubmodules=no',
     'log.showSignature=false',
+    // The mere presence of `rr-cache` turns it on, and git then writes the
+    // conflicts it records there.
+    'rerere.enabled=false',
+    // A `git stash` of their own, run after the merge wrote its files. Whoever
+    // set it: changes in the way stop the merge, as they do by default.
+    'merge.autostash=false',
+    'rebase.autostash=false',
+    // Both: git before 2.29 reads the second one only.
+    'maintenance.auto=false',
+    'gc.auto=0',
   ];
+}
+
+const MERGE_COMMANDS: ReadonlySet<string> = new Set(['merge', 'pull']);
+/** Merged by git itself. Any other strategy, or a second one, is a program of
+ *  its own, and has git save and restore the worktree with `git stash`. */
+const OWN_STRATEGY = /^(ort|recursive)$/;
+/** The one kind of option a branch may give its merges: how the result is
+ *  recorded. The others pick a strategy, or stop half-way. */
+const RECORDING_OPTION = /^--(ff|no-ff|ff-only)$/;
+
+/** What keeps a merge in one process, whoever set the configuration: the pairs
+ *  to add, or the key that refuses it. */
+function mergeConfig(entries: readonly GitConfigEntry[]): { config: string[] } | { refused: string } {
+  const options = entries.find((e) => /^branch\..+\.mergeoptions$/.test(e.key) && !RECORDING_OPTION.test(e.value?.trim() ?? ''));
+  if (options) return { refused: options.key };
+  const strategies = entries.filter((e) => e.key === 'pull.twohead');
+  // `recursive`: every git knows it, those before 2.33 do not know `ort`.
+  return { config: strategies.every((e) => OWN_STRATEGY.test(e.value ?? '')) ? [] : ['pull.twohead=recursive'] };
+}
+
+const refusals = new WeakMap<ChildProcess, string>();
+
+/** A refused git that had to be a process all the same (`spawn`) runs nothing
+ *  and says nothing useful: the reason goes with it, for who waits on it. */
+export function setGitRefusal(child: ChildProcess, reason: string): ChildProcess {
+  refusals.set(child, reason);
+  return child;
+}
+
+export function gitRefusal(child: ChildProcess): string | undefined {
+  return refusals.get(child);
+}
+
+/** What keeps git from fetching an object it misses. Older gits know only the
+ *  second one: the fetch starts, and finds no transport it may use. */
+const OFFLINE_ENV: Readonly<Record<string, string>> = Object.freeze({ GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' });
+
+/** `env` for a git that must reach no other repository: the daemon's own reads
+ *  before a call, and every call `mayFetch` does not open. */
+export function offlineGitEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const key of Object.keys(out)) {
+    if ((platform === 'win32' ? key.toUpperCase() : key) in OFFLINE_ENV) delete out[key];
+  }
+  return { ...out, ...OFFLINE_ENV };
+}
+
+/** Whether the call may start a transport: it is its purpose, or the
+ *  repository is a partial clone and its configuration was made neutral. */
+function mayFetch(args: readonly string[], commandIndex: number, entries: readonly GitConfigEntry[] | null): boolean {
+  const command = args[commandIndex] ?? '';
+  // It runs git inside each submodule, whose configuration is never scanned.
+  if (command === 'submodule') return gitReach(args).store;
+  if (REPOSITORY_COMMANDS.has(command) || OTHER_TRANSPORT_COMMANDS.has(command)) return true;
+  return !!entries && isPartialClone(entries);
+}
+
+function isPartialClone(entries: readonly GitConfigEntry[]): boolean {
+  return entries.some((entry) => /^(extensions\.partialclone|remote\..+\.(promisor|partialclonefilter))$/.test(entry.key));
 }
 
 /** The daemon has no terminal: git fails at once, in clear words, rather than
@@ -292,29 +401,6 @@ function fixedGitArgs(): string[] {
   return ['--no-pager', ...fixedGitConfig().flatMap((pair) => ['-c', pair])];
 }
 
-type ParsedCall = {
-  /** Options before the subcommand that say WHERE git works (`-C`, `--git-dir`…). */
-  location: string[];
-  /** Index of the subcommand in `args`, -1 when there is none (`--version`). */
-  commandIndex: number;
-};
-
-const GLOBAL_WITH_VALUE: ReadonlySet<string> = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
-const LOCATION_OPTIONS: ReadonlySet<string> = new Set(['-C', '--git-dir', '--work-tree', '--namespace', '--bare']);
-
-function parseCall(args: readonly string[]): ParsedCall {
-  const location: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (!arg.startsWith('-')) return { location, commandIndex: i };
-    const name = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
-    const takesNext = !arg.includes('=') && GLOBAL_WITH_VALUE.has(arg);
-    if (LOCATION_OPTIONS.has(name)) location.push(...(takesNext ? [arg, args[i + 1] ?? ''] : [arg]));
-    if (takesNext) i++;
-  }
-  return { location, commandIndex: -1 };
-}
-
 /**
  * The `git config` reads that tell where each value comes from, for a call
  * that needs them: the scoped listing (git ≥ 2.26), then the plain one, whose
@@ -322,9 +408,26 @@ function parseCall(args: readonly string[]): ParsedCall {
  */
 export function gitScanArgs(args: readonly string[]): { scoped: string[]; plain: string[] } | null {
   const { location, commandIndex } = parseCall(args);
-  if (commandIndex < 0 || SCAN_FREE.has(args[commandIndex]!)) return null;
+  if (commandIndex < 0) return null;
+  const command = args[commandIndex]!;
+  if (SCAN_FREE.has(command) && (command === 'config' || !gitReach(args).store)) return null;
+  return configListing(location);
+}
+
+function configListing(location: readonly string[]): { scoped: string[]; plain: string[] } {
   const base = [...location, '--no-pager', 'config', '--list', '-z'];
   return { scoped: [...base, '--show-scope'], plain: base };
+}
+
+/**
+ * The same reads in the folders `git worktree` is given: `worktree remove` runs
+ * a `status` in the folder it removes, under that worktree's own
+ * `config.worktree`, which a scan of the repository does not show.
+ */
+export function gitWorktreeScanArgs(args: readonly string[], cwd: string | undefined): Array<{ scoped: string[]; plain: string[] }> {
+  const from = resolve(gitWorkDir(args, cwd) ?? '.');
+  return worktreeFolders(args).map((folder) => resolve(from, folder)).filter((folder) => existsSync(folder))
+    .map((folder) => configListing(['-C', folder]));
 }
 
 /** Where the call works, for a call whose submodules need naming. */
@@ -348,6 +451,17 @@ export function gitmodulesScanArgs(args: readonly string[], toplevel: string): s
     [...base, '--blob', ':.gitmodules'],
     [...base, '--blob', 'HEAD:.gitmodules'],
   ];
+}
+
+/**
+ * How to ask whether the `.gitmodules` that the read `scan` could not show
+ * exists all the same: a partial clone may have failed to fetch it, and would
+ * fetch it for the call itself, whose submodules nobody named. Null when the
+ * file cannot be in that case.
+ */
+export function unfetchedGitmodulesArgs(scan: readonly string[], entries: readonly GitConfigEntry[]): string[] | null {
+  const blob = scan[scan.length - 2] === '--blob' ? scan[scan.length - 1]! : null;
+  return blob !== null && isPartialClone(entries) ? [...parseCall(scan).location, 'rev-parse', '--verify', '--quiet', blob] : null;
 }
 
 /** Submodule names in `git config --list -z --name-only` outputs, read as far
@@ -641,17 +755,6 @@ function throughExistingAncestor(path: string): string {
   }
 }
 
-/** The folder git works in: the last `-C`, resolved against `cwd`. */
-function gitWorkDir(args: readonly string[], cwd: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
-  const p = platform === 'win32' ? win32 : posix;
-  const { location } = parseCall(args);
-  let dir = cwd;
-  for (let i = 0; i < location.length; i++) {
-    if (location[i] === '-C' && location[i + 1]) dir = dir ? p.resolve(dir, location[i + 1]!) : location[i + 1];
-  }
-  return dir;
-}
-
 /**
  * Why git must not reach the local repository at `path`, or null. Its hooks
  * and configuration run on the receiving side, where git drops the daemon's
@@ -711,6 +814,9 @@ export function neutralGitCall(
   } = {},
 ): { args: string[]; env: NodeJS.ProcessEnv } | { refused: string } {
   const scanned: ScannedGitConfig = entries ? scannedGitConfig(entries) : { config: [], env: {} };
+  if (scanned.refused && CONDITIONAL_INCLUDE.test(scanned.refused)) {
+    return { refused: `git refused: the repository configuration reads a file under a condition ("${scanned.refused}"), so Timon cannot tell what git would run; such a setting belongs in your own ~/.gitconfig` };
+  }
   if (scanned.refused) {
     return { refused: `git refused: the repository configuration sets "${scanned.refused}", which Timon cannot neutralize` };
   }
@@ -733,18 +839,24 @@ export function neutralGitCall(
     }
     localTransport = true;
   }
+  const { commandIndex } = parseCall(args);
+  const command = commandIndex >= 0 ? args[commandIndex]! : '';
+  const merge = MERGE_COMMANDS.has(command) ? mergeConfig(entries ?? []) : { config: [] };
+  if ('refused' in merge) return { refused: `git refused: "${merge.refused}" gives every merge options Timon does not run; only --ff, --no-ff and --ff-only are kept` };
   const config = [
     ...fixedGitConfig(),
     ...(localTransport ? ['protocol.file.allow=always'] : []),
     ...scanned.config,
+    ...merge.config,
     ...submodules.map((name) => `submodule.${name}.ignore=dirty`),
   ].flatMap((pair) => ['-c', pair]);
   const out = [...args];
-  const { commandIndex } = parseCall(args);
-  const command = commandIndex >= 0 ? args[commandIndex]! : '';
   const flags: string[] = [];
   if (DIFF_COMMANDS.has(command)) flags.push(...['--no-ext-diff', '--no-textconv'].filter((flag) => !args.includes(flag)));
-  if (SUBMODULE_STATUS_COMMANDS.has(command)) flags.push('--ignore-submodules=dirty');
+  // A `diff` prints the commit a submodule is at, read from files of its own
+  // that nothing checks. With ids of 64 digits, that may be a secret of Timon's.
+  const longIds = command === 'diff' && !!entries?.some((entry) => entry.key === 'extensions.objectformat' && entry.value !== 'sha1');
+  if (SUBMODULE_STATUS_COMMANDS.has(command)) flags.push(`--ignore-submodules=${longIds ? 'all' : 'dirty'}`);
   if (QUIET_COMMANDS.has(command) && !args.includes('--quiet') && !args.includes('-q')) flags.push('--quiet');
   if (NO_RECURSE_COMMANDS.has(command)) flags.push('--no-recurse-submodules');
   if (command === 'commit' && !args.slice(commandIndex + 1).some((a) => COMMIT_MESSAGE.test(a))) {
@@ -756,11 +868,12 @@ export function neutralGitCall(
     return { refused: `git refused: the repository configuration names the program "git ${command}" would start on the remote side` };
   }
   out.splice(commandIndex + 1, 0, ...flags);
-  const env = neutralGitEnv(baseEnv, options);
+  let env = neutralGitEnv(baseEnv, options);
   // It would replace the protocol policy above with its own list.
   for (const key of Object.keys(env)) {
     if ((options.platform ?? process.platform) === 'win32' ? key.toUpperCase() === 'GIT_ALLOW_PROTOCOL' : key === 'GIT_ALLOW_PROTOCOL') delete env[key];
   }
+  if (!mayFetch(args, commandIndex, entries)) env = offlineGitEnv(env, options.platform);
   const windows = (options.platform ?? process.platform) === 'win32';
   const isSet = (name: string) => Object.keys(env).some((key) => env[key] !== undefined && (windows ? key.toUpperCase() : key) === name);
   for (const [key, value] of Object.entries({ ...PROMPT_FREE_ENV, ...scanned.env })) {

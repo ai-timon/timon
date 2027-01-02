@@ -104,6 +104,12 @@ on:
         required: false
       TIMON_MAC_NOTARY_API_ISSUER:
         required: false
+      TIMON_MAC_NOTARY_APPLE_ID:
+        required: false
+      TIMON_MAC_NOTARY_APPLE_PASSWORD:
+        required: false
+      TIMON_MAC_NOTARY_TEAM_ID:
+        required: false
 
 defaults:
   run:
@@ -319,6 +325,9 @@ jobs:
           TIMON_MAC_NOTARY_API_KEY: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_API_KEY || '' }}
           TIMON_MAC_NOTARY_API_KEY_ID: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_API_KEY_ID || '' }}
           TIMON_MAC_NOTARY_API_ISSUER: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_API_ISSUER || '' }}
+          TIMON_MAC_NOTARY_APPLE_ID: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_APPLE_ID || '' }}
+          TIMON_MAC_NOTARY_APPLE_PASSWORD: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_APPLE_PASSWORD || '' }}
+          TIMON_MAC_NOTARY_TEAM_ID: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && runner.environment == 'github-hosted' && secrets.TIMON_MAC_NOTARY_TEAM_ID || '' }}
           REQUIRE_MAC_SIGNATURE: ${{ matrix.os == 'mac' && inputs.purpose == 'release' && vars.TIMON_MAC_HOSTED_SIGNING == 'true' && 'yes' || '' }}
           TIMON_WIN_SIGN_ENDPOINT: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.TIMON_WIN_SIGN_ENDPOINT || '' }}
           TIMON_WIN_SIGN_ACCOUNT: ${{ matrix.os == 'windows' && inputs.purpose == 'release' && vars.TIMON_WIN_SIGN_ACCOUNT || '' }}

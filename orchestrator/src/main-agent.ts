@@ -56,6 +56,16 @@ function agentOnDisk(name: string, anyCase: boolean): string | null {
   try { return statSync(join(AGENTS_DIR, match)).isDirectory() ? match : null; } catch { return null; }
 }
 
+/**
+ * Whether an agent called `name` would sit in the main seat by its name alone:
+ * the recorded name, in any case, or a seed literal as written (`timon.main`
+ * is a project's orchestrator, `TIMON.main` the legacy main agent).
+ */
+export function isMainSeatName(name: string): boolean {
+  const recorded = dbApi.getAllSettings()[MAIN_AGENT_KEY];
+  return recorded?.toLowerCase() === name.toLowerCase() || (FALLBACKS as readonly string[]).includes(name);
+}
+
 /** Record the orchestrator's new name. Called by whatever renames it. */
 export function setMainAgentName(name: string): void {
   dbApi.setSetting(MAIN_AGENT_KEY, name);

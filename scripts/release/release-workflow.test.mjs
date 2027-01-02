@@ -23,7 +23,7 @@ const packages = readWorkflow('build-packages.yml');
 
 const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site', 'npm-pack', 'npm'];
 /** The Apple secrets a macOS leg on a hosted runner signs and notarizes with (docs/RELEASE-MAC-SIGNING.md). */
-const MAC_SECRETS = ['TIMON_MAC_CSC_LINK', 'TIMON_MAC_CSC_KEY_PASSWORD', 'TIMON_MAC_NOTARY_API_KEY', 'TIMON_MAC_NOTARY_API_KEY_ID', 'TIMON_MAC_NOTARY_API_ISSUER'];
+const MAC_SECRETS = ['TIMON_MAC_CSC_LINK', 'TIMON_MAC_CSC_KEY_PASSWORD', 'TIMON_MAC_NOTARY_API_KEY', 'TIMON_MAC_NOTARY_API_KEY_ID', 'TIMON_MAC_NOTARY_API_ISSUER', 'TIMON_MAC_NOTARY_APPLE_ID', 'TIMON_MAC_NOTARY_APPLE_PASSWORD', 'TIMON_MAC_NOTARY_TEAM_ID'];
 /** The secrets each job may name, and nothing else anywhere (the build passes them to build-packages.yml). */
 const SECRETS = {
   build: [
@@ -172,7 +172,7 @@ test('each secret is named in its own job only, on the step that uses it', () =>
   }
   // In build-packages.yml: declared, optional (the nightly passes none), and
   // read on the two steps that use them only, as step variables.
-  assert.match(packages.text, /^ {4}secrets:\n {6}TIMON_RELEASE_PRIVATE_KEY:\n {8}required: false\n {6}TIMON_RELEASE_PUBLIC_KEY:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET:\n {8}required: false\n {6}TIMON_MAC_CSC_LINK:\n {8}required: false\n {6}TIMON_MAC_CSC_KEY_PASSWORD:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_KEY:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_KEY_ID:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_ISSUER:\n {8}required: false\n/m);
+  assert.match(packages.text, /^ {4}secrets:\n {6}TIMON_RELEASE_PRIVATE_KEY:\n {8}required: false\n {6}TIMON_RELEASE_PUBLIC_KEY:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET:\n {8}required: false\n {6}TIMON_MAC_CSC_LINK:\n {8}required: false\n {6}TIMON_MAC_CSC_KEY_PASSWORD:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_KEY:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_KEY_ID:\n {8}required: false\n {6}TIMON_MAC_NOTARY_API_ISSUER:\n {8}required: false\n {6}TIMON_MAC_NOTARY_APPLE_ID:\n {8}required: false\n {6}TIMON_MAC_NOTARY_APPLE_PASSWORD:\n {8}required: false\n {6}TIMON_MAC_NOTARY_TEAM_ID:\n {8}required: false\n/m);
   assert.doesNotMatch(packages.code, /secrets: inherit|GITHUB_TOKEN|github\.token/);
   const readers = packages.steps('build').filter((step) => step.some((line) => /secrets\./.test(line)));
   assert.deepEqual(readers.map((step) => /name: (.+)$/m.exec(step.join('\n'))?.[1].trim()), ['Check the signing key is the one the clients pin', 'Build the package']);

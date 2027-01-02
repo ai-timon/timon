@@ -383,15 +383,18 @@ match ignores case): an unknown name is refused, so a typo cannot start a second
 workspace. Pass `create_workspace: true` to create one on purpose.
 `project_create` with `with_orchestrator: true` (and a `cwd`) also creates the
 project's orchestrator, `<slug>.main`, unless the project already has one; the
-project's agents then report to it, and it to your main agent.
-`project_demo_create` always comes with its orchestrator and its coder. `project_update`
+project's agents then report to it, and it to your main agent. Only an agent
+that can already hand work to every agent, such as your main agent, may ask for it.
+`project_demo_create` always comes with its orchestrator and its coder, under the
+same rule. `project_update`
 changes only the fields you pass and never moves the `cwd` of a project that
 already has one. All three need `projects:manage` on the account that launched
 the mission.
 `project_set_role` pins the agent that runs a task type on a project, with the
 same permission. It refuses an agent whose working directory is not the
 project's; pass `force: true` when the agent is meant to serve several projects
-(a researcher or an ops agent, for example).
+(a researcher or an ops agent, for example). An agent can only pin an agent it
+[may hand work to](agents.md#who-can-hand-work-to-whom).
 
 What a message does depends on its `kind`. A `request` wakes the agent it is
 addressed to and expects an answer; a `response` that answers a request goes
