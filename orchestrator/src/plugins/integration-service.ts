@@ -25,6 +25,8 @@ import type {
 
 /** What the host hands an agent for one message. */
 export type InboundTurn = { message: StoredMessage; attachments: readonly StoredAttachment[]; fromOwner: boolean };
+/** One turn of a mission. `answerEvent`: the event that ended it, when it has one. */
+export type MissionTurn = MissionReplySource & { answerEvent?: number };
 export type IntegrationHost = {
   assert(pluginId: string, permission: string): void;
   secret(pluginId: string, name: string): string | undefined | Promise<string | undefined>;
@@ -35,8 +37,11 @@ export type IntegrationHost = {
    * Called again for a receipt already sent, it answers `sent` and sends nothing.
    */
   send?(connection: PluginMessagingConnection, receipt: IntegrationReceipt, missionId: string, signal: AbortSignal, turn: InboundTurn): Promise<'sent' | 'busy' | 'gone'>;
-  /** `receiptId`: only the events of the turn this receipt opened, when the mission holds several. */
-  mission(id: string, ownerUserId: string, receiptId: string): Promise<MissionReplySource | undefined>;
+  /**
+   * `receiptId`: only the events of the turn this receipt opened, when the mission holds several.
+   * `turnEvent`: those of the later turn this event opened, for a receipt that follows a return.
+   */
+  mission(id: string, ownerUserId: string, receiptId: string, turnEvent?: number | null): Promise<MissionTurn | undefined>;
   /** An HTML card the agent showed in this mission, as it is stored. */
   card?(missionId: string, documentId: string): { html: string; expectsReply: boolean; height: number | null } | undefined;
   /** Cuts the turn under way, not the conversation. */
@@ -522,13 +527,18 @@ export class IntegrationService {
       let text = row.reply_text;
       let files = row.reply_files ? JSON.parse(row.reply_files) as ReplyFiles : null;
       if (text === null) {
-        const mission = await this.run(connection, () => this.host.mission(row.mission_id!, connection.identity.ownerUserId, row.id), { timeoutMs: 30_000, secrets });
+        const mission = await this.run(connection, () => this.host.mission(row.mission_id!, connection.identity.ownerUserId, row.id, row.turn_event), { timeoutMs: 30_000, secrets });
         // A followed conversation goes on without the mission somebody deleted; alone, a message keeps its retries.
         if (!mission && row.conversation_key === null) throw new Error('Mission unavailable');
         const result = turnResult(mission ?? { status: 'failed', events: [] });
         if (result === undefined) {
           this.progress(connection, row, mission!);
           this.store.defer(row, false);
+          return true;
+        }
+        const answerEvent = mission?.answerEvent ?? null;
+        if (answerEvent !== null && this.store.settleShared(row, answerEvent)) {
+          this.finished(connection, row, result.status);
           return true;
         }
         // Read again: someone may have asked to stop while the mission was read.
@@ -546,7 +556,7 @@ export class IntegrationService {
           if (unsendable && files.cards) { files.pending = []; files.missed = true; }
           if (wordless) { text = ''; files.textDone = true; }
         }
-        if (!this.store.saveReplyText(row, text, files, result.status)) return true;
+        if (!this.store.saveReplyText(row, text, files, result.status, answerEvent)) return true;
       }
       this.capability(connection, 'missions:read');
       const target = targetOf(row);
