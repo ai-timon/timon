@@ -3,14 +3,14 @@
  * and what the agent waits for. By the chat's own ways (`mission-turn.ts`,
  * `question-forms.ts`), so its rules and the daemon's permissions hold here too.
  */
-import type { Reply } from '@/components/kit/conversation/decision-card';
+import type { DecisionProgress } from '@/components/kit/conversation/decision-card';
 import { apiErrorMessage } from './api-error';
 import type { AskUserQuestion } from './ask-user-answers';
 import { t } from './i18n';
 import { fetchLatestMission } from './latest-mission';
 import { missionGone } from './mission-gone';
 import { sendTurn, startMission } from './mission-turn';
-import { changeQuestionForm, openQuestionForm, settleQuestionForm, type FormSettled } from './question-forms';
+import { changeQuestionForm, type QuestionForm } from './question-forms';
 
 export type Asked = { ok: true; missionId: string } | { ok: false; error: string };
 
@@ -68,15 +68,26 @@ export async function pendingQuestion(missionId: string): Promise<PendingQuestio
   }
 }
 
-/** Sends the answers through the form the chat holds of the same question: whoever is first sends it, once. */
-export function answerQuestion(asked: PendingQuestion, replies: readonly Reply[]): Promise<FormSettled> {
-  openQuestionForm(asked);
-  changeQuestionForm(asked.id, () => ({
-    picks: Object.fromEntries(asked.questions.map((q, index) => {
-      const labels = replies[index]!.selected.map((option) => q.options![option]!.label);
+/** The form the chat holds of a question (`question-forms.ts`), as the library's card shows it. */
+export function progressOf({ questions, picks, custom, tab }: QuestionForm): DecisionProgress {
+  return {
+    index: tab,
+    answers: questions.map(({ question, options = [] }) => ({
+      selected: [picks[question] ?? []].flat().map((label) => options.findIndex((option) => option.label === label)).filter((option) => option >= 0),
+      // The key is any wording an agent chose: "toString" must not read what every object inherits.
+      text: Object.hasOwn(custom, question) ? custom[question]! : '',
+    })),
+  };
+}
+
+/** What the person does on the card, kept in that form: the chat shows it too, and closing the box loses nothing. */
+export function keepProgress(id: string, { answers, index }: DecisionProgress): void {
+  changeQuestionForm(id, ({ questions }) => ({
+    tab: index,
+    picks: Object.fromEntries(questions.map((q, at) => {
+      const labels = answers[at]!.selected.map((option) => q.options![option]!.label);
       return [q.question, q.multiSelect ? labels : labels[0] ?? ''];
     })),
-    custom: Object.fromEntries(asked.questions.map((q, index) => [q.question, replies[index]!.text])),
+    custom: Object.fromEntries(questions.map((q, at) => [q.question, answers[at]!.text])),
   }));
-  return settleQuestionForm(asked.id, 'submit');
 }

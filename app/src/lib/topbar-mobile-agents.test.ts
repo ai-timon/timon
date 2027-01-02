@@ -268,6 +268,75 @@ test('an agent that waits: its question is answered in the box, a permission ope
   }, undefined, '/missions', world);
 });
 
+test('what is started on a question is kept: from the chat, and when the box closes', async () => {
+  const questions = [{ question: 'Which road?', options: [{ label: 'Left' }, { label: 'Right' }] }, { question: 'Why there?' }];
+  const world = {
+    ...ATLAS, active: [at('sable', 'needs_action', 'zinc')], opened: [] as string[],
+    answer: (url: string) => url.startsWith('/api/ui/permissions?') ? Response.json({ pending: [{ id: 'q-road', tool_name: 'ask_user', input: { questions } }] }) : undefined,
+  };
+  await renderTopBar(false, async (_host, act) => {
+    const { changeQuestionForm, openQuestionForm, questionForm } = await import('./question-forms');
+    openQuestionForm({ id: 'q-road', missionId: 'm-sable', questions });
+    changeQuestionForm('q-road', () => ({ picks: { 'Which road?': 'Right' } }));
+    const press = (what: string) => act(async () => { find(what).click(); });
+    const reach = async () => {
+      await press('[data-phone-thumb]');
+      await press('[data-phone-agent="sable"]');
+      await waitUntil(act, () => !!box(), 'the question');
+    };
+    await reach();
+    assert.deepEqual(Array.from(box()!.querySelectorAll<HTMLInputElement>('input')).map((el) => el.checked), [false, true], 'ticked in the chat');
+    await act(async () => { button('Next').click(); });
+    await type(act, '[role="dialog"] textarea', 'It is calm');
+    assert.equal(questionForm('q-road')!.custom['Why there?'], 'It is calm', 'the chat has it too');
+    await press('[aria-label="Close"]');
+    assert.ok(!box());
+    await reach();
+    assert.equal((find('[role="dialog"] textarea') as HTMLTextAreaElement).value, 'It is calm');
+    await act(async () => { button('Open the conversation').click(); });
+    assert.deepEqual(world.opened, ['/chat?agent=sable&mission=m-sable']);
+  }, undefined, '/missions', world);
+});
+
+test('a message refused because the agent just asked something says nothing under its question', async () => {
+  let asks = false;
+  const world = {
+    ...ATLAS, active: [at('sable', 'needs_action', 'zinc')],
+    answer: (url: string) => {
+      if (url.endsWith('/send')) return Response.json({ error: 'turn_in_progress' }, { status: 409 });
+      if (url.endsWith('/resolve')) return Response.json({ error: 'broken' }, { status: 500 });
+      if (!url.startsWith('/api/ui/permissions?')) return undefined;
+      return Response.json({ pending: asks ? [{ id: 'q-photo', tool_name: 'ask_user', input: { questions: [{ question: 'Which photo?', options: [{ label: 'Lake' }] }] } }] : [] });
+    },
+  };
+  await renderTopBar(false, async (_host, act) => {
+    const press = (what: string) => act(async () => { find(what).click(); });
+    const alert = () => box()?.querySelector('[role="alert"]');
+    const reach = async () => {
+      await press('[data-phone-thumb]');
+      await press('[data-phone-agent="sable"]');
+      await waitUntil(act, () => !!box(), 'the box');
+    };
+    await reach();
+    await type(act, '[role="dialog"] textarea', 'Hello');
+    await act(async () => { button('Ask').click(); });
+    await waitUntil(act, () => !!alert(), 'the refusal');
+    await press('[aria-label="Close"]');
+    asks = true;
+    await reach();
+    assert.match(box()!.textContent!, /Which photo\?/);
+    assert.ok(!alert(), 'the error of the message is not the one of the question');
+    await press('[role="dialog"] input[type="radio"]');
+    await act(async () => { button('Send').click(); });
+    await waitUntil(act, () => !!alert(), 'its own failure');
+    await press('[aria-label="Close"]');
+    asks = false;
+    await reach();
+    assert.equal((find('[role="dialog"] textarea') as HTMLTextAreaElement).value, 'Hello', 'the message is still there');
+    assert.ok(button('Retry'), 'with its own error');
+  }, undefined, '/missions', world);
+});
+
 test('one that waits but was hidden is neither counted nor in the ring of those that wait', async () => {
   const world = { ...ATLAS, active: [at('moss', 'needs_action', 'nova'), at('sable', 'needs_action', 'zinc')] };
   await renderTopBar(false, async (_host, act) => {

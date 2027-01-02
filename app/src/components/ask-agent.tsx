@@ -11,13 +11,13 @@ import React, { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AskBox, DecisionCard, type DecisionCardProps } from '@/components/kit/conversation';
 import type { Recipient } from '@/components/kit/conversation/ask-box-picker';
-import type { Reply } from '@/components/kit/conversation/decision-card';
 import { onAccountSwitch } from '@/lib/account-change';
-import { answerQuestion, askAgent, type PendingQuestion } from '@/lib/ask-agent';
+import { askAgent, keepProgress, progressOf, type PendingQuestion } from '@/lib/ask-agent';
 import { cardText, optionActor } from '@/lib/ask-user-answers';
 import { t } from '@/lib/i18n';
+import { settleQuestionForm, useQuestionForm } from '@/lib/question-forms';
 
-/** What was typed and has not left, by agent: closing the box loses nothing. The chat keeps its own drafts. */
+/** The message typed and not sent, by agent: closing the box loses nothing. The chat keeps its own drafts. */
 const drafts = new Map<string, string>();
 onAccountSwitch(() => drafts.clear());
 
@@ -39,12 +39,16 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
   onOpenConversation: (agent: string, missionId: string) => void;
 }): ReactNode {
   const [, redraw] = useState(0);
+  // The chat's own form of that question: what was started there is here, and the other way round.
+  const form = useQuestionForm(question);
+  /** What the box is about. A message and a question of the same agent each have their sending and their error. */
+  const about = question?.id ?? agent;
   const [sending, setSending] = useState<Readonly<Record<string, Intent>>>({});
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   // At once, before any render: a second tap finds the first one.
   const busy = useRef(new Set<string>());
   const shown = useRef<string | null>(null);
-  shown.current = open ? agent : null;
+  shown.current = open ? about : null;
 
   const recipient = recipients.find((one) => one.id === agent) ?? { id: agent, name: agent };
   const write = (to: string, text: string): void => {
@@ -54,24 +58,24 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
   };
   const said = (message: string, mission: string): void => {
     toast.success(message, { action: { label: t('kitConversation.expand'), onClick: () => onOpenConversation(agent, mission) } });
-    if (shown.current === agent) onClose();
+    if (shown.current === about) onClose();
   };
-  /** In the box, or aloud once it is closed. */
+  /** In the box, or aloud once it shows something else. */
   const failed = (error: string): void => {
-    setErrors((now) => ({ ...now, [agent]: error }));
-    if (shown.current !== agent) toast.error(`${recipient.name} · ${error}`);
+    setErrors((now) => ({ ...now, [about]: error }));
+    if (shown.current !== about) toast.error(`${recipient.name} · ${error}`);
   };
-  /** One at a time for each agent. */
+  /** One at a time for each message and each question. */
   const once = async (intent: Intent, run: () => Promise<void>): Promise<void> => {
-    if (busy.current.has(agent)) return;
-    busy.current.add(agent);
-    setSending((now) => ({ ...now, [agent]: intent }));
-    setErrors(({ [agent]: _, ...now }) => now);
+    if (busy.current.has(about)) return;
+    busy.current.add(about);
+    setSending((now) => ({ ...now, [about]: intent }));
+    setErrors(({ [about]: _, ...now }) => now);
     try {
       await run();
     } finally {
-      busy.current.delete(agent);
-      setSending(({ [agent]: _, ...now }) => now);
+      busy.current.delete(about);
+      setSending(({ [about]: _, ...now }) => now);
     }
   };
 
@@ -82,16 +86,17 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
     write(agent, '');
     said(t('phoneBar.sent', { name: recipient.name }), sent.missionId);
   });
-  const answer = (asked: PendingQuestion, replies: readonly Reply[]) => once('ask', async () => {
-    const settled = await answerQuestion(asked, replies);
+  const answer = (asked: PendingQuestion) => once('ask', async () => {
+    const settled = await settleQuestionForm(asked.id, 'submit');
     if (settled.status === 'done') said(t('phoneBar.answered', { name: recipient.name }), asked.missionId);
     else if (settled.status === 'failed') failed(settled.error);
     else {
       // Answered elsewhere meanwhile, or no longer asked.
       toast.info(t('chatSurface.requestExpired'));
-      if (shown.current === agent) onClose();
+      if (shown.current === about) onClose();
     }
   });
+  const leaving = sending[about] ?? (form?.status === 'sending' ? 'ask' : undefined);
 
   return (
     <AskBox
@@ -110,16 +115,18 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
       value={drafts.get(agent) ?? ''}
       onChange={(text) => write(agent, text)}
       onSubmit={(intent, text) => void submit(intent, text)}
-      sending={sending[agent]}
-      error={errors[agent]}
+      sending={leaving}
+      error={errors[about]}
       onOpenConversation={() => { onClose(); onOpenConversation(agent, question?.missionId ?? missionId); }}
-      question={question && (
+      question={question && form && (
         <DecisionCard
           key={question.id}
           focusOnArrival
           className="bg-transparent p-0 pb-2"
-          busy={!!sending[agent]}
-          error={errors[agent]}
+          busy={!!leaving}
+          error={errors[about]}
+          progress={progressOf(form)}
+          onProgressChange={(progress) => keepProgress(question.id, progress)}
           questions={question.questions.map((q) => ({
             title: q.question,
             multiSelect: q.multiSelect,
@@ -129,7 +136,7 @@ export function AskAgent({ agent, missionId, question, open, recipients, onRecip
               actor: optionActor(option) ?? undefined,
             })),
           })) as unknown as Questions}
-          onAnswers={(replies) => void answer(question, replies)}
+          onAnswers={() => void answer(question)}
         />
       )}
     />

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerQuestion, askAgent, pendingQuestion } from './ask-agent';
-import { resetQuestionFormsForTest } from './question-forms';
+import { askAgent, keepProgress, pendingQuestion, progressOf } from './ask-agent';
+import { openQuestionForm, questionForm, resetQuestionFormsForTest, settleQuestionForm } from './question-forms';
 
 type Reply = Response | (() => never);
 
@@ -72,11 +72,14 @@ test('only a question is answered away from its conversation', async () => {
 
 test('an answer leaves once, and can leave again after a failure', async () => {
   resetQuestionFormsForTest();
-  const asked = { id: 'q1', missionId: 'm1', questions: QUESTIONS };
-  const replies = [{ selected: [1], text: '' }, { selected: [], text: 'It is calm' }];
-  const first = await daemon([Response.json({ error: 'broken' }, { status: 500 })], () => answerQuestion(asked, replies));
+  const progress = { index: 1, answers: [{ selected: [1], text: '' }, { selected: [], text: 'It is calm' }] };
+  openQuestionForm({ id: 'q1', missionId: 'm1', questions: QUESTIONS });
+  keepProgress('q1', progress);
+  assert.deepEqual(progressOf(questionForm('q1')!), progress, 'read back as it was kept');
+  const send = () => settleQuestionForm('q1', 'submit');
+  const first = await daemon([Response.json({ error: 'broken' }, { status: 500 })], send);
   assert.equal(first.result.status, 'failed');
-  const twice = await daemon([Response.json({ ok: true })], () => Promise.all([answerQuestion(asked, replies), answerQuestion(asked, replies)]));
+  const twice = await daemon([Response.json({ ok: true })], () => Promise.all([send(), send()]));
   assert.deepEqual(twice.result.map((one) => one.status), ['done', 'busy']);
   const [url, body] = twice.calls[0]!;
   assert.equal(url, '/api/ui/permissions/q1/resolve');
