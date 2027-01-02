@@ -430,6 +430,7 @@ function ChatComposer() {
         : pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0 || reply ? i18n('modelCompare.blocked.attachments')
           : !input.trim() && quotes.length === 0 ? i18n('modelCompare.blocked.empty')
             : null,
+    starting: comparisonStarting,
     start: async (models) => {
       const request = textWithQuotes(input, quotes);
       const started = await compareModels(models);

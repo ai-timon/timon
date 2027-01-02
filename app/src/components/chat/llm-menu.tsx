@@ -316,6 +316,8 @@ export function LlmMenu({
 export type LlmMenuCompare = {
   /** Why nothing can be compared now, in a few words; `null` when it can. */
   blocked: string | null;
+  /** A request of this conversation is on its way to several models. */
+  starting?: boolean;
   /** Sends the request being written; `false` when it was refused, and says why itself. */
   start: (models: readonly ModelPick[]) => Promise<boolean>;
 };
@@ -325,14 +327,17 @@ function useCompareChoice(missionId: string | null, compare: LlmMenuCompare | un
   const [picks, setPicks] = useState<readonly ModelPick[] | null>(null);
   const [backends, setBackends] = useState<ReadonlySet<string>>(new Set());
   const [entering, setEntering] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const starting = compare?.starting === true;
   const filter = useCallback<ModelPickerFilter>((backend) => backends.has(backend.id), [backends]);
-  /** Closed while the daemon was asked: its answer no longer opens the choice. */
+  /** Left while the daemon was asked: its answer no longer touches the choice. */
   const asked = useRef(0);
-  const leave = () => {
+  const leave = useCallback(() => {
     asked.current += 1;
     setPicks(null);
-  };
+    setEntering(false);
+  }, []);
+  // The menu outlives the conversation: what was ticked for one is not for the next.
+  useEffect(() => leave, [missionId, leave]);
   return {
     picks,
     filter,
@@ -353,7 +358,7 @@ function useCompareChoice(missionId: string | null, compare: LlmMenuCompare | un
       } catch (err) {
         toast.error((err as Error).message);
       } finally {
-        setEntering(false);
+        if (ask === asked.current) setEntering(false);
       }
     },
     toggle(pick: ModelPick): void {
@@ -365,14 +370,11 @@ function useCompareChoice(missionId: string | null, compare: LlmMenuCompare | un
         return before.length < MAX_COMPARED ? [...before, pick] : before;
       });
     },
+    /** `true`: the menu is done. Not when another conversation took it over meanwhile. */
     async run(): Promise<boolean> {
       if (!compare || !picks || starting) return false;
-      setStarting(true);
-      try {
-        return await compare.start(picks);
-      } finally {
-        setStarting(false);
-      }
+      const ask = asked.current;
+      return await compare.start(picks) && ask === asked.current;
     },
   };
 }
