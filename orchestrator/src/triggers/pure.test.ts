@@ -6,6 +6,7 @@ import { lookup, type TriggerInput } from './payload.js';
 import { renderTemplate } from './template.js';
 import { generateSecret, publicHeaders, signGeneric, verifySignature } from './signature.js';
 import { rateLimiter } from './limiter.js';
+import { scheduleCadenceProblem, scheduleConfigSchema } from './schema.js';
 
 const input: TriggerInput = {
   body: {
@@ -130,6 +131,32 @@ test('generic V2: timestamp signed with the body, replay window enforced', () =>
 test('credential headers never reach filters, templates or the journal', () => {
   const kept = publicHeaders({ 'X-Gitlab-Token': 's', Authorization: 'Bearer x', 'X-Hub-Signature-256': 'h', 'Webhook-Signature': 'w', 'X-Timon-Signature': 't', 'X-GitHub-Event': 'push' });
   assert.deepEqual(kept, { 'x-github-event': 'push' });
+});
+
+test('schedule: an unknown time zone is refused on `tz`, a valid or absent one accepted', () => {
+  const cron = '0 9 * * *';
+  for (const tz of ['Not/A_Real_Zone', 'UTC+2', 'America/NewYork', '']) {
+    const parsed = scheduleConfigSchema.safeParse({ cron, tz });
+    assert.equal(parsed.success, false, `${JSON.stringify(tz)} must be refused`);
+    assert.ok(parsed.error?.issues.every((issue) => issue.path.join('.') === 'tz'));
+    if (tz) assert.match(String(parsed.error?.issues[0]?.message), /invalid time zone/);
+  }
+  for (const tz of ['UTC', 'Europe/Kyiv', 'Europe/Paris', 'America/New_York', undefined]) {
+    assert.equal(scheduleConfigSchema.safeParse({ cron, tz }).success, true, `${tz} must be accepted`);
+  }
+});
+
+test('schedule: a broken cron is still refused, with or without a time zone', () => {
+  for (const config of [{ cron: 'nope' }, { cron: '0 0 30 2 *', tz: 'UTC' }]) {
+    const parsed = scheduleConfigSchema.safeParse(config);
+    assert.equal(parsed.success, false);
+    assert.match(String(parsed.error?.issues[0]?.message), /^invalid cron: /);
+  }
+});
+
+test('schedule cadence: an unknown time zone never throws, the seconds field alone decides', () => {
+  assert.equal(scheduleCadenceProblem('0 9 * * *', 'Not/A_Real_Zone'), null);
+  assert.match(String(scheduleCadenceProblem('*/5 * * * * *', 'Not/A_Real_Zone')), /at most once a minute/);
 });
 
 test('rate limiter: per-key ceilings, reset every window', () => {
