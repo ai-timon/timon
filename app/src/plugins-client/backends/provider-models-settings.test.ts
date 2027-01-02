@@ -125,6 +125,17 @@ test('a provider page edits its models and its own settings, each saved apart', 
     assert.equal(count(), '2 of 3 models appear in the selector');
     assert.deepEqual(rows(), ['opus', 'haiku', 'sonnet']);
 
+    const onlyVisible = () => buttonIn(section('models'), 'Only models in the selector');
+    await click(onlyVisible()!);
+    assert.deepEqual(rows(), ['opus', 'sonnet']);
+    await type(section('models')!.querySelector('input[type="search"]') as HTMLInputElement, 'hai');
+    assert.deepEqual(rows(), []);
+    assert.match(section('models')!.textContent ?? '', /No model in the selector matches these filters\./);
+    assert.ok(buttonIn(section('models'), 'Show all'), 'bulk actions still reach hidden search matches');
+    await click(onlyVisible()!);
+    assert.deepEqual(rows(), ['haiku']);
+    await type(section('models')!.querySelector('input[type="search"]') as HTMLInputElement, '');
+
     await type(section('models')!.querySelector('input[type="search"]') as HTMLInputElement, 'hai');
     assert.deepEqual(rows(), ['haiku']);
     assert.equal(section('models')!.querySelectorAll('input:not([type="search"])').length, 0, 'the list reads, it is not a grid of fields');

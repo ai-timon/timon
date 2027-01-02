@@ -69,6 +69,7 @@ export function ProviderModelsSection(): ReactElement | null {
   const page = useProviderPage();
   const { backends, protocols, reload } = useProviderBackends(page?.provider.backends.map((backend) => backend.id) ?? []);
   const [query, setQuery] = useState('');
+  const [onlyVisible, setOnlyVisible] = useState(false);
   if (!page || backends.length === 0) return null;
 
   const saved = async (): Promise<void> => {
@@ -80,17 +81,20 @@ export function ProviderModelsSection(): ReactElement | null {
     <ProviderSection title={t('providerPage.models.title')}>
       {backends.map((backend, index) => (
         <BackendModels key={backend.id} backend={backend} protocols={protocols} query={query} onQuery={setQuery}
+          onlyVisible={onlyVisible} onOnlyVisible={setOnlyVisible}
           searchable={index === 0} titled={backends.length > 1} onSaved={saved} />
       ))}
     </ProviderSection>
   );
 }
 
-function BackendModels({ backend, protocols, query, onQuery, searchable, titled, onSaved }: {
+function BackendModels({ backend, protocols, query, onQuery, onlyVisible, onOnlyVisible, searchable, titled, onSaved }: {
   backend: CustomBackend;
   protocols: readonly ProtocolOption[];
   query: string;
   onQuery: (query: string) => void;
+  onlyVisible: boolean;
+  onOnlyVisible: (only: boolean) => void;
   /** The one search of the section sits under the first list's count. */
   searchable: boolean;
   /** Several backends on one page: each list says whose it is. */
@@ -137,7 +141,8 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
 
   const list: ModelList = { models: draft.models, defaultModel: draft.defaultModel };
   const visible = draft.models.filter((model) => modelMatches(model, query));
-  // Show all / Hide all act on what the search shows, the whole list without one.
+  const rows = onlyVisible ? visible.filter((model) => !model.hidden) : visible;
+  // Bulk actions keep every search match, including rows hidden by the display filter.
   const allShown = visible.every((model) => !model.hidden);
 
   const setAllVisibility = async (): Promise<void> => {
@@ -166,13 +171,19 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
           <DropdownMenuItem onSelect={() => setListing(true)}>{t('providerPage.models.editList')}</DropdownMenuItem>
         </>}
       />
-      {searchable && total > 0 ? (
-        <label className="relative mx-1 flex items-center">
-          <Search aria-hidden className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" />
-          <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)}
-            aria-label={t('providerPage.models.search')} placeholder={t('providerPage.models.search')}
-            className="h-8 border-0 bg-background pl-8 text-[13px] md:text-[13px]" />
-        </label>
+      {searchable && total > 0 && !listing ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative mx-1 flex items-center">
+            <Search aria-hidden className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" />
+            <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)}
+              aria-label={t('providerPage.models.search')} placeholder={t('providerPage.models.search')}
+              className="h-8 border-0 bg-background pl-8 text-[13px] md:text-[13px]" />
+          </label>
+          <Button type="button" size="sm" variant={onlyVisible ? 'default' : 'ghost'} className="h-8 text-xs"
+            aria-pressed={onlyVisible} onClick={() => onOnlyVisible(!onlyVisible)}>
+            {t('providerPage.models.onlyVisible')}
+          </Button>
+        </div>
       ) : null}
 
       {listing ? (
@@ -194,8 +205,8 @@ function BackendModels({ backend, protocols, query, onQuery, searchable, titled,
       ) : (
         <>
           {total === 0 ? <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('providerPage.models.empty')}</p> : null}
-          {total > 0 && visible.length === 0 ? <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t('backendsSettings.models.noMatch')}</p> : null}
-          {visible.map((model) => (
+          {total > 0 && rows.length === 0 ? <p className="m-0 px-3 py-2.5 text-xs text-muted-foreground">{t(visible.length === 0 ? 'backendsSettings.models.noMatch' : 'providerPage.models.noVisible')}</p> : null}
+          {rows.map((model) => (
             <ModelRow key={model.slug} model={model} isDefault={model.slug === draft.defaultModel} busy={busy}
               onVisible={(on) => void commit(withVisibility(list, model.slug, !on))}
               onDefault={() => void commit({ models: draft.models.map((entry) => (entry.slug === model.slug ? { ...entry, hidden: false } : entry)), defaultModel: model.slug })}
