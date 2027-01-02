@@ -3,7 +3,7 @@ import { createTestAccount, grantTestPermissions } from '../../tests/helpers/acc
 import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,8 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.env.TIMON_MEMBERS_USE_HOST_SIGNIN = '1';
 await import('../../tests/helpers/claude-provider.js');
 const { getHost } = await import('../host/index.js');
-const { killAgent, upsertAgent } = await import('../agent.js');
+const { bus } = await import('../bus.js');
+const { killAgent, sendToAgent, upsertAgent } = await import('../agent.js');
 const { dbApi } = await import('../db.js');
 const { requestPermission, listPending } = await import('../permissions.js');
 const { integrationRegistries, grantIntegrationPermissions } = await import('./integration-host.js');
@@ -81,6 +82,9 @@ after(async () => {
   for (const row of dbApi.listRunningMissions()) killAgent(row.id, { source: 'test' });
   await runtime.stop(); stopPlugin(); host.spawn = realSpawn;
 });
+
+/** The live missions of one test would use up the ceiling of the next ones. */
+afterEach(() => { for (const row of dbApi.listRunningMissions()) killAgent(row.id, { source: 'test' }); });
 
 async function connected() {
   const user = createTestAccount(dbApi, { email: `${randomUUID()}@example.test`, name: 'Owner', passwordHash: 'unused' });
@@ -239,4 +243,124 @@ test('a mission that is gone gives its place to a new one', { timeout: 60_000 },
   const second = await say({ text: 'after' });
   assert.notEqual(await started(second), missionId);
   finish('again'); await settled(second);
+});
+
+/** What `wake.ts` does when work the mission started comes back. */
+const wakeWith = async (missionId: string, kind: 'mission_return' | 'task_return' | 'wake' | 'agent', message_ids?: string[]) =>
+  assert.equal(await sendToAgent(missionId, 'The work came back.', undefined, { kind, from: 'child.agent', ...(message_ids ? { message_ids } : {}) }), 'delivered');
+const rowsOf = (missionId: string) => runtime.service.store.db.prepare('SELECT * FROM receipts WHERE mission_id=? ORDER BY rowid').all(missionId) as ReturnType<typeof receipt>[];
+async function allDelivered(missionId: string): Promise<void> {
+  await waitUntil(() => { runtime.service.store.db.prepare('UPDATE receipts SET next_at=0').run(); return rowsOf(missionId).every((row) => row.stage === 'delivered'); }, 'every reply');
+}
+const since = (from: number, replyContext: string) => sends.slice(from).filter((reply) => reply.replyContext === replyContext).map((reply) => reply.text);
+
+test('#1216: each return that wakes the mission gets its answer to the chat, in order and once', { timeout: 60_000 }, async () => {
+  const { say } = await connected();
+  const from = sends.length;
+  const first = await say({ text: 'delegate this', replyContext: 'returns' });
+  const missionId = await started(first);
+  finish('started, I will report back'); await settled(first);
+
+  await wakeWith(missionId, 'mission_return'); finish('first child is done');
+  await waitUntil(() => since(from, 'returns').length === 2, 'the answer to the first return');
+  await wakeWith(missionId, 'task_return'); finish('second child is done');
+  await waitUntil(() => since(from, 'returns').length === 3, 'the answer to the second return');
+  await wakeWith(missionId, 'wake'); finish('all done');
+  const expected = ['started, I will report back', 'first child is done', 'second child is done', 'all done'];
+  await waitUntil(() => since(from, 'returns').length === 4, 'the answer to the recap');
+  assert.deepEqual(since(from, 'returns'), expected);
+
+  // Neither the same events again, nor another start of the runtime, send anything twice.
+  const replay = () => {
+    for (const event of dbApi.listEvents(missionId).filter((one) => one.type === 'user')) {
+      bus.publish({ kind: 'event', missionId, type: 'user', timestamp: event.timestamp, payload: JSON.parse(event.payload), id: event.id });
+    }
+    bus.publish({ kind: 'turn_complete', missionId });
+    bus.publish({ kind: 'mission_complete', missionId, status: 'completed', exitCode: 0 });
+  };
+  replay(); await allDelivered(missionId);
+  await runtime.stop(); runtime = startIntegrationRuntime();
+  replay(); await allDelivered(missionId);
+  assert.equal(await runtime.service.processReply(), false);
+  assert.deepEqual(since(from, 'returns'), expected);
+  assert.equal(rowsOf(missionId).length, 4);
+
+  // The conversation goes on as before.
+  const next = await say({ text: 'thanks', replyContext: 'returns' });
+  await waitUntil(() => sinks.size > 0 && receipt(next).mission_id === missionId, 'the next message');
+  finish('you are welcome'); await settled(next);
+  assert.deepEqual(since(from, 'returns'), [...expected, 'you are welcome']);
+});
+
+test('#1216: a return read in the turn of a message adds no second answer', { timeout: 60_000 }, async () => {
+  const { say } = await connected();
+  const from = sends.length;
+  const first = await say({ text: 'quick one', replyContext: 'merged' });
+  const missionId = await started(first);
+  await wakeWith(missionId, 'mission_return');
+  finish('one answer for both'); await settled(first); await allDelivered(missionId);
+  assert.deepEqual(since(from, 'merged'), ['one answer for both']);
+});
+
+test('#1216: a picture shown after a return follows its answer', { timeout: 60_000 }, async () => {
+  const { showMissionMedia } = await import('../plugins-bundled/missions/routes.js');
+  const { say } = await connected();
+  const from = sends.length;
+  const first = await say({ replyContext: 'pictures' });
+  const missionId = await started(first);
+  finish('working on it'); await settled(first);
+  await wakeWith(missionId, 'mission_return');
+  const src = (marker: number) => `data:image/jpeg;base64,${Buffer.from([255, 216, 255, marker]).toString('base64')}`;
+  const mission = dbApi.getMission(missionId)!;
+  assert.equal((await showMissionMedia(mission, { src: src(7) }, { byAgent: true })).status, 201);
+  assert.equal((await showMissionMedia(mission, { src: src(8) })).status, 201, 'the owner can show it in Timon');
+  finish('here it is');
+  await waitUntil(() => since(from, 'pictures').length >= 3, 'the picture'); await allDelivered(missionId);
+  const steps = sends.slice(from).filter((reply) => reply.replyContext === 'pictures');
+  assert.deepEqual(steps.map((reply) => reply.text), ['working on it', 'here it is', '']);
+  assert.deepEqual([...steps[2]!.attachments![0]!.data], [255, 216, 255, 7]);
+});
+
+test('#1216: what somebody typed in Timon, or another agent asked, is not answered in the chat', { timeout: 60_000 }, async () => {
+  const { say } = await connected();
+  const from = sends.length;
+  const first = await say({ replyContext: 'private' });
+  const missionId = await started(first);
+  finish('hello'); await settled(first);
+  assert.equal(await sendToAgent(missionId, 'typed in Timon'), 'delivered'); finish('for the owner only');
+  await wakeWith(missionId, 'agent'); finish('for the other agent only');
+  assert.equal(rowsOf(missionId).length, 1);
+
+  // Its own question to another agent is different: the reply goes on with the work of the chat.
+  const ask = (id: string, toMission: string | null, kind: 'request' | 'response', inReplyTo?: string) => dbApi.enqueueMessage({
+    id, fromMission: missionId, fromAgent: 'child.agent', toAgent: agent, toMission, kind, payload: 'text', ...(inReplyTo ? { inReplyTo } : {}),
+  } as Parameters<typeof dbApi.enqueueMessage>[0]);
+  const [question, reply] = [randomUUID(), randomUUID()];
+  ask(question, null, 'request'); ask(reply, missionId, 'response', question);
+  dbApi.pickMessage(question); dbApi.pickMessage(reply);
+  await wakeWith(missionId, 'agent', [reply]); finish('the other agent agrees');
+  await allDelivered(missionId);
+  assert.deepEqual(since(from, 'private'), ['hello', 'the other agent agrees']);
+});
+
+test('#1216: a return to a mission no connection opened is left alone', { timeout: 60_000 }, async () => {
+  const { connection, user } = await connected();
+  const count = () => (runtime.service.store.db.prepare('SELECT COUNT(*) AS n FROM receipts').get() as { n: number }).n;
+  const before = count();
+  const origin = { kind: 'mission_return', from: 'child.agent' };
+  const wake = (missionId: string) => {
+    const { id, timestamp } = dbApi.insertEvent(missionId, 'user', { type: 'user', message: { role: 'user', content: 'back' }, origin });
+    bus.publish({ kind: 'event', missionId, type: 'user', timestamp, payload: { origin }, id });
+    bus.publish({ kind: 'turn_complete', missionId });
+  };
+  const typed = randomUUID();
+  dbApi.createMission(typed, agent, 'typed', { channel: 'ui', meta: {} } as unknown as Parameters<typeof dbApi.createMission>[3], user.id);
+  // Names the connection, but no message of it is in there.
+  const empty = randomUUID();
+  dbApi.createMission(empty, agent, 'empty', { channel: `plugin:${pluginId}`, meta: { integration_connection_id: connection.id } }, user.id);
+  for (const id of [typed, empty, randomUUID()]) {
+    if (dbApi.getMission(id)) wake(id);
+    else bus.publish({ kind: 'event', missionId: id, type: 'user', timestamp: Date.now(), payload: { origin }, id: 1 });
+  }
+  assert.equal(count(), before);
 });

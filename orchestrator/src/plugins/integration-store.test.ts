@@ -230,3 +230,106 @@ test('TODO #631: a database from before the dead-letter opens and keeps its rece
     s.close();
   }
 });
+
+const connection = { id: 'c1', pluginId: 'p', identity: { ownerUserId: 'u' }, transport: 't', agent: 'a', config: {}, secretRefs: {}, enabled: true, revision: 1 };
+/** A delivered message of mission `m1`. */
+function answered(s: IntegrationStore, conversationKey?: string) {
+  s.db.prepare('UPDATE connections SET definition=?').run(JSON.stringify(connection));
+  const { id } = s.accept(connection, { externalId: 'first', text: 'hi', replyContext: { room: 1 }, ...(conversationKey ? { conversationKey } : {}) }, 1);
+  s.attachMission(s.claim('inbox', 2)!, 'm1', 2);
+  const row = s.claim('reply', 3)!;
+  s.saveReplyText(row, 'started', null, 'done', 11, 3);
+  s.saveDelivery(row, null, true, null, 3);
+  return s.getReceipt(id)!;
+}
+
+test('#1216: a return opens one receipt per event, where the message it follows was answered', () => {
+  const s = store();
+  try {
+    const origin = answered(s, 'talk');
+    s.updateConnection({ ...connection, agent: 'other', config: { renewed: true }, revision: 2 }, 1);
+    assert.equal(s.followTurn(origin, 'm1', 20, 4), true);
+    assert.equal(s.followTurn(origin, 'm1', 20, 5), false);
+    const row = s.claim('reply', 6)!;
+    assert.deepEqual([row.mission_id, row.turn_event, row.conversation_key, row.message], ['m1', 20, 'talk', origin.message]);
+    const used = JSON.parse(row.connection) as typeof connection;
+    assert.deepEqual([used.agent, used.config], ['a', { renewed: true }], 'the settings of today, the agent of the mission');
+    s.saveReplyText(row, 'done', null, 'done', 21, 7);
+    s.saveDelivery(row, null, true, null, 7);
+    assert.equal(s.followTurn(origin, 'm1', 20, 8), false, 'delivered, it still counts');
+    assert.equal(s.claim('reply', Number.MAX_SAFE_INTEGER), undefined);
+    s.removeConnection('c1');
+    assert.equal(s.followTurn(origin, 'm1', 30, 9), false);
+  } finally {
+    s.close();
+  }
+});
+
+test('#1216: returns of one mission are answered in order, with or without a conversation', () => {
+  for (const key of [undefined, 'talk']) {
+    const s = store();
+    try {
+      const origin = answered(s, key);
+      s.followTurn(origin, 'm1', 20, 4);
+      s.followTurn(origin, 'm1', 30, 4);
+      const first = s.claim('reply', 5)!;
+      assert.equal(first.turn_event, 20);
+      assert.equal(s.claim('reply', 5), undefined, 'the second waits');
+      s.saveReplyText(first, 'one', null, 'done', 21, 6);
+      s.defer(first, true, 6, 'provider down');
+      assert.equal(s.claim('reply', 7), undefined, 'also while the first is tried again');
+      const again = s.claim('reply', 1_000_000)!;
+      assert.equal(again.turn_event, 20);
+      s.saveDelivery(again, null, true, null, 1_000_001);
+      assert.equal(s.claim('reply', 1_000_002)!.turn_event, 30);
+    } finally {
+      s.close();
+    }
+  }
+});
+
+test('#1216: one answer event is sent by one receipt', () => {
+  const s = store();
+  try {
+    const origin = answered(s);
+    s.followTurn(origin, 'm1', 10, 4);
+    const row = s.claim('reply', 5)!;
+    assert.equal(s.settleShared(row, 12, 6), false, 'an answer of its own');
+    assert.equal(s.settleShared({ ...row, lease: 'someone-else' }, 11, 6), false);
+    assert.equal(s.settleShared(row, 11, 6), true);
+    assert.equal(s.getReceipt(row.id)!.stage, 'delivered');
+  } finally {
+    s.close();
+  }
+});
+
+test('#1216: returns do not use up the messages a connection may receive', () => {
+  const s = store();
+  try {
+    const origin = answered(s);
+    for (let event = 20; event < 60; event++) s.followTurn(origin, 'm1', event, 4);
+    assert.ok(s.accept(connection, { externalId: 'next', text: 'hi', replyContext: null }, 5));
+  } finally {
+    s.close();
+  }
+});
+
+test('#1216: a database from before the returns opens, keeps its receipts and follows them', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'integration-store-')), 'integrations.db');
+  const before = new IntegrationStore(path);
+  before.db.prepare('INSERT INTO connections VALUES (?,?,?,?,?)').run('c1', 'p', 'u', 1, JSON.stringify(connection));
+  const { id } = answered(before);
+  before.db.exec('DROP INDEX receipt_answer; ALTER TABLE receipts DROP COLUMN turn_event; ALTER TABLE receipts DROP COLUMN answer_event;');
+  before.close();
+  for (let opened = 0; opened < 2; opened++) {
+    const s = new IntegrationStore(path);
+    try {
+      const old = s.getReceipt(id)!;
+      assert.deepEqual([old.stage, old.reply_text, old.turn_event, old.answer_event], ['delivered', 'started', null, null]);
+      assert.equal(s.followTurn(old, 'm1', 20), opened === 0);
+      assert.equal((s.db.prepare('SELECT COUNT(*) AS n FROM receipts').get() as { n: number }).n, 2);
+    } finally {
+      s.close();
+    }
+  }
+});

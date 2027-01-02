@@ -142,9 +142,12 @@ const path = await ctx.connections.inboundPath(connection.id)   // give the serv
 - **Secrets** are vault names in `secretRefs`, never values in `config`. `context.secret(name)` resolves only a name the connection declares, granted to your plugin, with `secrets:read`.
 - **The incoming address** is public: knowing it is not authentication. `receive` must check the signature, its freshness and the allowed senders. Throwing answers `401` without your error's text; `null` acknowledges an event you ignore. `inboundPath` is a path of the daemon: resolve it against the address your service can reach, not against your plugin's routes.
 - **Reception is durable**: a valid message is stored before the service gets its `202`, and the same `externalId` never starts two missions, even after a restart. Bodies are limited to 256 KiB and texts to 64 000 characters; a connection accepts 30 new messages a minute.
+- **One message can get several answers.** When work the agent handed over comes
+  back, its new answer goes through `send` with the `replyContext` of that
+  message and another `idempotencyKey`, without a new `onAccepted`.
 - **Text delivery is at least once.** Each `send` does one bounded step and returns `{ done, checkpoint }`. Timon stores the checkpoint before calling it again, so a long answer can go in fragments. If the daemon stops after your service accepted a fragment but before the checkpoint, that fragment is sent again. Pass `idempotencyKey` to the service, or deduplicate.
 - **What it needs**: starting the mission needs `missions:spawn` and the operator's approval in `pluginPolicy.spawn`; reading the answer needs `missions:read` ([Permissions](permissions.md)).
-- Without a `conversationKey`, each message starts a mission of its own, and only its first answer is sent.
+- Without a `conversationKey`, each message starts a mission of its own, and only the answer to that message and those to the work it handed over are sent.
 
 ### Listening to a messaging service (API 41)
 

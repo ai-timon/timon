@@ -10,6 +10,7 @@ import { redactDeep } from '../secrets/redact.js';
 import { describeCardCarriage } from '../ui-documents/model.js';
 import { cardFits, oversizedCardNote } from './integration-cards.js';
 import { visibleLabel } from '../third-party-text.js';
+import { turnOpener } from '../mission-wait.js';
 import type { UserEventOrigin } from '../user-origin.js';
 import { assertSpawnAllowed, assertSpawnApproved } from './policy.js';
 import { assertIntegrationPermission, integrationRegistries, integrationRequestIdentity } from './integration-host.js';
@@ -54,6 +55,33 @@ function turnStart(missionId: string, receiptId: string): number | undefined {
     columns: 'id', where: "type='user' AND json_valid(payload) AND json_extract(payload,'$.origin.receipt_id')=?", params: [receiptId], order: 'DESC', limit: 1,
   }) as { id: number }[];
   return row?.id;
+}
+/** The last message of a connection the agent got before an event of its mission. */
+function messageBefore(missionId: string, event: number): { id: number; receiptId: string | null } | undefined {
+  const [row] = dbApi.scanMissionEvents(missionId, {
+    columns: "id, json_extract(payload,'$.origin.receipt_id') AS receiptId",
+    where: "type='user' AND id<? AND json_valid(payload) AND json_extract(payload,'$.origin.kind')='channel'", params: [event], order: 'DESC', limit: 1,
+  }) as { id: number; receiptId: string | null }[];
+  return row;
+}
+/**
+ * Did work the mission started open this turn? Its answer then belongs to the
+ * chat, like that of a message. Another agent's own question does not.
+ */
+function bringsWorkBack(missionId: string, payload: unknown): boolean {
+  const kind = (payload as { origin?: { kind?: unknown } } | null)?.origin?.kind;
+  return kind === 'mission_return' || kind === 'task_return' || kind === 'wake' || (kind === 'agent' && turnOpener(missionId) === 'results');
+}
+/** Opens the receipt of a turn no message opened, in the chat of the last message before it. */
+function followReturn(store: IntegrationStore, missionId: string, event: number, payload: unknown): void {
+  // Tool results are `user` events too: the origin is read before the database.
+  if (!bringsWorkBack(missionId, payload)) return;
+  const connectionId = connectionOfMission(dbApi.getMission(missionId));
+  const connection = connectionId === undefined ? undefined : store.getConnection(connectionId);
+  if (!connection || !ownMission(connection, missionId)) return;
+  const receiptId = messageBefore(missionId, event)?.receiptId;
+  const origin = receiptId ? store.getReceipt(receiptId) : undefined;
+  if (origin?.connection_id === connection.id) store.followTurn(origin, missionId, event);
 }
 
 const HOUR_MS = 3_600_000;
@@ -167,18 +195,21 @@ export function daemonIntegrationHost(): IntegrationHost {
       });
       return outcome;
     },
-    async mission(id, ownerUserId, receiptId) {
+    async mission(id, ownerUserId, receiptId, turnEvent = null) {
       const mission = dbApi.getMission(id, { id: ownerUserId, isSuperadmin: false, permissions: [] });
       if (!mission) return;
       const { listPending } = await import('../permissions.js');
-      const start = turnStart(id, receiptId);
+      const start = turnEvent ?? turnStart(id, receiptId);
+      // What the agent shows is marked with the last message, also in a turn that came after it.
+      const shownFor = turnEvent === null ? start : messageBefore(id, turnEvent)?.id;
       const rows = dbApi.scanMissionEvents(id, {
         columns: 'id, type, payload',
         where: "id>? AND (type IN ('assistant','result','ui_document') OR (type='media' AND json_valid(payload) AND json_extract(payload,'$.agentTurn')=?))",
-        params: [start ?? 0, start ?? -1], order: 'ASC',
-      }) as { type: string; payload: string }[];
+        params: [start ?? 0, shownFor ?? -1], order: 'ASC',
+      }) as { id: number; type: string; payload: string }[];
       return {
         status: mission.status, waiting: listPending(id).length > 0,
+        answerEvent: rows.find((event) => event.type === 'result')?.id,
         events: rows.map((event) => ({ type: event.type, payload: JSON.parse(event.payload) as unknown })),
       };
     },
@@ -277,7 +308,9 @@ function followMissions(service: IntegrationService): () => void {
   const onEvent = (event: BusEvent): void => {
     try {
       if (event.kind === 'turn_complete' || event.kind === 'mission_complete') { service.store.wake(event.missionId); return; }
-      if (event.kind !== 'event' || !event.type.startsWith('permission_')) return;
+      if (event.kind !== 'event') return;
+      if (event.type === 'user' && event.id !== undefined) { followReturn(service.store, event.missionId, event.id, event.payload); return; }
+      if (!event.type.startsWith('permission_')) return;
       const payload = event.payload && typeof event.payload === 'object' ? event.payload as Record<string, unknown> : {};
       if (event.type === 'permission_request') {
         if (!connectionOfMission(dbApi.getMission(event.missionId))) return;
@@ -299,7 +332,9 @@ export function cardCarriageNote(store: IntegrationStore, mission: MissionRow, h
   if (!connectionId) return;
   const [latest] = dbApi.scanMissionEvents(mission.id, { columns: 'payload', where: "type='user'", order: 'DESC', limit: 1 }) as { payload: string }[];
   // Somebody typing in Timon opened this turn: nothing of it goes to the service.
-  if (!latest || (JSON.parse(latest.payload) as { origin?: { kind?: unknown } }).origin?.kind !== 'channel') return;
+  if (!latest) return;
+  const payload = JSON.parse(latest.payload) as { origin?: { kind?: unknown } };
+  if (payload.origin?.kind !== 'channel' && !bringsWorkBack(mission.id, payload)) return;
   const connection = store.getConnection(connectionId);
   if (!connection?.enabled) return;
   const limits = integrationRegistries.transports.get(connection.transport)?.definition.cards;

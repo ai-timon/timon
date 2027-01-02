@@ -39,6 +39,7 @@ The relay passes messages on without storing them. If the Timon app is not avail
 - Each private chat, group and topic is a conversation of its own. After 30 minutes without a message, the next one starts a new mission.
 - Send `/new` to start again at once, and `/stop` to stop what is running. In a group, write `/new@your_bot` and `/stop@your_bot`.
 - You can attach files to a message, up to 18 MB each. The images and videos the agent shows in its answer arrive after its words, in the same chat or topic.
+- When the agent hands work to another one, what it writes once that work is done arrives in the same chat, after its first answer.
 - When the agent asks a question, its choices are buttons, and you can also answer in your own words. Only the owner can allow or deny an action.
 
 A reaction on your message says where it is: 👀 received, 👍 answered, 😢 failed, 👌 stopped.

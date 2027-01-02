@@ -12,6 +12,7 @@ import Database from 'better-sqlite3';
 import { systemApi } from '../../tests/helpers/system-api.js';
 import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { startMessagingDaemon } from '../../tests/helpers/messaging-daemon.js';
+import { bus } from '../bus.js';
 import { dbApi } from '../db.js';
 import { CHANNELS_DIR, TIMON_HOME } from '../paths.js';
 import { packagedSettings } from '../kernel/legacy-ids.js';
@@ -555,4 +556,34 @@ test('the bridge sends what a tap submits, and nothing without a tap', async () 
   reply = null;
   await assert.rejects(click(undefined), /No answer/);
   assert.equal(requests.at(-1), '!{}');
+});
+
+test('#1216: the answer written when delegated work comes back reaches the topic that asked, once', async t => {
+  const { daemon, connect, pending, of } = await setup(t);
+  const id = await connect();
+  await daemon.connection('PUT', id, 'places', { id: '-5', name: 'Team', kind: 'group', members: 'everyone', post: false });
+  const msg = message(1, -5, '@test_bot delegate this');
+  pending.push({ ...msg, message: { ...msg.message, is_topic_message: true, message_thread_id: 17, entities: [{ type: 'mention', offset: 0, length: 9 }] } });
+  await daemon.until(() => daemon.receipts().some(r => r.stage === 'delivered'), 'the first answer');
+  const { missionId } = daemon.prompts[0]!;
+  const comesBack = (answer: string) => {
+    const payload = { type: 'user', message: { role: 'user', content: 'The work came back.' }, origin: { kind: 'mission_return', from: 'child.agent' } };
+    const { id: event, timestamp } = dbApi.insertEvent(missionId, 'user', payload);
+    const publish = () => { bus.publish({ kind: 'event', missionId, type: 'user', timestamp, payload, id: event }); };
+    publish();
+    dbApi.insertEvent(missionId, 'result', { result: answer });
+    bus.publish({ kind: 'turn_complete', missionId });
+    return publish;
+  };
+  const again = comesBack('the work is done');
+  // Recorded too: a text cut between the two is sent again by design.
+  await daemon.until(() => daemon.receipts().length === 2 && daemon.receipts().every(r => r.stage === 'delivered'), 'the answer to the return');
+  const [first, second] = of('sendMessage').map(c => c.args);
+  assert.equal(second!.text, 'the work is done');
+  for (const field of ['chat_id', 'message_thread_id', 'reply_parameters']) assert.deepEqual(second![field], first![field], field);
+  await daemon.restart();
+  again();
+  comesBack('and the rest too');
+  await daemon.until(() => daemon.receipts().length === 3 && daemon.receipts().every(r => r.stage === 'delivered'), 'the last answer');
+  assert.deepEqual(of('sendMessage').map(c => c.args.text), ['the answer', 'the work is done', 'and the rest too']);
 });

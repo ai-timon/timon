@@ -504,3 +504,42 @@ test('TODO #631: a replay does not bypass a capability lost in the meantime', as
   assert.equal(f.missions.size, 0, 'the worker checks the permission again');
   assert.match(f.store.getReceipt(row.id)!.last_error ?? '', /Missing missions:spawn/);
 });
+
+test('#1216: the answer to a return survives a failed send and a restart, and leaves once', async () => {
+  let fail = false;
+  const sent: PluginTransportReply[] = [];
+  const f = await fixture({ send: (_context, reply) => { if (fail) throw new Error('provider down'); sent.push(reply); return { done: true, checkpoint: null }; } }, {
+    mission: async (_id, _owner, _receiptId, turnEvent) => turnEvent === null
+      ? { status: 'running', answerEvent: 11, events: [{ type: 'result', payload: { result: 'started' } }] }
+      : { status: 'running', answerEvent: 21, events: [{ type: 'result', payload: { result: 'the work is done' } }] },
+  });
+  const row = await f.service.receive(f.connection.id, request); assert.ok(row);
+  await f.service.processInbox(); await f.service.processReply();
+  const first = f.store.getReceipt(row.id)!;
+  assert.equal(first.stage, 'delivered');
+
+  assert.equal(f.store.followTurn(first, first.mission_id!, 20), true);
+  fail = true; await f.service.processReply();
+  fail = false; f.reopen(); f.due();
+  assert.equal(f.store.followTurn(first, first.mission_id!, 20), false);
+  while (await f.service.processReply()) { /* everything due */ }
+  assert.deepEqual(sent.map((reply) => reply.text), ['started', 'the work is done']);
+  assert.deepEqual(sent[1]!.replyContext, sent[0]!.replyContext);
+  assert.notEqual(sent[1]!.idempotencyKey, sent[0]!.idempotencyKey);
+});
+
+test('#1216: a return that shares the answer of a message sends nothing, and its progress ends', async () => {
+  const finished: string[] = [];
+  const f = await fixture({ onFinished: (_context, { status }) => { finished.push(status); } }, {
+    mission: async () => ({ status: 'running', answerEvent: 11, events: [{ type: 'result', payload: { result: 'one answer' } }] }),
+  });
+  const row = await f.service.receive(f.connection.id, request); assert.ok(row);
+  await f.service.processInbox();
+  const { mission_id } = f.store.getReceipt(row.id)!;
+  f.store.followTurn(f.store.getReceipt(row.id)!, mission_id!, 10);
+  while (await f.service.processReply()) { /* everything due */ }
+  await f.service.hooksSettled();
+  assert.deepEqual(f.sends.map((reply) => reply.text), ['one answer']);
+  assert.deepEqual(finished, ['done', 'done']);
+  assert.equal(f.store.receiptCounts(f.connection.id).queued, 0);
+});
