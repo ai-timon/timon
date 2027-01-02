@@ -674,3 +674,14 @@ test('a reader of a shared conversation, and a multichat cell, see the kept exch
     });
   }
 });
+
+test('a network failure while keeping is said in the reader\'s words', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    chat.daemon.beforeKeep = Promise.reject(new TypeError('Failed to fetch'));
+    chat.daemon.beforeKeep.catch(() => {});
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.errors.length === 1, 'the failure');
+    assert.equal(chat.errors[0], 'Cannot reach Timon. Check your connection and try again.');
+  });
+});
