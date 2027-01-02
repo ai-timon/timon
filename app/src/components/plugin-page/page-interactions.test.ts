@@ -24,6 +24,10 @@ async function mount(t: test.TestContext, query: string, answers: Record<string,
   Object.defineProperty(dom.window, 'matchMedia', {
     value: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }), configurable: true,
   });
+  // jsdom has none, and an open menu watches the size of its anchor.
+  Object.defineProperty(dom.window, 'ResizeObserver', {
+    value: class { observe() {} unobserve() {} disconnect() {} }, configurable: true,
+  });
   const calls: Call[] = [];
   const fetch = async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null });
