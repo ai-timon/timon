@@ -6842,8 +6842,8 @@ export function ChatClient({
                     key={`others:${m.id}`}
                     missionId={currentMissionId}
                     kept={m.keptFrom}
-                    // Under the text of the bubble, past the avatar's column.
-                    className={cn('-ml-3', !(dense || etroit) && 'sm:ml-[34px]')}
+                    // Its label under the text of the bubble, past the avatar's column.
+                    className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
                   />,
                 ] : []),
               ])}

@@ -152,7 +152,11 @@ export function OtherAnswers({ missionId, kept, className }: {
   };
   // Read from their start, even under the last message, where the thread would stay at its end.
   const onPainted = useCallback(() => {
-    if (Date.now() - openedAt.current < OPENING_MS) block.current?.scrollIntoView({ block: 'nearest' });
+    const opened = block.current;
+    if (!opened || Date.now() - openedAt.current > OPENING_MS) return;
+    // Taller than the thread, `nearest` would settle for their end.
+    const above = opened.getBoundingClientRect().top < (opened.closest('[data-chat-thread]')?.getBoundingClientRect().top ?? 0);
+    opened.scrollIntoView({ block: above ? 'start' : 'nearest' });
   }, []);
   return (
     <div ref={block} className="flex w-full min-w-0 scroll-my-12 flex-col items-start gap-3">
