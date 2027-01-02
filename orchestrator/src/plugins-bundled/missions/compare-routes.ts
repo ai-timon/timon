@@ -283,9 +283,7 @@ async function comparisonDetail(req: Request, origin: string, group: string) {
 async function workAvailability(origin: MissionRow) {
   const backends = backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null, 'work') === null);
   const source = await copySource(missionWriteScope(origin.id)?.cwd ?? null);
-  const none = 'no backend of this account can be kept in a copy of the project on this machine';
-  const reason = 'code' in source ? source
-    : backends.length === 0 ? apiError('compare_work_backend_refused', none, { detail: none }) : null;
+  const reason = 'code' in source ? source : null;
   return { available: reason === null, reason, backends };
 }
 
@@ -299,6 +297,10 @@ function answerText(missionId: string): string {
   for (const { type, payload } of rows) {
     if (type === 'result') { over = true; continue; }
     // A turn that was played again leaves the error of the first try behind.
+  if (backends.length === 0) {
+    const none = 'no backend of this account can be kept in a copy of the project on this machine';
+    return { available: false, reason: apiError('compare_work_backend_refused', none, { detail: none }), backends };
+  }
     if (over) { texts = []; over = false; }
     texts.push(messageTextOf(type, payload));
   }
@@ -434,7 +436,9 @@ export function registerCompareRoutes(app: IRouter): void {
       res.status(201).json(await comparisonDetail(req, origin.id, group));
     } catch (err) {
       if (err instanceof CopiesFailedError) {
-        res.status(500).json(apiError('compare_work_failed', `the copies of the project could not be made: ${err.message}`, { detail: err.message }));
+        // Git's words name folders of this machine, and what to do with a Kanban task: for the log only.
+        console.error(`[compare] the copies of ${origin.id.slice(0, 8)} could not be made: ${err.message}`);
+        res.status(500).json(apiError('compare_work_failed', 'the copies of the project could not be made, and no model was started'));
         return;
       }
       res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
@@ -449,7 +453,8 @@ export function registerCompareRoutes(app: IRouter): void {
     res.json({
       backends: backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null, 'answer') === null),
       groups: [...groups].map(([group, started_at]) => ({ group, started_at })),
-      work: await workAvailability(origin),
+      // Asked for by who offers the choice: git reads the whole project for it, and every opened conversation comes here.
+      ...(req.query.work === '1' ? { work: await workAvailability(origin) } : {}),
     });
   });
 

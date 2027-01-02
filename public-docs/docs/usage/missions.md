@@ -206,7 +206,7 @@ Nothing starts if one choice is refused (400): fewer than two models or more tha
 
 Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. Your project and the other copies are never written. Without `mode`, or with `"answer"`, the models answer read-only as above.
 
-Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits it freely and asks you for the rest, such as running a command: its permission requests reach you like those of any mission of yours, and a write outside its copy is refused. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
+Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits it freely, and a write outside its copy is refused. For a command, it depends on the provider: one that asks before acting, such as Claude, sends you its permission requests like any mission of yours, while one with a sandbox of its own, such as Codex, runs its commands inside its copy without asking. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
 
 Installed packages (`node_modules`) are not copied: they are links to those of your project. Each model is told not to install or rebuild packages in its copy, since that would change yours.
 
@@ -218,10 +218,10 @@ Nothing is created when the work cannot start:
 | `compare_work_no_git` | 409 | The agent's folder is not tracked by git, or has no commit yet. |
 | `compare_work_unsaved` | 409 | The project has changes that are not committed: the copies would not hold them. |
 | `compare_work_disk` | 409 | Free disk space is under the floor Timon keeps (`TIMON_DISK_MIN_FREE_MB`). |
-| `compare_work_failed` | 500 | A copy could not be made. Those already made were removed. |
+| `compare_work_failed` | 500 | A copy could not be made. Those already made were removed. The reason is in the daemon's log. |
 
-- `GET /api/missions/<id>/compare` also gives `work`: `available`, the `backends` that can do the work, and `reason`, `null` or the `code` and `error` of what prevents it.
-- `GET /api/missions/<id>/compare/<group>` gives the `mode` of the comparison. In `work`, each candidate also has `changes`: `files`, `total` and `truncated`. Each file has its `path`, its `status` (`added`, `modified` or `deleted`) and the lines `added` and `removed`, `null` when they are not counted (a binary file, or a new file over 1 MB). New files count even before git follows them. At most 200 files are listed: `truncated` says when there are more, and `total` how many. `changes` is `null` when the copy cannot be read.
+- `GET /api/missions/<id>/compare?work=1` also gives `work`: `available`, the `backends` that can do the work, and `reason`, `null` or the `code` and `error` of what prevents it.
+- `GET /api/missions/<id>/compare/<group>` gives the `mode` of the comparison. In `work`, each candidate also has `changes`: `files`, `total` and `truncated`. Each file has its `path`, its `status` (`added`, `modified` or `deleted`) and the lines `added` and `removed`, `null` when they are not counted (a binary file, or a new file over 1 MB). New files count even before git follows them. At most 200 files are listed: `truncated` says when there are more, and `total` how many. `changes` is `null` when the copy cannot be read, or is given up. Three more fields say what became of the copies: `copy`, for each candidate, whether its copy is still on the disk; `discarded`, whether the copies are given up, so that no result can be kept any more; `applied`, how many files of the kept result arrived in your project (0 when that model changed none), `null` while none is kept.
 
 A copy stays as long as its mission, restarts included. Deleting the conversation or the candidate's mission for good removes it, with the changes it holds. Keeping the work of a model is not possible yet: `keep` answers 409 (`compare_work_keep_unavailable`).
 

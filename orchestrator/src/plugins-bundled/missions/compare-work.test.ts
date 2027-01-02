@@ -130,7 +130,7 @@ test('the work is refused before anything is created, each reason under its own 
     const r = await compareWork(origin);
     assert.deepEqual([r.status, r.json.code], [status, code]);
     assert.equal(comparedRows(origin), 0);
-    const { work } = (await call<Availability>('GET', `/api/missions/${origin}/compare`)).json;
+    const { work } = (await call<Availability>('GET', `/api/missions/${origin}/compare?work=1`)).json;
     assert.deepEqual([work.available, work.reason?.code], [false, code]);
   };
   const plain = join(ROOT, 'plain');
@@ -159,9 +159,29 @@ test('the work is refused before anything is created, each reason under its own 
   assert.equal(branches(repo), '');
   assert.equal(launches.length, 0);
   assert.deepEqual(copiesLeft(), launchedBefore);
-  const { work } = (await call<Availability>('GET', `/api/missions/${origin}/compare`)).json;
+  const { work } = (await call<Availability>('GET', `/api/missions/${origin}/compare?work=1`)).json;
   assert.deepEqual([work.available, work.reason], [true, null]);
   assert.deepEqual([...work.backends].sort(), backendNames().filter((name) => comparedWorkRefusal(name) === null).sort());
+});
+
+test('opening a conversation runs no git: only who offers the work asks whether it is possible', async () => {
+  project();
+  const origin = conversation();
+  const host = getHost();
+  const run = host.execAsync;
+  let calls = 0;
+  host.execAsync = ((...args: Parameters<typeof run>) => {
+    if (args[0] === 'git') calls += 1;
+    return run.apply(host, args);
+  }) as typeof run;
+  try {
+    const { json } = await call<Partial<Availability> & { groups: unknown[] }>('GET', `/api/missions/${origin}/compare`);
+    assert.deepEqual([calls, 'work' in json, json.groups], [0, false, []]);
+    await call('GET', `/api/missions/${origin}/compare?work=1`);
+    assert.ok(calls > 0);
+  } finally {
+    host.execAsync = run;
+  }
 });
 
 test('a backend does the work only where something keeps it in its copy', () => {
@@ -211,7 +231,10 @@ test('when a copy cannot be made, those already made are removed', async () => {
   }) as typeof host.spawn;
   const r = await compareWork(origin).finally(() => { host.spawn = spawn; });
   assert.equal(made, 2, 'the first copy was made');
-  assert.deepEqual([r.status, r.json.code], [500, 'compare_work_failed'], JSON.stringify(r.json));
+  assert.deepEqual(r.json, {
+    error: 'the copies of the project could not be made, and no model was started', code: 'compare_work_failed',
+  } as never, 'no folder of this machine, no advice about a task');
+  assert.equal(r.status, 500);
   assert.equal(comparedRows(origin), 0);
   assert.equal(launches.length, 0);
   assert.equal(branches(repo), '');
