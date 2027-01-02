@@ -200,7 +200,7 @@ One answer can be kept per comparison. Keeping answers 409, and changes nothing,
 
 Follow an answer on its mission's stream, and stop it like any mission, with `DELETE /api/missions/<mission_id>`. A model out of quota stays at `quota`: Timon never replaces it with another, and the others go on. These missions appear in no list, search or automation; what they cost counts in the usage. Deleting the conversation for good deletes them too.
 
-Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
+Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. Nor does a request longer than 20,000 characters (400, `compare_message_too_long`). A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
 
 ### Sharing a conversation
 

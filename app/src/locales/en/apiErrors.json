@@ -137,6 +137,7 @@
     "steer_failed": "The turn could not be redirected: {detail}",
     "summarize_failed": "The conversation could not be summarised: {detail}",
     "fork_failed": "The conversation could not be continued elsewhere: {detail}",
+    "compare_message_too_long": "This request is too long to be compared (at most {max, number} characters). Shorten it, then try again.",
     "compare_model_count": "Choose 2 or 3 models to compare.",
     "compare_model_duplicate": "Each model can be chosen only once.",
     "compare_backend_refused": "This provider cannot answer in a comparison: {detail}",
