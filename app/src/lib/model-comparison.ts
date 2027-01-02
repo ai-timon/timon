@@ -148,7 +148,21 @@ export async function readComparisons(missionId: string): Promise<Comparison[]> 
 }
 
 /** What a kept result brought in the project: how many files, and which ones while this page still knows them. */
-export type KeptWork = { count: number; changes: Changes | null };
+export type KeptWork = {
+  count: number;
+  changes: Changes | null;
+  /** The model it comes from, and how many were compared. */
+  from: Candidate;
+  among: number;
+};
+
+/** The result of `candidate`, once kept; `null` when the models only answered. `changes`: the files read before. */
+export function keptWork({ applied, candidates }: Comparison, candidate: string | null, changes: Changes | null): KeptWork | null {
+  const from = candidates.find(({ mission_id }) => mission_id === candidate);
+  // The list read before is the one that arrived, unless the count says otherwise.
+  return from && typeof applied === 'number'
+    ? { count: applied, changes: changes?.total === applied ? changes : null, from, among: candidates.length } : null;
+}
 
 export async function stopCandidate(missionId: string): Promise<void> {
   const res = await ask(`/api/ui/missions/${encodeURIComponent(missionId)}`, { method: 'DELETE' });

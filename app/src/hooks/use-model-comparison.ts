@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { holdWhileVisible } from '@/lib/hidden-stream';
 import { useAfterConversation } from '@/lib/load-priority';
 import {
-  answerText, comparisonStreamUrl, isOpen, readComparison, readComparisons, type Comparison, type KeptWork,
+  answerText, comparisonStreamUrl, isOpen, keptWork, readComparison, readComparisons, type Comparison, type KeptWork,
 } from '@/lib/model-comparison';
 import { permissionAfter, permissionOf, type PermissionView } from '@/lib/permission-card';
 import { applyStreamDelta, endsStreamingBubble, routeStreamDelta } from '@/lib/stream-delta';
@@ -59,7 +59,10 @@ export function useComparisons(missionId: string | null, kept: ReadonlySet<strin
     readComparisons(missionId).then((found) => {
       if (!current) return;
       add(found.filter((one) => one.kept === null), missionId);
-      const arrived = found.flatMap(({ group, applied }) => (typeof applied === 'number' ? [[group, { count: applied, changes: null }] as const] : []));
+      const arrived = found.flatMap((one) => {
+        const work = keptWork(one, one.kept, null);
+        return work ? [[one.group, work] as const] : [];
+      });
       // What this page already knows says more: the files themselves.
       if (arrived.length > 0) setWorks((now) => new Map([...arrived, ...now]));
     }, () => {});

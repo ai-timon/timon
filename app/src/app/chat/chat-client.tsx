@@ -200,10 +200,11 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
-import { ModelComparison, OtherAnswers, type DrawAsk } from '@/components/chat/model-comparison';
+import { KeptWorkNote, ModelComparison, OtherAnswers, type DrawAsk } from '@/components/chat/model-comparison';
 import { useComparisons } from '@/hooks/use-model-comparison';
 import {
-  keepAnswer, placeComparisons, readKeptFrom, startComparison, type CompareMode, type Comparison, type KeptFrom,
+  keepAnswer, keptWork, placeComparisons, readKeptFrom, startComparison,
+  type CompareMode, type Comparison, type KeptFrom, type KeptWork,
 } from '@/lib/model-comparison';
 import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -6213,10 +6214,9 @@ export function ChatClient({
   /** The cards leave in the render that brings the exchange: both come from the rows read here. */
   const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
     try {
-      const { applied } = await keepAnswer(comparison, candidate);
       const changes = comparison.candidates.find(({ mission_id }) => mission_id === candidate)?.changes ?? null;
-      // The list read before is the one that arrived, unless the count says otherwise.
-      if (typeof applied === 'number') rememberWork(comparison.group, { count: applied, changes: changes?.total === applied ? changes : null });
+      const work = keptWork(await keepAnswer(comparison, candidate), candidate, changes);
+      if (work) rememberWork(comparison.group, work);
       focusKept.current = comparison.group;
     } finally {
       // Refused too: what moved the conversation is not on screen yet.
@@ -6853,17 +6853,16 @@ export function ChatClient({
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
+                  work={m.keptFrom && keptWorks.get(m.keptFrom.group)}
                 />,
                 ...(m.keptFrom && compares && currentMissionId ? [
                   <OtherAnswers
                     key={`others:${m.id}`}
                     missionId={currentMissionId}
                     kept={m.keptFrom}
-                    work={keptWorks.get(m.keptFrom.group)}
                     focusFor={focusKept}
-                    // Both under the text of the bubble, past the avatar's column.
+                    // Under the text of the bubble, past the avatar's column.
                     className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
-                    workClassName={dense || etroit ? 'sm:ml-3.5' : 'sm:ml-[3.75rem]'}
                   />,
                 ] : []),
               ])}
@@ -7657,8 +7656,11 @@ function MessageBody({
   hideToolNoise = false,
   owner = null,
   onRetryTurn,
+  work,
 }: {
   msg: Msg;
+  /** The answer was kept from compared models that did the work: what it brought in the project. */
+  work?: KeptWork;
   proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
@@ -8078,6 +8080,7 @@ function MessageBody({
             )
           ) : null}
         </div>
+        {work && <KeptWorkNote work={work} className="pb-2 sm:px-3.5 sm:pb-0" />}
         {!sender && html && (
           <MessageActionBar
             message={{

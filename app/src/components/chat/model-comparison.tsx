@@ -7,7 +7,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject,
 } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { Columns3, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, PillTabs } from '@/components/kit/actions';
 import { StatusDot, type Status } from '@/components/kit/display/status-dot';
@@ -254,18 +254,28 @@ function RefusalNote({ title, message, files, help }: Refusal): ReactElement {
 /** How long the answers just opened may take to be drawn, and the thread be moved for them. */
 const OPENING_MS = 2_000;
 
+/** Under the words of a kept result: the files it brought in the project, and the model they come from. */
+export function KeptWorkNote({ work: { count, changes, from, among }, className }: { work: KeptWork; className?: string }): ReactElement {
+  const catalog = useBackendCatalog();
+  return (
+    <div className={cn('flex min-w-0 flex-col items-start gap-2', className)}>
+      <ChangedFiles count={count} changes={changes} inline className="max-w-full" />
+      <p className="flex min-w-0 items-start gap-2 text-kit-small text-muted-foreground">
+        <Columns3 aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+        {t('modelCompare.work.keptFrom', { model: candidateName(catalog, from).name, count: among })}
+      </p>
+    </div>
+  );
+}
+
 /** Under a kept answer: what the other models said, on demand. */
-export function OtherAnswers({ missionId, kept, work, focusFor, className, workClassName }: {
+export function OtherAnswers({ missionId, kept, focusFor, className }: {
   missionId: string;
   kept: KeptFrom;
-  /** What it brought in the project, when the models did the work. */
-  work?: KeptWork;
   /** The comparison an answer was just kept from on this page, until its focus is given back. */
   focusFor: RefObject<string | null>;
   /** On the action alone: the answers take the whole width. */
   className?: string;
-  /** On the files, for them to start where the text of the answer does. */
-  workClassName?: string;
 }): ReactElement {
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(false);
@@ -302,7 +312,6 @@ export function OtherAnswers({ missionId, kept, work, focusFor, className, workC
   }, []);
   return (
     <div ref={block} className="flex w-full min-w-0 scroll-my-12 flex-col items-start gap-3">
-      {work && <ChangedFiles {...work} inline className={cn('max-w-full', workClassName)} />}
       <Button data-see-others="" variant="ghost" size="sm" className={className} loading={loading} onClick={() => void toggle()}>
         {t(comparison ? 'modelCompare.hideOthers' : 'modelCompare.seeOthers')}
       </Button>

@@ -641,6 +641,7 @@ test('the other answers open and close under the kept one, after a reload too', 
     await chat.click(chat.button(SEE));
     await chat.until(() => chat.text().includes('Hand-made pieces.'), 'the other answers');
     assert.deepEqual(chat.shown(), ['Opus', 'Sonnet'], 'the kept one is right above');
+    assert.doesNotMatch(chat.text(), /kept out of/, 'said of work only');
     assert.match(chat.text(), /Colour for every day\..*Hide the other answers.*Hand-made pieces\..*Shorter\./s);
     assert.ok(!chat.button(KEEP), 'only read');
     await chat.click(chat.button(HIDE));
@@ -1071,7 +1072,7 @@ test('keeping a result is confirmed with what it replaces, then its files are sh
     keepWork(chat, 1)!.focus();
     await chat.click(keepWork(chat, 1));
     await chat.until(() => chat.cards().length === 0, 'the exchange');
-    assert.match(chat.text(), /Colour for every day\..*4 files changed.*shop\/index\.html.*See the other answers/s);
+    assert.match(chat.text(), /Colour for every day\..*4 files changed.*shop\/index\.html.*Answer from GPT-6\.1, kept out of 3.*See the other answers/s);
     assert.ok(document.activeElement === chat.button(SEE), 'the focus is on the thread, past the files');
     await chat.click(chat.button(SEE));
     await chat.until(() => chat.cards().length === 2, 'the other answers');
@@ -1080,9 +1081,10 @@ test('keeping a result is confirmed with what it replaces, then its files are sh
   });
 });
 
-test('after a reload the kept exchange says how many files it brought', async () => {
+test('after a reload the kept exchange says how many files it brought, and from which model', async () => {
   await inChat({ held: worked(), atWork: true, kept: 'c2', applied: 4, rows: KEPT }, async (chat) => {
     await chat.until(() => chat.text().includes('4 files changed'), 'the count');
+    assert.match(chat.text(), /Answer from GPT-6\.1, kept out of 3/);
     assert.ok(!chat.button('4 files changed'), 'nothing to unfold');
   });
 });

@@ -62,6 +62,7 @@
       "discardText": "The copies of the project are deleted, with what the models changed in them. Their answers stay readable.",
       "discardOpen": "The models still at work are stopped.",
       "discarded": "The copies were deleted. Your files have not changed.",
+      "keptFrom": "Answer from {model}, kept out of {count}",
       "notKept": "The work of {model} was not kept",
       "notDiscarded": "The copies were not deleted",
       "conflictHelp": "Keep another result, or start a new comparison from your project as it is now."

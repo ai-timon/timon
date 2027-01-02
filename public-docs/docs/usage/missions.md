@@ -248,7 +248,7 @@ Once a model is done, its card shows what it says it did, then the files it chan
 
 Then you can:
 
-- press **Keep this work** under the best result. Timon asks you to confirm, puts its files in your project, uncommitted, then adds your request and that answer to the conversation with the list of the files. The copies of the other models are deleted; their answers stay readable. After you reload the page, only the number of files is shown.
+- press **Keep this work** under the best result. Timon asks you to confirm, puts its files in your project, uncommitted, then adds your request and that answer to the conversation with the list of the files and the name of the model it comes from. The copies of the other models are deleted; their answers stay readable. After you reload the page, the number of files is shown instead of their list.
 - press **Throw everything away** to keep none. Models still at work are stopped, the copies are deleted, your files stay as they were, and the answers stay readable.
 
 When a result cannot be put in your project, a message under the cards says why and what to do. If files have also changed on your side in a way that cannot be combined, it names them. Nothing is written and the copies stay, so you can keep another result or try again.

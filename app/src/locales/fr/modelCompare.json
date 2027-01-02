@@ -62,6 +62,7 @@
       "discardText": "Les copies du projet sont supprimées, avec ce que les modèles y ont modifié. Leurs réponses restent lisibles.",
       "discardOpen": "Les modèles encore au travail sont arrêtés.",
       "discarded": "Les copies sont supprimées. Vos fichiers n’ont pas changé.",
+      "keptFrom": "Réponse de {model}, gardée parmi {count}",
       "notKept": "Le travail de {model} n’a pas été gardé",
       "notDiscarded": "Les copies n’ont pas été supprimées",
       "conflictHelp": "Gardez un autre résultat, ou lancez une nouvelle comparaison à partir de votre projet tel qu’il est maintenant."
