@@ -30,6 +30,8 @@ If you arranged the former single **Git** card, the stack takes its place and it
 
 Below it, **Branches** lists the working tree (files changed since the last commit), then the local branches. Click a branch to switch the project to it; with uncommitted changes, Timon asks first. A branch checked out in another worktree carries **worktree** and cannot be switched to from here. **local only** marks a branch that was never pushed: its commits only exist on this disk.
 
+Timon leaves two kinds of repository for you to change with Git in a terminal, and shows a message instead: one whose folder contains Timon's own data folder (`~/.timon`), such as a repository of your whole home folder, and one that keeps its files in another folder (Git's `core.worktree` setting, outside a submodule). In the first kind, agents still work in their own worktrees.
+
 ### Several repositories in one project
 
 A project folder can hold more than one Git repository: a notes repository nested inside the project and ignored by it, for instance. The widget finds, besides the project's own repository, every first-level folder that is a repository the project ignores, and every repository folder listed in the project's `.worktreelinks` file.
