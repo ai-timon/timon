@@ -32,7 +32,7 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   projects?: readonly WheelProject[];
   /** The project it opens on, by its id; the first one by default. */
   project?: string;
-  /** Shows the "+", with the id of the project on screen. */
+  /** Shows the "+", with the id of the project on screen (`''` when `projects` is empty). */
   onNew?: (project: string) => void;
   /** A long press, a right click or the menu key on an agent, and where to open its menu. */
   onMenu?: (agent: WheelAgent, at: { x: number; y: number }) => void;

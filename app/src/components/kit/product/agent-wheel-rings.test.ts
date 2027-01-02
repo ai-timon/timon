@@ -189,6 +189,31 @@ test('a tap opens when the finger lifts; a finger that rests first opens nothing
   await page.unmount();
 });
 
+test('a mouse that leaves the button fast stays captured, and a press never lifted does not spoil the next one', async () => {
+  const page = await wheel();
+  const fab = page.fab();
+  const captured: number[] = [];
+  fab.setPointerCapture = (id) => { captured.push(id); };
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  assert.deepEqual(captured, [1], 'before any move');
+  // No pointerup: the next press of the same pointer is a tap like any other.
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  await page.pointer('pointerup', fab, { pointerType: 'mouse' });
+  await page.echo(fab);
+  assert.equal(page.open(), true);
+  await page.key('Escape');
+  await page.pointer('pointerdown', fab, { pointerType: 'mouse' });
+  await page.pointer('lostpointercapture', fab, { pointerType: 'mouse' });
+  await page.pointer('pointermove', fab, { x: 20, pointerType: 'mouse' });
+  assert.equal(page.open(), false, 'the capture lost, the press is over');
+  // The face under a finger hands its capture over to the button.
+  await page.pointer('pointerdown', fab.firstElementChild!);
+  await page.pointer('lostpointercapture', fab.firstElementChild!);
+  await page.pointer('pointermove', fab, { x: 20 });
+  assert.equal(page.open(), true, 'the finger still slides');
+  await page.unmount();
+});
+
 test('the button of the page opens it, a field being written in keeps the focus', async () => {
   const changes: boolean[] = [];
   const page = await wheel({ anchor: null, onOpenChange: (open) => { changes.push(open); } });
@@ -233,6 +258,32 @@ test('the page may hold it open, draw the heads and open menus; a menu takes Esc
   await page.key('Escape');
   assert.deepEqual(asked, [false], 'it asks, the page decides');
   assert.equal(page.open(), true);
+  await page.unmount();
+});
+
+test('without a project, the TIMs alone: no outer ring, no tab, no light', async () => {
+  const page = await wheel({ projects: [] });
+  const bare = () => {
+    assert.equal(page.document.querySelectorAll('[role="tab"], [role="tablist"], [data-wheel-follow]').length, 0);
+    assert.deepEqual(page.names(), ['Sable', 'Maple', 'Indigo']);
+  };
+  await page.click(page.fab());
+  bare();
+  await page.key('ArrowLeft');
+  assert.equal(page.open(), true, 'no project to go to');
+  await page.key('ArrowDown');
+  await page.key('Enter');
+  await page.click(page.fab());
+  await page.click(page.on('[data-wheel-aim="new"]'));
+  await page.click(page.fab());
+  await page.click(page.on('[data-phone-agent="Indigo"]'));
+  assert.deepEqual(page.calls, ['Maple', 'new in ', 'Indigo']);
+  // The last project goes while the wheel is open.
+  await page.render(page.element({ projects: PROJECTS }));
+  await page.click(page.fab());
+  await page.render(page.element({ projects: [] }));
+  bare();
+  assert.equal(page.get('[aria-live="polite"]').textContent, '');
   await page.unmount();
 });
 

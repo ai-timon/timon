@@ -34,7 +34,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
   /** The centre of the button. */
   button: Point;
   hand: WheelHand;
-  /** At least one. */
+  /** None: no outer ring, only the TIMs of `project`. */
   projects: readonly WheelProject[];
   project: WheelProject;
   reduced: boolean;
@@ -89,6 +89,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
     if (agent) onAim({ kind: 'agent', id: agent.name });
   };
   const step = (by: number) => {
+    if (!projects.length) return;
     const to = (index + by + projects.length) % projects.length;
     const next = projects[to]!;
     if (next === project) return;
@@ -164,7 +165,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
     </button>;
   };
   const middle = wheelPoint(MIDDLE, TIM_RING.radius, hand);
-  const lists = leaving === undefined ? [project] : projects.filter((one) => one === project || one.id === leaving);
+  const lists = leaving === undefined || !projects.length ? [project] : projects.filter((one) => one === project || one.id === leaving);
 
   return createPortal(
     // `overflow-clip`, not hidden: the focus going to what is out of sight must not scroll the wheel.
@@ -179,9 +180,9 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
         className={cn(WHEEL_COLOR, 'absolute size-0 motion-reduce:duration-kit-base motion-reduce:animate-in motion-reduce:fade-in',
           closing && 'motion-safe:duration-kit-fast motion-safe:animate-out motion-safe:fade-out motion-safe:zoom-out-90 motion-safe:fill-mode-forwards')}
         style={{ left: centre.x, top: centre.y, ...wheelColor(project) }}>
-        <WheelProjects id={id} projects={projects} chosen={index} leaving={leaving} aim={aim} hand={hand} centre={centre} onStep={step} />
+        {projects.length > 0 && <WheelProjects id={id} projects={projects} chosen={index} leaving={leaving} aim={aim} hand={hand} centre={centre} onStep={step} />}
         <WheelBand id={`${id}-agents`} ring={TIM_RING} width={TIM_BAND} hand={hand} from="beside">
-          <WheelLight id={`${id}-light`} projects={lists} leaving={leaving} hand={hand} />
+          {projects.length > 0 && <WheelLight id={`${id}-light`} projects={lists} leaving={leaving} hand={hand} />}
         </WheelBand>
         <div ref={list} role="listbox" tabIndex={0} aria-label={project.name || label} aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined} className="focus-visible:outline-none">
           {lists.map((one) => <WheelAgents key={one.id} id={one === project ? id : `${id}-left`} project={one} hand={hand} centre={centre}
@@ -202,7 +203,7 @@ export function OpenWheel({ id, label, button, hand, projects, project, reduced,
           {caption[1] && <span className="line-clamp-2 text-kit-small text-kit-foreground-2">{caption[1]}</span>}
         </div>}
         {/* The list keeps the focus when the project changes: this says which one it now shows. */}
-        <span className="sr-only" aria-live="polite">{swap.current.side !== 0 && `${project.name}, ${count(project)}`}</span>
+        <span className="sr-only" aria-live="polite">{projects.length > 0 && swap.current.side !== 0 && `${project.name}, ${count(project)}`}</span>
       </div>
     </div>,
     document.body,

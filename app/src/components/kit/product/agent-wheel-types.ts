@@ -5,7 +5,10 @@ import type { KitAgent } from './agent-head';
 export interface WheelProject {
   id: string;
   name: string;
-  /** Any CSS colour. Without one, the theme's accent. */
+  /**
+   * Any CSS colour. Without one, the theme's accent. Only `#rgb` and `#rrggbb`
+   * get a text colour worked out to be readable on them.
+   */
   color?: string | null;
   /** Without one, the first letter of the name. */
   icon?: ReactNode;

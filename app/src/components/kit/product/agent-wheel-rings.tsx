@@ -31,7 +31,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
   const closing = useLeaving(open, reduced ? 0 : FOLD_MS) === true && !open;
   const at = useWheelCentre(useMemo(() => ({ current: button }), [button]), open || closing);
 
-  // Without a project, the TIMs still have their ring.
+  // Without a project, the TIMs still have their ring: this one is never drawn.
   const groups: readonly WheelProject[] = projects.length ? projects : [{ id: '', name: '', agents }];
   const [selected, setSelected] = useState('');
   const [aim, setAim] = useState<WheelAim | null>(null);
@@ -107,7 +107,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
           className={cn('[-webkit-touch-callout:none]', (open || closing) && 'opacity-0')}
           aria-haspopup="dialog" aria-controls={open ? id : undefined} />
       </div>, document.body)}
-    {(open || closing) && at && <OpenWheel id={id} label={label} button={at} hand={hand} projects={groups} project={project}
+    {(open || closing) && at && <OpenWheel id={id} label={label} button={at} hand={hand} projects={projects} project={project}
       reduced={reduced} chosen={chosen} aim={aim} byKey={byKey} closing={closing} head={renderHead}
       onAim={take} onActivate={activate} onClose={close} onNew={!!onNew} onMenu={onMenu} />}
   </>;
