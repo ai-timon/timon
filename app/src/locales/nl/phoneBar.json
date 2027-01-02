@@ -7,7 +7,9 @@
     "agentsWorking": "{count} aan het werk",
     "agentsWaiting": "{count, plural, one {# wacht op je} other {# wachten op je}}",
     "atHand": "Agents bij de hand",
-    "closeWheel": "Sluiten",
+    "groupWaiting": "Wachten op je",
+    "groupAtHand": "Bij de hand",
+    "groupNoProject": "Geen project",
     "tabs": "Open tabbladen",
     "stack": {
       "questions": "{count, plural, one {# vraag} other {# vragen}}",

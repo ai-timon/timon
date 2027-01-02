@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * The turn of a wheel of agents (`phone-wheel.tsx`, and each ring of the
- * library's `kit/product/agent-wheel-open.tsx`): the thumb drags it
- * around the centre of its button, it runs on when thrown and always stops with
+ * The turn of one ring of the wheel of agents (the library's
+ * `kit/product/agent-wheel-agents.tsx` and `agent-wheel-projects.tsx`): the
+ * thumb drags it around the centre of its button, it runs on when thrown and always stops with
  * an agent in each place. The faces are placed by hand, not by React: a render
  * per frame would cost the phone its frames.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { LONG_PRESS_MS } from '@/components/chat/chat-column-menu';
-import { PHONE_RING, wheelPlace, wheelReach, wheelSpot, wheelTurnKept, type WheelRing, type WheelSpot } from '@/lib/phone-agents';
+import { wheelPlace, wheelReach, wheelSpot, wheelTurnKept, type WheelRing, type WheelSpot } from '@/lib/phone-agents';
 import type { PhoneHand } from '@/lib/phone-hand';
 
 /** Below it a touch is a tap or a long press: the drift `useMenuPress` allows (px). */
@@ -44,14 +44,14 @@ const still = (): boolean =>
 export const within = (event: { currentTarget: Element; target: EventTarget }): boolean =>
   event.target instanceof Node && event.currentTarget.contains(event.target);
 
-export function useWheelTurn({ list, centre, hand, keys, ring = PHONE_RING, spots, glide = false, onTurn }: {
+export function useWheelTurn({ list, centre, hand, keys, ring, spots, glide = false, onTurn }: {
   /** Its children are the agents, at the centre of the wheel until they are placed. */
   list: RefObject<HTMLElement | null>;
   centre: { x: number; y: number };
   hand: PhoneHand;
   /** The agents, in order. */
   keys: readonly string[];
-  ring?: WheelRing;
+  ring: WheelRing;
   /** Where each one stands, for a ring whose places are not all the same size. */
   spots?: (turn: number) => readonly WheelSpot[];
   /** The list has a CSS transition, which makes every move that neither the finger nor a throw makes. */
