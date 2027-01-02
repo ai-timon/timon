@@ -262,6 +262,61 @@ test('the request leaves the field for the thread, and the answers are written l
   });
 });
 
+const writes = (text: string) => ({ type: 'assistant_delta', payload: { text, mode: 'append' } });
+/** Long enough for the journal of an answer that is over, which may hold less than the stream, to be read. */
+const journalRead = (chat: Chat) => {
+  const from = Date.now();
+  return chat.until(() => Date.now() - from > 150, 'the journal');
+};
+
+test('an answer stopped in the middle of a message keeps its words', async () => {
+  const held = [candidate('c1', 'claude', 'opus', 'writing'), candidate('c2', 'claude', 'sonnet', 'writing', [says(5, 'First step.')])];
+  await inChat({ held }, async (chat) => {
+    await chat.until(() => chat.cards().length === 2 && !!chat.stream(), 'the cards');
+    await chat.emit('event_delta', 'c1', writes('Hand-made pieces, one'));
+    await chat.emit('event', 'c2', says(5, 'First step.'));
+    await chat.emit('event_delta', 'c2', writes('Then the sec'));
+    // At once: the last words may not be drawn yet.
+    for (const card of [0, 1]) {
+      await chat.click(chat.button('Stop', chat.cards()[card]));
+      await chat.until(() => chat.cards()[card]!.textContent!.includes('Stopped'), 'the stop');
+    }
+    await chat.until(() => !chat.stream(), 'the end of the stream');
+    await journalRead(chat);
+    await chat.until(() => chat.cards()[1]!.textContent!.includes('Then the sec'), 'the cut step');
+    assert.match(chat.cards()[0]!.textContent!, /^OpusStopped14s\s*Hand-made pieces, one\s*$/);
+    assert.match(chat.cards()[1]!.textContent!, /^SonnetStopped14s\s*First step\.\s*Then the sec\s*$/);
+  });
+});
+
+test('an answer cut by its quota keeps its words, and a turn played again starts over', async () => {
+  const held = [candidate('c1', 'claude', 'opus', 'writing'), candidate('c2', 'claude', 'sonnet', 'writing')];
+  await inChat({ held }, async (chat) => {
+    await chat.until(() => chat.cards().length === 2 && !!chat.stream(), 'the cards');
+    for (const id of ['c1', 'c2']) {
+      await chat.emit('event_delta', id, writes('Half a sent'));
+      await chat.emit('event', id, over(6));
+    }
+    await chat.emit('event_delta', 'c2', writes('Another try'));
+    Object.assign(chat.daemon.candidates[0]!, { state: 'quota', answer: [over(6)] });
+    await chat.emit('turn_complete', 'c1', {});
+    await chat.until(() => chat.cards()[0]!.textContent!.includes('Quota reached'), 'the quota');
+    await journalRead(chat);
+    await chat.until(() => chat.cards()[1]!.textContent!.includes('Another try'), 'the second try');
+    assert.match(chat.cards()[0]!.textContent!, /Half a sent.*no quota left/s);
+    assert.doesNotMatch(chat.cards()[1]!.textContent!, /Half a sent/);
+  });
+});
+
+test('after a reload a stopped answer without text is not said to be empty', async () => {
+  const held = [candidate('c1', 'claude', 'opus', 'stopped'), candidate('c2', 'claude', 'sonnet', 'done', [over(5)])];
+  await inChat({ held }, async (chat) => {
+    await chat.until(() => chat.cards().length === 2 && chat.cards()[1]!.textContent!.includes('wrote nothing'), 'the notes');
+    await chat.until(() => chat.cards()[0]!.textContent!.includes('Stopped before the end of its answer.'), 'the stop');
+    assert.doesNotMatch(chat.cards()[0]!.textContent!, /wrote nothing/);
+  });
+});
+
 test('a refusal keeps the request in the field', async () => {
   const refusal = { status: 409, body: { error: 'busy', code: 'turn_in_progress' } };
   await inChat({ draft: 'Write the welcome text.', refusal }, async (chat) => {

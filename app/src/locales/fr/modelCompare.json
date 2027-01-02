@@ -23,6 +23,7 @@
     "note": {
       "failed": "Ce modèle n’a pas terminé sa réponse. Les autres ne sont pas touchés.",
       "quota": "Ce modèle n’a plus de quota pour le moment. Les autres ne sont pas touchés.",
+      "stopped": "Arrêté avant la fin de sa réponse.",
       "empty": "Ce modèle n’a rien écrit."
     },
     "askedFor": "Répond à la place de {model}",

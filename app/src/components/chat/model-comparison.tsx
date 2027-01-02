@@ -120,13 +120,15 @@ function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped }
   }, [missionId]);
   useEffect(() => { if (!open) void load(); }, [open, load]);
 
-  const text = typeof answer === 'string' ? answer : live;
+  // The journal never holds a message that was cut: what came live may say more than it does.
+  const cut = !open && candidate.state !== 'done' && live.length > (answer || '').length;
+  const text = typeof answer === 'string' && !cut ? answer : live;
   const blocks = useMemo(() => (open || !text ? [] : [text]), [open, text]);
   const html = useAgentTextHtml(blocks);
   // The daemon says `waiting` until its next reading: the words are already here.
   const state: CandidateState = candidate.state === 'waiting' && text ? 'writing' : candidate.state;
   const note = state === 'failed' || state === 'quota' ? t(`modelCompare.note.${state}`)
-    : answer === '' ? t('modelCompare.note.empty') : null;
+    : answer === '' && !text ? t(`modelCompare.note.${state === 'stopped' ? 'stopped' : 'empty'}`) : null;
 
   const stop = async () => {
     setStopping(true);

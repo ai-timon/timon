@@ -43,8 +43,8 @@ export function usePendingComparisons(missionId: string | null): [readonly Compa
   return [held.missionId === missionId ? held.list : [], addOne];
 }
 
-/** The rows of one answer and the words of its message under way. */
-type Journal = { rows: { type: string; payload: unknown }[]; seen: Set<string>; draft: string };
+/** The rows of one answer and the words of its message under way; `over` once its turn ended. */
+type Journal = { rows: { type: string; payload: unknown }[]; seen: Set<string>; draft: string; over: boolean };
 
 export function useLiveComparison(initial: Comparison): {
   comparison: Comparison;
@@ -70,15 +70,14 @@ export function useLiveComparison(initial: Comparison): {
     if (!open) return;
     let source: EventSource | null = null;
     let painting: ReturnType<typeof setTimeout> | null = null;
-    const paint = () => {
-      painting ??= setTimeout(() => {
-        painting = null;
-        setLive(Object.fromEntries([...journals.current].map(([id, { rows, draft }]) =>
-          [id, [answerText(rows), draft].filter(Boolean).join('\n\n')])));
-      }, PAINT_MS);
+    const paintNow = () => {
+      painting = null;
+      setLive(Object.fromEntries([...journals.current].map(([id, { rows, draft }]) =>
+        [id, [answerText(rows), draft].filter(Boolean).join('\n\n')])));
     };
+    const paint = () => { painting ??= setTimeout(paintNow, PAINT_MS); };
     const journalOf = (missionId: string): Journal => {
-      const journal = journals.current.get(missionId) ?? { rows: [], seen: new Set<string>(), draft: '' };
+      const journal = journals.current.get(missionId) ?? { rows: [], seen: new Set<string>(), draft: '', over: false };
       journals.current.set(missionId, journal);
       return journal;
     };
@@ -90,7 +89,9 @@ export function useLiveComparison(initial: Comparison): {
       if (journal.seen.has(key)) return;
       journal.seen.add(key);
       journal.rows.push({ type, payload });
-      if (endsStreamingBubble(type)) journal.draft = '';
+      // A draft still there when the turn ends is a message that was cut: no row will ever carry its words.
+      journal.over = type === 'result';
+      if (endsStreamingBubble(type) && !journal.over) journal.draft = '';
       paint();
     };
     const onDelta = (e: MessageEvent<string>) => {
@@ -98,7 +99,9 @@ export function useLiveComparison(initial: Comparison): {
       const action = routeStreamDelta(frame, frame.missionId);
       if (action.kind !== 'push') return;
       const journal = journalOf(frame.missionId);
-      journal.draft = applyStreamDelta(journal.draft, action);
+      // A turn played again starts its message over.
+      journal.draft = applyStreamDelta(journal.over ? '' : journal.draft, action);
+      journal.over = false;
       paint();
     };
     const ended = () => void refresh();
@@ -129,7 +132,11 @@ export function useLiveComparison(initial: Comparison): {
     }, REFRESH_MS);
     return () => {
       clearInterval(poll);
-      if (painting) clearTimeout(painting);
+      if (painting) {
+        // The last words of an answer that was cut exist nowhere else.
+        clearTimeout(painting);
+        paintNow();
+      }
       hold?.dispose();
       source?.close();
     };

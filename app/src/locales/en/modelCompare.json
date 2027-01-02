@@ -23,6 +23,7 @@
     "note": {
       "failed": "This model did not finish its answer. The others are not affected.",
       "quota": "This model has no quota left for now. The others are not affected.",
+      "stopped": "Stopped before the end of its answer.",
       "empty": "This model wrote nothing."
     },
     "askedFor": "Answers in place of {model}",
