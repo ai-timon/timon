@@ -1,6 +1,8 @@
 /* ── Workflow canvas — xyflow chrome on theme tokens ──
  * The library ships a white, light-only skin; the canvas must read like the
  * rest of the product in both palettes. */
+/* Above the button of a phone's agents. */
+.wf-canvas .react-flow__panel.bottom { bottom: var(--timon-phone-room-b, 0px); }
 .wf-canvas .react-flow__controls {
   box-shadow: none;
   border: 1px solid hsl(var(--border));

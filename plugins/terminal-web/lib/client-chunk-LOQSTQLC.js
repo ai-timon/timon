@@ -672,22 +672,25 @@ function TerminalView({
       void pasteClipboard();
     } });
   }
-  return /* @__PURE__ */ createElement2("div", { className: "flex h-full min-h-0 flex-col" }, /* @__PURE__ */ createElement2("div", { className: "relative min-h-0 flex-1" }, /* @__PURE__ */ createElement2("div", { ref: hostRef, style: { background: TERMINAL_BACKGROUND }, className: "absolute inset-0 px-2 py-1.5", onClick: () => termRef.current?.focus(), onContextMenu: openMenu }), state !== "open" && /* @__PURE__ */ createElement2("div", { className: cn2(
-    "pointer-events-none absolute right-2 top-2 flex items-center gap-1.5 rounded-md bg-muted/90 px-2 py-1 text-xs text-muted-foreground",
-    (state === "ended" || state === "unauthorized") && "pointer-events-auto"
-  ) }, (state === "connecting" || state === "retrying") && /* @__PURE__ */ createElement2(LoaderCircle, { className: "size-3 animate-spin" }), state === "connecting" && t("terminal.state.connecting"), state === "retrying" && t("terminal.state.retrying"), state === "unauthorized" && t("terminal.state.unauthorized"), state === "ended" && (exitCode === null ? t("terminal.state.ended") : t("terminal.state.exited", { code: exitCode })), state === "retrying" && /* @__PURE__ */ createElement2(
-    "button",
-    {
-      type: "button",
-      className: "pointer-events-auto rounded p-0.5 hover:text-foreground",
-      "aria-label": t("terminal.actions.reconnect"),
-      onClick: () => {
-        retryRef.current = 0;
-        connect();
-      }
-    },
-    /* @__PURE__ */ createElement2(RotateCw, { className: "size-3" })
-  ))), menu && menuItems.length > 0 && /* @__PURE__ */ createElement2(FileContextMenu, { x: menu.x, y: menu.y, label: t("terminal.clipboard.menu"), items: menuItems, onClose: closeMenu }), showKeyBar && /* @__PURE__ */ createElement2(TerminalKeyBar, { ctrlArmed, canCopy: hasSelection, onCtrl: toggleCtrl, onKey: pressKey, onCopy: copySelection }));
+  return (
+    // Above the button of a phone's agents, which leaves while a person types.
+    /* @__PURE__ */ createElement2("div", { className: "flex h-full min-h-0 flex-col pb-[var(--timon-phone-room-b,0px)] focus-within:pb-0" }, /* @__PURE__ */ createElement2("div", { className: "relative min-h-0 flex-1" }, /* @__PURE__ */ createElement2("div", { ref: hostRef, style: { background: TERMINAL_BACKGROUND }, className: "absolute inset-0 px-2 py-1.5", onClick: () => termRef.current?.focus(), onContextMenu: openMenu }), state !== "open" && /* @__PURE__ */ createElement2("div", { className: cn2(
+      "pointer-events-none absolute right-2 top-2 flex items-center gap-1.5 rounded-md bg-muted/90 px-2 py-1 text-xs text-muted-foreground",
+      (state === "ended" || state === "unauthorized") && "pointer-events-auto"
+    ) }, (state === "connecting" || state === "retrying") && /* @__PURE__ */ createElement2(LoaderCircle, { className: "size-3 animate-spin" }), state === "connecting" && t("terminal.state.connecting"), state === "retrying" && t("terminal.state.retrying"), state === "unauthorized" && t("terminal.state.unauthorized"), state === "ended" && (exitCode === null ? t("terminal.state.ended") : t("terminal.state.exited", { code: exitCode })), state === "retrying" && /* @__PURE__ */ createElement2(
+      "button",
+      {
+        type: "button",
+        className: "pointer-events-auto rounded p-0.5 hover:text-foreground",
+        "aria-label": t("terminal.actions.reconnect"),
+        onClick: () => {
+          retryRef.current = 0;
+          connect();
+        }
+      },
+      /* @__PURE__ */ createElement2(RotateCw, { className: "size-3" })
+    ))), menu && menuItems.length > 0 && /* @__PURE__ */ createElement2(FileContextMenu, { x: menu.x, y: menu.y, label: t("terminal.clipboard.menu"), items: menuItems, onClose: closeMenu }), showKeyBar && /* @__PURE__ */ createElement2(TerminalKeyBar, { ctrlArmed, canCopy: hasSelection, onCtrl: toggleCtrl, onKey: pressKey, onCopy: copySelection }))
+  );
 }
 
 export {
