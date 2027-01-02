@@ -24,6 +24,7 @@ import { useGlassBubble } from '@/components/chat/glass-bubbles';
 import { renderToolJson, tryRenderToolJson } from '@/lib/tool-json';
 import Link from 'next/link';
 import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EGRESS_DEEP_LINK_PARAM } from '@/lib/egress';
 import { useEgressDeepLink } from '@/lib/egress-deep-link';
@@ -78,8 +79,7 @@ import { PERSON_ONLY } from '@/lib/computer-access';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
 import { useWidgetHost } from '@/components/widget-host/widget-host';
-import { activateIslandTab, islandTabsOnScreen, useIslandBus } from '@/lib/island-bus';
-import { HOST_ROUTE } from '@/lib/island-tree';
+import { showConversationIsland, useIslandBus } from '@/lib/island-bus';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
@@ -206,6 +206,8 @@ import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
 import { packShownMedia, packStart } from '@/lib/media-pack';
+import { ToolImageLine, ToolImagePile, ToolImageViewer } from '@/components/chat/tool-images';
+import { NO_THREAD_IMAGES, readToolImages, threadImages, toolImageFile, type ToolImage, type TurnImages } from '@/lib/tool-images';
 import { BlockResizeContext, type BlockResizeHandler } from '@/components/chat/block-resize';
 import { ChatDocumentHostProvider, ChatUiDocumentSlot, type ChatDocumentHost } from '@/components/chat/ui-document-block';
 import {
@@ -320,7 +322,11 @@ import { ChatComposerSlot } from '@/components/chat/composer';
 import { ChatReadOnlySlot } from '@/components/chat/read-only-chat';
 import { isOwnerOnlyCard, missionAccessOf, type MissionAccess } from '@/lib/mission-sharing';
 import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
-import { ReplyQuote } from '@/components/chat/reply-quote';
+import { ReplyQuote, scrollToMessage } from '@/components/chat/reply-quote';
+import { ConversationPanelButtons } from '@/components/chat/conversation-panel-buttons';
+import { loadMessagePins, useMessagePins } from '@/lib/message-pins';
+import { eventsHeldBy, settleMessageReveal, showsEvent, useMessageReveal } from '@/lib/message-reveal';
+import { addsToGallery, noteGalleryChange } from '@/lib/mission-gallery';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
 import { SubagentRunsBar } from '@/components/chat/subagent-runs-bar';
@@ -415,6 +421,8 @@ type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' |
  *  subsequent user event. */
 type ToolUse = {
   id: string;
+  /** The stored event that made the call: where the gallery goes back to. */
+  eventId?: number;
   /** `tool_use.input` as the agent sent it — absent stays absent, which
    *  renderToolUse tells apart from `{}`. */
   input?: Record<string, unknown>;
@@ -443,6 +451,8 @@ type ToolUse = {
     text: string;
     isError: boolean;
   };
+  /** The images of the result: where the daemon keeps them, never their bytes. */
+  images?: ToolImage[];
   /** The turn that made this call ended before its result came: killed,
    *  cut, restarted. Client-side only, set where a turn ends
    *  (`interruptUnfinishedTools`); a result that arrives later wins. */
@@ -471,6 +481,14 @@ function interruptUnfinishedTools(messages: Msg[]): Msg[] {
     return { ...m, tools: m.tools.map((t) => (t.result || t.interrupted ? t : { ...t, interrupted: true })) };
   });
   return changed ? next : messages;
+}
+
+/** `messages` when the agent's turn is really over, not replayed nor steered:
+ *  the last one says so, which a message sent meanwhile never does. */
+function endTurn(messages: Msg[]): Msg[] {
+  const next = interruptUnfinishedTools(messages);
+  const last = next[next.length - 1];
+  return !last || last.endsTurn ? next : [...next.slice(0, -1), { ...last, endsTurn: true }];
 }
 
 /** Who pushed a `user` event when it was not the human — daemon field
@@ -600,6 +618,9 @@ type Msg = {
    *  boundary the conversation knows nothing about. A turn no longer maps to
    *  ONE bubble: see `step`. */
   turn?: number;
+  /** The agent's turn ended after this message, whoever wrote it (`endTurn`).
+   *  `turn` cannot say it: a message sent while the agent works moves it too. */
+  endsTurn?: boolean;
   /** Rank of this bubble inside its turn, 1-based. A long turn (a whole
    *  feature coded in one go) used to pile its 150 tool calls into a single
    *  bubble, with the narration that separates the steps buried underneath.
@@ -1203,7 +1224,9 @@ const toolView = createObjectHtmlCache((tool: ToolUse) => ({
   ...tool,
   headHtml: renderToolUse({ name: tool.name ?? '', input: tool.input }),
   result: tool.result && {
-    html: renderToolResult(tool.result.text, tool.result.isError, { name: tool.name, filePath: tool.filePath }),
+    // It returned images, so "(empty)" would be wrong, even where they are not under the
+    // call: those created, and all of them while the turn runs, are on the line of the turn.
+    html: tool.images && !tool.result.text ? '' : renderToolResult(tool.result.text, tool.result.isError, { name: tool.name, filePath: tool.filePath }),
     isError: tool.result.isError,
   },
 }));
@@ -1538,6 +1561,12 @@ export function ChatClient({
     if (on) lastStreamAt.current = Date.now();
     setThinkingState(on);
   }, []);
+  /** The images the agent opened, by turn. The setup conversation shows no call, so none of their images. */
+  const imagesBefore = useRef(NO_THREAD_IMAGES);
+  const toolImages = useMemo(
+    () => (imagesBefore.current = setup ? NO_THREAD_IMAGES : threadImages(thread, thinking, imagesBefore.current)),
+    [thread, thinking, setup],
+  );
   /** Interrupt request in flight — avoids a double click, which would
    *  send a second SIGTERM to a process already dying. */
   const [stopping, setStopping] = useState(false);
@@ -1573,6 +1602,8 @@ export function ChatClient({
   /** The conversation bind under way (`bindMission`), `null` once the newest
    *  one has ended: until then nothing is sent, as before the opening. */
   const bindInFlight = useRef<object | null>(null);
+  /** Binds ended so far: what waits for one to be over runs again. */
+  const [binds, setBinds] = useState(0);
   /** The conversation on screen whose load failed or timed out: nothing is
    *  bound, and a send must not start a conversation of its own behind it.
    *  Cleared by the next bind (picking it again retries) and by "New
@@ -1785,6 +1816,12 @@ export function ChatClient({
   // and does nothing else in it (the daemon refuses every other gesture).
   const [missionAccess, setMissionAccess] = useState<{ missionId: string; access: MissionAccess } | null>(null);
   const readOnly = Boolean(currentMissionId && missionAccess?.missionId === currentMissionId && missionAccess.access === 'read');
+  /** The conversation whose gallery the chat opens: any the person may read, in a chat that has room for a list. */
+  const browsable = !compact && !setup && missionAccess?.missionId === currentMissionId ? currentMissionId : null;
+  /** The one whose messages they may pin: their own. */
+  const pinnable = readOnly ? null : browsable;
+  const showPinned = useMessagePins(pinnable) !== 'refused' && pinnable !== null;
+  useEffect(() => { if (pinnable) void loadMessagePins(pinnable); }, [pinnable]);
   /** The bound mission is a chat a person started (not a task, a routine or a
    *  sub-mission): the only kind a rewind is offered on. */
   const [interactiveMission, setInteractiveMission] = useState<string | null>(null);
@@ -3300,7 +3337,7 @@ export function ChatClient({
         setThinking(Boolean(detail.turn_active) || preparing);
         // No turn running, even one being prepared: nothing the replay left
         // unanswered is in flight. Queued after the replay's own updates.
-        if (!detail.turn_active) setMessages(interruptUnfinishedTools);
+        if (!detail.turn_active) setMessages(endTurn);
         if (!detail.running && !preparing) setBackgroundCommands(endBackgroundCommands);
         activeMissionId.current = missionId;
         restoreQueue(missionId);
@@ -3472,6 +3509,7 @@ export function ChatClient({
       clearTimeout(timeout);
       if (bindInFlight.current === mine) {
         bindInFlight.current = null;
+        setBinds((n) => n + 1);
         redrawCall.current();
       }
     }
@@ -3870,6 +3908,51 @@ export function ChatClient({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A message picked in a list of the conversation (pinned messages, gallery): read
+  // back to it like the deep link to a card above, then scrolled to and flashed like a quoted message.
+  const asked = useMessageReveal();
+  const reveal = asked && asked.missionId === browsable && routeVisible && islandActive ? asked : null;
+  useEffect(() => {
+    // Not bound yet, or a page on its way: this runs again once it is in.
+    if (!reveal || activeMissionId.current !== reveal.missionId || loadingOlder.current) return;
+    const giveUp = (key: string) => {
+      settleMessageReveal(reveal);
+      toast.info(i18n(key));
+    };
+    const index = messages.findIndex((m) => showsEvent(m, reveal.eventId));
+    if (index < 0) {
+      const { oldestId } = historyCursor.current;
+      if (!hasOlderHistory || (oldestId !== null && oldestId <= reveal.eventId)) {
+        // Cut elsewhere since the list was read.
+        giveUp('pinnedMessages.messageGone');
+        if (pinnable) void loadMessagePins(reveal.missionId);
+        noteGalleryChange(reveal.missionId);
+        return;
+      }
+      void loadOlderHistory().then((added) => { if (!added) giveUp('chatPage.replyTargetNotLoaded'); });
+      return;
+    }
+    const anchor = anchorRevealing(messages, threadStart, index);
+    if (anchor) { setThreadAnchor(anchor); return; }
+    // Two frames, as for a card: mounted, then laid out.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        settleMessageReveal(reveal);
+        // At once: a smooth scroll starts at the end of the thread, which
+        // takes it back there as the older bubbles get their height.
+        const target = scrollToMessage(reveal.eventId, scrollRef.current ?? undefined, 'instant', reveal.image);
+        // The list that asked may have left the screen, and the focus with it. The flash shows where it went: no ring.
+        if (target && document.activeElement === document.body) {
+          target.tabIndex = -1;
+          target.style.outline = 'none';
+          target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+          target.focus({ preventScroll: true });
+        }
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal, messages, threadStart, hasOlderHistory, binds, loadOlderHistory, pinnable]);
+
   const showOlderMessages = useCallback(() => {
     // The mounted window is the whole loaded thread: the next page is on the daemon.
     if (threadStart === 0) {
@@ -4014,6 +4097,7 @@ export function ChatClient({
     const seenKey = eventSeenKey(meta.type, meta.timestamp);
     if (seenKey && seenEvents.current.has(seenKey)) return;
     if (seenKey) seenEvents.current.add(seenKey);
+    if (!ingestTarget.current && addsToGallery(meta.type, payload)) noteGalleryChange(activeMissionId.current);
 
     // The daemon's outcome of a compaction (docs/MISSION-COMPACT.md): it
     // closes the trace the command opened, or stands alone after a fork.
@@ -4067,7 +4151,7 @@ export function ChatClient({
     if (meta.type === 'turn_retry_abandoned' || payload.type === 'turn_retry_abandoned') {
       showRetryLine(lineOnAbandoned(retryLineRef.current?.line ?? null, payload, providerNameRef.current), meta.timestamp);
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4087,10 +4171,13 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      // Steered included: the calls in flight were cut with the turn.
-      setMessages(interruptUnfinishedTools);
-      // A steered turn is cut to go on at once: the agent is still at work.
-      if ((payload as TurnInterruptedPayload).reason === 'steered') return;
+      // A steered turn is cut to go on at once: the agent is still at work, only
+      // the calls in flight are over.
+      if ((payload as TurnInterruptedPayload).reason === 'steered') {
+        setMessages(interruptUnfinishedTools);
+        return;
+      }
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4133,7 +4220,7 @@ export function ChatClient({
       });
       if (fenceRefusalEndsTurn(refusal)) {
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
       }
@@ -4167,6 +4254,7 @@ export function ChatClient({
         },
       ]);
       turnSeq.current += 1;
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -4532,7 +4620,7 @@ export function ChatClient({
       if (!document) return;
       setMessages((m) => {
         if (m.some((x) => x.uiDocument?.id === document.id)) return m;
-        return [...m, { id: 'uidoc:' + document.id, role: 'ui', t: fmtTimeAt(meta.timestamp), content: '', uiDocument: document }];
+        return [...m, { id: 'uidoc:' + document.id, role: 'ui', t: fmtTimeAt(meta.timestamp), content: '', uiDocument: document, eventId: meta.id }];
       });
       return;
     }
@@ -4689,8 +4777,9 @@ export function ChatClient({
     // a bubble; anything the stream carries that is not exactly a block is
     // dropped, not rendered.
     if (payload.type === 'media') {
-      const block = parseMediaBlock(payload);
-      if (!block) return;
+      const shown = parseMediaBlock(payload);
+      if (!shown) return;
+      const block = { ...shown, eventId: meta.id };
       const turn = turnSeq.current;
       setMessages((m) => {
         const last = m[m.length - 1];
@@ -4772,7 +4861,7 @@ export function ChatClient({
         return;
       }
       let html = '';
-      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null }> = [];
+      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null; block: number; raw: Record<string, unknown> }> = [];
       // Browser annotations posted from the bubble: their thumbnails belong to the card.
       const attachment = readAnnotationAttachment(payload.origin);
       const annotations = attachment ? annotationCardView(attachment, userEventImages(raw)) : undefined;
@@ -4783,7 +4872,7 @@ export function ChatClient({
       if (typeof raw === 'string') {
         if (raw) html = renderPromptText(raw, payload.origin);
       } else if (Array.isArray(raw)) {
-        for (const b of raw) {
+        for (const [block, b] of raw.entries()) {
           if (b?.type === 'text' && typeof b.text === 'string' && b.text) {
             html += renderPromptText(b.text, payload.origin);
           } else if (b?.type === 'image' && b.source?.type === 'base64' && b.source.data && !annotations) {
@@ -4794,6 +4883,8 @@ export function ChatClient({
               content: b.content,
               isError: b.is_error === true,
               google: readGoogleContentMark(b[GOOGLE_CONTENT_FIELD]),
+              block,
+              raw: b,
             });
           }
         }
@@ -4810,10 +4901,12 @@ export function ChatClient({
               // Google content past its date is not even kept: the block
               // shows the expiry marker, whatever the daemon still stored.
               const gone = googleContentGone(tr.google, Date.now());
+              const images = gone ? undefined : readToolImages(tr.raw, { eventId: meta.id, block: tr.block }, t, tr.google);
               return {
                 ...t,
                 result: { text: gone ? '' : toolResultText(tr.content), isError: tr.isError },
                 ...(tr.google ? { google: tr.google } : {}),
+                ...(images ? { images } : {}),
               };
             });
             return touched ? { ...msg, tools } : msg;
@@ -4868,6 +4961,7 @@ export function ChatClient({
             undefined;
           newTools.push({
             id: String(b.id || crypto.randomUUID()),
+            eventId: meta.id,
             input: b.input,
             name: String(b.name),
             title: toolDisplayTitle(b),
@@ -4989,8 +5083,9 @@ export function ChatClient({
       // The turn is over: it closes the bubble it was filling, and the calls
       // it left unanswered.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
-      // A turn Timon replays is not over: the agent will speak again.
+      // A turn Timon replays, or that a redirection cut, is not over: the agent
+      // will speak again.
+      setMessages(replaying || payload.timon_steered === true ? interruptUnfinishedTools : endTurn);
       setThinking(replaying);
       setThinkingHint(null);
       const errText = payload.transient_failure ? null : resultErrorText(payload);
@@ -5021,7 +5116,7 @@ export function ChatClient({
       }
       // Images codex's `image_gen` wrote during the turn: the CLI never
       // mentions them, the daemon found and kept them (chat-media.ts).
-      const generated = parseGeneratedMedia(payload.generated_media);
+      const generated = parseGeneratedMedia(payload.generated_media).map((block) => ({ ...block, eventId: meta.id }));
       if (generated.length) {
         const turn = turnSeq.current;
         setMessages((m) => [
@@ -5347,7 +5442,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
       setBackgroundCommands(endBackgroundCommands);
@@ -5390,7 +5485,7 @@ export function ChatClient({
         replayHistory(events);
         lastEventId.current = newestEventId(events) ?? lastEventId.current;
         setThinking(detail.turn_active === true || detail.turn_preparing === true);
-        if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+        if (detail.turn_active !== true) setMessages(endTurn);
       }
     } catch {
       // The stream's own replay catches up with what it can.
@@ -5475,7 +5570,7 @@ export function ChatClient({
         // behind this indicator must not wait for a `turn_complete` to come. On a
         // mission gone it fails and says so, and the next send starts a new one.
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
         void flushQueuedTurn();
@@ -5521,7 +5616,7 @@ export function ChatClient({
         // A turn that ends here closes its bubble just like `result` does:
         // without the bump, the next one would keep writing into it.
         turnSeq.current += 1;
-        setMessages(interruptUnfinishedTools);
+        setMessages(endTurn);
         setThinking(false);
         setThinkingHint(null);
       }
@@ -5532,7 +5627,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
-      setMessages(interruptUnfinishedTools);
+      setMessages(endTurn);
       setThinking(false);
       setThinkingHint(null);
     } finally {
@@ -5551,6 +5646,8 @@ export function ChatClient({
     setMissionModel(pendingModelOverride ?? missionModel);
     setMissionReasoningEffort(pendingReasoningEffort ?? missionReasoningEffort);
     setCurrentMissionId(missionId);
+    // Whoever starts a mission controls it: no detail is read to say so.
+    setMissionAccess({ missionId, access: 'control' });
     freshStart.current = false;
     openStream(missionId);
     refreshMissions();
@@ -5914,6 +6011,7 @@ export function ChatClient({
           pinMissionInUrl(j.mission_id, agentId);
           contextSent.current = true;
           setCurrentMissionId(j.mission_id);
+          setMissionAccess({ missionId: j.mission_id, access: 'control' });
           freshStart.current = false;
           openStream(j.mission_id);
           refreshMissions();
@@ -6461,6 +6559,8 @@ export function ChatClient({
     : null);
   const toolsHost = usePhoneBarHost('tools');
   const phoneTools = onPhoneBar ? toolsHost : null;
+  const pinsHost = usePhoneBarHost('pins');
+  const phonePins = onPhoneBar ? pinsHost : null;
 
   // Missions delegated by THIS conversation whose return has not come back.
   // Read here and only here: the rail card and the thread banner share the
@@ -6611,6 +6711,9 @@ export function ChatClient({
     }
     const { restored } = await r.json() as { restored: { text: string; images: Array<{ media_type: string; data: string }> } };
     setEditingId(null);
+    // What was cut took its pins and its images off the lists.
+    if (pinnable) void loadMessagePins(pinnable);
+    noteGalleryChange(missionId);
     // The cached copy still holds the rewound rows, and a delta only adds.
     // Not reloaded (failed, or another conversation picked meanwhile): the new
     // text must not start a conversation of its own. It waits as the draft of
@@ -6626,7 +6729,7 @@ export function ChatClient({
     editedTurn.current = { text, images: restored.images };
     void sendRef.current();
     return true;
-  }, [agent.name, bindMission, setInput]);
+  }, [agent.name, bindMission, setInput, pinnable]);
   /** Takes the rewinds back when the edited message did not go out: the
    *  thread reloads whole. */
   const undoRewind = useCallback(async () => {
@@ -6637,14 +6740,17 @@ export function ChatClient({
       toast.error(i18n('chatPage.rewindUndoFailed'));
       return;
     }
+    if (pinnable) void loadMessagePins(pinnable);
+    noteGalleryChange(missionId);
     await bindMission(missionId, true);
-  }, [bindMission]);
+  }, [bindMission, pinnable]);
   const lastMsg = messages[messages.length - 1];
   // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
   const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
   const editApi = useMemo<ChatEditApi>(() => ({
     allowed: Boolean(currentMissionId && interactiveMission === currentMissionId
       && shownOwner && shownOwner.id === actingUser(viewer)?.id),
+    canPin: pinnable !== null,
     busy: thinking,
     agentName: agent.name,
     editingId,
@@ -6653,7 +6759,7 @@ export function ChatClient({
     submitEdit,
     undoableId,
     undo: undoRewind,
-  }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
+  }), [currentMissionId, interactiveMission, shownOwner, viewer, pinnable, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
 
   const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}>
       {/* The Working agents widget reads this chat's agent from the address
@@ -6691,22 +6797,30 @@ export function ChatClient({
               <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
-          {/* On a phone the title is in the top bar. */}
-          {!phone && appearance.showTitle && conversationTitle && (
+          {/* On a phone the title is in the top bar, and the buttons in its sheet. */}
+          {!phone && ((appearance.showTitle && conversationTitle) || browsable) && (
             <div className={cn(
-              'relative z-10 flex min-w-0 shrink-0 justify-center pt-1',
+              'relative z-10 grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center pt-1',
               !dense && 'mx-auto w-[calc(100%-var(--chat-pad)*2)]',
               !dense && !larg && 'max-w-[calc(var(--chat-col,780px)+48px)]',
             )}>
-              <h2
-                title={conversationTitle}
-                data-testid="chat-conversation-title"
-                className="min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
-              >
-                {conversationTitle}
-              </h2>
+              {appearance.showTitle && conversationTitle && (
+                <h2
+                  title={conversationTitle}
+                  data-testid="chat-conversation-title"
+                  className="col-start-2 min-w-0 max-w-full truncate px-3 text-center text-[12.5px] font-medium text-muted-foreground"
+                >
+                  {conversationTitle}
+                </h2>
+              )}
+              {browsable && (
+                <div className="col-start-3 flex justify-end gap-2 pe-2">
+                  <ConversationPanelButtons pins={showPinned} missionId={inIsland ? currentMissionId : null} />
+                </div>
+              )}
             </div>
           )}
+          {browsable && phonePins && createPortal(<ConversationPanelButtons sheet pins={showPinned} missionId={inIsland ? currentMissionId : null} />, phonePins)}
           <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise
@@ -6747,6 +6861,7 @@ export function ChatClient({
           )}>
             <BlockResizeContext.Provider value={blockResize}>
             <ChatDocumentHostProvider value={documentHost}>
+            <ToolImageViewer>
             <div className={cn(
               "flex w-full min-w-0 flex-col gap-4",
               dense ? "px-1" : !larg && "mx-auto max-w-[var(--chat-col,780px)]",
@@ -6815,6 +6930,8 @@ export function ChatClient({
                   compact={dense || etroit}
                   wide={larg}
                   live={inlineRunning && m.id === liveBubbleId}
+                  images={toolImages.lines.get(m.id)}
+                  imagesOnLine={toolImages.working.has(m.id)}
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
@@ -6852,6 +6969,7 @@ export function ChatClient({
                 />
               )}
             </div>
+            </ToolImageViewer>
             </ChatDocumentHostProvider>
             </BlockResizeContext.Provider>
           </div>
@@ -7570,12 +7688,18 @@ function MessageBody({
   compact = false,
   wide = false,
   live = false,
+  images,
+  imagesOnLine = false,
   terminalScope = null,
   hideToolNoise = false,
   owner = null,
   onRetryTurn,
 }: {
   msg: Msg;
+  /** The images of its turn this bubble carries, as its last one. */
+  images?: TurnImages;
+  /** Its turn is in progress: what its calls viewed is on the line of the turn. */
+  imagesOnLine?: boolean;
   proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
@@ -7640,8 +7764,14 @@ function MessageBody({
   const computerJournal = useMissionComputerJournal(missionId ?? null, computerCalls,
     msg.tools?.filter((tool) => tool.result).length ?? 0,
     live && msg.tools?.some((tool) => !tool.result && !tool.interrupted) ? 2_000 : 0);
+  // The viewer browses everything the bubble viewed, from the call that is unfolded.
+  const viewedOf = (tool: Pick<ToolUse, 'images'>): ToolImage[] => tool.images?.filter((image) => !image.created) ?? [];
+  const picturesOf = (tool: Pick<ToolUse, 'images'>) => (!missionId || imagesOnLine || !tool.images ? undefined : (
+    <ToolImagePile images={viewedOf(tool)} among={msg.tools!.flatMap(viewedOf)} agent={agentShown} missionId={missionId} className="mt-1" />
+  ));
+  const filesOf = (tool: Pick<ToolUse, 'images'>) => (imagesOnLine ? undefined : viewedOf(tool).map(toolImageFile));
   const drawTool = (tool: NonNullable<typeof tools>[number]) => (
-    <ToolCall key={tool.id} {...tool} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
+    <ToolCall key={tool.id} {...tool} pictures={picturesOf(tool)} files={filesOf(tool)} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
   );
   // The calls of THIS bubble still in flight — only ever non-empty on the
   // live bubble of a live turn, which the page tells us (`live`). Same
@@ -7713,6 +7843,7 @@ function MessageBody({
         // Same columns as the bubbles above and below, avatar gutter included.
         className={cn('grid w-full min-w-0 grid-cols-1 items-start gap-3', !compact && 'sm:grid-cols-[34px_minmax(0,1fr)_34px]')}
         data-perm-id={msg.uiDocument.id}
+        data-held-events={msg.eventId}
       >
         {compact ? null : msg.uiDocument.origin.kind === 'agent'
           ? <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />
@@ -7807,6 +7938,8 @@ function MessageBody({
     <div
       // A reply's quote scrolls back to the bubble it names.
       data-event-id={msg.eventId}
+      // The gallery goes back to an image by these.
+      data-held-events={eventsHeldBy(msg).join(' ') || undefined}
       className={cn(
         // `chat-msg`: skipped by the browser while far off screen (globals.css).
         'chat-msg grid w-full min-w-0 items-start gap-3',
@@ -7979,7 +8112,7 @@ function MessageBody({
                   <ToolCallStack
                     key={`stack-${segment.tools[0]!.id}`}
                     tools={stackTools.map((tool) => ({
-                      ...tool, icon: toolIconFor(tool.name, tool.detail), body: () => toolView(tool, highlighter),
+                      ...tool, icon: toolIconFor(tool.name, tool.detail), files: filesOf(tool), body: () => ({ ...toolView(tool, highlighter), pictures: picturesOf(tool) }),
                     }))}
                     running={runningInline.filter((r) => ids.has(r.id))}
                     live={live && index === all.length - 1}
@@ -7994,6 +8127,7 @@ function MessageBody({
                 : (tools ?? []).map(drawTool))
             )
           ) : null}
+          {images && missionId && <ToolImageLine images={images} agent={agentShown} missionId={missionId} />}
         </div>
         {!sender && html && (
           <MessageActionBar
@@ -8767,11 +8901,6 @@ const Thinking = memo(function Thinking({
 
 /* ────────────────────────────────────────────────────────────────────────── */
 
-
-function showConversationIsland(): void {
-  const conversation = islandTabsOnScreen().find((tab) => tab.content.type === HOST_ROUTE);
-  if (conversation) activateIslandTab(conversation.id);
-}
 
 /** Below this many px of thread beside the columns, the thread takes its whole width. */
 const LARGEUR_FIL_PLEINE = 900;

@@ -14,13 +14,14 @@
  * reached, never what it says.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { toolLabel } from '@/lib/tool-label';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { GoogleContentMark } from '@/lib/google-content';
+import { useMessageReveal } from '@/lib/message-reveal';
 import type { ToolCallsMode } from './chat-appearance';
 import { GoogleContentBadge, GoogleToolResult } from './google-content-block';
 
@@ -41,15 +42,19 @@ export type ToolCallProps = {
   /** The result was read from a Google account: drawn in its own block, which
    *  replaces the content with the expiry marker once it is gone. */
   google?: GoogleContentMark;
+  /** The images the call opened, under its result. */
+  pictures?: ReactNode;
+  /** The files of `pictures`: led back to one of them, the call unfolds. */
+  files?: readonly string[];
 };
 
 /** What a stacked chip needs of its call: no HTML. The body is built by `body`,
  *  for the open call only — a turn of twenty folded calls built twenty argument
  *  and result renderings (JSON tables, highlighted code) nobody opened. */
-export type StackedToolCall = Pick<ToolCallProps, 'name' | 'title' | 'icon' | 'intent' | 'interrupted' | 'google'> & {
+export type StackedToolCall = Pick<ToolCallProps, 'name' | 'title' | 'icon' | 'intent' | 'interrupted' | 'google' | 'files'> & {
   id: string;
   result?: { isError: boolean };
-  body: () => Pick<ToolCallProps, 'headHtml' | 'result'>;
+  body: () => Pick<ToolCallProps, 'headHtml' | 'result' | 'pictures'>;
 };
 
 /** Over without an answer: the call says it was cut short, never that it runs. */
@@ -89,31 +94,37 @@ function ToolBadge({ interrupted, result, google }: Pick<StackedToolCall, 'inter
   return null;
 }
 
-function ToolBody({ headHtml, result, google }: Pick<ToolCallProps, 'headHtml' | 'result' | 'google'>) {
+function ToolBody({ headHtml, result, google, pictures }: Pick<ToolCallProps, 'headHtml' | 'result' | 'google' | 'pictures'>) {
   return (
     <div className="tool-block-body">
       <div dangerouslySetInnerHTML={{ __html: headHtml }} />
       {result && (google
         ? <GoogleToolResult mark={google} resultHtml={result.html} />
         : <div dangerouslySetInnerHTML={{ __html: result.html }} />)}
+      {pictures}
     </div>
   );
 }
 
-export function ToolCall({ name, title, icon: Icon, headHtml, result, interrupted, google, mode = 'dropdown' }: ToolCallProps & {
+export function ToolCall({ name, title, icon: Icon, headHtml, result, interrupted, google, pictures, files, mode = 'dropdown' }: ToolCallProps & {
   mode?: ToolCallsMode;
 }) {
+  const block = useRef<HTMLDetailsElement>(null);
+  const asked = useMessageReveal()?.image;
+  useEffect(() => {
+    if (asked && files?.includes(asked)) block.current!.open = true;
+  }, [asked, files]);
   return (
     // `open` rather than a second markup for `full`: the summary stays a
     // control, so a reader who wants to fold one noisy call back still can.
-    <details className="tool-block" open={mode === 'full'}>
+    <details ref={block} className="tool-block" open={mode === 'full'}>
       <summary className={cn('tool-summary', isBadTool(name) && 'tool-summary-bad')}>
         <ChevronRight className="tool-summary-chevron size-3 shrink-0" aria-hidden />
         <Icon className="size-3.5 shrink-0" aria-hidden />
         <span className="tool-summary-name">{toolLabel(name, title)}</span>
         <ToolBadge interrupted={interrupted} result={result} google={google} />
       </summary>
-      <ToolBody headHtml={headHtml} result={result} google={google} />
+      <ToolBody headHtml={headHtml} result={result} google={google} pictures={pictures} />
     </details>
   );
 }
@@ -144,6 +155,11 @@ export function ToolCallStack({ tools, running = [], live = false }: {
   running?: readonly RunningTool[];
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const asked = useMessageReveal()?.image;
+  useEffect(() => {
+    const holder = asked && tools.find((tool) => tool.files?.includes(asked));
+    if (holder) setOpenId(holder.id);
+  }, [asked, tools]);
   // Local ticker, like the bar above the composer: a still counter would
   // say nothing about a seven-minute Bash. Only runs while something is in
   // flight, so an idle thread re-renders nothing.

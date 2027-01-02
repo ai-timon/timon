@@ -6,7 +6,7 @@ import { cn } from '../cn';
 import { KIT_FOCUS } from '../states';
 
 export interface DisclosureProps extends Omit<ComponentProps<'section'>, 'title'> {
-  title: string;
+  title: ReactNode;
   /** What is folded inside: a Count, "2 changed". */
   summary?: ReactNode;
   open?: boolean;

@@ -12,14 +12,16 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import type { DropRegion, GridShape, IslandContent, IslandParams, IslandTab, IslandTree, TabId } from './island-tree';
+import { HOST_ROUTE, type DropRegion, type GridShape, type IslandContent, type IslandParams, type IslandTab, type IslandTree, type TabId } from './island-tree';
 
 export type IslandWorkspaceHandle = {
   /**
    * Opens a content against `edge` of the focused island, in a tab of it
-   * (`center`), or in a popup of its own (`float`).
+   * (`center`), or in a popup of its own (`float`). `share`: the part of the
+   * focused island's place it takes against an edge, half of it by default.
+   * `beside`: an open tab whose island it joins instead, wherever that is.
    */
-  open(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean): boolean;
+  open(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean, share?: number, beside?: TabId): boolean;
   /** `open`, naming the tab that shows the content (a new one, or the open one moved), `null` when refused. */
   openTab?(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean): TabId | null;
   /**
@@ -49,6 +51,8 @@ export type IslandBusSnapshot = {
   narrow: boolean;
   /** The tabs of the workspace on screen, islands confounded. */
   tabs: readonly IslandTab[];
+  /** Those in front: the one each island shows, or the only one on screen where they are stacked. */
+  front?: readonly TabId[];
 };
 
 const EMPTY: IslandBusSnapshot = { present: false, narrow: false, tabs: [] };
@@ -73,14 +77,14 @@ export function announceIslandWorkspace(next: IslandWorkspaceHandle): () => void
 }
 
 /** Called by the announced workspace whenever its tabs or its mode change. */
-export function publishIslandTabs(owner: IslandWorkspaceHandle, tabs: readonly IslandTab[], narrow: boolean): void {
+export function publishIslandTabs(owner: IslandWorkspaceHandle, tabs: readonly IslandTab[], narrow: boolean, front: readonly TabId[] = []): void {
   if (handle !== owner) return;
-  if (snapshot.present && snapshot.narrow === narrow && sameTabs(snapshot.tabs, tabs)) return;
-  publish({ present: true, narrow, tabs });
+  if (snapshot.present && snapshot.narrow === narrow && sameItems(snapshot.tabs, tabs) && sameItems(snapshot.front ?? [], front)) return;
+  publish({ present: true, narrow, tabs, front });
 }
 
-function sameTabs(a: readonly IslandTab[], b: readonly IslandTab[]): boolean {
-  return a.length === b.length && a.every((tab, i) => tab === b[i]);
+function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 /** The choices of an "Open in a split" menu, in their order (§11). */
@@ -102,9 +106,9 @@ export function islandWorkspaceReady(): boolean {
  */
 export function openInIsland(
   content: IslandContent,
-  { edge = 'right', pinned = false }: { edge?: DropRegion | 'float'; pinned?: boolean } = {},
+  { edge = 'right', pinned = false, share, beside }: { edge?: DropRegion | 'float'; pinned?: boolean; share?: number; beside?: TabId } = {},
 ): boolean {
-  return handle ? handle.open(content, edge, pinned) : false;
+  return handle ? handle.open(content, edge, pinned, share, beside) : false;
 }
 
 /**
@@ -171,6 +175,12 @@ export function useIslandBus(): IslandBusSnapshot {
 /** The tabs on screen, outside React: a module store keeping what a tab still shows. */
 export function islandTabsOnScreen(): readonly IslandTab[] {
   return snapshot.tabs;
+}
+
+/** Brings the chat page's conversation to the front. */
+export function showConversationIsland(): void {
+  const conversation = islandTabsOnScreen().find((tab) => tab.content.type === HOST_ROUTE);
+  if (conversation) activateIslandTab(conversation.id);
 }
 
 /** Told whenever the tabs on screen change; the returned function stops it. */

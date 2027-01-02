@@ -415,8 +415,9 @@ Hover a message to show its buttons; each one says what it does when you point a
 - **Copy as Markdown** copies the agent's answer with its formatting (headings, lists, code blocks, links), ready to paste into a document or a ticket.
 - **Reply** answers that message.
 - **Read aloud** reads it with your system's voice.
+- **Pin** keeps the message in the conversation's list of pinned messages: see [Pinned messages](#pinned-messages).
 
-Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
+Under your own messages, **Copy**, **Reply** and **Pin** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
 
 To ask about a specific passage, select text in an agent's message and click **Quote in chat**. The selection appears in a strip above your draft. Click it to find the source message or use its cross to remove it. Timon sends the full selection with your question and keeps supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
 
@@ -425,6 +426,29 @@ To ask about a specific passage, select text in an agent's message and click **Q
 **Reply** puts a strip above the message box with the start of the message you answer; type and send as usual. Click the strip to go back to that message, and its cross (or Escape) to cancel. Your message then shows the quote at its top; click it to scroll back to the message it answers. A reply works the same way while the agent works: it steers the turn or waits in the queue with the rest of your message.
 
 The agent does not receive a copy of the whole message. It receives the start of it and its reference in the conversation, enough to find it in what it already read. After a compaction or a change of model, when that message may no longer be in its memory, it reads it again by that reference.
+
+### Pinned messages
+
+To find a message again without scrolling, choose **Pin** under it, whether the agent wrote it or you did. **Pinned**, at the top of the conversation, opens the list beside it: who wrote each message, when, and how it starts, the latest pin on top. Click **Pinned** again to close the list. On a phone, tap the agent in the top bar to find **Pinned** among the conversation's tools.
+
+The same list is a widget, for those who want it always in sight: add **Pinned** to a column of the chat or to an island (**Customize interface** → **Add widget**). It follows the conversation on screen.
+
+Click a message of the list to go back to it, however old it is: it lights up for a moment. The cross in the list, or **Unpin** under the message, takes the pin off.
+
+Pinned messages are yours alone, and you find them on all your devices. They are separate from [pinned missions](#pinning-a-mission), which stay at the top of the Missions list. A conversation someone shares with you for reading has no pins, and neither do the cells of the Multichat. When you [edit a message](./edit-message.md), the pinned messages that followed it leave the list; undoing the edit brings them back. Deleting a mission deletes its pinned messages with it.
+
+Through the API, `GET /api/missions/<id>/message-pins` lists them for the signed-in account; the `text` of a picture sent alone is empty. `POST /api/missions/<id>/messages/<event id>/pin` and `POST /api/missions/<id>/messages/<event id>/unpin`, with an empty JSON body, pin and unpin a message. As with pinned missions, an anonymous request is refused (401), and so is an agent's or the command line's (403).
+
+### Gallery
+
+**Gallery**, next to **Pinned** at the top of the conversation, opens all its images and documents beside it, even those of messages that are not loaded yet. Click **Gallery** again to close it. Opened together, **Pinned** and **Gallery** are two tabs of the same island. On a phone, **Gallery** is among the conversation's tools too. The gallery is also a widget, which you add like **Pinned**.
+
+- **Images** shows those the agent **created** (the images and videos it showed you, and those it made), then those it **viewed** while it worked, folded: click **Viewed** to see them.
+- **Documents** lists its [HTML cards](html-cards.md), each with its date.
+
+Click an image to enlarge it and browse those of its group, or a document to open it. **See in conversation**, at the top, closes it and takes you to the message it comes from, however old it is.
+
+The list grows by itself while the agent works. It shows the latest 500 items, and not the images you sent yourself. An image read from a Google account leaves the gallery on the date it expires. A conversation someone shares with you has its gallery too; the cells of the Multichat have none.
 
 ## Stopping an agent or a whole project
 
@@ -474,6 +498,8 @@ An enlarged image fills the window. Opened from a pack, it gives access to all i
 - **Move around a zoomed image** by dragging it, or with the arrow keys.
 - **Download** it from the top right corner, and close it with the cross or `Escape`.
 
+While an agent on Claude works, its last bubble also shows the images of the turn in two small piles: those it **viewed** (a photo it read, a screenshot of a page) and those it **created** (an image file made or changed during the turn, then opened by the agent). Click a pile to browse its images in the same window, with the name of each one and where it comes from. When the turn is over, the images it viewed fold under its tool calls, where you find them by opening the call; those it created stay in the bubble. An image the agent also shows you with `chat_show_media` is not repeated among those it created.
+
 The agent can show:
 
 - **a file of the mission**, by its absolute path inside the mission's working folder, outside any hidden folder (a name starting with `.`, such as `.git`). Images: PNG, JPEG, GIF, WebP, AVIF. Videos: MP4, WebM, MOV, Ogg. A refused path tells the agent why (`path_outside_roots`, `path_hidden_segment` or `not_found`), so it can move the file. A symlink that leads outside the working folder or into a hidden folder answers `not_found`, like a missing file;
@@ -495,6 +521,10 @@ A plugin can add its own commands to the same `/` menu, marked **plugin** and **
 Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as a collapsed **Reasoning** block above the answer.
 
 Images written inside a message, a note or an inbox item (Markdown `![…](…)`) are not loaded: their caption is shown instead, marked "Image not shown".
+
+From the API, `GET /api/missions/<id>/tool-images/<event>/<block>/<index>` returns one image an agent opened while it worked (a file it read, a screenshot). `<event>` is the id of the `user` event that holds the tool result, `<block>` the position of that `tool_result` in `message.content`, and `<index>` the position of the image in the result's `content`, both counted from 0. Anyone who can read the conversation can read it; an image read from Google is no longer served after its deadline. A `tool_result` that carries `timon_produced: true` shows a file created or changed during the same turn.
+
+`GET /api/missions/<id>/gallery` lists every image and document of a conversation, in order, to anyone who can read it: `created` (the images and videos the agent showed, and the images it made), `viewed` (the images it opened) and `documents` (its [HTML cards](html-cards.md)). `agent_name` is the agent of the conversation. Each entry gives the `event_id` of its message, a `timestamp`, a `name` (`null` when it has none) and a `mime` type. An image or a video also has a `file`, to read at `/api/missions/<id>/media/<file>`, or at `/api/missions/<id>/<file>` when its `source` is `tool`; `expires_at` says when an image read from Google stops being served. A document has an `id`, to read at `/api/ui-documents/<id>`. The images you sent are not listed. An answer holds the newest 500 entries at most (`limit`), and `truncated` is `true` when older ones were left out.
 
 ## Previewing files in the Files widget
 

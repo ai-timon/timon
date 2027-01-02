@@ -24,6 +24,7 @@ import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { chatMediaDownloadUrl, chatMediaUrl, mediaName, mediaProvenance, type ChatMediaBlock } from '@/lib/chat-media';
 import { t } from '@/lib/i18n';
+import { useMessageReveal } from '@/lib/message-reveal';
 import { ChatMediaPack, type CardLeft } from './media-pack';
 import { ChatMediaViewer } from './media-viewer';
 
@@ -54,7 +55,7 @@ const CardContext = createContext<{ enlarge: () => void; left: RefObject<CardLef
  * had it before, as when an image is clicked. What the person last used
  * decides instead: no ring after a pointer, and it is back at the first key.
  */
-function useFocusClass(): string | undefined {
+export function useFocusClass(): string | undefined {
   const [pointer, setPointer] = useState(false);
   useEffect(() => {
     const onPointer = () => setPointer(true);
@@ -82,6 +83,13 @@ export function useMediaPacks(): boolean {
 export function ChatMediaList({ blocks, missionId }: { blocks: readonly ChatMediaBlock[]; missionId: string }): ReactElement {
   const packs = useMediaPacks();
   const [index, setIndex] = useState(0);
+  const reveal = useMessageReveal();
+  // Led back to one of these images from a list: the pack opens on that one.
+  useEffect(() => {
+    if (!reveal?.image || reveal.missionId !== missionId) return;
+    const asked = blocks.findIndex(({ file }) => file === reveal.image);
+    if (asked >= 0) setIndex(asked);
+  }, [reveal, missionId, blocks]);
   // Held here, not in the card: the next image of the turn turns the card into
   // a pack, which must not close the viewer the person is looking at.
   const [open, setOpen] = useState(false);

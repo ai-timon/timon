@@ -175,7 +175,10 @@ export function PhoneBarSheet() {
   return (
     <PhonePanel name="sheet" label={t('phoneBar.sheet')}>
       <Section caption={[conversation?.project, conversation?.title].filter(Boolean).join(' · ') || t('phoneBar.conversation')} filled="[&:not(:has([data-phone-tools]>*))]:hidden">
-        <div ref={phoneBarHostRef.tools} data-phone-tools="" className="flex flex-col gap-1" />
+        <div className="flex flex-col gap-1">
+          <div ref={phoneBarHostRef.tools} data-phone-tools="" className="flex flex-col gap-1 empty:hidden" />
+          <div ref={phoneBarHostRef.pins} data-phone-tools="" className="flex flex-col gap-1 empty:hidden" />
+        </div>
       </Section>
       <Section caption={t('phoneBar.tabs')} filled="[&:not(:has([role=tab]))]:hidden">
         <div ref={phoneBarHostRef.tabs} />
