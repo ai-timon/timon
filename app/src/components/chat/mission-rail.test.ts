@@ -226,7 +226,7 @@ test('a line at rest is its title and its time; a second one only says what is o
   ] } } }));
   try {
     await ui.until(() => ui.order().length === 2, 'the rows');
-    assert.equal(ui.row('m-1')!.querySelector('[data-secondary]'), null);
+    assert.ok(!ui.row('m-1')!.querySelector('[data-secondary]'));
     const second = ui.row('m-2')!.querySelector('[data-secondary]')!;
     assert.match(second.textContent ?? '', /3 tasks · 1 failed/);
     assert.equal(ui.row('m-2')!.querySelectorAll('[data-secondary]').length, 1);
