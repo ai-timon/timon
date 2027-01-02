@@ -122,8 +122,9 @@ type KeyRule = {
  * `credential.helper`, `credential.<url>.helper`, `gpg.program`,
  * `gpg.{openpgp,x509,ssh}.program`, `gpg.ssh.defaultKeyCommand`,
  * `submodule.*.update`, `remote.*.{uploadpack,receivepack}`,
- * `lfs.customtransfer.*.path`, `lfs.extension.*.{clean,smudge}`, and `hook.*`
- * (hooks declared in the configuration by later gits: refused).
+ * `lfs.customtransfer.*.path`, `lfs.extension.*.{clean,smudge}`, `hook.*`
+ * (hooks declared in the configuration by later gits: refused), and
+ * `gc.recentObjectsHook` (refused).
  *
  * Fixed for every call (`fixedGitConfig`, `neutralGitCall`): `core.fsmonitor`,
  * `core.hooksPath`, `core.editor`, `sequence.editor`, `core.pager` and
@@ -141,8 +142,8 @@ type KeyRule = {
  *   from system and global configuration only.
  * - `alias.*`: an alias never shadows a built-in command, and the daemon runs
  *   built-in commands only.
- * - `gc.*`, `maintenance.*`: the automatic housekeeping they start is git's
- *   own commands, which inherit the overrides of the call.
+ * - The rest of `gc.*`, and `maintenance.*`: the automatic housekeeping they
+ *   start is git's own commands, which inherit the overrides of the call.
  * - `diff.tool`, `difftool.*`, `merge.tool`, `mergetool.*`, `sendemail.*`,
  *   `imap.tunnel`, `instaweb.*`, `web.browser`, `browser.*.cmd`, `man.*.cmd`,
  *   `interactive.diffFilter`: read only by commands the daemon never runs.
@@ -156,6 +157,9 @@ const KEY_RULES: readonly KeyRule[] = [
   { match: /^core\.askpass$/, neutral: () => '' },
   { match: /^core\.alternaterefscommand$/, neutral: () => NEUTRAL_ALTERNATE_REFS_COMMAND },
   { match: /^hook\./, neutral: () => '', refuse: true },
+  // A shell command the automatic `gc` of a commit, a merge or a fetch runs. Git
+  // runs every value it finds: none can be replaced.
+  { match: /^gc\.recentobjectshook$/, neutral: () => '', refuse: true },
   {
     match: /^filter\..+\.(clean|smudge|process)$/,
     neutral: () => '',
@@ -281,6 +285,9 @@ export function fixedGitConfig(): string[] {
     'fetch.recurseSubmodules=false',
     'push.recurseSubmodules=no',
     'log.showSignature=false',
+    // The mere presence of `rr-cache` turns it on, and git then writes the
+    // conflicts it records there.
+    'rerere.enabled=false',
   ];
 }
 
