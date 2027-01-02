@@ -379,6 +379,20 @@ test('past the limit the newest entries stay, and the answer says so', async () 
   assert.deepEqual([many.viewed.map((entry) => entry.file.split('/').pop()), many.truncated], [['1', '2'], true]);
 });
 
+test('images the gallery leaves out do not push the others past the limit', async () => {
+  const c = conversation();
+  c.show(c.keep(), { caption: 'The cart' });
+  c.open({ input: { file_path: '/shop/vase.png' } });
+  // More than one page of rows, and as many of the same image.
+  for (let i = 0; i < 45; i++) c.open({ name: 'mcp__timon-computer__computer_screenshot' });
+  const again = Array.from({ length: 45 }, () => c.open({ input: { file_path: '/shop/vase.png' } }));
+  const list = await readMissionGallery(c.id, 2);
+  assert.deepEqual([names(list.created), names(list.viewed), list.truncated], [['The cart'], ['vase.png'], false]);
+  assert.ok(list.viewed[0]!.event_id < again[0]!.call, 'the first time it was opened');
+  const cut = await readMissionGallery(c.id, 1);
+  assert.deepEqual([cut.created, names(cut.viewed), cut.truncated], [[], ['vase.png'], true]);
+});
+
 /** 6,000 events, 300 of them images of 300 KB each. */
 test('a long conversation is listed without holding the daemon', async (t) => {
   const c = conversation();

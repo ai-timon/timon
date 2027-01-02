@@ -85,7 +85,9 @@ const SHOW_MEDIA = /(^|[_.:/])chat_show_media$/;
 const COMPUTER_TOOL = /^(?:mcp__[A-Za-z0-9_-]*computer[A-Za-z0-9_-]*__)?computer_[a-z0-9_]+$/;
 
 type Call = { eventId: number; tool: string; title?: string; path?: string };
-type Turn = { calls: Map<string, Call>; shown: Set<string>; seen: Set<string> };
+type Found = { group: 'created' | 'viewed'; entry: GalleryImage } | { group: 'documents'; entry: GalleryDocument };
+/** `seen`: the images of files already listed, by file and version. */
+type Turn = { calls: Map<string, Call>; shown: Set<string>; seen: Map<string, Found> };
 
 /** Windows writes a path with either slash and in any case. */
 function samePath(path: string): string {
@@ -134,10 +136,10 @@ function readTurn(missionId: string, after: number, upTo: number): Turn {
     }
   }
   const failed = shows.size ? failedCalls(missionId, after, upTo) : new Set<string>();
-  return { calls, shown: new Set([...shows].flatMap(([id, path]) => (failed.has(id) ? [] : [path]))), seen: new Set() };
+  return { calls, shown: new Set([...shows].flatMap(([id, path]) => (failed.has(id) ? [] : [path]))), seen: new Map() };
 }
 
-/** Gives the turn of each event asked for, in ascending order; only those are read. */
+/** Gives the turn of each event asked for, in descending order; only those are read. */
 function turnReader(missionId: string): (eventId: number) => Turn {
   // A turn a message steered goes on past its `result`, and so does one Timon
   // replays after its provider failed, until that replay is given up.
@@ -147,11 +149,11 @@ function turnReader(missionId: string): (eventId: number) => Turn {
       AND instr(payload, '"timon_retry":{') = 0)) AND ${CHAT_VIEW_SQL}`,
     order: 'ASC',
   }) as { id: number }[]).map((row) => row.id);
-  let at = 0;
+  let at = ends.length;
   let turn: Turn | null = null;
   return (eventId) => {
-    while (at < ends.length && ends[at]! < eventId) {
-      at += 1;
+    while (at > 0 && ends[at - 1]! >= eventId) {
+      at -= 1;
       turn = null;
     }
     turn ??= readTurn(missionId, ends[at - 1] ?? 0, ends[at] ?? Number.MAX_SAFE_INTEGER);
@@ -159,44 +161,63 @@ function turnReader(missionId: string): (eventId: number) => Turn {
   };
 }
 
+/** Rows looked up at once: finding them goes through their whole content, which holds the daemon. */
+const PAGE_ROWS = 20;
+
+/** `call`: the one a row answers, when it answers only one. */
+type Candidate = { id: number; call: string | null };
+
+/** The rows that may hold an entry, from the newest to the oldest, without their content. */
+async function* candidates(missionId: string): AsyncGenerator<Candidate> {
+  let before = Number.MAX_SAFE_INTEGER;
+  for (;;) {
+    const page = dbApi.scanMissionEvents(missionId, {
+      columns: `id, CASE WHEN type = 'user' AND json_array_length(payload, '$.message.content') = 1
+        THEN json_extract(payload, '$.message.content[0].tool_use_id') END AS call`,
+      where: `id < ? AND (type IN ('media', '${UI_DOCUMENT_EVENT}') OR (type = 'result' AND instr(payload, '"generated_media"') > 0)
+        OR (${TOOL_IMAGE_ROW_SQL})) AND ${CHAT_VIEW_SQL}`,
+      params: [before], order: 'DESC', limit: PAGE_ROWS,
+    }) as Candidate[];
+    for (const row of page) {
+      await nextTurn();
+      yield row;
+    }
+    if (page.length < PAGE_ROWS) return;
+    before = page[page.length - 1]!.id;
+  }
+}
+
 /**
- * Reads the rows one at a time: a screenshot weighs megabytes, so they never
- * sit in memory together, and the daemon answers others between two of them.
+ * Goes back from the newest row until `limit` entries are kept, whatever is
+ * left out on the way. Reads the rows one at a time: a screenshot weighs
+ * megabytes, so they never sit in memory together, and the daemon answers
+ * others between two of them.
  */
 export async function readMissionGallery(missionId: string, limit = GALLERY_MAX, now: number = Date.now()): Promise<MissionGallery> {
-  const newest = dbApi.scanMissionEvents(missionId, {
-    columns: 'id',
-    where: `(type IN ('media', '${UI_DOCUMENT_EVENT}') OR (type = 'result' AND instr(payload, '"generated_media"') > 0)
-      OR (${TOOL_IMAGE_ROW_SQL})) AND ${CHAT_VIEW_SQL}`,
-    order: 'DESC', limit: limit + 1,
-  }) as { id: number }[];
   const files = keptMediaFiles(missionId);
   const documents = new Map(dbApi.listUiDocumentTitles(missionId).map((row) => [row.id, row]));
   const turnOf = turnReader(missionId);
 
-  type Found = { group: 'created' | 'viewed'; entry: GalleryImage } | { group: 'documents'; entry: GalleryDocument };
+  /** The newest first. */
   const found: Found[] = [];
   const addMedia = (row: EventRow, media: z.infer<typeof MediaFields>, rest: Pick<GalleryImage, 'name' | 'source' | 'host'>) => {
     if (!files.has(media.file)) return;
     found.push({ group: 'created', entry: { event_id: row.id, timestamp: row.timestamp, kind: media.kind, mime: media.mime, file: media.file, ...rest } });
   };
 
-  for (const { id } of newest.slice(0, limit).reverse()) {
-    await nextTurn();
+  for await (const { id, call: answered } of candidates(missionId)) {
+    // One more than asked for tells that older ones exist.
+    if (found.length > limit) break;
+    // The computer's screenshots can be thousands: left out before their content is read.
+    if (answered !== null && COMPUTER_TOOL.test(turnOf(id).calls.get(answered)?.tool ?? '')) continue;
     const [row] = dbApi.scanMissionEvents(missionId, { where: 'id = ?', params: [id], order: 'ASC', limit: 1 }) as EventRow[];
     if (!row) continue; // an edit or a purge took it meanwhile
     if (row.type === 'user') {
-      for (const image of listToolImages(missionId, row, now)) {
+      for (const image of listToolImages(missionId, row, now).reverse()) {
         const turn = turnOf(row.id);
         const call = turn.calls.get(image.toolUseId);
         if (!call || COMPUTER_TOOL.test(call.tool)) continue;
-        if (call.path !== undefined) {
-          const path = samePath(call.path);
-          const key = `${image.mark} ${path}`;
-          if ((image.produced && turn.shown.has(path)) || turn.seen.has(key)) continue;
-          turn.seen.add(key);
-        }
-        found.push({
+        const item: Found = {
           group: image.produced ? 'created' : 'viewed',
           entry: {
             event_id: call.eventId, timestamp: row.timestamp,
@@ -206,7 +227,17 @@ export async function readMissionGallery(missionId: string, limit = GALLERY_MAX,
             ...(call.title ? { title: call.title } : {}),
             ...(image.expiresAt === undefined ? {} : { expires_at: image.expiresAt }),
           },
-        });
+        };
+        if (call.path !== undefined) {
+          const path = samePath(call.path);
+          if (image.produced && turn.shown.has(path)) continue;
+          // Opened again later in the turn: the first time is the one that counts.
+          const key = `${image.mark} ${path}`;
+          const again = turn.seen.get(key);
+          if (again) found.splice(found.indexOf(again), 1);
+          turn.seen.set(key, item);
+        }
+        found.push(item);
       }
       continue;
     }
@@ -215,7 +246,7 @@ export async function readMissionGallery(missionId: string, limit = GALLERY_MAX,
       const media = MediaPayload.safeParse(payload);
       if (media.success) addMedia(row, media.data, { name: media.data.caption || null, source: media.data.source, ...(media.data.host ? { host: media.data.host } : {}) });
     } else if (row.type === 'result') {
-      for (const item of GeneratedPayload.safeParse(payload).data?.generated_media ?? []) {
+      for (const item of GeneratedPayload.safeParse(payload).data?.generated_media.reverse() ?? []) {
         const media = MediaFields.safeParse(item);
         if (media.success) addMedia(row, media.data, { name: null, source: 'generated' });
       }
@@ -225,12 +256,12 @@ export async function readMissionGallery(missionId: string, limit = GALLERY_MAX,
     }
   }
 
-  const kept = found.slice(-limit);
+  const kept = found.slice(0, limit).reverse();
   return {
     created: kept.flatMap((f) => (f.group === 'created' ? [f.entry] : [])),
     viewed: kept.flatMap((f) => (f.group === 'viewed' ? [f.entry] : [])),
     documents: kept.flatMap((f) => (f.group === 'documents' ? [f.entry] : [])),
     limit,
-    truncated: newest.length > limit || found.length > limit,
+    truncated: found.length > limit,
   };
 }
