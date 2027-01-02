@@ -3,7 +3,7 @@ import test from 'node:test';
 import { wheelPlace, wheelPoint, wheelReach, wheelSpot } from '@/lib/phone-agents';
 import {
   captionPlace, fitName, inkOn, PROJECT_NAME_MAX, PROJECT_RING, projectPill, projectSpots, swapSide, TIM_BAND, TIM_RING,
-  WHEEL_REACH, WHEEL_ROOM, wheelCentre, wheelRotation,
+  WHEEL_REACH, WHEEL_ROOM, wheelCentre, wheelDrop, wheelHeight, wheelRotation,
 } from './agent-wheel-geometry';
 
 const near = (a: number, b: number, by = 0.01) => Math.abs(a - b) <= by;
@@ -132,4 +132,23 @@ test('the name of a project reads on its colour', () => {
   assert.equal(inkOn(null), undefined);
   assert.equal(inkOn('var(--kit-tag-teal-ink)'), undefined);
   assert.ok(TIM_RING.radius - TIM_BAND / 2 > 70 + 22, 'the satellites stay clear of the TIMs');
+});
+
+test('a button goes to the nearest edge, where its whole open wheel fits; low, it is back in its corner', () => {
+  const phone = { width: 390, height: 800 };
+  assert.deepEqual(wheelDrop({ x: 120, y: 400 }, phone), { hand: 'left', height: 0.5 });
+  assert.deepEqual(wheelDrop({ x: 300, y: 400 }, phone), { hand: 'right', height: 0.5 });
+  assert.equal(wheelDrop({ x: 300, y: 10 }, phone).height, WHEEL_REACH / 800, 'no higher than its wheel');
+  assert.deepEqual(wheelDrop({ x: 120, y: 780 }, phone), { hand: 'left', height: null });
+  for (const height of [568, 800, 1100]) {
+    for (let y = 0; y <= height; y += 10) {
+      const at = wheelHeight(y, height);
+      if (at === null) continue;
+      const button = { x: 353, y: at };
+      assert.equal(wheelCentre(button, { width: 390, height }, 'right').y, at, 'the wheel opens around the button itself');
+    }
+  }
+  // Turned on its side, then back: the height is kept, a low window only has the corner.
+  assert.equal(wheelHeight(0.5 * 320, 320), null);
+  assert.equal(wheelHeight(0.5 * 800, 800), 400);
 });

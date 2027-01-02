@@ -11,7 +11,7 @@ import {
   nodeTypeDescription,
   nodeTypeLabel,
   presentationFor
-} from "/api/ui/plugin-bundles/workflows/client-chunk-UFNJUT6Y.js";
+} from "/api/ui/plugin-bundles/workflows/client-chunk-4EVLEOPJ.js";
 import {
   MAX_LOOP_ITERATIONS,
   diffWorkflow,

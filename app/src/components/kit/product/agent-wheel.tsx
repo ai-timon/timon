@@ -10,9 +10,11 @@ import { NativeViewCover } from '@/lib/native-view-cover';
 import { cn } from '../cn';
 import { agentName, headOf, type KitAgent } from './agent-head';
 import { useWheelShortcut, WheelButton } from './agent-wheel-button';
+import type { WheelPlace } from './agent-wheel-geometry';
 import { WheelRings } from './agent-wheel-rings';
 import type { WheelAgent, WheelProject } from './agent-wheel-types';
 
+export type { WheelPlace } from './agent-wheel-geometry';
 export type { WheelAgent, WheelProject } from './agent-wheel-types';
 
 export interface AgentWheelProps extends ComponentProps<'div'> {
@@ -50,6 +52,11 @@ export interface AgentWheelProps extends ComponentProps<'div'> {
   /** For a page that keeps the wheel open or closed itself. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Lets a person press and hold the button, then drag it along either edge. Says
+   * where it was let go; the page keeps that and puts the button there.
+   */
+  onMove?: (place: WheelPlace) => void;
 }
 
 const LIMIT = 4;
@@ -63,7 +70,7 @@ export function AgentWheel(props: AgentWheelProps) {
 
 function OneRing({ agents, variant = 'right-handed', chosen, onChoose, onShowAll, shortcut, className,
   // Without `projects` these mean nothing, and must not reach the page.
-  projects: _projects, project: _project, onProject: _onProject, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange,
+  projects: _projects, project: _project, onProject: _onProject, onNew: _onNew, add: _add, onMenu: _onMenu, renderHead: _renderHead, anchor: _anchor, open: _open, onOpenChange: _onOpenChange, onMove: _onMove,
   ...props }: AgentWheelProps) {
   const id = useId();
   const fab = useRef<HTMLButtonElement>(null);

@@ -9,6 +9,7 @@ import { cn } from '../cn';
 import { headOf } from './agent-head';
 import type { AgentWheelProps } from './agent-wheel';
 import { useWheelShortcut, WheelButton } from './agent-wheel-button';
+import { WHEEL_LIFTED } from './agent-wheel-carry';
 import { useLeaving } from './agent-wheel-leaving';
 import { OpenWheel } from './agent-wheel-open';
 import { useWheelPress } from './agent-wheel-press';
@@ -21,7 +22,7 @@ const FOLD_MS = 120;
 
 /** The wheel with its ring of projects around the one of the TIMs (`AgentWheel` with `projects`). */
 export function WheelRings({ agents, projects = [], project: opensOn, onProject, variant = 'right-handed', chosen, shortcut, onChoose, onShowAll, onNew, add, onMenu,
-  renderHead = headOf, anchor, open: controlled, onOpenChange, className, ...props }: AgentWheelProps) {
+  renderHead = headOf, anchor, open: controlled, onOpenChange, onMove, className, ...props }: AgentWheelProps) {
   const id = `wheel${useId().replace(/\W/g, '')}`;
   const reduced = usePrefersReducedMotion();
   const [own, setOwn] = useState(false);
@@ -86,6 +87,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, onProject,
       if (next) activate(next);
       else setAim(null);
     },
+    move: onMove,
   });
   const resting = sliding && aim?.kind === 'project' ? aim.id : null;
   useEffect(() => {
@@ -106,7 +108,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, onProject,
       <div {...props} className={cn('fixed bottom-[max(var(--kit-fab-inset),env(safe-area-inset-bottom))] z-50 text-kit-foreground', hand === 'left' ? 'left-kit-fab-inset' : 'right-kit-fab-inset', className)}>
         <WheelButton ref={setFab} agents={agents} open={open} waiting={waiting} head={renderHead} shortcut={shortcut} aria-label={label}
           // The open wheel has its own way out, in the middle.
-          className={cn('[-webkit-touch-callout:none]', (open || closing) && 'opacity-0')}
+          className={cn('select-none [-webkit-touch-callout:none]', WHEEL_LIFTED, (open || closing) && 'opacity-0')}
           aria-haspopup="dialog" aria-controls={open ? id : undefined} />
       </div>, document.body)}
     {(open || closing) && at && <OpenWheel id={id} label={label} button={at} hand={hand} projects={projects} project={project}

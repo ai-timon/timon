@@ -603,6 +603,8 @@
     "hand": "Main",
     "handRight": "Droite",
     "handLeft": "Gauche",
+    "agentsButton": "Bouton des agents",
+    "putBack": "Remettre en place",
     "themeLayoutTitle": "Thème et disposition",
     "tintNative": "Gris natifs",
     "tintLightTitle": "Teinte du mode clair",

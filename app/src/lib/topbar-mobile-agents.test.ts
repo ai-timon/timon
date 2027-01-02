@@ -428,6 +428,100 @@ test('the left hand has the button, the page and the wheel on its side', async (
   }, undefined, '/missions');
 });
 
+test('the floating button is moved by a finger that rests on it; the page then has its corner back', async () => {
+  const { PHONE_HAND_LS, PHONE_HEIGHT_LS, resetPhoneHeight } = await import('./phone-hand');
+  await renderTopBar(false, async (host, act) => {
+    const button = find('[data-phone-thumb="floating"]');
+    const corner = host.querySelector<HTMLElement>('[data-phone-corner]')!;
+    const room = () => document.documentElement.getAttribute('data-phone-float');
+    const resize = (height: number) => act(async () => {
+      Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+    });
+    const pointer = (type: string, x: number, y: number) => act(async () => {
+      const { PointerEvent } = window as unknown as { PointerEvent: typeof globalThis.PointerEvent };
+      button.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: x, clientY: y, pointerType: 'touch' }));
+    });
+    document.elementFromPoint = () => null;
+    button.getBoundingClientRect = () => ({ left: 956, top: 700, width: 48, height: 48 }) as DOMRect;
+    await resize(800);
+    const moveBy = async (x: number, y: number) => {
+      await pointer('pointerdown', 980, 724);
+      await act(() => new Promise((done) => { setTimeout(done, 480); }));
+      await pointer('pointermove', 980 + x, 724 + y);
+      await pointer('pointerup', 980 + x, 724 + y);
+    };
+    await moveBy(-900, -324);
+    assert.equal(find('[data-kit-wheel]'), null, 'it does not open');
+    assert.match(corner.className, /(^| )left-/);
+    assert.match(corner.style.top, /400px/);
+    assert.equal(room(), null, 'nothing to keep free any more');
+    assert.deepEqual([localStorage.getItem(PHONE_HAND_LS), localStorage.getItem(PHONE_HEIGHT_LS)], ['left', '0.5']);
+
+    await resize(600);
+    assert.match(corner.style.top, /300px/, 'as high in a smaller window');
+    await resize(320);
+    assert.equal(corner.style.top, '', 'a phone on its side only has the corner');
+    assert.equal(room(), 'left');
+    await resize(800);
+    assert.match(corner.style.top, /400px/);
+
+    await act(async () => { find('[data-phone-thumb]').click(); });
+    assert.ok(find('[data-kit-wheel]'), 'a tap opens it there');
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+
+    await act(async () => { resetPhoneHeight(); });
+    assert.equal(corner.style.top, '');
+    assert.equal(room(), 'left', 'back in the corner of the same hand');
+    assert.equal(localStorage.getItem(PHONE_HEIGHT_LS), null);
+    await moveBy(0, 0);
+    await moveBy(-20, 20);
+    assert.equal(room(), 'right', 'let go low: in the other corner');
+    assert.equal(localStorage.getItem(PHONE_HEIGHT_LS), null);
+  }, undefined, '/missions');
+});
+
+test('what this phone kept: the hand alone, a height nobody can read, another window that moves it', async () => {
+  const { PHONE_HAND_LS, PHONE_HEIGHT_LS, setPhoneHand } = await import('./phone-hand');
+  await renderTopBar(false, async (host, act) => {
+    const corner = host.querySelector<HTMLElement>('[data-phone-corner]')!;
+    const stored = (hand: string | null, height: string | null) => act(async () => {
+      for (const [key, value] of [[PHONE_HAND_LS, hand], [PHONE_HEIGHT_LS, height]] as const) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      window.dispatchEvent(new (window as unknown as { StorageEvent: typeof StorageEvent }).StorageEvent('storage', { key: PHONE_HEIGHT_LS }));
+    });
+    await stored('left', null);
+    assert.match(corner.className, /(^| )left-/, 'chosen before the button could move');
+    for (const height of ['', 'high', 'NaN', '-1', '0', '1', '400', 'null']) {
+      await stored('left', height);
+      assert.equal(corner.style.top, '', `in its corner: ${height}`);
+    }
+    await stored('left', '0.5');
+    assert.match(corner.style.top, /px/);
+    await act(async () => { setPhoneHand('right'); });
+    assert.match(corner.className, /(^| )right-/);
+    assert.match(corner.style.top, /px/, 'the setting changes the side, not the height');
+    await stored(null, null);
+  }, undefined, '/missions');
+});
+
+test('the button goes back into its corner from Appearance, which says so only once it was moved', async () => {
+  const { setPhonePlace, PHONE_HEIGHT_LS } = await import('./phone-hand');
+  const { PhoneHandSetting } = await import('@/plugins-client/ui-theme-phone-hand');
+  await renderTopBar(false, async (_host, act) => {
+    assert.ok(find('[data-phone-hand-setting]'));
+    assert.equal(find('[data-phone-height-reset]'), null);
+    await act(async () => { setPhonePlace({ hand: 'left', height: 0.5 }); });
+    await act(async () => { find('[data-phone-height-reset]').click(); });
+    assert.equal(localStorage.getItem(PHONE_HEIGHT_LS), null);
+    assert.equal(find('[data-option="left"]').getAttribute('aria-pressed'), 'true', 'on the same side');
+    assert.equal(find('[data-phone-height-reset]'), null);
+    await act(async () => { setPhonePlace({ hand: 'right', height: null }); });
+  }, PhoneHandSetting, '/missions');
+});
+
 test('a page under another one has the way back beside the logotype', async () => {
   await renderTopBar(false, (host) => {
     const bar = host.querySelector('.timon-topbar-bar')!;
