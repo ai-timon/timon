@@ -19,7 +19,8 @@
  *      the worktree dir is unmounted and the local branch deleted, once both
  *      are merged. The DB events and the sha remain the audit.
  */
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { TIMON_HOME } from './paths.js';
 import { execFileHost, getHost, linkDirectory } from './host/index.js';
@@ -413,7 +414,7 @@ async function addWorktree(repoCwd: string, path: string, addArgs: string[], sta
  * The folder goes even when git could not take it, so that the next attempt
  * starts from nothing rather than reusing it.
  */
-async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<void> {
+async function discardHalfMadeWorktree(repoCwd: string, path: string, retries = 10): Promise<void> {
   const inside = relative(WORKTREES_ROOT, path);
   if (!inside || isAbsolute(inside) || inside === '..' || inside.startsWith(`..${sep}`)) return;
   try {
@@ -424,7 +425,8 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<v
   }
   try {
     // Retries: on Windows a process that was just stopped, or the antivirus, can still hold a file.
-    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    // Not `rmSync`: the whole daemon would wait with it.
+    await rm(path, { recursive: true, force: true, maxRetries: retries, retryDelay: 500 });
   } catch (error) {
     console.warn(`[worktree] could not delete the half-made worktree ${path}: ${(error as Error).message}`);
   }
@@ -433,14 +435,18 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<v
 
 /**
  * Removes a worktree and its branch with everything they hold, committed or
- * not. Only for work its owner threw away: a comparison's copy when its mission
- * is deleted for good. A task's worktree goes through `removeWorktreeGuarded`.
- * Throws when the folder stays. `repo` may be the repository's git directory:
- * the checkout the worktree was made from may be gone by then.
+ * not. Only for work its owner threw away: a comparison's copy, once a result
+ * was kept or none is wanted, or when its mission is deleted for good. A task's
+ * worktree goes through `removeWorktreeGuarded`. Throws when the folder stays.
+ * `repo` may be the repository's git directory: the checkout the worktree was
+ * made from may be gone by then.
  */
 export async function discardWorktree(repo: string, path: string, branch: string): Promise<void> {
-  await unlinkBeforeRemoval(path);
-  if (existsSync(path)) await discardHalfMadeWorktree(repo, path);
+  // The links git tracks too, unlike `unlinkBeforeRemoval`: one committed in there
+  // may lead to somebody's folder, and nothing of the worktree is to be kept.
+  unlinkWorktreeLinks(path);
+  // Few retries: a person waits for the answer, and the cleanup comes back to a folder that stays.
+  if (existsSync(path)) await discardHalfMadeWorktree(repo, path, 2);
   // Its folder removed by hand: git would still hold the branch for it.
   else await gitProbe(repo, ['worktree', 'prune']);
   if (existsSync(path)) throw new Error(`the folder ${path} could not be removed`);
