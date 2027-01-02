@@ -630,6 +630,8 @@ Right-click a file or a folder for its menu: **Open**, **Copy path**, **Copy rel
 
 Drag a file or a folder onto another folder to move it, or onto the empty area of the widget to move it to the root. Timon asks you to confirm each move, and refuses to overwrite an entry with the same name, to move a folder into itself, or to leave the agent's working folder.
 
+If that folder contains Timon's own data folder (`~/.timon`), its worktrees and its `workspace` folder are used like any other. The descriptions of agents, skills and projects are read-only there, and the rest is not opened. An agent is changed from the Agents page.
+
 ## A file next to the page
 
 A file can also sit **next to the page** you are on, in an island of its own, instead of in the viewer window. Right-click it in the Files widget and choose **Open in a split**, then **To the right**, **To the left**, **Below**, **Above** or **In a tab**. Or drag it out of the tree onto the page: the highlighted area shows where it will land. Over the tree itself, a drag still moves the file into a folder.

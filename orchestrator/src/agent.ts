@@ -7018,12 +7018,15 @@ export function publishAgentUpdated(name: string, changed: readonly string[], pr
  * agent (`plugin:<id>`), written with the agent itself: the `agent_created`
  * event is published as soon as the files exist, and its snapshot must already
  * say who created it. An agent that exists keeps the mark it has.
+ * `opts.defaultRole: null` leaves a new agent sent without a role without one:
+ * the default below carries the right to hand work to everybody, so only a
+ * caller that may give that right lets it apply.
  */
 export function upsertAgent(input: {
   name: string;
   system_prompt: string;
   config?: AgentConfig;
-}, opts: { createdBy?: string } = {}): AgentDetails {
+}, opts: { createdBy?: string; defaultRole?: null } = {}): AgentDetails {
   // Before any read: `existed` below would otherwise load the files of
   // whatever folder the name resolves to.
   validName(input.name);
@@ -7073,7 +7076,7 @@ export function upsertAgent(input: {
   // `orchestrator`. Gated on fresh creation so an update never clobbers an
   // existing role. This is the single chokepoint for all persistent agent
   // creation (POST /api/agents, project seeding, librarian, …).
-  if (!config.role && !existed) {
+  if (!config.role && !existed && opts.defaultRole !== null) {
     config.role = 'orchestrator';
   }
   if (!existed && opts.createdBy) config.created_by = opts.createdBy;

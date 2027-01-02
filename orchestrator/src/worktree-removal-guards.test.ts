@@ -20,7 +20,7 @@ import { WorktreeServiceError, disposeTaskWorktree } from './worktree-service.js
 import { forceRemoveTestWorktree } from './worktree-fixture.js';
 import { getHost } from './host/index.js';
 
-const repo = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
+const repo = join(process.env.TIMON_HOME!, 'workspace', `repo-${randomUUID()}`);
 mkdirSync(repo, { recursive: true });
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 git(repo, 'init', '-q', '-b', 'main');

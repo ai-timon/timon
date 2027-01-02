@@ -304,6 +304,19 @@ test('unset inline runtime inherits the pilot, including mission overrides and p
   assert.equal(workflowNodeRuntime(mission.id, node).model, 'witness', 'the profile default model');
 });
 
+test('the agent made for an inline node is no orchestrator', async () => {
+  const { provisionInlineWorkflowAgents } = await import('./engine.js');
+  const { workflowAgentName } = await import('./nodes/agent.js');
+  provisionInlineWorkflowAgents('wf-inline-role', {
+    schemaVersion: 1, edges: [], variables: [], settings: { maxParallel: 1, onError: 'fail' },
+    nodes: [{ id: 'step', type: 'agent', config: { identity: { instructions: 'Work' } } }],
+  } as unknown as Parameters<typeof provisionInlineWorkflowAgents>[1]);
+  const made = getAgent(workflowAgentName('wf-inline-role', 'step'));
+  assert.ok(made);
+  assert.equal(made.role, null);
+  assert.equal(made.orchestrator, false);
+});
+
 test('a workflow node with another browser profile runs separately and receives only its assigned profile', async () => {
   const { row } = seed('witness');
   const parentProfile = createBrowserProfile({ name: 'Coordinator session' });

@@ -298,7 +298,7 @@ test('POST: reserved task branches can be local bases but never integration bran
 });
 
 test('a legacy merge inherits its integration mode and passes dispatch after a base repair', async () => {
-  const cwd = join(process.env.TIMON_HOME!, 'repair-repo');
+  const cwd = join(process.env.TIMON_HOME!, 'workspace', 'repair-repo');
   const agent = 'repair.merger';
   execFileSync('git', ['init', '-q', '-b', 'main', cwd]);
   execFileSync('git', ['-C', cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Initial']);
