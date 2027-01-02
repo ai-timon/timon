@@ -347,6 +347,7 @@ An agent can start a mission for another agent, or assign it a Kanban task, only
 - Any other agent can hand work to the agents that report to it, directly or through other agents. An agent nobody reports to can hand work to nobody but itself.
 - Asking an agent it does not orchestrate is refused with a **403** naming both agents, the rule that decided (a list set by hand, or the reporting lines) and what would allow it.
 - An agent cannot change these rights, nor move an agent it does not orchestrate, nor change its own reporting line.
+- Only you give the orchestrator role. An agent that creates another without a role leaves it without one: give it one yourself from the Agents page if it needs it.
 
 ### Kanban tasks stay inside their project
 

@@ -27,7 +27,7 @@ import {
 import { todoOriginFromRequest } from '../../todo-origin.js';
 import { createWorkspace, deleteWorkspace, getWorkspace, listWorkspaceRecords, updateWorkspace } from '../../workspaces.js';
 import { apiError } from '../../api-error.js';
-import { delegatingAgent, UNKNOWN_CALLER } from '../../delegation-guard.js';
+import { delegatesToEverybody, delegatingAgent, delegationRefusal, UNKNOWN_CALLER } from '../../delegation-guard.js';
 import { mainAgentName } from '../../main-agent.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { defaultPipelineWriteRefusal, storedDefaultPipeline, viewerPipelineLookup, writeDefaultPipeline } from '../../project-default-pipeline.js';
@@ -95,6 +95,27 @@ function roleLlmRefusal(req: Request, slug: string, role: string, spec: RoleSpec
     ? { backend: current.backend ?? undefined, model: current.model ?? undefined, permission_mode: current.permission_mode ?? undefined }
     : null;
   return agentConfigRefusal(llm, pinned, overrideAuthority(req));
+}
+
+/**
+ * The tasks of a role run on the agent pinned to it, whoever they name: an
+ * agent pins only an agent it may hand work to. The pin already there passes.
+ */
+function rolePinRefusal(req: Request, slug: string, role: string, spec: RoleSpec | null): string | null {
+  if (!spec) return null;
+  let pinned: string | undefined;
+  try { pinned = readRoles(slug)[role as keyof ReturnType<typeof readRoles>]?.agent; } catch { pinned = undefined; }
+  if (pinned?.toLowerCase() === spec.agent.toLowerCase()) return null;
+  return delegationRefusal(req, spec.agent);
+}
+
+/** Creating a project's orchestrator gives an agent the run of the fleet: only
+ *  a caller that already has it may ask for one. */
+function rejectOrchestratorSeed(req: Request, res: Response, slug: string): boolean {
+  if (delegatesToEverybody(req)) return false;
+  rejectOverride(req, res, 'agent.role_denied', `project:${slug}`,
+    'a project orchestrator hands work to every agent: only a person, or an agent that already does, may create one');
+  return true;
 }
 
 /**
@@ -213,6 +234,8 @@ export function registerProjectRoutes(app: Router): void {
     // Project sharing: registering another project's folder (or one around it)
     // would hand its files to the new project's owner.
     if (rejectIfFolderOutOfReach(req, res, [(req.body as { cwd?: unknown } | undefined)?.cwd])) return;
+    const asked = req.body as { slug?: unknown; with_orchestrator?: unknown } | undefined;
+    if (asked?.with_orchestrator === true && rejectOrchestratorSeed(req, res, String(asked.slug))) return;
     try {
       // The account behind the request (a mission's launcher included) owns
       // what it registers; the operator's daemon token is no account.
@@ -234,6 +257,7 @@ export function registerProjectRoutes(app: Router): void {
   // The developer tour's sample repository: same right as any project creation.
   app.post('/api/projects/demo', (req, res) => {
     if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (rejectOrchestratorSeed(req, res, 'demo')) return;
     try {
       res.json(createDemoProject({
         inherit: inheritedLlm(req.auth?.missionId),
@@ -388,7 +412,7 @@ export function registerProjectRoutes(app: Router): void {
         if (rejectIfAgentDenied(req, res, spec.agent, 'launch')) return;
         const err = roleAgentCwdError(req.params.slug, k, spec.agent, force);
         if (err) { res.status(400).json(apiError('role_agent_refused', err, { detail: err })); return; }
-        const refusal = roleLlmRefusal(req, req.params.slug, k, spec);
+        const refusal = rolePinRefusal(req, req.params.slug, k, spec) ?? roleLlmRefusal(req, req.params.slug, k, spec);
         if (refusal) { rejectOverride(req, res, 'project.role_denied', `${req.params.slug}/${k}`, refusal); return; }
         roles[k] = spec;
       }
@@ -409,7 +433,8 @@ export function registerProjectRoutes(app: Router): void {
       const force = (req.body as Record<string, unknown> | undefined)?.force === true;
       const pinned = parseRoleSpecInput(req.body);
       if (pinned && rejectIfAgentDenied(req, res, pinned.agent, 'launch')) return;
-      const refusal = roleLlmRefusal(req, req.params.slug, req.params.role, pinned);
+      const refusal = rolePinRefusal(req, req.params.slug, req.params.role, pinned)
+        ?? roleLlmRefusal(req, req.params.slug, req.params.role, pinned);
       if (refusal) { rejectOverride(req, res, 'project.role_denied', `${req.params.slug}/${req.params.role}`, refusal); return; }
       res.json({ roles: setProjectRoleFromInput(req.params.slug, req.params.role, req.body, { force, origin: todoOriginFromRequest(req) }) });
     } catch (err) { answerProjectError(req, res, err); }

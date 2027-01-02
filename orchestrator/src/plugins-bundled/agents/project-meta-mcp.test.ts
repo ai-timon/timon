@@ -28,7 +28,7 @@ const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerProjectRoutes: registerProjects } = await import('./project-routes.js');
 const { dbApi } = await import('../../db.js');
-const { getAgent } = await import('../../agent.js');
+const { getAgent, upsertAgent } = await import('../../agent.js');
 const { hashApiToken, issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { SETUP_ROLE_PRESETS } = await import('../../../tests/helpers/presets.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
@@ -346,7 +346,10 @@ test('with_orchestrator seeds the project\'s orchestrator once, and only on requ
   assert.equal(getAgent('p-plain.main'), null);
 
   const teamDir = mkdtempSync(join(tmpdir(), 'timon-project-team-'));
-  const team = await call('POST', '/api/projects', { bearer: adminToken, body: { slug: 'p-team', cwd: teamDir, with_orchestrator: true } });
+  const wanted = { slug: 'p-team', cwd: teamDir, with_orchestrator: true };
+  assert.equal((await call('POST', '/api/projects', { bearer: adminToken, body: wanted })).status, 403, 'not from an agent that orchestrates nobody');
+  upsertAgent({ name: 'tour.lead', system_prompt: 'x', config: { role: 'orchestrator' } });
+  const team = await call('POST', '/api/projects', { bearer: missionToken('tour.lead', adminId), body: wanted });
   assert.equal(team.status, 200, JSON.stringify(team.json));
   assert.equal(team.json.orchestrator, 'p-team.main');
   assert.equal(getAgent('p-team.main')?.role, 'orchestrator');

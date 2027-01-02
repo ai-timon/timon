@@ -23,7 +23,7 @@ import { reconcileStaleWorktrees } from './worktree-gc.js';
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 function mkRepo(): string {
-  const path = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
+  const path = join(process.env.TIMON_HOME!, 'workspace', `repo-${randomUUID()}`);
   mkdirSync(path, { recursive: true });
   git(path, 'init', '-q', '-b', 'main');
   git(path, 'config', 'user.email', 't@example.com');

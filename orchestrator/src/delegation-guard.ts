@@ -5,7 +5,7 @@
  */
 import type { Request } from 'express';
 import { listAgents } from './agent.js';
-import { displayResolver, explainRefusal, mayDelegate, type EffectiveOrchestrates } from './agent-orchestration.js';
+import { displayResolver, explainRefusal, mayDelegate, resolveOrchestrates, type EffectiveOrchestrates } from './agent-orchestration.js';
 import { dbApi } from './db.js';
 import { mainAgentName } from './main-agent.js';
 import { auditRequest } from './users/audit-actor.js';
@@ -47,14 +47,43 @@ export function delegatingAgent(req: Request, claimedMission?: string | null): s
 export function delegationRefusal(req: Request, target: string, claimedMission?: string | null): string | null {
   const caller = delegatingAgent(req, claimedMission);
   if (caller === null) return null;
+  const reason = refusalFor(caller, target);
+  if (reason) auditRequest(req, 'orchestration.denied', `${caller === UNKNOWN_CALLER ? 'unknown' : caller} → ${target}`);
+  return reason;
+}
+
+/** `delegationRefusal` for a caller known by its mission, not by a request (a plugin facade). */
+export function missionDelegationRefusal(missionId: string, target: string): string | null {
+  return refusalFor(dbApi.getMission(missionId)?.agent_name ?? UNKNOWN_CALLER, target);
+}
+
+function refusalFor(caller: string, target: string): string | null {
   const roster = listAgents();
   const main = mainAgentName();
   if (mayDelegate(caller, target, roster, main)) return null;
-  const reason = caller === UNKNOWN_CALLER
+  return caller === UNKNOWN_CALLER
     ? `this mission does not orchestrate "${target}"`
     : `agent "${caller}" does not orchestrate "${target}"${explainRefusal(caller, target, roster, main)}`;
-  auditRequest(req, 'orchestration.denied', `${caller === UNKNOWN_CALLER ? 'unknown' : caller} → ${target}`);
-  return reason;
+}
+
+/**
+ * Why an agent may not give `wanted` as a role, or `null`. The orchestrator
+ * role resolves to "everybody" (`agent-orchestration.ts`), so it is written
+ * like `orchestrates`: by a person or an operator, whatever the permissions of
+ * the mission. Sending back the role the agent already holds changes nothing.
+ */
+export function orchestratorRoleRefusal(req: Request, wanted: unknown, current: unknown): string | null {
+  if (wanted !== 'orchestrator' || current === 'orchestrator' || delegatingAgent(req) === null) return null;
+  return ORCHESTRATOR_ROLE_REFUSAL;
+}
+
+export const ORCHESTRATOR_ROLE_REFUSAL =
+  'the orchestrator role lets an agent hand work to every other agent: only a person gives it, from the Agents page, never an agent';
+
+/** Whether the calling agent may already hand work to everybody; true for a person or an operator. */
+export function delegatesToEverybody(req: Request): boolean {
+  const caller = delegatingAgent(req);
+  return caller === null || resolveOrchestrates(caller, listAgents(), mainAgentName())?.orchestrates === '*';
 }
 
 /** Effective lists of every agent, from one roster read (list + detail routes). */
