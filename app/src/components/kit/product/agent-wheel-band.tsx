@@ -16,13 +16,14 @@ export const wheelFrom = (degrees: number) => ({ '--wheel-from': `${degrees}deg`
 
 /**
  * One ring of the wheel, a quarter of a circle. It sweeps in by turning behind
- * the edge of its box, so that nothing but a transform moves.
+ * the edge of its box, so that nothing but a transform moves. Same start, same
+ * time and same curve as what stands on it (`WHEEL_FADE_IN`): whatever frames a
+ * busy computer skips, no icon is there before its ring.
  */
-export function WheelBand({ id, ring, width, hand, from, className, children }: {
+export function WheelBand({ id, ring, width, hand, from, children }: {
   id: string; ring: WheelRing; width: number; hand: WheelHand;
   /** The end it sweeps in from: beside the button, or above it. */
   from: 'beside' | 'above';
-  className?: string;
   children?: ReactNode;
 }) {
   const left = hand === 'left' ? -WHEEL_ROOM : WHEEL_ROOM - BOX;
@@ -31,7 +32,7 @@ export function WheelBand({ id, ring, width, hand, from, className, children }: 
   const edge = (side: 1 | -1) => (ring.radius + (side * width) / 2) / (ring.radius + width / 2);
   return <div aria-hidden="true" className="pointer-events-none absolute overflow-hidden" style={{ left, top, width: BOX, height: BOX }}>
     <svg viewBox={`${left} ${top} ${BOX} ${BOX}`} width={BOX} height={BOX}
-      className={cn('[filter:drop-shadow(0_8px_14px_var(--kit-scrim))] motion-safe:animate-in motion-safe:fade-in motion-safe:spin-in-[var(--wheel-from)] motion-safe:duration-300 motion-safe:ease-kit-out motion-safe:fill-mode-backwards', className)}
+      className={cn('[filter:drop-shadow(0_8px_14px_var(--kit-scrim))] motion-safe:spin-in-[var(--wheel-from)]', WHEEL_FADE_IN)}
       style={{ ...wheelFrom(sweep), transformOrigin: `${-left}px ${-top}px` }}>
       <defs>
         <radialGradient id={id} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={ring.radius + width / 2}>

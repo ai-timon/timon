@@ -66,7 +66,7 @@ export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre
   useWheelNotch(root, onStep);
 
   return <div ref={root} {...handlers}>
-    <WheelBand id={`${id}-projects`} ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} from="above" className="motion-safe:delay-75" />
+    <WheelBand id={`${id}-projects`} ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} from="above" />
     <WheelHit ring={PROJECT_RING} width={PROJECT_BAND} hand={hand} />
     <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-px overflow-visible text-kit-ui font-semibold">
       <text ref={ruler} className="invisible" />
@@ -103,8 +103,8 @@ export function WheelProjects({ id, projects, chosen, leaving, aim, hand, centre
           <span aria-hidden="true" className={cn('absolute inset-0.5 rounded-full bg-[color:var(--wheel-color)] opacity-0 motion-safe:transition-opacity', aimed && !selected && 'opacity-20')} />
           <span className={cn('relative grid size-full place-items-center text-kit-title motion-safe:transition-colors [&_svg]:size-5',
             // A colour the theme did not choose may be too close to the ring: the text colour pulls it away.
-            selected ? 'text-kit-primary-foreground' : ink ? 'text-[color:color-mix(in_srgb,var(--wheel-color)_45%,var(--kit-foreground))]' : 'text-[color:var(--wheel-color)]', WHEEL_FADE_IN, 'motion-safe:zoom-in-50 motion-safe:fill-mode-backwards')}
-            style={{ color: selected ? ink : undefined, animationDelay: `${130 + 26 * Math.min(index, PROJECT_RING.shown)}ms` }}>
+            selected ? 'text-kit-primary-foreground' : ink ? 'text-[color:color-mix(in_srgb,var(--wheel-color)_45%,var(--kit-foreground))]' : 'text-[color:var(--wheel-color)]', WHEEL_FADE_IN, 'motion-safe:zoom-in-50')}
+            style={{ color: selected ? ink : undefined }}>
             {project.icon ?? Array.from(project.name.trim())[0]?.toLocaleUpperCase()}
           </span>
         </button>;

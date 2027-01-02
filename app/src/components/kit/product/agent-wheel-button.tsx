@@ -19,7 +19,7 @@ export function WheelButton({ agents, open, waiting, head, shortcut, className, 
     {open ? <X aria-hidden="true" className="size-5" />
       : agents.length ? agents.slice(0, 2).map(agent => <span key={agent.name} className="inline-flex [&+span]:-ml-2">{head(agent, 24)}</span>)
         : <Users aria-hidden="true" className="size-5 text-kit-muted-foreground" />}
-    {!open && !!waiting && <span className="absolute right-0.5 top-0.5 grid h-kit-badge-size min-w-kit-badge-size place-items-center rounded-kit-chip bg-kit-warning px-1 text-kit-micro font-[650] tabular-nums text-kit-primary-foreground">{waiting}</span>}
+    {!open && !!waiting && <span className="absolute right-0.5 top-0.5 grid h-kit-badge-size min-w-kit-badge-size place-items-center rounded-kit-chip bg-kit-primary px-1 text-kit-micro font-[650] tabular-nums text-kit-primary-foreground">{waiting}</span>}
   </button>;
 }
 
