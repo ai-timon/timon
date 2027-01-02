@@ -101,6 +101,13 @@ declare module '@timon/ui' {
   export const KitElicitationCard: PlatformComponent;
   export const KitAgentHead: PlatformComponent;
   export const KitAgentTab: PlatformComponent;
+  /**
+   * One ring of agents, or two with `projects`: `{ id, name, color?, icon?, agents }[]`,
+   * where an agent may also say what it is doing in `detail`. With `projects`:
+   * `project` (the one it opens on), `onNew(projectId)`, `onMenu(agent, { x, y })`,
+   * `renderHead(agent, size)`, `anchor` (a button element of the page to open
+   * around, `null` until it exists), `open` and `onOpenChange(open)`, all optional.
+   */
   export const KitAgentWheel: PlatformComponent;
   export const KitHomeAgents: PlatformComponent;
   export const KitWorkspaceDetails: PlatformComponent;
