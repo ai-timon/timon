@@ -201,9 +201,9 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
-import { ModelComparison } from '@/components/chat/model-comparison';
+import { ModelComparison, OtherAnswers } from '@/components/chat/model-comparison';
 import { usePendingComparisons } from '@/hooks/use-model-comparison';
-import { placeComparisons, startComparison, type Comparison } from '@/lib/model-comparison';
+import { keepAnswer, placeComparisons, readKeptFrom, startComparison, type Comparison, type KeptFrom } from '@/lib/model-comparison';
 import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
@@ -566,8 +566,10 @@ type Msg = {
    *  bubble then shows that sender, on the agent side, not "you". */
   origin?: MsgOrigin;
   t: string;
-  /** When a turn was asked (`user` only), to place what the thread does not hold. */
+  /** When it was said, or the thread cut, to place what the thread does not hold. */
   at?: number;
+  /** An answer kept from a comparison of several models. */
+  keptFrom?: KeptFrom;
   /** trusted HTML (we sanitize when we build it): a human turn, a voice
    *  bubble. The agent's prose is NOT here but in `text`. */
   content: string;
@@ -4030,7 +4032,7 @@ export function ChatClient({
 
     // A rewind's marker (docs/specs/rewind.md): one row where the thread was cut.
     if (meta.type === 'rewind' || payload.type === 'rewind') {
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', rewindMark: true }]);
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), at: meta.timestamp, content: '', rewindMark: true }]);
       return;
     }
 
@@ -4938,6 +4940,8 @@ export function ChatClient({
               id: crypto.randomUUID(),
               role: 'agent',
               t: fmtTimeAt(meta.timestamp),
+              at: meta.timestamp,
+              keptFrom: readKeptFrom(payload.timon_compare),
               content: '',
               text: textBlocks.length ? textBlocks : undefined,
               thinking: newThinking || undefined,
@@ -5355,9 +5359,11 @@ export function ChatClient({
    * Back on screen after the stream was given up: the rows missed come from the
    * newest page, then the stream attaches again. A page that shares no row with
    * the thread means more happened than it holds, and the conversation is read
-   * anew rather than left with a hole.
+   * anew rather than left with a hole. `onlyIfRunning`: for rows written with
+   * no turn, by a conversation whose stream may have ended.
    */
-  async function resumeStream() {
+  async function resumeStream(onlyIfRunning = false) {
+    let attach = true;
     const missionId = activeMissionId.current;
     if (!missionId) {
       hiddenStream.current?.forget();
@@ -5382,11 +5388,13 @@ export function ChatClient({
         lastEventId.current = newestEventId(events) ?? lastEventId.current;
         setThinking(detail.turn_active === true || detail.turn_preparing === true);
         if (detail.turn_active !== true) setMessages(interruptUnfinishedTools);
+        // An idle conversation has nothing to follow, and a stream holds a connection of the browser.
+        attach = !onlyIfRunning || ((detail.running === true || detail.turn_preparing === true) && streamIsClosed(activeStream.current));
       }
     } catch {
       // The stream's own replay catches up with what it can.
     }
-    if (!moved()) openStream(missionId);
+    if (attach && !moved()) openStream(missionId);
   }
 
   const resumeStreamLatest = useRef(resumeStream);
@@ -6203,7 +6211,17 @@ export function ChatClient({
 
   // The answers of several models need the page's width: no comparison in an embedded chat.
   const compares = !compact && !readOnly;
-  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null);
+  const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
+  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null, keptGroups);
+  /** The cards leave in the render that brings the exchange: both come from the rows read here. */
+  const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
+    try {
+      await keepAnswer(comparison, candidate);
+    } finally {
+      // Refused too: what moved the conversation is not on screen yet.
+      if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
+    }
+  }, []);
   /** Sends the draft to each model. It leaves the field once they have it, never before. */
   const compareModels = async (models: readonly ModelPick[]): Promise<boolean> => {
     const missionId = currentMissionId;
@@ -6629,6 +6647,7 @@ export function ChatClient({
     <ComparedRequest
       key={`compare:${comparison.group}`}
       comparison={comparison}
+      onKeep={place === null ? keepCompared : undefined}
       onPainted={followStream}
       agentName={agent.name}
       accent={accentColor}
@@ -6818,6 +6837,15 @@ export function ChatClient({
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
                 />,
+                ...(m.keptFrom && compares && currentMissionId ? [
+                  <OtherAnswers
+                    key={`others:${m.id}`}
+                    missionId={currentMissionId}
+                    kept={m.keptFrom}
+                    // Under the text of the bubble, past the avatar's column.
+                    className={cn('-ml-3', !(dense || etroit) && 'sm:ml-[34px]')}
+                  />,
+                ] : []),
               ])}
               {drawComparisons(null)}
               {streaming && (
@@ -7549,10 +7577,9 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 });
 
 /** A request sent to several models, which the conversation does not hold, and their answers. */
-const ComparedRequest = memo(function ComparedRequest({ comparison, onPainted, ...bubble }: {
+const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPainted, ...bubble }: {
   comparison: Comparison;
-  onPainted: () => void;
-} & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
   const { group, message, started_at } = comparison;
   const msg = useMemo<Msg>(() => ({
     id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
@@ -7560,7 +7587,7 @@ const ComparedRequest = memo(function ComparedRequest({ comparison, onPainted, .
   return (
     <>
       <Message {...bubble} msg={msg} missionId={null} />
-      <ModelComparison comparison={comparison} onPainted={onPainted} />
+      <ModelComparison comparison={comparison} onKeep={onKeep} onPainted={onPainted} />
     </>
   );
 });

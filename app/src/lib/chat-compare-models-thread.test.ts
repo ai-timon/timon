@@ -1,10 +1,13 @@
 /**
  * Comparing models in the real chat, against a stubbed daemon: the request
  * leaves the field once the models have it, their answers are written live
- * under it, and a reload shows the same thing.
+ * under it, a reload shows the same thing, and the one that is kept becomes an
+ * ordinary exchange of the thread.
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { forgetAllChatMissions } from './chat-mission-cache';
 import type { CandidateState } from './model-comparison';
 import { draftKey } from './composer-draft';
@@ -47,7 +50,15 @@ class FakeStream {
   }
 }
 
+const kept = (id: number, text: string, missionId: string): Row => {
+  const row = says(id, text);
+  return { ...row, payload: { ...row.payload, timon_compare: { group: 'g1', mission_id: missionId } } };
+};
+const moved = { code: 'compare_conversation_moved', text: 'The conversation has changed since this comparison: start a new comparison.' };
+
 type Options = {
+  /** What the conversation holds. */
+  rows?: Row[];
   /** The comparison the daemon already holds. */
   held?: Fake[];
   startedAt?: number;
@@ -93,9 +104,18 @@ async function openChat(options: Options = {}) {
   install('EventSource', FakeStream);
   install('IS_REACT_ACT_ENVIRONMENT', true);
 
-  const daemon = { candidates: options.held ?? [], message: 'Write the welcome text.', posts: [] as unknown[], stopped: [] as string[] };
+  const daemon = {
+    candidates: options.held ?? [], message: 'Write the welcome text.', posts: [] as unknown[], stopped: [] as string[],
+    rows: options.rows ?? (options.turnActive ? THREAD.slice(0, 1) : THREAD), kept: options.kept ?? null,
+    keeps: [] as unknown[], sent: [] as unknown[], turnActive: !!options.turnActive,
+    /** What POST /keep answers in place of keeping. */
+    refuse: null as { status: number; code: string } | null,
+    /** Held until resolved. */
+    beforeKeep: Promise.resolve() as Promise<void>,
+    uncut: null as Row[] | null,
+  };
   const view = () => ({
-    group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: options.kept ?? null,
+    group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
     candidates: daemon.candidates.map(({ answer: _, ...one }) => one),
   });
   install('fetch', async (url: string, init?: RequestInit) => {
@@ -109,7 +129,40 @@ async function openChat(options: Options = {}) {
       daemon.candidates = body.models.map(({ backend, model }, i) => candidate(`c${i + 1}`, backend, model, 'waiting'));
       return Response.json(view(), { status: 201 });
     }
-    if (url === '/api/ui/missions/m1/compare/g1') return Response.json(view());
+    if (url === '/api/ui/missions/m1/compare/g1') {
+      return daemon.candidates.length ? Response.json(view()) : Response.json({ error: 'gone', code: 'compare_not_found' }, { status: 404 });
+    }
+    if (url === '/api/ui/missions/m1/compare/g1/keep') {
+      const { mission_id } = JSON.parse(String(init?.body)) as { mission_id: string };
+      daemon.keeps.push(mission_id);
+      await daemon.beforeKeep;
+      if (daemon.refuse) return Response.json({ error: 'refused', code: daemon.refuse.code }, { status: daemon.refuse.status });
+      const { backend, model, answer } = daemon.candidates.find((one) => one.mission_id === mission_id)!;
+      for (const one of daemon.candidates) if (one.state === 'writing' || one.state === 'waiting') one.state = 'stopped';
+      daemon.kept = mission_id;
+      const text = (answer[0]!.payload.message as { content: { text: string }[] }).content[0]!.text;
+      daemon.rows = [
+        ...daemon.rows,
+        { id: 200, type: 'backend_switch', timestamp: 2_000, payload: { type: 'backend_switch', backend, previous_backend: 'claude', model, previous_model: 'opus', context_mode: 'pending', context_tokens: 0 } },
+        user(201, daemon.message), kept(202, text, mission_id), over(203),
+      ];
+      return Response.json(view());
+    }
+    if (url === '/api/ui/missions/m1/rewind') {
+      const { event_id } = JSON.parse(String(init?.body)) as { event_id: number };
+      daemon.uncut = daemon.rows;
+      daemon.rows = [...daemon.rows.filter(({ id }) => id < event_id), { id: 300, type: 'rewind', timestamp: 3_000, payload: { type: 'rewind' } }];
+      return Response.json({ rewind_event_id: 300, restored: { text: '', images: [] } });
+    }
+    if (url === '/api/ui/missions/m1/rewind/undo') {
+      daemon.rows = daemon.uncut!;
+      return Response.json({ ok: true });
+    }
+    if (url === '/api/ui/missions/m1/send') {
+      daemon.sent.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true });
+    }
+    if (url.startsWith('/api/ui/auth/me')) return Response.json({ user: { id: 'u-alex', email: 'alex@example.com', name: 'Alex', status: 'active', is_superadmin: false, created_at: 1, last_login_at: null, avatar_url: null } });
     const answer = /^\/api\/ui\/missions\/(c\d)/.exec(url)?.[1];
     if (answer) {
       const one = daemon.candidates.find(({ mission_id }) => mission_id === answer)!;
@@ -122,8 +175,8 @@ async function openChat(options: Options = {}) {
     }
     if (url.startsWith('/api/ui/missions/m1?')) {
       return Response.json({
-        running: !!options.turnActive, turn_active: !!options.turnActive, agent_name: 'sable', access: options.access ?? 'control',
-        events: options.turnActive ? THREAD.slice(0, 1) : THREAD, backend_override: 'claude', model_override: 'opus',
+        running: daemon.turnActive, turn_active: daemon.turnActive, agent_name: 'sable', access: options.access ?? 'control',
+        owner: { id: 'u-alex', name: 'Alex' }, events: daemon.rows, backend_override: 'claude', model_override: 'opus',
       });
     }
     if (url.startsWith('/api/ui/agents/')) return Response.json({ agent: { name: 'sable', backend: 'claude', model: 'opus' } });
@@ -146,7 +199,13 @@ async function openChat(options: Options = {}) {
   const { workspaceRoute } = await import('./workspace-route');
   const { invalidateBackendCatalog } = await import('./backends');
   const { ChatClient } = await import('../app/chat/chat-client');
+  const { refreshMe } = await import('../hooks/use-me');
   const { setLocale, getLocale } = await import('./i18n');
+  // The CommonJS copy of sonner: the one the compiled component resolves.
+  const { toast } = createRequire(join(process.cwd(), 'package.json'))('sonner') as typeof import('sonner');
+  const errors: string[] = [];
+  const toastError = toast.error;
+  toast.error = ((message: string) => { errors.push(message); return 1; }) as typeof toast.error;
   const locale = getLocale();
   setLocale('en');
   resetSlotsForTests();
@@ -169,6 +228,8 @@ async function openChat(options: Options = {}) {
                 })) }) })))),
     );
   });
+  // Read once per page: again, now that the stub answers.
+  await React.act(async () => { await refreshMe(); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
   await until(() => !!document.querySelector('[data-chat-thread]')?.textContent?.includes('Prepare the catalogue.'), 'the conversation');
   const thread = () => document.querySelector('[data-chat-thread]')!;
@@ -180,7 +241,17 @@ async function openChat(options: Options = {}) {
   };
   const field = () => document.querySelector('textarea')!;
   return {
-    daemon, until, thread, button, click, field,
+    daemon, until, thread, button, click, field, errors,
+    text: () => thread().textContent!,
+    async write(box: HTMLTextAreaElement, text: string) {
+      await React.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(box, text);
+        box.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+    },
+    async press(target: Element, key: string) {
+      await React.act(async () => { target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    },
     cards: () => Array.from(thread().querySelectorAll<HTMLElement>('section')),
     shown: () => Array.from(thread().querySelectorAll<HTMLElement>('section:not(.hidden)'), (one) => one.getAttribute('aria-label')),
     tabs: () => Array.from(thread().querySelectorAll<HTMLButtonElement>('[role="radio"]')),
@@ -206,6 +277,7 @@ async function openChat(options: Options = {}) {
     },
     async close() {
       await React.act(async () => { root.unmount(); });
+      toast.error = toastError;
       await new Promise((resolve) => setTimeout(resolve, 0));
       forgetStoredLayouts();
       resetSlotsForTests();
@@ -284,8 +356,8 @@ test('an answer stopped in the middle of a message keeps its words', async () =>
     await chat.until(() => !chat.stream(), 'the end of the stream');
     await journalRead(chat);
     await chat.until(() => chat.cards()[1]!.textContent!.includes('Then the sec'), 'the cut step');
-    assert.match(chat.cards()[0]!.textContent!, /^OpusStopped14s\s*Hand-made pieces, one\s*$/);
-    assert.match(chat.cards()[1]!.textContent!, /^SonnetStopped14s\s*First step\.\s*Then the sec\s*$/);
+    assert.match(chat.cards()[0]!.textContent!, /^OpusStopped14s\s*Hand-made pieces, one\s*Keep this answer$/);
+    assert.match(chat.cards()[1]!.textContent!, /^SonnetStopped14s\s*First step\.\s*Then the sec\s*Keep this answer$/);
   });
 });
 
@@ -406,4 +478,199 @@ test('a multichat cell neither offers nor shows a comparison', async () => {
     assert.equal(chat.button('Compare several models'), undefined);
     assert.equal(chat.cards().length, 0);
   });
+});
+
+const KEEP = 'Keep this answer';
+const SEE = 'See the other answers';
+const HIDE = 'Hide the other answers';
+/** Two finished answers and one still being written. */
+const three = (): Fake[] => [
+  candidate('c1', 'claude', 'opus', 'done', [says(5, 'Hand-made pieces.'), over(6)]),
+  candidate('c2', 'codex', 'gpt-6.1', 'done', [says(5, 'Colour for every day.'), over(6)]),
+  candidate('c3', 'claude', 'sonnet', 'writing'),
+];
+const count = (text: string, part: string): number => text.split(part).length - 1;
+const keepButton = (chat: Chat, card: number) => chat.button(KEEP, chat.cards()[card]);
+const readyToKeep = (chat: Chat, card = 1) => chat.until(() => keepButton(chat, card)?.disabled === false, 'an answer to keep');
+/** The same conversation once the second answer was kept. */
+const KEPT = [...THREAD, user(201, 'Write the welcome text.'), kept(202, 'Colour for every day.', 'c2'), over(203)];
+
+test('one click keeps an answer: an ordinary exchange takes the place of the cards, and its model goes on', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    assert.ok(!keepButton(chat, 2), 'an answer being written is stopped, not kept');
+    let release!: () => void;
+    chat.daemon.beforeKeep = new Promise((resolve) => { release = resolve; });
+    await chat.click(keepButton(chat, 1));
+    await chat.click(keepButton(chat, 1));
+    assert.equal(keepButton(chat, 1)!.getAttribute('aria-busy'), 'true');
+    assert.equal(keepButton(chat, 0)!.disabled, true, 'nor another one meanwhile');
+    await chat.click(keepButton(chat, 0));
+    assert.equal(count(chat.text(), 'Write the welcome text.'), 1);
+    release();
+    // The cards never leave before the exchange is there, nor stay beside it.
+    await chat.until(() => {
+      assert.equal(count(chat.text(), 'Write the welcome text.'), 1, 'the request, once at any moment');
+      assert.equal(count(chat.text(), 'Colour for every day.'), 1, 'the answer, once at any moment');
+      return chat.cards().length === 0;
+    }, 'the exchange');
+    assert.deepEqual(chat.daemon.keeps, ['c2'], 'sent once');
+    assert.match(chat.text(), /It is ready\..*Write the welcome text\..*Colour for every day\..*See the other answers/s);
+    assert.doesNotMatch(chat.text(), /Hand-made pieces/);
+    assert.deepEqual(chat.errors, []);
+    assert.equal(FakeStream.all.some(({ url, readyState }) => url.includes('/missions/') && readyState === 1), false, 'an idle conversation holds no connection');
+
+    const pill = () => Array.from(document.querySelectorAll('button[aria-haspopup="dialog"]'), (one) => one.textContent).join();
+    await chat.until(() => pill().includes('GPT-6.1'), 'the model of the answer in the bar');
+    await chat.write(chat.field(), 'Shorter.');
+    await chat.press(chat.field(), 'Enter');
+    await chat.until(() => chat.daemon.sent.length === 1, 'the next message');
+    assert.match(JSON.stringify(chat.daemon.sent), /Shorter\./);
+    assert.doesNotMatch(JSON.stringify(chat.daemon.sent), /opus/);
+  });
+});
+
+test('only a finished answer with words can be kept', async () => {
+  const held = [
+    candidate('c1', 'claude', 'opus', 'done', [over(6)]),
+    candidate('c2', 'codex', 'gpt-6.1', 'failed', [says(5, 'Half an ans'), over(6)]),
+    candidate('c3', 'claude', 'sonnet', 'done', [says(5, 'Whole.'), over(6)]),
+  ];
+  await inChat({ held }, async (chat) => {
+    await readyToKeep(chat, 2);
+    await chat.until(() => chat.text().includes('wrote nothing') && chat.text().includes('Half an ans'), 'the journals');
+    assert.deepEqual([0, 1].map((card) => keepButton(chat, card)!.disabled), [true, true]);
+  });
+});
+
+test('the other answers open and close under the kept one, after a reload too', async () => {
+  const held = three();
+  held[2]!.state = 'stopped';
+  await inChat({ held, kept: 'c2', rows: [...KEPT, user(210, 'Shorter.'), says(211, 'Colour.'), over(212)] }, async (chat) => {
+    await chat.until(() => !!chat.button(SEE), 'the action');
+    assert.equal(chat.cards().length, 0);
+    await chat.click(chat.button(SEE));
+    await chat.until(() => chat.text().includes('Hand-made pieces.'), 'the other answers');
+    assert.deepEqual(chat.shown(), ['Opus', 'Sonnet'], 'the kept one is right above');
+    assert.match(chat.text(), /Colour for every day\..*Hide the other answers.*Hand-made pieces\..*Shorter\./s);
+    assert.ok(!chat.button(KEEP), 'only read');
+    await chat.click(chat.button(HIDE));
+    assert.equal(chat.cards().length, 0);
+    assert.ok(chat.button(SEE));
+  });
+});
+
+test('other answers that are gone are said to be', async () => {
+  await inChat({ rows: KEPT }, async (chat) => {
+    await chat.until(() => !!chat.button(SEE), 'the action');
+    await chat.click(chat.button(SEE));
+    await chat.until(() => chat.errors.length === 1, 'the refusal');
+    assert.deepEqual(chat.errors, ['This comparison no longer exists.']);
+    assert.ok(chat.button(SEE));
+  });
+});
+
+test('a conversation that went on refuses an answer: the thread catches up and the cards stay readable', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    chat.daemon.refuse = { status: 409, code: moved.code };
+    chat.daemon.rows = [...THREAD, user(201, 'From the phone.'), says(202, 'Understood.'), over(203)];
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.text().includes('Understood.'), 'what happened meanwhile');
+    assert.deepEqual(chat.errors, [moved.text]);
+    assert.match(chat.text(), /Write the welcome text\..*Colour for every day\..*From the phone\./s);
+    assert.ok(!chat.button(KEEP));
+  });
+});
+
+test('no button is left to an answer the daemon will refuse, even when the thread does not show why', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    chat.daemon.refuse = { status: 409, code: moved.code };
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => !chat.button(KEEP), 'the buttons to leave');
+    assert.deepEqual(chat.errors, [moved.text]);
+    assert.equal(chat.cards().length, 3);
+  });
+});
+
+test('an answer kept on another device: the cards give way to it', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    Object.assign(chat.daemon, { refuse: { status: 409, code: 'compare_already_kept' }, rows: KEPT, kept: 'c2' });
+    await chat.click(keepButton(chat, 0));
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.deepEqual(chat.errors, ['An answer from this comparison has already been kept.']);
+    assert.ok(chat.button(SEE));
+  });
+});
+
+test('after a refusal that passes, the answer can be kept', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    chat.daemon.refuse = { status: 409, code: 'turn_in_progress' };
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.errors.length === 1, 'the refusal');
+    await readyToKeep(chat);
+    chat.daemon.refuse = null;
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+  });
+});
+
+test('a comparison the conversation moved past has no button, and an edit counts as a move', async () => {
+  const cut: Row = { id: 300, type: 'rewind', timestamp: 3_000, payload: { type: 'rewind' } };
+  for (const rows of [[...THREAD, user(201, 'Something else.')], [...THREAD, cut], [...THREAD, says(201, 'The build is over.'), over(202)]]) {
+    forgetAllChatMissions();
+    await inChat({ held: three(), rows }, async (chat) => {
+      await chat.until(() => chat.text().includes('Colour for every day.'), 'the answers');
+      assert.equal(chat.cards().length, 3);
+      assert.ok(!chat.button(KEEP));
+    });
+  }
+});
+
+/** Opens the editor of the kept request and sends `text` in its place. */
+async function editKept(chat: Chat, text: string) {
+  await chat.click(Array.from(chat.thread().querySelectorAll('button[aria-label="Edit"]')).at(-1));
+  const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit"]')!;
+  await chat.write(box, text);
+  await chat.click(chat.button('Send', chat.thread()));
+}
+
+test('a kept request that is edited leaves with its answer, and the cards do not come back', async () => {
+  await inChat({ held: three() }, async (chat) => {
+    await readyToKeep(chat);
+    await chat.click(keepButton(chat, 1));
+    await chat.until(() => !!chat.button(SEE), 'the exchange');
+    await editKept(chat, 'Write a shorter text.');
+    await chat.until(() => chat.daemon.sent.length === 1, 'the new text');
+    assert.doesNotMatch(chat.text(), /Colour for every day/);
+    assert.equal(chat.cards().length, 0, 'the choice was made');
+    assert.ok(!chat.button(SEE));
+  });
+});
+
+test('undoing an edit that did not go out brings the exchange and its action back', async () => {
+  const cut: Row = { id: 300, type: 'rewind', timestamp: 3_000, payload: { type: 'rewind' } };
+  await inChat({ held: three(), kept: 'c2', rows: [...THREAD, cut] }, async (chat) => {
+    chat.daemon.uncut = KEPT;
+    await chat.until(() => !!chat.button('Undo the rewind', chat.thread()), 'the undo');
+    assert.ok(!chat.button(SEE));
+    assert.equal(chat.cards().length, 0);
+    await chat.click(chat.button('Undo the rewind', chat.thread()));
+    await chat.until(() => !!chat.button(SEE), 'the action');
+    assert.equal(count(chat.text(), 'Colour for every day.'), 1);
+  });
+});
+
+test('a reader of a shared conversation, and a multichat cell, see the kept exchange alone', async () => {
+  for (const options of [{ access: 'read' as const }, { compact: true }]) {
+    forgetAllChatMissions();
+    await inChat({ ...options, held: three(), kept: 'c2', rows: KEPT }, async (chat) => {
+      await chat.until(() => chat.text().includes('Colour for every day.'), 'the exchange');
+      assert.match(chat.text(), /Write the welcome text\./);
+      assert.ok(!chat.button(SEE));
+    });
+  }
 });

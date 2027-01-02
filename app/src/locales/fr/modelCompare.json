@@ -28,6 +28,9 @@
     },
     "askedFor": "Répond à la place de {model}",
     "stop": "Arrêter",
+    "keep": "Garder cette réponse",
+    "seeOthers": "Voir les autres réponses",
+    "hideOthers": "Masquer les autres réponses",
     "loadFailed": "Impossible de charger cette réponse.",
     "retry": "Réessayer"
   }
