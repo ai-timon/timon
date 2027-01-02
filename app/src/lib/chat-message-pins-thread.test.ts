@@ -158,7 +158,7 @@ async function chatDom({ access = 'control', compact = false, start = 'open' }: 
     },
     /** What the stream of a mission brings. */
     async play(missionId: string, ...events: ReturnType<typeof ev>[]) {
-      const stream = FakeStream.opened.findLast(({ url }) => url.startsWith(`/api/ui/missions/${missionId}/stream`));
+      const stream = [...FakeStream.opened].reverse().find(({ url }) => url.startsWith(`/api/ui/missions/${missionId}/stream`));
       assert.ok(stream, `the stream of ${missionId} is open`);
       await React.act(async () => { for (const event of events) stream.emit('event', event); });
       await settle();
