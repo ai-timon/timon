@@ -66,7 +66,7 @@ export function workstreamTools(service: WorkstreamService): Tool[] {
     // WorkstreamSaved
     tool({
       name: 'workstream_save',
-      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. Each time linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones actually reached (a finished task alone proves none).Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.',
+      description: 'Create or change a workstream, validate a milestone with its proof, or propose the delivery. When linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones really reached (a finished task alone proves none). Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.',
       readOnly: false,
     }, saveInput, input => service.save(input)),
     // WorkstreamDetail
