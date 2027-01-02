@@ -36,7 +36,7 @@ class FakeStream {
   onerror: (() => void) | null = null;
   private readonly listeners = new Map<string, Array<(e: { data: string }) => void>>();
   constructor(readonly url: string) { FakeStream.all.push(this); }
-  static of(part: string): FakeStream | undefined { return FakeStream.all.findLast((one) => one.url.includes(part) && one.readyState === 1); }
+  static of(part: string): FakeStream | undefined { return FakeStream.all.filter((one) => one.url.includes(part) && one.readyState === 1).at(-1); }
   addEventListener(kind: string, listener: (e: { data: string }) => void) {
     this.listeners.set(kind, [...(this.listeners.get(kind) ?? []), listener]);
   }
