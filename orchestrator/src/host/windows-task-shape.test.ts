@@ -49,12 +49,12 @@ const BATCH_ARGS = '/d /s /c &quot;&quot;C:\\Users\\t\\.timon\\run\\timon-servic
 
 test('issue #116: an interactive task that starts cmd.exe shows a console', () => {
   const shape = windowsTaskShape(exported({ logon: 'InteractiveToken', command: 'cmd.exe', args: BATCH_ARGS, hidden: true }));
-  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'cmd.exe', triggers: ['Boot', 'Time'], consoleVisible: true });
+  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'cmd.exe', command: 'cmd.exe', triggers: ['Boot', 'Time'], consoleVisible: true });
 });
 
 test('the same cmd.exe under S4U runs in session 0: nothing visible', () => {
   const shape = windowsTaskShape(exported({ logon: 'S4U', command: 'cmd.exe', args: BATCH_ARGS, hidden: true }));
-  assert.deepEqual(shape, { logon: 'S4U', program: 'cmd.exe', triggers: ['Boot', 'Time'], consoleVisible: false });
+  assert.deepEqual(shape, { logon: 'S4U', program: 'cmd.exe', command: 'cmd.exe', triggers: ['Boot', 'Time'], consoleVisible: false });
 });
 
 test('the hidden PowerShell of revision 5 is still a console program in the session', () => {
@@ -62,22 +62,23 @@ test('the hidden PowerShell of revision 5 is still a console program in the sess
     logon: 'InteractiveToken', command: 'powershell.exe', boot: false, logonTrigger: true,
     args: '-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$i = New-Object Diagnostics.ProcessStartInfo&quot;',
   }));
-  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'powershell.exe', triggers: ['Logon', 'Time'], consoleVisible: true });
+  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'powershell.exe', command: 'powershell.exe', triggers: ['Logon', 'Time'], consoleVisible: true });
 });
 
 test('Timon.exe in the session is a GUI program: no console', () => {
+  const command = 'C:\\Users\\t\\AppData\\Local\\Programs\\Timon\\Timon.exe';
   const shape = windowsTaskShape(exported({
-    logon: 'InteractiveToken', command: 'C:\\Users\\t\\AppData\\Local\\Programs\\Timon\\Timon.exe', boot: false, logonTrigger: true,
+    logon: 'InteractiveToken', command, boot: false, logonTrigger: true,
     args: '--timon-service &quot;C:\\Users\\t\\.timon\\run\\timon-service.json&quot;',
   }));
-  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'timon.exe', triggers: ['Logon', 'Time'], consoleVisible: false });
+  assert.deepEqual(shape, { logon: 'InteractiveToken', program: 'timon.exe', command, triggers: ['Logon', 'Time'], consoleVisible: false });
 });
 
 test('node.exe under S4U is the boot task of revision 6; switched to the session it shows a console', () => {
   const node = 'C:\\Users\\t\\AppData\\Local\\Programs\\Timon\\resources\\node\\node.exe';
   const args = '&quot;C:\\x\\dist\\host\\windows-service-launcher.js&quot; &quot;C:\\Users\\t\\.timon\\run\\timon-service.json&quot;';
   assert.deepEqual(windowsTaskShape(exported({ logon: 'S4U', command: node, args })),
-    { logon: 'S4U', program: 'node.exe', triggers: ['Boot', 'Time'], consoleVisible: false });
+    { logon: 'S4U', program: 'node.exe', command: node, triggers: ['Boot', 'Time'], consoleVisible: false });
   assert.equal(windowsTaskShape(exported({ logon: 'InteractiveToken', command: node, args }))?.consoleVisible, true);
 });
 
@@ -87,9 +88,9 @@ test('what Timon renders reads back as what it asked for', () => {
     installDir: 'C:\\Program Files\\Timon\\resources\\orchestrator', nodePath: 'C:\\Program Files\\Timon\\resources\\node\\node.exe',
   };
   assert.deepEqual(windowsTaskShape(renderTaskXml({ ...opts, offSession: true })),
-    { logon: 'S4U', program: 'node.exe', triggers: ['Boot', 'Time'], consoleVisible: false });
+    { logon: 'S4U', program: 'node.exe', command: opts.nodePath, triggers: ['Boot', 'Time'], consoleVisible: false });
   assert.deepEqual(windowsTaskShape(renderTaskXml({ ...opts, offSession: false })),
-    { logon: 'InteractiveToken', program: 'timon.exe', triggers: ['Logon', 'Time'], consoleVisible: false });
+    { logon: 'InteractiveToken', program: 'timon.exe', command: 'C:\\Program Files\\Timon\\Timon.exe', triggers: ['Logon', 'Time'], consoleVisible: false });
 });
 
 test('a password logon runs off session; an unknown logon is never judged visible', () => {
@@ -105,7 +106,15 @@ test('what is not a definition reads as none, and a missing program never throws
   }
   const noAction = windowsTaskShape('<Task><Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals></Task>');
   assert.deepEqual(noAction, { logon: 'InteractiveToken', program: null, triggers: [], consoleVisible: false });
-  assert.equal(windowsTaskShape('<Task><Actions><Exec><Command>   </Command></Exec></Actions></Task>')?.program, null);
+  const blank = windowsTaskShape('<Task><Actions><Exec><Command>   </Command></Exec></Actions></Task>');
+  assert.equal(blank?.program, null);
+  assert.equal(blank?.command, undefined);
+});
+
+test('#789: the command is the whole path the task names, without quotes nor XML entities', () => {
+  const shape = windowsTaskShape(exported({ logon: 'S4U', command: ' &quot;D:\\R&amp;D\\Timon\\resources\\node\\node.exe&quot; ', args: '' }));
+  assert.equal(shape?.command, 'D:\\R&D\\Timon\\resources\\node\\node.exe');
+  assert.equal(shape?.program, 'node.exe');
 });
 
 test('program names: quotes, either separator, a bare name, any case', () => {

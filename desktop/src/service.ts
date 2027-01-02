@@ -138,6 +138,19 @@ export function windowsLauncherUnmarked(home: string): boolean {
 }
 
 /**
+ * The Node and the installation directory the launcher configuration starts the
+ * daemon with (`renderWindowsLauncherConfig`). `null`: no configuration, or one
+ * that does not say.
+ */
+export function windowsLauncherTarget(home: string): { node: string | null; cwd: string | null } {
+  const text = (value: unknown): string | null => typeof value === 'string' && value ? value : null;
+  try {
+    const config = JSON.parse(readOrNull(windowsLauncher(home)) ?? 'null') as { node?: unknown; cwd?: unknown } | null;
+    return { node: text(config?.node), cwd: text(config?.cwd) };
+  } catch { return { node: null, cwd: null }; }
+}
+
+/**
  * Copies of what the host adapter seals the Windows launcher's session witness
  * with (`SESSION_WITNESS_TEXT`, `sealSessionWitnessCommand`, the read in
  * `sessionWitnessReadStatements`, file name in `windowsServiceFiles`):
@@ -395,7 +408,8 @@ export async function windowsTaskExists(exec: ServiceExec = execSchtasks): Promi
  * What the registered task runs (`windowsTaskShape`), read without elevation
  * the way the host adapter reads it (`readWindowsTaskShape`): `schtasks /XML`
  * starts far faster than PowerShell, and loses only non-ASCII characters,
- * which neither the logon, the program name nor a trigger holds. `null` when
+ * which neither the logon, the program name nor a trigger holds; the full path
+ * of the program can (`commandRuns` in `upgrade.ts` allows for it). `null` when
  * the task is missing or its definition cannot be read.
  */
 export async function readWindowsTaskShape(exec: ServiceExec = execSchtasks): Promise<WindowsTaskShape | null> {

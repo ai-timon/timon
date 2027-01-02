@@ -18,6 +18,6 @@ test('windows task shape: the copy is the daemon file, byte for byte', () => {
 test('windows task shape: an interactive task running cmd.exe opens a console', () => {
   const xml = '<Task><Triggers><BootTrigger/></Triggers><Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>'
     + '<Actions><Exec><Command>C:\\Windows\\System32\\cmd.exe</Command></Exec></Actions></Task>';
-  assert.deepEqual(windowsTaskShape(xml), { logon: 'InteractiveToken', program: 'cmd.exe', triggers: ['Boot'], consoleVisible: true });
+  assert.deepEqual(windowsTaskShape(xml), { logon: 'InteractiveToken', program: 'cmd.exe', command: 'C:\\Windows\\System32\\cmd.exe', triggers: ['Boot'], consoleVisible: true });
   assert.equal(windowsTaskShape('ERROR: The system cannot find the file specified.'), null);
 });
