@@ -114,7 +114,7 @@ export function WheelAgents({ id, project, hand, centre, swap, leaving, chosen, 
         </li>)}
       </ul>
     </div>
-    {count > TIM_RING.shown && count <= DOTS_MAX && <div ref={dots} aria-hidden="true">
+    {count > TIM_RING.shown && count <= DOTS_MAX && <div ref={dots} aria-hidden="true" className={leaving ? WHEEL_FADE_OUT : WHEEL_FADE_IN}>
       {keys.map((key, index) => {
         const at = wheelPoint(MIDDLE + ((count - 1) / 2 - index) * DOTS_STEP, DOTS_RADIUS, hand);
         return <span key={key} className="absolute -left-0.5 -top-0.5 size-1 rounded-full bg-kit-foreground" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} />;

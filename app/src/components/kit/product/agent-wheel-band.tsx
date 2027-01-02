@@ -22,15 +22,19 @@ export const wheelFrom = (degrees: number) => ({ '--wheel-from': `${degrees}deg`
  */
 export function WheelBand({ id, ring, width, hand, from, children }: {
   id: string; ring: WheelRing; width: number; hand: WheelHand;
-  /** The end it sweeps in from: beside the button, or above it. */
-  from: 'beside' | 'above';
+  /**
+   * The end it sweeps in from: beside the button, or above it. `null`: it only
+   * fades in, for a button out of its corner, where the edge of the box is no
+   * longer out of the window and would cut the ring, or its shadow, straight.
+   */
+  from: 'beside' | 'above' | null;
   children?: ReactNode;
 }) {
   const left = hand === 'left' ? -WHEEL_ROOM : WHEEL_ROOM - BOX;
   const top = WHEEL_ROOM - BOX;
-  const sweep = (from === 'beside' ? -90 : 90) * wheelSide(hand);
+  const sweep = from === null ? 0 : (from === 'beside' ? -90 : 90) * wheelSide(hand);
   const edge = (side: 1 | -1) => (ring.radius + (side * width) / 2) / (ring.radius + width / 2);
-  return <div aria-hidden="true" className="pointer-events-none absolute overflow-hidden" style={{ left, top, width: BOX, height: BOX }}>
+  return <div aria-hidden="true" className={cn('pointer-events-none absolute', from === null ? '[&>svg]:overflow-visible' : 'overflow-hidden')} style={{ left, top, width: BOX, height: BOX }}>
     <svg viewBox={`${left} ${top} ${BOX} ${BOX}`} width={BOX} height={BOX}
       className={cn('[filter:drop-shadow(0_8px_14px_var(--kit-scrim))] motion-safe:spin-in-[var(--wheel-from)]', WHEEL_FADE_IN)}
       style={{ ...wheelFrom(sweep), transformOrigin: `${-left}px ${-top}px` }}>
