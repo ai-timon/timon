@@ -104,7 +104,8 @@ declare module '@timon/ui' {
   /**
    * One ring of agents, or two with `projects`: `{ id, name, color?, icon?, agents }[]`,
    * where an agent may also say what it is doing in `detail`. With `projects`:
-   * `project` (the one it opens on), `onNew(projectId)`, `onMenu(agent, { x, y })`,
+   * `project` (the one it opens on, or the one shown at any time when
+   * `onProject(projectId)` is given), `onNew(projectId)`, `onMenu(agent, { x, y })`,
    * `renderHead(agent, size)`, `anchor` (a button element of the page to open
    * around, `null` until it exists), `open` and `onOpenChange(open)`, all optional.
    */

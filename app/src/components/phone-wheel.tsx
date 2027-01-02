@@ -51,7 +51,7 @@ export function PhoneWheel({ place, floating, hand, face, label, waiting, ...whe
   label: string;
   /** Agents that wait for the person. */
   waiting: number;
-} & Pick<AgentWheelProps, 'agents' | 'projects' | 'project' | 'chosen' | 'add' | 'onChoose' | 'onMenu' | 'renderHead'>): ReactNode {
+} & Pick<AgentWheelProps, 'agents' | 'projects' | 'project' | 'onProject' | 'chosen' | 'add' | 'onChoose' | 'onShowAll' | 'onMenu' | 'renderHead'>): ReactNode {
   const open = usePhoneBar().open === 'wheel';
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const writing = useWriting(floating);

@@ -10,6 +10,11 @@
     "groupWaiting": "確認待ち",
     "groupAtHand": "手元",
     "groupNoProject": "プロジェクトなし",
+    "searchHint": "TIM またはプロジェクトの名前をお試しください。",
+    "sent": "{name} に送信しました",
+    "answered": "{name} に回答を送りました",
+    "notSent": "送信できませんでした。Timon が応答していません。入力内容は残っています。",
+    "informed": "ご参考まで。返信は不要です：",
     "tabs": "開いているタブ",
     "stack": {
       "questions": "質問 {count} 件",

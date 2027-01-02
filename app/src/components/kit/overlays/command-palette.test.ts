@@ -55,6 +55,24 @@ test('nothing typed shows one Recent list, typing brings the groups back, Ctrl K
   await page.unmount();
 });
 
+test('a name is found without its accents, and a page that searches one thing says what in its own words', async () => {
+  const page = await mount(h(CommandPalette, { open: true, onOpenChange() {}, placeholder: 'Find a TIM', emptyHint: 'Try a project.',
+    results: [{ id: 'a', label: 'Zoé', group: 'agents', run() {} }, { id: 'b', label: 'Indigo', group: 'agents', detail: 'Forêt', run() {} }] }));
+  const input = page.get<HTMLInputElement>('input');
+  const type = (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(input.placeholder, 'Find a TIM');
+  await type('zoe');
+  assert.equal(page.get('[role="option"] strong').textContent, 'Zoé');
+  await type('FORET');
+  assert.match(page.get('[role="option"]').textContent!, /Indigo/);
+  await type('zzq');
+  assert.match(page.get('[role="status"]').textContent!, /Try a project\./);
+  await page.unmount();
+});
+
 test('each group expands after five results, Escape clears a failed search before closing', async () => {
   let open = true;
   const page = await mount(h(CommandPalette, { open, onOpenChange: next => { open = next; },

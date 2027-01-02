@@ -181,7 +181,7 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `Menu`, `ContextMenu` | `trigger`, `title`, `groups` (each item: `label`, `onSelect`, `danger`, `disabledReason`) |
 | `Tooltip` | `label`, `shortcut`, one child |
 | `Toast` | `items` (`title`, `detail`, `icon`, `action`), `onDismiss` |
-| `CommandPalette` | `open`, `onOpenChange`, `results` (`id`, `group`, `label`, `run`, `recent` to list it before anything is typed), `defaultQuery` |
+| `CommandPalette` | `open`, `onOpenChange`, `results` (`id`, `group`, `label`, `run`, `recent` to list it before anything is typed), `defaultQuery`; for a search of one thing only, `placeholder` and `emptyHint` |
 | `Island` | `title`, `header` (right after the title), `actions` (at the far end), `variant`; `compact` for islands side by side |
 | `TopBar` | `homeHref`, `contentId`, `notifications`, `menu`, and its slots |
 | `VerticalNav`, `NavItem` | `groups` / `href`, `icon`, `label`, `active`, `count` (a number), `attention` |
@@ -194,13 +194,13 @@ the gallery's source (`examples/plugin-ui-gallery/src/`) shows every one in use.
 | `Composer` | `name`, `value`, `onChange`, `onSend`, `onStop`, `onQueue`, `onAttach`, `onDictate`, `model`, `onModel`, `project`, `branch`, `onContext`, `attachments`, `onRemoveAttachment`, `waiting`, `queue`; on a phone `variant="phone"`, `hand` (`left` or `right`), `corner`, `phoneContext` |
 | `ComposerContext` | `project`, `branch`, `folder`, `model`, `renderSheet`, `onCopy`, `onChangeContext` |
 | `ContextRing` | `used`, `limit` (`null` when unknown), `renderPanel` |
-| `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation`, `answer`, `pageJoined` |
-| `DecisionCard` | `question`, `primary`, `secondary`, `onAnswer`; or `questions`, `onAnswers` |
+| `AskBox` | `open`, `recipient`, `recipients`, `onRecipient`, `value`, `onChange`, `onSubmit`, `onOpenConversation`, `answer`, `pageJoined`, `question` (what the TIM asks, such as a `DecisionCard`, in the place of the message) |
+| `DecisionCard` | `question`, `primary`, `secondary`, `onAnswer`; or `questions`, `onAnswers`; `progress` and `onProgressChange` together to keep the answers yourself, so that they outlive the card |
 | `PermissionCard` | `name`, `command`, `effect`, `seconds`, `onDecide` |
 | `PlanCard` | `title`, `groups`, `onLaunch` |
 | `ElicitationCard` | `title`, `variant` (`options` or `form`), `onSubmit` |
 | `AgentHead`, `AgentTab` | `name`, `state`, `variant`, or `look` for a mascot drawn by Timon / `agent`, `selected`, `duration`, `waiting` |
-| `AgentWheel` | `agents`, `onChoose`, `onShowAll`, `variant` (`right-handed`, `left-handed`), `chosen`; for a second ring, `projects` (`id`, `name`, `color`, `icon`, `agents`, each with a `detail`) and what it adds: `project`, `onNew` or `add`, `onMenu`, `renderHead`, `anchor`, `open`, `onOpenChange`, `onMove` |
+| `AgentWheel` | `agents`, `onChoose`, `onShowAll`, `variant` (`right-handed`, `left-handed`), `chosen`; for a second ring, `projects` (`id`, `name`, `color`, `icon`, `agents`, each with a `detail`) and what it adds: `project`, `onProject`, `onNew` or `add`, `onMenu`, `renderHead`, `anchor`, `open`, `onOpenChange`, `onMove` |
 | `HomeAgents` | `agents`, `onChoose`, `onShowAll`; `waiting` lists who needs the user |
 | `WorkspaceDetails` | `task` (or `null`), `members`, `files`, `onSeeAll`, `onClose`; `variant="sheet"` inside a `Sheet` |
 | `KanbanColumn`, `KanbanCard` | `name`, `dot`, `count` / `title`, `kind`, `agent`, `state`, `actions` |
@@ -213,13 +213,14 @@ one chosen. A tap opens it; a finger may also press, slide to a project, rest on
 it and lift on a TIM. Both rings turn when they hold more than they show (four
 TIMs, five projects). Give `anchor` the element of a button of your page to open
 the wheel around it instead of the floating one, and leave its clicks to the
-wheel. `add` puts a **+** of your own in the place of the one of `onNew`. With `onMove`,
-a person can press and hold the button, then drag it along either edge: it says
-the side (`hand`) and how far down the window the middle of the button goes
-(`height`, from 0 to 1, or `null` for its own corner). Keep both, and put your
-button there. Without
-`onShowAll` there is no search. Without `projects` the wheel has one ring, and
-ignores the rest of that list.
+wheel. `add` puts a **+** of your own in the place of the one of `onNew`.
+`project` is the one the wheel opens on; with `onProject`, your page keeps it,
+and `project` is the one on screen at any time. With `onMove`, a person can
+press and hold the button, then drag it along either edge: it says the side
+(`hand`) and how far down the window the middle of the button goes (`height`,
+from 0 to 1, or `null` for its own corner). Keep both, and put your button
+there. Without `onShowAll` there is no search. Without `projects` the wheel has
+one ring, and ignores the rest of that list.
 
 To show an overlay open in a guide or a preview, add `inline` to `Dialog`,
 `Sheet`, `Drawer`, `Popover`, `Menu`, `ContextMenu`, `Tooltip`, `Toast`,

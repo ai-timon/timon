@@ -21,7 +21,7 @@ const DWELL_MS = 140;
 const FOLD_MS = 120;
 
 /** The wheel with its ring of projects around the one of the TIMs (`AgentWheel` with `projects`). */
-export function WheelRings({ agents, projects = [], project: opensOn, variant = 'right-handed', chosen, shortcut, onChoose, onShowAll, onNew, add, onMenu,
+export function WheelRings({ agents, projects = [], project: opensOn, onProject, variant = 'right-handed', chosen, shortcut, onChoose, onShowAll, onNew, add, onMenu,
   renderHead = headOf, anchor, open: controlled, onOpenChange, onMove, className, ...props }: AgentWheelProps) {
   const id = `wheel${useId().replace(/\W/g, '')}`;
   const reduced = usePrefersReducedMotion();
@@ -50,7 +50,8 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
       setAim(byKey && agent ? { kind: 'agent', id: agent.name } : null);
     }
   }
-  const project = groups.find((group) => group.id === selected) ?? groups[0]!;
+  const project = groups.find((group) => group.id === (onProject ? opensOn : selected)) ?? groups[0]!;
+  const select = (next: string) => { setSelected(next); onProject?.(next); };
 
   const setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   const close = () => {
@@ -61,7 +62,7 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
   };
   const take = (next: WheelAim | null) => setAim((now) => (sameAim(now, next) ? now : next));
   const activate = (on: WheelAim) => {
-    if (on.kind === 'project') { setSelected(on.id); setAim(null); return; }
+    if (on.kind === 'project') { select(on.id); setAim(null); return; }
     const agent = on.kind === 'agent' ? project.agents.find((one) => one.name === on.id) : undefined;
     if (on.kind === 'agent' && !agent) return;
     close();
@@ -91,8 +92,9 @@ export function WheelRings({ agents, projects = [], project: opensOn, variant = 
   const resting = sliding && aim?.kind === 'project' ? aim.id : null;
   useEffect(() => {
     if (resting === null) return;
-    const timer = setTimeout(() => setSelected(resting), DWELL_MS);
+    const timer = setTimeout(() => select(resting), DWELL_MS);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the time runs from the moment the finger rests, not from each render.
   }, [resting]);
   useWheelShortcut(() => button, shortcut, true);
 

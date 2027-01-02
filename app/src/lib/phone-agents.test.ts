@@ -37,7 +37,7 @@ test('an older daemon does not say who takes part: every running mission counts'
 });
 
 const show = (groups: readonly WheelGroup[]) => groups.map(({ id, agents }) => `${id}: ${agents.map((agent) => agent.name).join(' ')}`.trim());
-const ring = (input: Partial<Parameters<typeof wheelGroups>[0]>) => wheelGroups({ atHand: [], configured: [], active: [], projects: new Map(), labelOf: (name) => name, ...input });
+const ring = (input: Partial<Parameters<typeof wheelGroups>[0]>) => wheelGroups({ waiting: [], atHand: [], configured: [], active: [], projects: new Map(), labelOf: (name) => name, ...input });
 
 test('around them, those that wait, those at hand, the projects at work, the others by name, and the agents without one', () => {
   const projects = new Map([['zinc', { name: 'Atlas' }], ['nova', { name: null }], ['lune', { name: 'Lune' }], ['void', { name: 'Empty' }]]);
@@ -47,7 +47,7 @@ test('around them, those that wait, those at hand, the projects at work, the oth
   ];
   const moss = live('moss', 'needs_action', true);
   const atHand = [moss, live('main', 'idle', true)];
-  assert.deepEqual(show(ring({ atHand, configured: agents, active: [...atHand, live('indigo', 'done'), { ...live('helper', 'thinking', false), project: 'nova' }], projects })), [
+  assert.deepEqual(show(ring({ waiting: [moss], atHand, configured: agents, active: [...atHand, live('indigo', 'done'), { ...live('helper', 'thinking', false), project: 'nova' }], projects })), [
     '@waiting: moss', '@hand: moss main', 'nova: moss helper', 'zinc: sable', 'void:', 'gone: stray', 'lune: indigo plum', '@none: main',
   ]);
   assert.deepEqual(show(ring({ configured: [{ name: 'sable', project: 'zinc' }], projects: new Map([['zinc', { name: 'Atlas' }]]) })), ['zinc: sable'],

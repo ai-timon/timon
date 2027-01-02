@@ -69,7 +69,9 @@ export type WheelGroup = { id: string; agents: readonly ActiveAgent[] };
  * then every project, the ones at work first and by name after, then the agents
  * without a project. Only a project may be there without an agent.
  */
-export function wheelGroups({ atHand, configured, active, projects, labelOf }: {
+export function wheelGroups({ waiting, atHand, configured, active, projects, labelOf }: {
+  /** The agents that wait for the person, those they hid left out. */
+  waiting: readonly ActiveAgent[];
   /** The agents the wheel opens on, in their own order. */
   atHand: readonly ActiveAgent[];
   configured: readonly WorkingAgentSource[];
@@ -104,7 +106,7 @@ export function wheelGroups({ atHand, configured, active, projects, labelOf }: {
     .sort((a, b) => Number(b.works) - Number(a.works) || compareText(nameOf(a.id), nameOf(b.id)));
   const some = (id: string, agents: readonly ActiveAgent[]): WheelGroup[] => (agents.length ? [{ id, agents }] : []);
   return [
-    ...some(WHEEL_WAITING, atHand.filter((agent) => agent.state === 'needs_action')),
+    ...some(WHEEL_WAITING, waiting),
     ...some(WHEEL_AT_HAND, atHand),
     ...byProject.map(({ id, agents }) => ({ id, agents })),
     ...some(WHEEL_NO_PROJECT, sorted(alone)),

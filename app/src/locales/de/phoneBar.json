@@ -10,6 +10,11 @@
     "groupWaiting": "Warten auf Sie",
     "groupAtHand": "Zur Hand",
     "groupNoProject": "Ohne Projekt",
+    "searchHint": "Versuchen Sie den Namen eines TIMs oder eines Projekts.",
+    "sent": "An {name} gesendet",
+    "answered": "{name} hat Ihre Antwort",
+    "notSent": "Nicht gesendet: Timon antwortet nicht. Ihr Text bleibt erhalten.",
+    "informed": "Zur Information, keine Antwort nötig:",
     "tabs": "Offene Tabs",
     "stack": {
       "questions": "{count, plural, one {# Frage} other {# Fragen}}",
