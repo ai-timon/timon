@@ -104,7 +104,8 @@ import { hljsLanguageFor } from '@/lib/file-icons';
 import { humanizeTool } from '@/lib/humanize-tool';
 import { callIntent, permissionRequestText, shellCommandText } from '@/lib/permission-request';
 import { toolDisplayTitle, toolLabel } from '@/lib/tool-label';
-import { approvalScopesOf, type ApprovalScope } from '@/lib/approval-scopes';
+import type { ApprovalScope } from '@/lib/approval-scopes';
+import { permissionAfter, permissionOf, type PermissionState, type PermissionView } from '@/lib/permission-card';
 import {
   applyResolution,
   COMMAND_REQUEST_EVENT,
@@ -112,15 +113,12 @@ import {
   parseCommandRequest,
   parseCommandResolution,
   pasteIntoTerminal,
-  shellCardOf,
-  type CommandDecision,
   type CommandRequestView,
 } from '@/lib/command-requests';
-import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
 import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
 import { ShellPermissionBody } from '@/components/chat/shell-permission-body';
-import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
+import { crossProjectTargetsOf, projectsOf } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -351,9 +349,7 @@ import { fetchLatestMission } from '@/lib/latest-mission';
 import { applyMissionTitleChange, parseMissionTitleChange } from '@/lib/mission-title';
 import { isThreadEnd, nextHeaderScrollState, threadUpTravel } from '@/lib/header-scroll';
 import { projectSlugOf } from '@/lib/project-slug';
-import { planReceiptOf, type PlanReceipt } from '@/lib/series-plan-blocs';
 import {
-  askAnswersOf,
   askFormStateFromAnswers,
   type AskUserQuestion,
 } from '@/lib/ask-user-answers';
@@ -399,13 +395,13 @@ const SetupAvatarCard = dynamic(() => import('@/components/chat/setup-avatar-car
 
 
 
-/** `pasted`: a shell command card answered "Paste into a terminal" — refused
- *  to the agent, typed (without Enter) in the user's terminal instead.
- *  `late`: the card expired but can still be answered; the answer reaches the
- *  mission as a new message (#142).
- *  `set_aside`: a form nobody answered, closed because the person wrote to the
- *  agent instead. */
-type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'late' | 'set_aside';
+/** The thread once `type` happened to one of its permission cards. */
+function withPermissionEvent(messages: Msg[], type: string, payload: unknown): Msg[] {
+  return messages.map((x) => {
+    const perm = x.perm && permissionAfter(x.perm, type, payload);
+    return perm === x.perm ? x : { ...x, perm };
+  });
+}
 
 
 /** Tool invocation rendered inside an assistant bubble. We keep the raw id
@@ -618,32 +614,7 @@ type Msg = {
    *  sub-agent dispatcher (token-burner — see TIMON preamble). */
   danger?: boolean;
   /** Permission-card payload (role === 'permission'). */
-  perm?: {
-    request_id: string;
-    tool_name: string;
-    input: unknown;
-    state: PermissionState;
-    /** Wider answers than "this once" the agent behind the card understands. */
-    scopes?: ApprovalScope[];
-    /** What a wider Allow covers when Timon keeps it (`Bash(npm test)`). */
-    motif?: string;
-    /** A one-line shell command the card can paste into a terminal instead
-     *  (`choices` then holds `paste`). */
-    shell_command?: string;
-    choices?: CommandDecision[];
-    /** When an autonomous mission's card is auto-resolved (ms epoch); absent = never. */
-    expires_at?: number;
-    /** The local files the shell command would run, read by the daemon. */
-    script_previews?: ScriptPreview[];
-    /** Files that changed between the card and the Allow, which was refused for it. */
-    script_changed?: string[];
-    /** The other projects' files this call would write: the card says so before its buttons. */
-    cross_project?: CrossProjectTarget[];
-    /** A question form's answers, as its resolution stored them (cf. `askAnswersOf`). */
-    answers?: Record<string, unknown>;
-    /** A series plan card's receipt, as its resolution stored it (cf. `planReceiptOf`). */
-    plan_receipt?: PlanReceipt;
-  };
+  perm?: PermissionView;
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
   /** A screen arrangement the agent proposes (role === 'proposal'). */
@@ -4378,34 +4349,12 @@ export function ChatClient({
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
-      if (!p.id || !p.tool_name) return;
-      const scopes = approvalScopesOf(p.scopes);
-      const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
-      const shell = shellCardOf(p);
-      const scripts = scriptPreviewsOf(p.script_previews);
-      const crossProject = crossProjectTargetsOf(p.cross_project);
+      const perm = permissionOf(payload);
+      if (!perm) return;
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
-        if (m.some((x) => x.perm?.request_id === p.id)) return m;
-        return [
-          ...m,
-          {
-            id: 'perm:' + p.id,
-            role: 'permission',
-            t: fmtTimeAt(meta.timestamp),
-            content: '',
-            perm: {
-              request_id: p.id!, tool_name: p.tool_name!, input: p.input, state: 'pending',
-              ...(scopes.length ? { scopes } : {}),
-              ...(motif ? { motif } : {}),
-              ...(shell ?? {}),
-              ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
-              ...(scripts.length ? { script_previews: scripts } : {}),
-              ...(crossProject.length ? { cross_project: crossProject } : {}),
-            },
-          },
-        ];
+        if (m.some((x) => x.perm?.request_id === perm.request_id)) return m;
+        return [...m, { id: 'perm:' + perm.request_id, role: 'permission', t: fmtTimeAt(meta.timestamp), content: '', perm }];
       });
       // Sidebar badge reacts to pending_action_at exposed by the missions
       // listing. Trigger an extra refresh now so the badge appears within
@@ -4414,23 +4363,10 @@ export function ChatClient({
       return;
     }
     if (meta.type === 'permission_resolved') {
-      // A paste keeps `behavior: 'deny'` for older readers; `choice` says what was clicked.
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny'; choice?: string; script_changed?: unknown; decision?: unknown; origin?: unknown };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const changed = scriptChangedOf(p.script_changed);
-      // What the person answered to a question form: the card keeps showing it.
-      const answers = askAnswersOf(p.decision);
-      // What a series plan sent and where: the card shows it as its receipt.
-      const receipt = planReceiptOf(p.decision);
-      setMessages((m) =>
-        m.map((x) => {
-          if (!x.perm || x.perm.request_id !== p.id) return x;
-          const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed'
-            : p.origin === 'user_message' ? 'set_aside' : 'denied';
-          return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}), ...(receipt ? { plan_receipt: receipt } : {}) } };
-        }),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       // Clear the "action requise" badge in the sidebar as soon as the
       // resolution lands (typically within a second of the user click).
       refreshRailLive();
@@ -4628,12 +4564,7 @@ export function ChatClient({
     }
     // A Web Push reached a phone: the card's deadline moved further out.
     if (meta.type === 'permission_timeout_adapted') {
-      const p = payload as { id?: string; expires_at?: unknown };
-      const expiresAt = p.expires_at;
-      if (!p.id || typeof expiresAt !== 'number') return;
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, expires_at: expiresAt } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       return;
     }
     // Server-authoritative expiry: the mission ended while a card was
@@ -4642,28 +4573,18 @@ export function ChatClient({
     if (meta.type === 'permission_expired') {
       const p = payload as { id?: string; late_answerable?: boolean };
       if (!p.id) return;
-      const state: PermissionState = p.late_answerable === true ? 'late' : 'expired';
-      if (state === 'late') reopenQuestionForm(p.id);
+      if (p.late_answerable === true) reopenQuestionForm(p.id);
       else closeQuestionForm(p.id);
-      setMessages((m) =>
-        m.map((x) =>
-          x.perm && x.perm.request_id === p.id
-            ? { ...x, perm: { ...x.perm, state } }
-            : x,
-        ),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
     // An expired card answered later: it now shows the answer, like a resolved one.
     if (meta.type === 'permission_late_answered') {
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny' };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const state: PermissionState = p.behavior === 'allow' ? 'allowed' : 'denied';
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, state } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
