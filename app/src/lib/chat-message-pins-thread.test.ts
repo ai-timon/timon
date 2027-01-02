@@ -304,6 +304,36 @@ test('an image, a call and a document are gone back to, in a bubble without word
   } finally { await chat.close(); }
 });
 
+test('a pack gone back to opens on the image asked for, and is browsed freely after', async () => {
+  const { askMessageReveal } = await import('./message-reveal');
+  const { register } = await import('./plugin-host/slots');
+  const { CHAT_MEDIA_SLOT, ChatMediaCard } = await import('../components/chat/media-block');
+  const withdraw = register({ slot: CHAT_MEDIA_SLOT, pluginId: '@timon/missions', fallback: true }, ChatMediaCard);
+  const chat = await chatDom({ older: [
+    userSays(10, 'Show me the screens'), ...[1, 2, 3, 4].map((n) => picture(10 + n, n)), ev(15, 'result', { type: 'result', subtype: 'success' }),
+    userSays(20, 'And the photos'), ...[5, 6, 7, 8].map((n) => picture(16 + n, n)), ev(25, 'result', { type: 'result', subtype: 'success' }),
+  ] });
+  const packs = () => Array.from(document.querySelectorAll('[data-media-pack] [aria-live]'), (line) => line.textContent);
+  const ask = async (event: number, n: number) => {
+    await chat.React.act(async () => { askMessageReveal('m1', event, picture(event, n).payload.file as string); });
+    await chat.settle();
+  };
+  try {
+    assert.deepEqual(packs(), [], 'their page is not loaded');
+    await ask(13, 3);
+    assert.deepEqual(packs(), ['Image 3, 3 of 4', 'Image 5, 1 of 4'], 'the other pack stays as it was');
+    await ask(23, 7);
+    assert.deepEqual(packs(), ['Image 3, 3 of 4', 'Image 7, 3 of 4'], 'a loaded one');
+    await chat.click(document.querySelector<HTMLButtonElement>('[data-media-pack] button[aria-label="Next"]'));
+    assert.deepEqual(packs(), ['Image 4, 4 of 4', 'Image 7, 3 of 4'], 'browsed');
+    await ask(13, 3);
+    assert.deepEqual(packs(), ['Image 3, 3 of 4', 'Image 7, 3 of 4'], 'asked for again');
+  } finally {
+    await chat.close();
+    withdraw();
+  }
+});
+
 test('"Gallery" stands beside "Pinned", and alone in a conversation read through a share', async () => {
   const { askMessageReveal } = await import('./message-reveal');
   const own = await chatDom();
