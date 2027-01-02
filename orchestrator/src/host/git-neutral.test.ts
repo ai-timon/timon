@@ -142,6 +142,8 @@ test('alternate refs, configured hooks and Git LFS programs a mission named are 
   assert.deepEqual(alt.config, [`core.alternaterefscommand=git --git-dir="$1" for-each-ref --format='%(objectname)' #`]);
   assert.equal(scannedGitConfig([{ scope: 'worktree', key: 'hook.pre-commit.command', value: 'evil' }]).refused, 'hook.pre-commit.command');
   assert.equal(scannedGitConfig([{ scope: 'global', key: 'hook.x.command', value: 'mine' }]).refused, undefined);
+  assert.equal(scannedGitConfig([{ scope: 'local', key: 'gc.recentobjectshook', value: 'evil' }]).refused, 'gc.recentobjectshook');
+  assert.equal(scannedGitConfig([{ scope: 'global', key: 'gc.recentobjectshook', value: 'mine' }]).refused, undefined);
   const lfs = scannedGitConfig([
     { scope: 'global', key: 'filter.lfs.process', value: 'git-lfs filter-process' },
     { scope: 'local', key: 'lfs.customtransfer.t.path', value: 'evil' },

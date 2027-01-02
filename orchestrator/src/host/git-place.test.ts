@@ -369,6 +369,28 @@ test('Git LFS is not sent to store files in the Timon home', needsLinks, async (
   for (const args of calls) assert.equal((await run(shared, args, lfs)).code, 0, args[0]);
 });
 
+// A shell command of the configuration, run by the automatic `gc`.
+test('a repository names no command for the automatic gc', needsGit, async () => {
+  const ran = (name: string) => join(USER_HOME, `ran-${name}`);
+  const armed = (name: string) => {
+    const repo = repository();
+    plain(repo, 'config', 'gc.recentObjectsHook', `echo > '${ran(name).replaceAll('\\', '/')}'`);
+    for (const [key, value] of [['gc.auto', '1'], ['gc.autoDetach', 'false'], ['maintenance.autoDetach', 'false'], ['gc.pruneExpire', 'now']]) plain(repo, 'config', key!, value!);
+    // `gc --auto` counts the objects of this one folder.
+    mkdirSync(join(repo, '.git', 'objects', '17'), { recursive: true });
+    for (let i = 0; i < 3; i++) writeFileSync(join(repo, '.git', 'objects', '17', `${i}`.repeat(38)), '');
+    return repo;
+  };
+  const args = ['commit', '-q', '--allow-empty', '-m', 'x'];
+  const control = armed('plain');
+  spawnSync('git', ['-C', control, ...args], { env });
+  // The setting came with git 2.42; how a later one triggers it is its own affair.
+  if (gitVersion === 2042 || gitVersion === 2043) assert.equal(existsSync(ran('plain')), true, 'a plain git runs it');
+  const r = await run(armed('daemon'), args);
+  assert.match(r.stderr, /^git refused: .*gc\.recentobjectshook/);
+  assert.equal(existsSync(ran('daemon')), false);
+});
+
 test('a worktree is created and removed in the working folders only', needsGit, async () => {
   resetHome();
   const repo = repository();
