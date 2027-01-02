@@ -2,6 +2,7 @@
   "missionList": {
     "forYou": "対応待ち",
     "pinned": "ピン留め",
+    "pinnedConversations": "ピン留めした会話",
     "groups": "ワークストリーム",
     "routines": "ルーティン",
     "failed": "失敗",

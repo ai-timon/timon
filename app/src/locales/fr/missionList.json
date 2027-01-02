@@ -2,6 +2,7 @@
   "missionList": {
     "forYou": "À vous",
     "pinned": "Épinglées",
+    "pinnedConversations": "Conversations épinglées",
     "groups": "Chantiers",
     "routines": "Routines",
     "failed": "Échec",

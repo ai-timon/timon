@@ -2,6 +2,7 @@
   "missionList": {
     "forYou": "For you",
     "pinned": "Pinned",
+    "pinnedConversations": "Pinned conversations",
     "groups": "Workstreams",
     "routines": "Routines",
     "failed": "Failed",

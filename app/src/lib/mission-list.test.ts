@@ -44,6 +44,28 @@ test('a closed group is no folder: its missions go back to their day', () => {
   assert.deepEqual(view.days[0]?.rows.map((r) => r.id), ['m']);
 });
 
+test('without the section of the pins or of the groups, each mission is back at its place, once', () => {
+  const rows = [row('pin', at(5), { pinned_at: 9 }), row('member', at(4)), row('both', at(3), { pinned_at: 8 }), row('talk', at(2)), row('report', at(1), { origin: 'routine', pinned_at: 7 })];
+  const link = [{ group: 'g', via: 'mission' }];
+  const input = { rows, groups: { groups: [group('g')], memberships: { member: link, both: link }, failing: [] } };
+  const places = (options: object) => {
+    const view = build({ ...input, ...options });
+    return { pinned: view.pinned.map((r) => r.id), groups: view.groups.map((g) => g.id), days: view.days.flatMap((day) => day.rows.map((r) => r.id)), routines: view.routines.map(({ latest }) => latest.id) };
+  };
+  assert.deepEqual(places({}), { pinned: ['pin', 'both', 'report'], groups: ['g'], days: ['talk'], routines: [] });
+  assert.deepEqual(places({ pinnedApart: false }), { pinned: [], groups: ['g'], days: ['pin', 'talk'], routines: ['report'] });
+  assert.deepEqual(places({ groupsApart: false }), { pinned: ['pin', 'both', 'report'], groups: [], days: ['member', 'talk'], routines: [] });
+  assert.deepEqual(places({ pinnedApart: false, groupsApart: false }), { pinned: [], groups: [], days: ['pin', 'member', 'both', 'talk'], routines: ['report'] });
+});
+
+test('what waits in a group heads the list even without the section of the groups', () => {
+  const asks: GroupWorkRow = {
+    id: 'far', kind: 'task', title: 'far', project: 'shop', state: 'waiting', waiting: [wait('m-far', 5)], last_activity_at: 0, step: null, missions: [], mission: null, conversation_id: 'elsewhere', conversation_title: null,
+  };
+  const view = build({ groups: { groups: [group('g')], memberships: {}, failing: [] }, contents: { g: { conversations: [], works: [asks], truncated: false } }, groupsApart: false });
+  assert.deepEqual([view.groups.length, view.waiting.map((item) => item.kind)], [0, ['work']]);
+});
+
 test('a project shows its groups, those of no project, and the ones that hold its missions', () => {
   const groups = { groups: [group('own'), group('none', { project: null }), group('held', { project: 'blog' }), group('other', { project: 'blog' })], memberships: { m: [{ group: 'held', via: 'task' }] }, failing: [] };
   assert.deepEqual(shownGroups(groups, [row('m', 1)], scope).map((g) => g.id), ['own', 'none', 'held']);

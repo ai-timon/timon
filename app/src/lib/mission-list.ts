@@ -250,7 +250,7 @@ const waitsSince = (waits: readonly MissionWait[]): number => waits[0]?.since ??
  * that an open group shows all it holds, what waits or is pinned included: a
  * folder that hid part of its content would read as empty.
  */
-export function buildMissionList({ rows, groups, contents, scope, routines = [], withoutGroups = false }: {
+export function buildMissionList({ rows, groups, contents, scope, routines = [], pinnedApart = true, groupsApart = true }: {
   rows: readonly ConversationRow[];
   groups: MissionGroups;
   /** What the groups hold, for those read so far. */
@@ -258,10 +258,12 @@ export function buildMissionList({ rows, groups, contents, scope, routines = [],
   scope: { project: string | null; agent: string | null };
   /** The runs of the routines, read apart: they would bury the conversations. */
   routines?: readonly ConversationRow[];
-  /** A short list of recent missions: no folder. */
-  withoutGroups?: boolean;
+  /** Off, the pinned missions stand where they would without their pin. */
+  pinnedApart?: boolean;
+  /** Off, no folder: the missions of a group stand with the others. What waits in one still heads the list. */
+  groupsApart?: boolean;
 }): MissionListView {
-  const visible = withoutGroups ? [] : shownGroups(groups, rows, scope);
+  const visible = shownGroups(groups, rows, scope);
 
   const waits = new Map(rows.filter((row) => row.conversation.waiting.length > 0).map((row) => [row.id, row]));
   const waitingWorks: { work: GroupWorkRow; group: MissionGroupRow }[] = [];
@@ -288,18 +290,20 @@ export function buildMissionList({ rows, groups, contents, scope, routines = [],
   waiting.sort((a, b) => since(a) - since(b));
 
   const rest = rows.filter((row) => !waits.has(row.id));
-  const pinned = rest.filter((row) => row.pinned_at != null).sort((a, b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0));
-  const inGroup = new Set(visible.map((group) => group.id));
+  const apart = (row: ConversationRow) => pinnedApart && row.pinned_at != null;
+  const pinned = rest.filter(apart).sort((a, b) => (b.pinned_at ?? 0) - (a.pinned_at ?? 0));
+  const folders = groupsApart ? visible : [];
+  const inFolder = new Set(folders.map((group) => group.id));
   const dated = rest
-    .filter((row) => row.pinned_at == null && row.origin !== 'routine' && !groupsOf(row.id, groups).some((group) => inGroup.has(group.id)))
+    .filter((row) => !apart(row) && row.origin !== 'routine' && !groupsOf(row.id, groups).some((group) => inFolder.has(group.id)))
     .sort(byActivity);
 
   return {
     waiting,
     pinned,
-    groups: visible,
+    groups: folders,
     days: byDay(dated, (row) => row.conversation.last_activity_at),
-    routines: routineRows(mergeRows(rest.filter((row) => row.origin === 'routine'), routines).filter((row) => !waits.has(row.id) && row.pinned_at == null)),
+    routines: routineRows(mergeRows(rest.filter((row) => row.origin === 'routine'), routines).filter((row) => !waits.has(row.id) && !apart(row))),
   };
 }
 

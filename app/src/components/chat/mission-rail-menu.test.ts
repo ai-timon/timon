@@ -312,6 +312,8 @@ test('a person puts a mission in a group, and takes out only what a person put t
     await ui.click(ui.items().find((node) => node.getAttribute('aria-haspopup') === 'menu'));
     await ui.until(() => !!ui.item(title), title);
     assert.equal(ui.item('Kept by its plugin'), undefined);
+    assert.ok(ui.item(title)!.querySelector('svg.lucide-construction'), 'the picto of its heading');
+    assert.equal(ui.item(title)!.getAttribute('aria-checked'), String(title === 'January sales'));
     await ui.click(ui.item(title));
   };
   try {
