@@ -41,7 +41,7 @@ If opencode does not appear, run `timon doctor`: it tells you whether the `openc
 
 The default model is **DeepSeek V4.1 Flash**, served by opencode. Choose another one for an agent in its editor. The list shown in the model picker comes from opencode itself, so it follows the providers you signed in to, and it is refreshed at most every 12 hours. Until the first answer, only the default model is listed.
 
-Opening that list starts opencode briefly, which leaves one empty session in opencode's own history. A model change applies from the next mission or conversation, not in the middle of one.
+Opening that list starts opencode briefly, which leaves one empty session in opencode's own history. Changing the model of a running conversation asks opencode to switch in the same session, from your next message (or once opencode has finished answering); if opencode refuses, the next session starts on the model you picked. Two changes always wait for the next session: to a model served by opencode itself (`opencode/…`), and from a [free model](#free-models), because Timon sets a free model's rules when opencode starts.
 
 If opencode does not take the model or thinking level a mission asks for, the mission still runs, and its thread says which model was asked, which one actually answers and why opencode refused it. opencode's own free models are the exception: see below.
 
@@ -93,6 +93,5 @@ opencode's sign-in, configuration and sessions stay where your own opencode keep
 ## Limitations
 
 - **Permissions are opencode's, except on a free model.** No Allow / Deny cards, and the agent's permission mode does not narrow what opencode may do: set them in the `permission` key of `opencode.json`.
-- **No live model switch.** A model change applies from the next session.
 - **No quota gauge.** Timon does not display your remaining usage with opencode's providers.
 - **Not yet tried on every setup.** Windows and macOS installs in particular have had little testing; report what you see.

@@ -36,7 +36,7 @@ If you only have a Model Studio key and do not want to install Qwen Code, Qwen m
 
 ## Models
 
-Timon does not pick a model for Qwen Code: the default is Qwen Code's own. The model picker lists what your sign-in offers, asked from Qwen Code and refreshed at most every 12 hours; opening it starts Qwen Code briefly, which leaves one empty session in its own history. A model change applies from the next session.
+Timon does not pick a model for Qwen Code: the default is Qwen Code's own. The model picker lists what your sign-in offers, asked from Qwen Code and refreshed at most every 12 hours; opening it starts Qwen Code briefly, which leaves one empty session in its own history. Changing the model of a running conversation asks Qwen Code to switch in the same session, from your next message (or once Qwen Code has finished answering); if Qwen Code refuses, a notice in the chat gives its reason and the next session starts on the model you picked.
 
 ## What agents can do
 
@@ -62,5 +62,4 @@ Replies stream into the chat and tool calls appear with their results. **Stop** 
 
 - **Not yet tried on a tester's own account.** Timon was checked against Qwen Code 0.28.4 and a scripted stand-in, not a full session on a Qwen OAuth or Coding Plan account, so a first mission may still fail. How Qwen Code's **Auto** classifier behaves when Timon drives it follows Qwen Code's documentation and has not been measured yet. Report what you see.
 - **Repeated requests are not shown.** When a model takes longer to start answering than Qwen Code's time limit, Qwen Code sends the same request again without telling Timon: the mission only shows as running. With a slow local model, raise the limit in Qwen Code's own settings: `model.generationConfig.timeout`, in milliseconds, or the `generationConfig` of that model if you listed it under `modelProviders`.
-- **No live model switch.** A model change applies from the next session.
 - **No quota gauge.** Timon does not display your remaining usage.

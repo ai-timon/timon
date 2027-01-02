@@ -21,7 +21,7 @@ Aborted when the agent no longer waits for this request.
 
 > **approvePlan**(`plan`, `options?`): `Promise`\<[`AcpCardOutcome`](AcpCardOutcome.md)\<[`AcpPlanVerdict`](AcpPlanVerdict.md)\>\>
 
-Puts a plan to the person: a card with the plan and two choices, approve or reject, plus a remark.
+Puts a plan to the person: a card with the plan, approve (or one of its `choices`) or reject, plus a remark.
 
 #### Parameters
 

@@ -5,6 +5,16 @@
  * manifest declares, writable by a Kimi Code mission and masked from the others. Timon stores no key.
  * It is not the `kimi` profile, which runs Claude Code on Moonshot's API with a `KIMI_API_KEY`.
  *
+ * `KIMI_CODE_HOME` moves that folder elsewhere. The daemon hands a CLI only the variables it is told
+ * to, so the plugin copies this one from the daemon's environment around the launch, the model probe
+ * and the plan usage (`env.js`): all look where the operator put the sign-in. It is a path, not a
+ * secret. The profile carries no `env` nor `envFrom` of its own on purpose: the daemon offers accounts
+ * (`login.js`) only to a profile without them, and an account's launch gets its own folder as
+ * `KIMI_CODE_HOME` instead. The manifest's
+ * `credentialDirs` stay `~/.kimi-code`: the mission fence and the mask of the other backends' folders
+ * know folders of the home only, and `declares.credentialDirEnv` widens nothing but `scratch.link`,
+ * which this agent does not use.
+ *
  * `timon.provider.backends` of the manifest: the vendor's own installers (getting-started guide of
  * moonshotai.github.io/kimi-code, read 15/12/2026), `install.sh` and `install.ps1`, which need no
  * Node.js and write `~/.kimi-code/bin/kimi` (`kimi.exe` on Windows), hence `searchDirs`. Kimi Code is
@@ -30,12 +40,10 @@ export const KIMI_CODE_PROFILE = {
   requiredBinary: manifestBackend('kimi-code').binary?.names[0],
   minCliVersion: '0.27.0',
   subscription: {
-    note: 'Calls go through the Kimi account Kimi Code itself is signed in to (`kimi login` on the host), '
+    note: 'Calls go through the Kimi account Kimi Code itself is signed in to (`kimi login` on the host, or an account added under Accounts), '
       + 'within that account\'s Kimi Code plan. Every edit and command Kimi Code asks about appears as an '
       + 'Allow / Deny card, settled by the agent\'s mode; Auto is not offered, as Kimi Code has no judge behind it.',
   },
-  // A self-update in the middle of a mission, or of the model probe, would replace the program under it.
-  env: { KIMI_CODE_NO_AUTO_UPDATE: '1' },
   // No model is named: the list depends on the account and comes from the agent (`session/new`). An
   // empty field means "the agent's own default".
   defaultModel: null,

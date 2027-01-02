@@ -45,7 +45,9 @@ import type { credentialValues, parseResumeState, serializeResumeState } from '.
 import type { mcpEnvPairs, serializeAcpMcpServers, serializeCodexMcpToml, serializeGrokMcpToml, serializeMcpJson } from './mcp-serialize.js';
 import type { claudeAskToolNames } from './ask-mcp.js';
 import type { sandboxLevelForPermissionMode } from './permission-models.js';
-import type { modelIdsFromList, modelIdsFromSessionNew, normalizeDiscoveredModels } from './model-ids.js';
+import type {
+    modelIdsFromList, modelIdsFromSessionNew, modelNamesFromSessionNew, normalizeDiscoveredModels,
+} from './model-ids.js';
 import type { exchangeRefreshToken, expiryMs, hhmm, isExpired, serializeRefresh, writeStoreAtomically } from './oauth-store.js';
 export declare const providerRuntime: Readonly<{
     /** The normalised event vocabulary: what the daemon's readers expect. */
@@ -116,6 +118,7 @@ export declare const providerRuntime: Readonly<{
     models: Readonly<{
         modelIdsFromList: typeof modelIdsFromList;
         modelIdsFromSessionNew: typeof modelIdsFromSessionNew;
+        modelNamesFromSessionNew: typeof modelNamesFromSessionNew;
         normalizeDiscoveredModels: typeof normalizeDiscoveredModels;
     }>;
     /** The OAuth refresh-token store: exchange, expiry arithmetic, atomic write. */

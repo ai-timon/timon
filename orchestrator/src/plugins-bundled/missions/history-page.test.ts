@@ -242,6 +242,47 @@ test('the prelude holds what the rows before the cut would have left behind', as
   assert.deepEqual(p.todo_tool_uses.map((u) => u.id), ['todo-2', 'todo-3'], 'from the last TodoWrite, sub-agents left out');
 });
 
+/** An ACP agent's conversation: its window comes with each snapshot, no model named. */
+function acpMission(tail: (ins: (type: string, payload: Record<string, unknown>) => number) => void): string {
+  const m = newMission();
+  m.ins('system', { type: 'system', subtype: 'init', session_id: 'acp-1', backend: 'kimi-code', model: 'kimi-code/k3.1-pro' });
+  m.ins('user', user('hello'));
+  m.ins('result', { type: 'result', total_cost_usd: 0, cost_scope: 'turn' });
+  tail(m.ins);
+  m.ins('user', user('next'));
+  m.ins('assistant', says('the tail'));
+  return m.id;
+}
+
+test('the prelude reads an ACP snapshot sent after its result, and files its window under the observed model', async () => {
+  const id = acpMission((ins) => {
+    ins('system', { type: 'system', subtype: 'context_usage', context_tokens: 68162, context_window: 1048576 });
+  });
+  const p = (await get(`/api/missions/${id}?tail=2`)).json.prelude!;
+  assert.equal(p.last_context_tokens, 68162);
+  assert.deepEqual(p.context_windows, { 'kimi-code/k3.1-pro': 1048576 });
+});
+
+test('the prelude takes an ACP window off the result too', async () => {
+  const id = acpMission((ins) => {
+    ins('result', { type: 'result', total_cost_usd: 0, cost_scope: 'turn', context_tokens: 5000, context_window: 262144 });
+  });
+  const p = (await get(`/api/missions/${id}?tail=2`)).json.prelude!;
+  assert.equal(p.last_context_tokens, 5000);
+  assert.deepEqual(p.context_windows, { 'kimi-code/k3.1-pro': 262144 });
+});
+
+test('an ACP window reported before a model switch is not lent to the next model', async () => {
+  const id = acpMission((ins) => {
+    ins('system', { type: 'system', subtype: 'context_usage', context_tokens: 68162, context_window: 1048576 });
+    ins('model_switch', { model: 'kimi-code/other', previous_model: 'kimi-code/k3.1-pro', status: 'applied' });
+  });
+  const p = (await get(`/api/missions/${id}?tail=2`)).json.prelude!;
+  assert.equal(p.observed_model, 'kimi-code/other');
+  assert.equal(p.last_context_tokens, 68162);
+  assert.deepEqual(p.context_windows, {});
+});
+
 test('the prelude replays the last rate limit of each window and the cards still waiting', async () => {
   const p = (await get(`/api/missions/${rich.id}?tail=5`)).json.prelude!;
   const kinds = p.events.map((e) => `${e.type}:${String(e.payload.id ?? (e.payload.rate_limit_info as { status?: string } | undefined)?.status)}`);

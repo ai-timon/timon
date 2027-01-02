@@ -122,6 +122,15 @@ test('a provider that counts its context on the result (ACP) is read there', asy
   assert.deepEqual(await usage(m.id), [12_345, 128_000, 9.6], 'the session\'s own window wins over the catalogue\'s');
 });
 
+test('a snapshot an ACP agent sends after its result counts, with its window, and a compaction after it wins', async () => {
+  const m = newMission('some-acp-model');
+  m.ins('result', { usage: { input_tokens: 900 } });
+  m.ins('system', { type: 'system', subtype: 'context_usage', context_tokens: 64_000, context_window: 256_000 });
+  assert.deepEqual(await usage(m.id), [64_000, 256_000, 25]);
+  m.ins('system', { type: 'system', subtype: 'compact_boundary', compact_metadata: { pre_tokens: 64_000, post_tokens: 12_800 } });
+  assert.deepEqual(await usage(m.id), [12_800, 256_000, 5]);
+});
+
 test('during the first turn, before any result, the window comes from the model catalogue', async () => {
   const listed = (slug: string): number => catalogBackend('claude')!.models.find((model) => model.slug === slug)!.contextWindow!;
   const named = newMission();

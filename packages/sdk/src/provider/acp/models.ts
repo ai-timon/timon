@@ -10,12 +10,17 @@
  * listed 83 on the tested install), so a list written in the product is right
  * for nobody. `session/new` returns it — opencode as a `model` config option,
  * Hermes as `models.availableModels` (`modelIdsFromSessionNew` reads both).
+ * Each model keeps the name the agent shows for it ("K3.1 Pro" rather than
+ * `kimi-code/k3.1-pro`) as its label, the slug standing in when there is none.
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the
  * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
  * spent, but the history is visible — hence a long cache, and a probe that
  * starts in TIMON's home rather than in a project the user would find it in.
+ * An agent that announces `sessionCapabilities.delete` (Kimi Code 2.10) is asked
+ * to delete that session once read, one that announces only `close` to close it;
+ * best effort, within a short budget, never at the cost of the models read.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only

@@ -568,6 +568,13 @@ export function readHistoryPrelude(
   const [human] = fold.humanRowId === null ? [] : scan<EventRow>(missionId, 'id = ?', [fold.humanRowId], 'ASC');
   const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut), ...backgroundCommands(missionId, cut)]
     .sort((a, b) => a.id - b.id);
+  const snapshot = lastContextSnapshot(missionId, cut);
+  const contextWindows = { ...fold.contextWindows };
+  // An ACP agent reports its window with each snapshot and names no model: it
+  // is the observed model's, unless a switch came after it.
+  if (snapshot?.window && observed && !switches.some((row) => row.id > snapshot.rowId)) {
+    contextWindows[observed] = snapshot.window;
+  }
   return {
     session_id: sessionId,
     backend,
@@ -575,8 +582,8 @@ export function readHistoryPrelude(
     observed_model: observed,
     stats: { ...fold.stats },
     totals: { ...fold.totals },
-    context_windows: { ...fold.contextWindows },
-    last_context_tokens: lastContextSnapshot(missionId, cut)?.tokens ?? 0,
+    context_windows: contextWindows,
+    last_context_tokens: snapshot?.tokens ?? 0,
     last_human_text: human ? typedText(human) : null,
     todo_tool_uses: fold.todo,
     events,

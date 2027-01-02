@@ -76,3 +76,25 @@ Only ever called under `permissionModel: 'protocol'`. Rejects → the
 #### Returns
 
 `Promise`\<[`PermissionDecision`](PermissionDecision.md)\>
+
+***
+
+### tellAfterTurn()?
+
+> `optional` **tellAfterTurn**(`text`): `void`
+
+Hands the agent a message once its current turn has ended, as the next
+prompt: what a protocol answer cannot carry (the remark a person typed
+beside a choice the agent's reply has no text for). Dropped when the
+mission is over. Absent on a host with no conversation to continue (a
+daemon one-shot). Never throws.
+
+#### Parameters
+
+##### text
+
+`string`
+
+#### Returns
+
+`void`

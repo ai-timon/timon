@@ -371,16 +371,33 @@ export function withFreeOffer(definition, scratch, missionEnv = async () => ({ e
   // The model each launch was locked on, for the session opened on it: the profile's variables are known only there.
   /** @type {Map<string, string>} */
   const locked = new Map();
+  // The open sessions of those launches, by the pipe `session.setModel` is handed.
+  /** @type {WeakSet<object>} */
+  const lockedPipes = new WeakSet();
   const { codec } = definition;
+  const switchLive = definition.session?.setModel;
   const openAny = codec.openSession.bind(codec);
   // In place, not on a copy: the daemon knows this very object as one that takes stdio MCP servers.
   codec.openSession = (args) => {
     const model = locked.get(args.spawn.missionId);
     locked.delete(args.spawn.missionId);
+    if (model) lockedPipes.add(args.io.stdout);
     return model ? openChecked(openAny, args, model, () => serversOf(args.spawn)) : openAny(args);
   };
   return {
     ...definition,
+    ...(switchLive ? {
+      session: {
+        ...definition.session,
+        // A free model's rules and guard exist only from the launch on: a live switch to one would run it without
+        // them, and one away from it would keep them. Refused, the choice applies at the next launch. Whether an
+        // `opencode/…` model is free depends on the mission's key, read at the launch too: all of them wait.
+        setModel: async (io, model) => {
+          const target = model.trim() || FREE_DEFAULT_MODEL;
+          return lockedPipes.has(io.stdout) || target.startsWith(ZEN) ? false : switchLive(io, model);
+        },
+      },
+    } : {}),
     async launch(spawn, profile) {
       const launch = await definition.launch(spawn, profile);
       locked.delete(spawn.missionId);

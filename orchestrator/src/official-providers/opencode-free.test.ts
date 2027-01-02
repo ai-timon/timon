@@ -51,6 +51,7 @@ const free = await import('../../official-providers/provider-acp/lib/opencode-fr
   withFreeOffer(definition: unknown, scratch: unknown, missionEnv?: unknown, serversOf?: (spawn: object) => SessionServer[] | undefined): {
     launch(spawn: unknown, profile: unknown): Promise<{ env?: Record<string, string> }>;
     codec: { openSession(args: unknown): { start(): Promise<unknown>; close(): void } };
+    session?: { setModel(io: unknown, model: string): Promise<boolean> };
   };
 };
 
@@ -366,10 +367,11 @@ async function wrapped(model: string, line: unknown, servers: SessionServer[] | 
   const stdout = new PassThrough();
   const emitted: Emitted[] = [];
   const asked: Asked[] = [];
-  const state = { closed: 0 };
+  const state = { closed: 0, switched: [] as string[] };
   let host: { emit(e: Emitted): void; requestPermission(r: Asked): Promise<unknown> } | undefined;
   const definition = free.withFreeOffer({
     launch: async () => ({ cmd: 'opencode', args: ['acp'], env: { KEPT: '1' } }),
+    session: { setModel: async (_io: unknown, next: string) => { state.switched.push(next); return true; } },
     codec: {
       openSession(args: { host: typeof host }) {
         host = args.host;
@@ -386,8 +388,21 @@ async function wrapped(model: string, line: unknown, servers: SessionServer[] | 
     io: { stdout }, spawn,
     host: { emit: (e: Emitted) => { emitted.push(e); }, requestPermission: async (r: Asked) => { asked.push(r); return { allow: false }; } },
   });
-  return { launch, driver, host: host!, stdout, emitted, asked, state };
+  const switchTo = (next: string) => definition.session!.setModel({ stdout }, next);
+  return { launch, driver, host: host!, stdout, emitted, asked, state, switchTo };
 }
+
+test('no live switch reaches or leaves a free model: its rules are set at the launch only', async () => {
+  const locked = await wrapped(MODEL, {});
+  assert.equal(await locked.switchTo('anthropic/some-model'), false);
+  assert.deepEqual(locked.state.switched, [], 'opencode is not even asked');
+  const paid = await wrapped('anthropic/some-model', {});
+  assert.equal(await paid.switchTo(MODEL), false);
+  assert.equal(await paid.switchTo('opencode/some-paid-model'), false, 'free or not is the launch\'s to tell');
+  assert.equal(await paid.switchTo(' '), false, 'no model is the default one, which is free');
+  assert.equal(await paid.switchTo('openai/other'), true);
+  assert.deepEqual(paid.state.switched, ['openai/other']);
+});
 
 test('a locked mission fails at its start, before any prompt, when its model is gone', async () => {
   const gone = await wrapped(MODEL, { id: 2, result: { configOptions: optionsFor(guard.FREE_AGENT, MODEL, []) } });

@@ -23,9 +23,11 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
 
 const { discoverAcpModels, forgetAcpModels, selectModels, MAX_DISCOVERED_MODELS } = await import('./models.js');
-const { modelIdsFromSessionNew } = await import('../model-ids.js');
+const { modelIdsFromSessionNew, modelNamesFromSessionNew } = await import('../model-ids.js');
+const { discoveredModels, refreshModels } = await import('../model-discovery.js');
 const { signInAdvice } = await import('./auth.js');
 type AcpConversation = import('./conversation-transport.js').AcpConversation;
+type BackendProfile = import('../types.js').BackendProfile;
 
 // What each agent's provider declares for a sign-in (the same rows `provider-acp` carries).
 const OPENCODE_SIGN_IN = {
@@ -106,6 +108,75 @@ test('model ids are also read from grouped options', () => {
       ],
     }],
   }), ['opencode/muse-spark-1.3-contributor-free', 'anthropic/claude-sonnet-4.6']);
+});
+
+test('the name the agent shows for a model is its label, and a model without one has none', async () => {
+  forgetAcpModels();
+  assert.deepEqual(await discoverAcpModels(probeOf({ env: { ...process.env, FAKE_ACP_MODEL_NAMES: '1' } })), [
+    { slug: 'a', label: 'Model A Pro', supportedReasoningLevels: ['low', 'high'] },
+    { slug: 'b' },
+  ]);
+});
+
+test('Kimi Code shape: the names of the model config option are kept, whatever the provider', async () => {
+  forgetAcpModels();
+  const options = [
+    { value: 'kimi-code/k3.1-pro', name: 'K3.1 Pro' },
+    { value: 'kimi-code/k3', name: 'K3 (Retiring Dec 18)' },
+    { value: 'kimi-code/kimi-for-coding', name: 'K2.8 Preview' },
+  ];
+  const agent = inlineAgent(`{ sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'kimi-code/k3.1-pro', options: ${JSON.stringify(options)} }] }`);
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent], profileId: 'kimi-code' })), [
+    { slug: 'kimi-code/k3', label: 'K3 (Retiring Dec 18)' },
+    { slug: 'kimi-code/k3.1-pro', label: 'K3.1 Pro' },
+    { slug: 'kimi-code/kimi-for-coding', label: 'K2.8 Preview' },
+  ]);
+});
+
+test('Hermes shape: availableModels names are read, trimmed, and an unfit name falls back to the slug', async () => {
+  forgetAcpModels();
+  const available = [
+    { modelId: 'p/one', name: '  One  ' },
+    { modelId: 'p/two', name: '' },
+    { modelId: 'p/three', name: 'bad\nname' },
+    { modelId: 'p/four', name: 42 },
+    { modelId: 'p/five' },
+  ];
+  const agent = inlineAgent(`{ sessionId: 's', models: { currentModelId: 'p/one', availableModels: ${JSON.stringify(available)} } }`);
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent], profileId: 'hermes' })), [
+    { slug: 'p/five' }, { slug: 'p/four' }, { slug: 'p/one', label: 'One' }, { slug: 'p/three' }, { slug: 'p/two' },
+  ]);
+});
+
+test('model names: a group\'s own name is not a model\'s, and an id listed twice keeps its first name', () => {
+  assert.deepEqual([...modelNamesFromSessionNew({
+    configOptions: [{
+      id: 'model', category: 'model',
+      options: [
+        { group: 'opencode', name: 'OpenCode', options: [{ value: 'opencode/muse', name: 'Muse' }, { value: 'opencode/bare' }] },
+        { value: 'anthropic/sonnet', name: 'Sonnet' },
+        { value: 'anthropic/sonnet', name: 'Sonnet again' },
+      ],
+    }],
+  })], [['opencode/muse', 'Muse'], ['anthropic/sonnet', 'Sonnet']]);
+  assert.deepEqual([...modelNamesFromSessionNew(null)], []);
+});
+
+test('the catalogue shows the agent\'s name, the slug for an answer without one (an older cache), and the profile\'s own label first', async () => {
+  const profile = {
+    id: 'acp-labels',
+    models: [{ slug: 'named', label: 'Named by the profile' }, { slug: 'bare', label: 'bare' }],
+  } as unknown as BackendProfile;
+  await refreshModels(profile, true, async () => [{ slug: 'named' }, { slug: 'bare' }, { slug: 'fresh' }]);
+  assert.deepEqual(discoveredModels('acp-labels')!.map((m) => [m.slug, m.label]), [
+    ['named', 'Named by the profile'], ['bare', 'bare'], ['fresh', 'fresh'],
+  ]);
+  await refreshModels(profile, true, async () => [
+    { slug: 'named', label: 'Agent name' }, { slug: 'bare', label: 'Bare Model' }, { slug: 'fresh', label: ' Fresh ' }, { slug: 'blank', label: '  ' },
+  ]);
+  assert.deepEqual(discoveredModels('acp-labels')!.map((m) => [m.slug, m.label]), [
+    ['named', 'Named by the profile'], ['bare', 'Bare Model'], ['blank', 'blank'], ['fresh', 'Fresh'],
+  ]);
 });
 
 test('Hermes shape: an absurd list is bounded and sorted, and the ones the profile names survive', async () => {
@@ -249,6 +320,77 @@ test('an agent that does not answer the levels still gives its models, within th
   const started = Date.now();
   const found = await discoverAcpModels(probeOf({ args: [agent], levelsBudgetMs: 300 }));
   assert.deepEqual(found, [{ slug: 'one' }, { slug: 'three' }, { slug: 'two' }]);
+  assert.ok(Date.now() - started < 10_000);
+});
+
+test('a tight budget skips the check of a carried level rather than a later model\'s levels', async () => {
+  forgetAcpModels();
+  // Every request takes 300 ms and the level `max` is carried from model to
+  // model. Checking it on `two` would leave no time to switch to `three`.
+  const file = join(mkdtempSync(join(TMP_HOME, 'agent-')), 'slow.mjs');
+  writeFileSync(file, [
+    "import { createInterface } from 'node:readline';",
+    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
+    "const opts = [{ value: 'one' }, { value: 'two' }, { value: 'three' }];",
+    "const effort = { id: 'effort', category: 'thought_level', currentValue: 'max', options: [{ value: 'low' }, { value: 'max' }] };",
+    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
+    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [] } });",
+    "  else if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'one', options: opts }, effort] } });",
+    "  else if (m.method === 'session/set_config_option') setTimeout(() => send({ id: m.id, result: { configOptions: [effort] } }), 300);",
+    '});',
+  ].join('\n'));
+  const found = await discoverAcpModels(probeOf({ args: [file], levelsBudgetMs: 800 }));
+  assert.deepEqual(found.map((m) => [m.slug, m.supportedReasoningLevels]), [
+    ['one', ['low', 'max']],
+    ['three', ['low']],
+    ['two', ['low']],
+  ]);
+});
+
+/** Probes the shared fake agent announcing `end` (`FAKE_ACP_SESSION_END`), and
+ *  returns the models with the `session/delete` / `session/close` it received. */
+async function probeEnding(end: string, extra: NodeJS.ProcessEnv = {}): Promise<{ models: unknown; ends: string[] }> {
+  forgetAcpModels();
+  const file = join(mkdtempSync(join(TMP_HOME, 'ends-')), 'ends.txt');
+  writeFileSync(file, '');
+  const env = { ...process.env, FAKE_ACP_SESSION_END: end, FAKE_ACP_SESSION_END_FILE: file, ...extra };
+  const models = await discoverAcpModels(probeOf({ env }));
+  return { models, ends: readFileSync(file, 'utf8').split('\n').filter(Boolean) };
+}
+
+const FAKE_MODELS = [{ slug: 'a', supportedReasoningLevels: ['low', 'high'] }, { slug: 'b' }];
+
+test('an agent that announces session deletion has the probed session deleted', async () => {
+  assert.deepEqual(await probeEnding('delete'), { models: FAKE_MODELS, ends: ['session/delete sess-1'] });
+  // Both announced: deleting is what keeps the history clean, closing is not asked as well.
+  assert.deepEqual((await probeEnding('both')).ends, ['session/delete sess-1']);
+});
+
+test('an agent that announces only closing has the probed session closed', async () => {
+  assert.deepEqual(await probeEnding('close'), { models: FAKE_MODELS, ends: ['session/close sess-1'] });
+});
+
+test('an agent that announces neither is asked for neither', async () => {
+  assert.deepEqual(await probeEnding(''), { models: FAKE_MODELS, ends: [] });
+});
+
+test('a deletion the agent refuses costs nothing: the models are still given', async () => {
+  assert.deepEqual(await probeEnding('delete', { FAKE_ACP_SESSION_END_FAIL: '1' }), { models: FAKE_MODELS, ends: ['session/delete sess-1'] });
+});
+
+test('an agent that announces deletion but never answers it still gives its models, within the deadline', async () => {
+  forgetAcpModels();
+  const file = join(mkdtempSync(join(TMP_HOME, 'agent-')), 'mute-delete.mjs');
+  writeFileSync(file, [
+    "import { createInterface } from 'node:readline';",
+    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
+    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
+    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { sessionCapabilities: { delete: {} } } } });",
+    "  else if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'one', options: [{ value: 'one' }] }] } });",
+    '});',
+  ].join('\n'));
+  const started = Date.now();
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [file] })), [{ slug: 'one' }]);
   assert.ok(Date.now() - started < 10_000);
 });
 

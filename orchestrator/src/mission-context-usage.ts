@@ -31,9 +31,15 @@ export interface ContextSnapshot {
   tokens: number;
   /** The model that answered, when the row names it. */
   model: string | null;
+  /** The window the runtime reported along with that row (ACP agents), `null` when it gave none. */
+  window: number | null;
+  /** The event `model` and `window` were read from. */
+  rowId: number;
 }
 
 const COMPACTED_SQL = `type = 'system' AND payload LIKE ${likePrefix('{"type":"system","subtype":"compact_boundary"')}`;
+/** The row an ACP agent's late context snapshot lands in, after the turn's `result` (`acp/events.ts`). */
+const CONTEXT_USAGE_SQL = `type = 'system' AND payload LIKE ${likePrefix('{"type":"system","subtype":"context_usage"')}`;
 
 const SNAPSHOT_PAGE = 50;
 /** A subagent at work writes its own rows in the journal while the main
@@ -53,35 +59,45 @@ function newest<T>(missionId: string, where: string, params: number[], limit: nu
 
 /**
  * The context size of the main conversation just before event `below`: the
- * usage of its last API call, the count a provider writes on the `result` when
- * its answers carry none, or what a compaction left. A subagent has a context
- * of its own, so its rows never count.
+ * usage of its last API call, the count a provider writes on the `result` (or
+ * on a row of its own after it) when its answers carry none, or what a
+ * compaction left. A subagent has a context of its own, so its rows never count.
  */
 export function lastContextSnapshot(missionId: string, below: number): ContextSnapshot | null {
   type Row = {
-    id: number; type: string; sub: string | null; model: unknown;
-    tin: unknown; tread: unknown; tmake: unknown; ctx: unknown; post: unknown;
+    id: number; type: string; subtype: unknown; sub: string | null; model: unknown;
+    tin: unknown; tread: unknown; tmake: unknown; ctx: unknown; win: unknown; post: unknown;
   };
   let before = below;
   // Set by a compaction, which names no model: the answer before it does.
-  let compacted: number | null = null;
-  const unnamed = (): ContextSnapshot | null => (compacted === null ? null : { tokens: compacted, model: null });
+  let compacted: { tokens: number; rowId: number } | null = null;
+  const unnamed = (): ContextSnapshot | null => (compacted === null ? null : { ...compacted, model: null, window: null });
   for (let page = 0; page < SNAPSHOT_MAX_PAGES; page += 1) {
-    const rows = newest<Row>(missionId, `id < ? AND (type IN ('assistant', 'result') OR (${COMPACTED_SQL}))`, [before], SNAPSHOT_PAGE,
-      `id, type, json_extract(payload, '$.parent_tool_use_id') AS sub,
+    const rows = newest<Row>(missionId, `id < ? AND (type IN ('assistant', 'result') OR (${COMPACTED_SQL}) OR (${CONTEXT_USAGE_SQL}))`, [before], SNAPSHOT_PAGE,
+      `id, type, json_extract(payload, '$.subtype') AS subtype, json_extract(payload, '$.parent_tool_use_id') AS sub,
         json_extract(payload, '$.message.model') AS model,
         json_extract(payload, '$.message.usage.input_tokens') AS tin,
         json_extract(payload, '$.message.usage.cache_read_input_tokens') AS tread,
         json_extract(payload, '$.message.usage.cache_creation_input_tokens') AS tmake,
         json_extract(payload, '$.context_tokens') AS ctx,
+        json_extract(payload, '$.context_window') AS win,
         json_extract(payload, '$.compact_metadata.post_tokens') AS post`);
     for (const row of rows) {
       if (row.sub) continue;
+      const compaction = row.type === 'system' && row.subtype === 'compact_boundary';
       const tokens = row.type === 'assistant' ? positive(row.tin) + positive(row.tread) + positive(row.tmake)
-        : positive(row.type === 'result' ? row.ctx : row.post);
+        : positive(compaction ? row.post : row.ctx);
       if (!tokens) continue;
-      if (row.type === 'system') compacted ??= tokens;
-      else return { tokens: compacted ?? tokens, model: typeof row.model === 'string' && row.model ? row.model : null };
+      if (compaction) {
+        compacted ??= { tokens, rowId: row.id };
+        continue;
+      }
+      return {
+        tokens: compacted?.tokens ?? tokens,
+        model: typeof row.model === 'string' && row.model ? row.model : null,
+        window: positive(row.win) || null,
+        rowId: row.id,
+      };
     }
     if (rows.length < SNAPSHOT_PAGE) return unnamed();
     before = rows.at(-1)!.id;
@@ -96,12 +112,12 @@ interface ReportedWindows {
   overall: number;
 }
 
-/** The windows of the last `result` that says something about the context. */
+/** The windows of the last `result`, or late snapshot, that says something about the context. */
 function reportedWindows(missionId: string): ReportedWindows | null {
   type Row = { id: number; mu: string | null; win: unknown; ctx: unknown };
   let before = Number.MAX_SAFE_INTEGER;
   for (let i = 0; i < RESULTS_MAX; i += 1) {
-    const [row] = newest<Row>(missionId, `id < ? AND type = 'result'`, [before], 1,
+    const [row] = newest<Row>(missionId, `id < ? AND (type = 'result' OR (${CONTEXT_USAGE_SQL}))`, [before], 1,
       `id, CASE json_type(payload, '$.modelUsage') WHEN 'object' THEN json_extract(payload, '$.modelUsage') END AS mu,
         json_extract(payload, '$.context_window') AS win,
         json_extract(payload, '$.context_tokens') AS ctx`);

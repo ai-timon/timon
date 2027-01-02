@@ -342,3 +342,87 @@ test('over pipes: stdout ending fails the pending request as exited', async () =
   stdout.end();
   await assert.rejects(pending, (err: unknown) => err instanceof AcpTransportError && err.kind === 'exited');
 });
+
+/* ── elicitation/create ─────────────────────────────────────────────────── */
+
+type Wire = Record<string, unknown>;
+
+/** A transport over in-memory pipes, the test playing the agent: what Timon writes, and a way to write back. */
+function scripted(over: Partial<ConstructorParameters<typeof AcpTransport>[0]> = {}) {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const t = new AcpTransport({ io: { stdin, stdout }, ...over });
+  let buffered = '';
+  const written: Wire[] = [];
+  stdin.on('data', (d: Buffer) => {
+    buffered += d.toString('utf8');
+    const lines = buffered.split('\n');
+    buffered = lines.pop() ?? '';
+    for (const line of lines) if (line.trim()) written.push(JSON.parse(line) as Wire);
+  });
+  const send = (msg: Wire): void => { stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`); };
+  const replyTo = async (id: number): Promise<Wire> => {
+    for (;;) {
+      const got = written.find((m) => m.id === id && m.method === undefined);
+      if (got) return got;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  };
+  /** `initialize`, answered at once; resolves with the capabilities Timon announced. */
+  const initialize = async (): Promise<Wire> => {
+    const done = t.initialize();
+    let req: Wire | undefined;
+    while (!(req = written.find((m) => m.method === 'initialize'))) await new Promise((r) => setTimeout(r, 5));
+    send({ id: req.id, result: { protocolVersion: 1 } });
+    await done;
+    return (req.params as Wire).clientCapabilities as Wire;
+  };
+  return { t, send, replyTo, initialize };
+}
+
+const FORM = { sessionId: 's-1', mode: 'form', message: 'Pick', requestedSchema: { type: 'object', properties: {} } };
+
+test('form elicitation is announced only by a transport that answers it; without one the method is unknown', async () => {
+  const bare = scripted();
+  const caps = await bare.initialize();
+  assert.equal(caps.elicitation, undefined);
+  bare.send({ id: 1, method: 'elicitation/create', params: FORM });
+  assert.equal(((await bare.replyTo(1)).error as { code: number }).code, RPC_METHOD_NOT_FOUND);
+  bare.t.dispose();
+
+  const answering = scripted({ onElicitationRequest: async () => ({ action: 'accept', content: { q0: 'a' } }) });
+  assert.deepEqual((await answering.initialize()).elicitation, { form: {} });
+  answering.send({ id: 2, method: 'elicitation/create', params: FORM });
+  assert.deepEqual((await answering.replyTo(2)).result, { action: 'accept', content: { q0: 'a' } });
+  answering.t.dispose();
+});
+
+test('a handler that throws, or answers no known shape, declines: never an error the agent would ask again after', async () => {
+  const answers: Array<() => Promise<unknown>> = [
+    async () => { throw new Error('card bug'); },
+    async () => ({ action: 'accept', content: { q0: { nested: true } } }),
+    async () => ({ action: 'maybe' }),
+  ];
+  for (const [i, answer] of answers.entries()) {
+    const s = scripted({ onElicitationRequest: answer as never });
+    s.send({ id: i + 1, method: 'elicitation/create', params: FORM });
+    assert.deepEqual((await s.replyTo(i + 1)).result, { action: 'decline' });
+    s.t.dispose();
+  }
+});
+
+test('cancel with a form pending: answered `cancel` at once, its handler told to stop waiting', async () => {
+  let aborted = false;
+  const s = scripted({
+    onElicitationRequest: (_params, signal) => new Promise((resolve) => {
+      signal.addEventListener('abort', () => { aborted = true; });
+      setTimeout(() => resolve({ action: 'accept', content: { q0: 'late' } }), 200);
+    }),
+  });
+  s.send({ id: 7, method: 'elicitation/create', params: FORM });
+  await new Promise((r) => setTimeout(r, 20));
+  s.t.cancel('s-1');
+  assert.deepEqual((await s.replyTo(7)).result, { action: 'cancel' });
+  assert.equal(aborted, true);
+  s.t.dispose();
+});

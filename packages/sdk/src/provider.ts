@@ -103,10 +103,11 @@ export {
   RPC_INTERNAL_ERROR, RPC_INVALID_PARAMS, RPC_METHOD_NOT_FOUND,
 } from './provider/acp/wire.js';
 export type { AcpMcpServer, AcpRecord, AcpUsage } from './provider/acp/wire.js';
-export type { AcpAgentSpec, AcpProviderServices } from './provider/acp/provider.js';
+export type { AcpAgentSpec, AcpCompact, AcpCompactNotice, AcpProviderServices } from './provider/acp/provider.js';
 export type { AcpSignIn } from './provider/acp/auth.js';
 export type {
   AcpCardAnswer, AcpCardOption, AcpCardOutcome, AcpCardQuestion, AcpExtensionCards, AcpExtensionHandler, AcpPlanApproval, AcpPlanVerdict,
+  AcpPermissionAnswer, AcpPermissionAsk, AcpPermissionHook,
 } from './provider/acp/extensions.js';
 export type { RateLimitHit } from './provider/rate-limit.js';
 export { USAGE_NOT_SIGNED_IN } from './provider/usage-error.js';
