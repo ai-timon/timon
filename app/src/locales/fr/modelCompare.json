@@ -1,0 +1,33 @@
+{
+  "modelCompare": {
+    "entry": "Comparer plusieurs modèles",
+    "title": "Comparer plusieurs modèles",
+    "back": "Revenir au choix du modèle",
+    "scope": "2 ou 3 modèles, une demande chacun. Aucun fichier n’est modifié, et ils répondent sans la mémoire de l’agent ni le web.",
+    "run": "Comparer {count} modèles",
+    "blocked": {
+      "noConversation": "Envoyez un premier message, puis comparez.",
+      "turn": "Disponible une fois la réponse en cours terminée.",
+      "attachments": "Les pièces jointes et les réponses à un message ne se comparent pas : retirez-les d’abord.",
+      "empty": "Écrivez d’abord votre demande."
+    },
+    "answers": "Réponses des modèles comparés",
+    "state": {
+      "waiting": "En attente",
+      "writing": "Écrit",
+      "done": "Terminé",
+      "failed": "Échec",
+      "stopped": "Arrêté",
+      "quota": "Quota atteint"
+    },
+    "note": {
+      "failed": "Ce modèle n’a pas terminé sa réponse. Les autres ne sont pas touchés.",
+      "quota": "Ce modèle n’a plus de quota pour le moment. Les autres ne sont pas touchés.",
+      "empty": "Ce modèle n’a rien écrit."
+    },
+    "askedFor": "Répond à la place de {model}",
+    "stop": "Arrêter",
+    "loadFailed": "Impossible de charger cette réponse.",
+    "retry": "Réessayer"
+  }
+}

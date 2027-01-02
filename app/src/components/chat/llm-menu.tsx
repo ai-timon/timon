@@ -10,19 +10,24 @@
  *   - the thinking control, when the selected model has one (a slider over
  *     levels or budget steps, an off / on switch);
  *   - the confirmation of a switch, with the choice of how the context
- *     crosses on a backend handover (whole thread or summary).
+ *     crosses on a backend handover (whole thread or summary);
+ *   - in the chat, the way to send the request to several models at once.
  *
  * Compaction (summarize + fork) is NOT here: it loses context, it belongs to
  * the modal reachable from the context gauge. This menu only switches.
  */
 
-import { cloneElement, useEffect, useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ArrowRight, Columns3, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { BrandMark } from '@/components/brand-mark';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
-import { ModelPickerPopover, type CatalogTarget, type ModelPick } from '@/components/model-picker';
+import { Button } from '@/components/kit/actions/button';
+import { ModelPickerPopover, pickLabel, type CatalogTarget, type ModelPick, type ModelPickerFilter } from '@/components/model-picker';
+import { comparableBackends, MAX_COMPARED, MIN_COMPARED } from '@/lib/model-comparison';
 import {
   currentLlm,
+  isPickable,
   useBackendCatalog,
   type BackendCatalog,
   type BackendName,
@@ -77,6 +82,7 @@ export function LlmMenu({
   align = 'start',
   confirm = true,
   target = null,
+  compare,
 }: {
   /** The trigger — the model name in the composer bar. A `<button>`: the
    *  picker hands it its ref, click and ARIA attributes. */
@@ -109,9 +115,12 @@ export function LlmMenu({
   /** The agent this conversation runs: it is offered what it could run on. A
    *  setting of the whole instance has none. */
   target?: CatalogTarget | null;
+  /** The chat only: sends the request being written to several models. */
+  compare?: LlmMenuCompare;
 }): React.ReactElement {
   const catalog = useBackendCatalog();
   const [open, setOpen] = useState(false);
+  const comparing = useCompareChoice(missionId, compare);
   const [applying, setApplying] = useState(false);
   /** Pair awaiting confirmation. Changing the LLM mid-thread is not a
    *  preference toggle: on another engine the session is restarted and the
@@ -153,7 +162,9 @@ export function LlmMenu({
 
   function setMenuOpen(next: boolean): void {
     setOpen(next);
-    if (!next) setPending(null);
+    if (next) return;
+    setPending(null);
+    comparing.leave();
   }
 
   async function apply(target: Target, contextMode: SwitchContextChoice = 'auto'): Promise<void> {
@@ -179,6 +190,7 @@ export function LlmMenu({
 
   function choose(pick: ModelPick | null): void {
     if (!pick) return;
+    if (comparing.picks) { comparing.toggle(pick); return; }
     // Re-picking the running model is a no-op.
     if (isCurrent(pick)) { setMenuOpen(false); return; }
     const target = targetOf(catalog, pick);
@@ -195,7 +207,7 @@ export function LlmMenu({
 
   const fromTarget: Target = targetOf(catalog, { backend: curBackend, model: curModel });
 
-  const footer = pending ? (
+  const settings = pending ? (
     <ConfirmSwitch
       catalog={catalog}
       from={fromTarget}
@@ -253,12 +265,36 @@ export function LlmMenu({
     </div>
   ) : undefined;
 
+  const footer = comparing.picks && compare ? (
+    <CompareRun
+      names={comparing.picks.map((pick) => pickLabel(catalog, pick))}
+      blocked={compare.blocked}
+      starting={comparing.starting}
+      onRun={() => { void comparing.run().then((started) => { if (started) setMenuOpen(false); }); }}
+    />
+  ) : compare && !pending ? (
+    <div className="flex flex-col gap-2">
+      {settings}
+      <CompareEntry blocked={compare.blocked} loading={comparing.entering || comparing.starting} onEnter={() => { void comparing.enter(catalog, value); }} />
+    </div>
+  ) : settings;
+
   return (
     <ModelPickerPopover
       value={value}
       onChange={choose}
       target={target}
       footer={footer}
+      {...(comparing.picks ? {
+        filter: comparing.filter,
+        label: t('modelCompare.title'),
+        several: {
+          picks: comparing.picks,
+          max: MAX_COMPARED,
+          title: t('modelCompare.title'),
+          back: { label: t('modelCompare.back'), onClick: comparing.leave },
+        },
+      } : {})}
       disabled={busy || applying}
       align={align}
       open={open}
@@ -273,6 +309,120 @@ export function LlmMenu({
         disabled: Boolean(children.props.disabled) || disabled || busy,
       } as Partial<React.ButtonHTMLAttributes<HTMLButtonElement>> & React.RefAttributes<HTMLButtonElement>)}
     />
+  );
+}
+
+/** What the chat gives the menu so a request can go to several models. */
+export type LlmMenuCompare = {
+  /** Why nothing can be compared now, in a few words; `null` when it can. */
+  blocked: string | null;
+  /** Sends the request being written; `false` when it was refused, and says why itself. */
+  start: (models: readonly ModelPick[]) => Promise<boolean>;
+};
+
+/** The models being ticked, `picks: null` while the menu chooses a single one. */
+function useCompareChoice(missionId: string | null, compare: LlmMenuCompare | undefined) {
+  const [picks, setPicks] = useState<readonly ModelPick[] | null>(null);
+  const [backends, setBackends] = useState<ReadonlySet<string>>(new Set());
+  const [entering, setEntering] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const filter = useCallback<ModelPickerFilter>((backend) => backends.has(backend.id), [backends]);
+  /** Closed while the daemon was asked: its answer no longer opens the choice. */
+  const asked = useRef(0);
+  const leave = () => {
+    asked.current += 1;
+    setPicks(null);
+  };
+  return {
+    picks,
+    filter,
+    entering,
+    starting,
+    leave,
+    /** The daemon alone knows which providers can answer without touching a file. */
+    async enter(catalog: BackendCatalog, current: ModelPick | null): Promise<void> {
+      if (!missionId || entering) return;
+      const ask = ++asked.current;
+      setEntering(true);
+      try {
+        const allowed = new Set(await comparableBackends(missionId));
+        if (ask !== asked.current) return;
+        setBackends(allowed);
+        setPicks(current && allowed.has(current.backend) && isPickable(catalog.backends.find((b) => b.id === current.backend))
+          ? [current] : []);
+      } catch (err) {
+        toast.error((err as Error).message);
+      } finally {
+        setEntering(false);
+      }
+    },
+    toggle(pick: ModelPick): void {
+      if (starting) return;
+      setPicks((before) => {
+        if (!before) return before;
+        const without = before.filter((one) => one.backend !== pick.backend || one.model !== pick.model);
+        if (without.length < before.length) return without;
+        return before.length < MAX_COMPARED ? [...before, pick] : before;
+      });
+    },
+    async run(): Promise<boolean> {
+      if (!compare || !picks || starting) return false;
+      setStarting(true);
+      try {
+        return await compare.start(picks);
+      } finally {
+        setStarting(false);
+      }
+    },
+  };
+}
+
+function CompareEntry({ blocked, loading, onEnter }: {
+  blocked: string | null;
+  loading: boolean;
+  onEnter: () => void;
+}): React.ReactElement {
+  const reason = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        className="w-full"
+        icon={<Columns3 />}
+        disabled={blocked !== null}
+        loading={loading}
+        aria-describedby={blocked ? reason : undefined}
+        onClick={onEnter}
+      >
+        {t('modelCompare.entry')}
+      </Button>
+      {blocked && <p id={reason} className="px-1 text-center text-kit-small text-muted-foreground">{blocked}</p>}
+    </div>
+  );
+}
+
+function CompareRun({ names, blocked, starting, onRun }: {
+  /** What is ticked: a provider left behind in the rail hides its rows. */
+  names: readonly string[];
+  blocked: string | null;
+  starting: boolean;
+  onRun: () => void;
+}): React.ReactElement {
+  const note = useId();
+  return (
+    <div className="flex flex-col gap-2 px-1 pt-1">
+      {names.length > 0 && <p className="text-kit-small font-semibold text-foreground">{names.join(', ')}</p>}
+      <p id={note} className="text-kit-small text-muted-foreground">{blocked ?? t('modelCompare.scope')}</p>
+      <Button
+        variant="primary"
+        className="w-full"
+        disabled={blocked !== null || names.length < MIN_COMPARED}
+        loading={starting}
+        aria-describedby={note}
+        onClick={onRun}
+      >
+        {t('modelCompare.run', { count: Math.max(MIN_COMPARED, names.length) })}
+      </Button>
+    </div>
   );
 }
 
