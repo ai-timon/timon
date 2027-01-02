@@ -2,6 +2,7 @@
  * The groups as the Missions widget shows them (`GET /api/missions/groups`):
  * what each is, the missions behind it, and what of them needs a person now.
  */
+import { notComparedSql } from '../compare-missions.js';
 import { db, type DbViewer } from '../db.js';
 import { missionInTurn } from '../mission-wait.js';
 import { pendingPermissionSummary } from '../permissions.js';
@@ -48,7 +49,8 @@ type Row = { id: string; status: string; started_at: number; active_at: number }
 const rowsOf = db.prepare(
   `SELECT m.id, m.status, m.started_at,
           MAX(m.started_at, COALESCE((SELECT MAX(s.ts) FROM mission_search s WHERE s.mission_id = m.id), 0)) AS active_at
-     FROM missions m WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.started_at DESC, m.id DESC`,
+     FROM missions m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${notComparedSql('m.')}
+    ORDER BY m.started_at DESC, m.id DESC`,
 );
 
 export async function missionGroupsView(

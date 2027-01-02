@@ -8,6 +8,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { resetBtwForTest } from './btw';
 import { forgetAllChatMissions } from './chat-mission-cache';
 import type { CandidateState } from './model-comparison';
 import { draftKey } from './composer-draft';
@@ -118,6 +119,7 @@ async function openChat(options: Options = {}) {
     /** Held until resolved: a launch that takes its time. */
     beforePost: Promise.resolve() as Promise<void>,
     sentElsewhere: [] as unknown[],
+    asides: [] as unknown[],
   };
   const view = () => ({
     group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
@@ -164,6 +166,13 @@ async function openChat(options: Options = {}) {
     if (url === '/api/ui/missions/m1/rewind/undo') {
       daemon.rows = daemon.uncut!;
       return Response.json({ ok: true });
+    }
+    if (url === '/api/ui/chat/commands') {
+      return Response.json({ commands: [{ name: 'goal', id: 'goals:goal', plugin: 'goals', description: 'Sets a goal.', argumentHint: null }] });
+    }
+    if (url === '/api/ui/missions/m1/aside') {
+      daemon.asides.push(JSON.parse(String(init?.body)));
+      return Response.json({ answer: 'Two weeks.' });
     }
     if (url === '/api/ui/missions/m1/send') {
       daemon.sent.push(JSON.parse(String(init?.body)));
@@ -811,6 +820,31 @@ test('a launch that fails leaves the words in the field, ready to be sent', asyn
     assert.equal(chat.field().value, 'Write the welcome text.');
     await chat.press(chat.field(), 'Enter');
     await chat.until(() => chat.daemon.sent.length === 1, 'the message');
+  });
+});
+
+test('a side question is asked aside, never sent to the compared models', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), '/btw How long will it take?');
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.asides.length === 1, 'the side question');
+    assert.deepEqual(chat.daemon.posts, []);
+    assert.deepEqual(chat.daemon.sent, []);
+    assert.equal(chat.field().value, '');
+  });
+  // Its panel lives outside the page: the next test opens the same conversation.
+  resetBtwForTest();
+});
+
+test('a plugin command goes to the conversation, never to the compared models', async () => {
+  await inChat({}, async (chat) => {
+    // The slash first, as it is typed: the page reads the commands then.
+    await chat.write(chat.field(), '/');
+    await chat.write(chat.field(), '/goal The catalogue is published.');
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.sent.length === 1, 'the command');
+    assert.deepEqual(chat.daemon.posts, []);
+    assert.equal(chat.field().value, '');
   });
 });
 
