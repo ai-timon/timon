@@ -45,6 +45,7 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   { table: 'mission_user_state', column: 'mission_id', fate: 'delete', why: 'per-account archive and pin of it' },
   { table: 'mission_shares', column: 'mission_id', fate: 'delete', why: 'the accounts it was shared with' },
   { table: 'backend_account_missions', column: 'mission_id', fate: 'delete', why: 'the account it was pinned to' },
+  { table: 'mission_parent_repairs', column: 'mission_id', fate: 'delete', why: 'the parent it had before its repair' },
   // Cards shown in its chat, and the notices that point at it.
   { table: 'notifications', column: 'mission_id', fate: 'delete', why: 'notices that open it' },
   { table: 'command_requests', column: 'mission_id', fate: 'delete', why: 'command cards of its chat' },
@@ -68,6 +69,8 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   { table: 'tasks', column: 'creator_mission_id', fate: 'detach', why: 'tasks it created stay' },
   { table: 'missions', column: 'parent_mission_id', fate: 'detach', why: 'its children stay, as roots' },
   { table: 'missions', column: 'forked_from', fate: 'detach', why: 'its forks stay' },
+  { table: 'mission_parent_repairs', column: 'old_parent_mission_id', fate: 'detach', why: 'nothing to put back under it any more' },
+  { table: 'mission_parent_repairs', column: 'new_parent_mission_id', fate: 'detach', why: 'its children stay, as roots' },
   { table: 'learnings', column: 'mission_id', fate: 'detach', why: 'what agents learned stays in memory' },
   { table: 'workflow_run_nodes', column: 'mission_id', fate: 'detach', why: 'the workflow run stays' },
   { table: 'external_pr_reviews', column: 'mission_id', fate: 'detach', why: 'the review stays' },
