@@ -20,7 +20,7 @@ import { firstImageFile } from '@/components/logo-field';
 import { LogoCropDialog, type LogoCropSource } from '@/components/logo-crop-dialog';
 import { isIconUrl } from '@/lib/project-visual';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/kit/cn';
 import { toast } from 'sonner';
 
 /** The two halves of a picture, as the daemon stores them: a key of a logo we
@@ -48,7 +48,7 @@ function Choice({ active, label, onClick, children }: {
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'grid size-7 shrink-0 place-items-center overflow-hidden rounded-md transition-colors hover:bg-muted',
+        'grid size-7 shrink-0 place-items-center overflow-hidden rounded-kit-item transition-colors hover:bg-kit-surface-2',
         active && 'bg-field-page shadow-sm ring-1 ring-primary/40',
       )}
     >
@@ -96,8 +96,8 @@ export function PictoPanel({ value, onChange, className }: {
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-nowrap items-start gap-0.5 rounded-md border border-dashed p-1 transition-colors',
-        dragOver ? 'border-foreground/50 bg-muted/60' : 'border-transparent',
+        'flex min-w-0 flex-nowrap items-start gap-0.5 rounded-kit-item border border-dashed p-1 transition-colors',
+        dragOver ? 'border-foreground/50 bg-kit-surface-2' : 'border-transparent',
         className,
       )}
       onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
@@ -111,7 +111,7 @@ export function PictoPanel({ value, onChange, className }: {
       }}
     >
       {/* The brands wrap rather than scroll: a strip as wide as twenty logos
-          set the min-content width of the dialog around it, which then
+          set the min-content width of the form around it, which then
           overflowed sideways. The picture and emoji buttons stay outside the
           strip, so they keep their place at the right, and the emoji picker,
           which opens below its button in plain absolute positioning, is never
@@ -132,11 +132,11 @@ export function PictoPanel({ value, onChange, className }: {
         {picture
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={picture} alt="" className="size-full object-cover" />
-          : <ImagePlus className="size-3.5 text-muted-foreground" />}
+          : <ImagePlus className="size-3.5 text-kit-muted-foreground" />}
       </Choice>
       {picture ? (
         <Choice active={false} label={t('logoCrop.adjust')} onClick={() => setSource(picture)}>
-          <Crop className="size-3.5 text-muted-foreground" />
+          <Crop className="size-3.5 text-kit-muted-foreground" />
         </Choice>
       ) : null}
       {emoji ? (
@@ -147,7 +147,7 @@ export function PictoPanel({ value, onChange, className }: {
         <EmojiPicker
           iconLabel={t('backendsSettings.picto.emoji')}
           align="end"
-          className="size-7 text-muted-foreground"
+          className="size-7 text-kit-muted-foreground"
           onPick={(picked) => onChange({ icon: picked, brand: null })}
         />
       )}

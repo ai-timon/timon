@@ -8,12 +8,12 @@
  * confirmed, so until then "Forgot your password?" brings nothing.
  *
  * One row, one action: the code goes out, then the code screen (the
- * `email.code` slot, through `EmailCodeHost`) opens in a dialog.
+ * `email.code` slot, through `EmailCodeHost`) unfolds under the row.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { SettingsRow } from '@/components/kit/display/settings-row';
 import { EmailCodeHost, useNow, type EmailCodeResent, type EmailCodeVerdict } from '@/components/email-code/email-code';
 import {
   confirmEmailVerification, requestEmailVerification, resendEmailVerification, RESTART_CODES, type CodeChallenge,
@@ -93,34 +93,30 @@ export function ConfirmEmailRow({ email }: { email: string }): ReactElement {
   const close = useCallback((): void => { setChallenge(null); }, []);
 
   return (
-    <div id={CONFIRM_EMAIL_ANCHOR} data-confirm-email-row="" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-panel/40 px-4 py-3">
-      <div className="min-w-0">
-        <p className="m-0 text-sm font-medium">{t('profile.confirmEmailTitle')}</p>
-        <p role="status" aria-live="polite" className={waiting ? 'm-0 text-xs tabular-nums text-destructive' : 'm-0 text-xs text-muted-foreground'}>
-          {waiting ?? t('profile.confirmEmailStatus')}
-        </p>
-      </div>
-      <Button ref={button} type="button" size="sm" disabled={busy || blocked} onClick={() => { void send(); }}>
-        {busy ? t('profile.confirmEmailSending') : t('profile.confirmEmailSend')}
-      </Button>
-      <Dialog open={challenge !== null} onOpenChange={(open) => { if (!open) close(); }}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogTitle className="sr-only">{t('profile.confirmEmailTitle')}</DialogTitle>
-          {challenge && (
-            <div className="flex justify-center py-4">
-              <EmailCodeHost
-                purpose="verify"
-                email={email}
-                resendAt={challenge.resendAt}
-                verify={verify}
-                resend={resend}
-                onVerified={verified}
-                changeEmail={close}
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
+    <SettingsRow
+      id={CONFIRM_EMAIL_ANCHOR}
+      data-confirm-email-row=""
+      variant="action"
+      title={t('profile.confirmEmailTitle')}
+      description={<span role="status" aria-live="polite" className={waiting ? 'block tabular-nums text-kit-destructive' : 'block text-kit-warning'}>{waiting ?? t('profile.confirmEmailStatus')}</span>}
+      control={challenge ? undefined : () => (
+        <Button ref={button} size="sm" disabled={busy || blocked} onClick={() => { void send(); }}>
+          {busy ? t('profile.confirmEmailSending') : t('profile.confirmEmailSend')}
+        </Button>
+      )}
+      below={challenge && (
+        <div role="group" aria-label={t('profile.confirmEmailTitle')} className="flex justify-center rounded-kit-item bg-kit-surface-2 px-2 py-4">
+          <EmailCodeHost
+            purpose="verify"
+            email={email}
+            resendAt={challenge.resendAt}
+            verify={verify}
+            resend={resend}
+            onVerified={verified}
+            changeEmail={close}
+          />
+        </div>
+      )}
+    />
   );
 }

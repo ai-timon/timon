@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-63 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+65 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -2036,6 +2036,42 @@ export function apply(ctx) {
 }
 ```
 
+## Replace the line of a mission {#mission-row}
+
+Source: `examples/plugin-mission-row`. Manifest ID: `example-mission-row`. Minimum API: **45**.
+
+API 45. One registration in the single mission.row slot replaces the line of a conversation in every list of missions — the Missions widget and page, the composer's popup, the cockpit, the phone — with two plain lines of text. The component reads its conversation from useMissionRow(): its title, its agent, its workstream, its state in words, its last activity and how many tasks it started. Timon keeps the menu, the drag and the tasks folded under the line; the component calls open. Remove the plugin and Timon's own lines come back.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-mission-row` installs this package on the target instance.
+
+From `examples/plugin-mission-row/lib/client.js`, line 20 (excerpt):
+
+```js
+function PlainMissionRow() {
+  const row = useMissionRow()
+  if (!row) return null
+  const words = [row.stateLabel, row.group, row.agent.label, row.project].filter(Boolean).join(' · ')
+  return React.createElement('button', {
+    type: 'button',
+    onClick: row.open,
+    'aria-current': row.selected ? 'true' : undefined,
+    'data-plain-mission-row': row.state,
+    className: `flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted ${row.selected ? 'bg-muted' : ''}`,
+  },
+  React.createElement('span', { className: 'flex w-full items-baseline gap-2 text-[13px] font-semibold text-foreground' },
+    React.createElement('span', { className: 'min-w-0 flex-1 truncate' }, row.title),
+    React.createElement('span', { className: 'shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground' }, row.time)),
+  React.createElement('span', { className: `w-full truncate text-[11.5px] ${row.state === 'waiting' ? 'text-warning' : 'text-muted-foreground'}` }, words))
+}
+
+/** @param {import('@timon-ai/sdk').ClientContext} ctx */
+export function apply(ctx) {
+  return ctx.slots.register({ slot: 'mission.row' }, PlainMissionRow)
+}
+```
+
 ## Replace the TO DO idea form {#todo-form}
 
 Source: `examples/plugin-todo-form`. Manifest ID: `example-todo-form`. Minimum API: **15**.
@@ -2823,7 +2859,7 @@ export function usageRisk(usage) {
 
 Source: `examples/plugin-dictation`. Manifest ID: `example-dictation`. Minimum API: **14**.
 
-API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Interface › Voice dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/provider-testing`, a test-only package; `files` keeps it out of the package.
+API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Voice › Dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/provider-testing`, a test-only package; `files` keeps it out of the package.
 
 Permissions: `dictation:engine`. Read the [related guide](dictation.md).
 
@@ -2908,7 +2944,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-call-sphere-style`. Manifest ID: `example-call-sphere-style`. Minimum API: **43**.
 
-API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Interface › Voice › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
+API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Voice › Calls › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
 
 Permissions: `call:sphere`. Read the [related guide](call-sphere-style.md).
 
@@ -3064,6 +3100,80 @@ From `examples/plugin-data-source/lib/index.js`, line 38 (excerpt):
       // `ctx.fetch` exists only with `http:outbound`, and reaches only the hosts the operator opened.
       return readChannel({ fetch: ctx.fetch, channel, apiKey, signal })
     },
+  })
+}
+```
+
+## A command in the chat, judged by a model {#chat-command}
+
+Source: `examples/plugin-chat-command`. Manifest ID: `example-chat-command`. Minimum API: **45**.
+
+API 45. A behavior plugin that answers `/until <condition>` with `ctx.chatCommands.register`: the agent works, then goes back to work after each turn until another model, asked with `ctx.models.ask`, finds the condition met, five rounds at most. It follows the quotas: a turn that `turn_complete` says stopped for lack of quota is left to Timon when it continues on another backend, the question itself goes to the next backend, and `missions.send` with `fallback: 'exhausted'` moves the conversation on. It stops only when no backend is left, and says when the first one reopens. A test runs the plugin without a model.
+
+Permissions: `chat:commands:register`, `models:ask`, `events:subscribe`, `missions:read`, `missions:transcript`, `missions:control`. Read the [related guide](chat-commands.md).
+
+`timon plugin add ./examples/plugin-chat-command` installs this package on the target instance.
+
+From `examples/plugin-chat-command/lib/index.js`, line 29 (excerpt):
+
+```js
+export function apply(ctx) {
+  /** One entry per conversation. In memory: a real plugin keeps it in `ctx.storage`. */
+  const goals = new Map()
+
+  ctx.chatCommands.register({
+    name: 'until',
+    description: 'Keeps the agent working until a condition is met.',
+    argumentHint: '<condition> | stop',
+    run({ missionId, args }) {
+      const goal = goals.get(missionId)
+      if (!args) return { kind: 'done', message: goal ? `${goal.state} (${goal.condition})` : 'No condition here. Type one after /until.' }
+      if (args === 'stop') {
+        goals.delete(missionId)
+        return { kind: 'done', message: goal ? 'Stopped. The turn under way goes on.' : 'Nothing to stop.' }
+      }
+      // The command may run twice for one message: this only writes the same entry again.
+      goals.set(missionId, { condition: args, rounds: 0, answer: '', active: true, state: 'Working' })
+      return { kind: 'send', text: args, instructions: 'Work until the condition below is met, then show the proof: the command you ran and its output.' }
+    },
+  })
+
+  ctx.events.on('event', ({ missionId, type, payload }) => {
+    const goal = goals.get(missionId)
+    if (!goal?.active || type !== 'assistant') return
+    goal.answer = textOf(payload) || goal.answer
+  })
+
+  // Runs in the name of the person whose conversation it is.
+  ctx.events.on('turn_complete', async ({ missionId, outcome, quota }) => {
+    const goal = goals.get(missionId)
+    // `continues`: Timon moves the conversation to its next backend, and another `turn_complete` follows.
+    if (!goal?.active || outcome === 'cancelled' || quota?.continues) return
+    const stop = (state) => { goal.active = false; goal.state = state }
+    if (quota) return stop(`Stopped: ${quota.backend} has no quota left and no other backend can take over.${when(quota.resetsAt)}`)
+    if (outcome === 'failed') return stop('Stopped: the turn failed')
+    try {
+      const { data } = await ctx.models.ask({
+        missionId,
+        system: JUDGE,
+        prompt: JSON.stringify({ condition: goal.condition, answer: goal.answer.slice(-20_000) }),
+        schema: verdictSchema,
+      })
+      // Replaced or stopped while the judge was reading.
+      if (goals.get(missionId) !== goal) return
+      if (data.met) return stop(`Met: ${data.reason}`)
+      if (goal.rounds >= MAX_ROUNDS) return stop(`Stopped after ${MAX_ROUNDS} rounds: ${data.reason}`)
+      goal.rounds += 1
+      goal.state = `Round ${goal.rounds}: ${data.reason}`
+      // A backend with no quota left does not stop the work: the next one of the chain goes on.
+      await ctx.missions.send(missionId, `The condition is not met yet: ${data.reason}\nGo on.`, { fallback: 'exhausted' })
+    } catch (error) {
+      // The person wrote meanwhile: their turn runs, and its end comes back here.
+      if (error?.code === 'turn_in_progress') return
+      stop(error?.code === 'backend_exhausted'
+        ? `Stopped: no backend has any quota left.${when(error.resetsAt)}`
+        : 'Stopped: the condition could not be checked')
+    }
   })
 }
 ```

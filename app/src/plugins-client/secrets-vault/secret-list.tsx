@@ -6,7 +6,7 @@
  * is the theme's tokens only; `primary` marks what asks for an action.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Ban, ChevronRight, FileUp, Folder, Lock, Maximize2, Plus, Puzzle, Search, Users } from 'lucide-react';
+import { AlertCircle, Ban, ChevronRight, FileUp, Folder, Lock, Plus, Puzzle, Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
@@ -21,13 +21,13 @@ import {
   type ItemAlert,
   type VaultItem,
 } from '@/lib/secrets-vault-view';
-import { SELECT_CLASS } from './recipient-picker';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export function Tile({ name, large = false }: { name: string; large?: boolean }): React.ReactElement {
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center bg-muted font-semibold tracking-wide text-muted-foreground ${
+      className={`grid shrink-0 place-items-center bg-kit-surface-2 font-semibold tracking-wide text-kit-muted-foreground ${
         large ? 'h-11 w-11 rounded-xl text-[12.5px]' : 'h-9 w-9 rounded-lg text-[11px]'
       }`}
     >
@@ -171,7 +171,7 @@ export function SecretFolders({
 
 /**
  * The same folders as one native select, where a column would push the list
- * down: a phone, or the one-column page of Settings.
+ * down: a phone, or the page of Settings.
  */
 export function FolderSelect({
   items,
@@ -192,8 +192,7 @@ export function FolderSelect({
     ) : null;
   const projects = (slugs: string[]): (React.ReactElement | null)[] => slugs.map((s) => option(`project:${s}`));
   return (
-    <select
-      className={`${SELECT_CLASS} w-full`}
+    <NativeSelect
       aria-label={t('secretsPage.vault.folders')}
       value={folder}
       onChange={(e) => onFolder(e.target.value as FolderId)}
@@ -212,25 +211,23 @@ export function FolderSelect({
           {projects(g.projects)}
         </optgroup>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
-/** Settings → the Secrets page, which no menu lists: the list and the sheet both carry it. */
-export function ExpandButton({ onClick }: { onClick: () => void }): React.ReactElement {
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="h-9 w-9 shrink-0 rounded-lg p-0 text-muted-foreground hover:text-foreground"
-      title={t('secretsPage.vault.expand')}
-      aria-label={t('secretsPage.vault.expand')}
-      onClick={onClick}
-      data-secrets-expand
-    >
-      <Maximize2 className="h-4 w-4" />
-    </Button>
-  );
+/** `/` puts the cursor in the search box of the list. */
+export function useSlashSearch(search: React.RefObject<HTMLInputElement | null>): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const target = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [search]);
 }
 
 export function SecretItems({
@@ -246,8 +243,6 @@ export function SecretItems({
   onImport,
   sentence,
   picker,
-  pickerOnly = false,
-  onExpand,
 }: {
   items: VaultItem[];
   title: string;
@@ -264,24 +259,9 @@ export function SecretItems({
   sentence: (item: VaultItem) => string;
   /** The folders as a select, shown where the folder column is not. */
   picker?: React.ReactNode;
-  /** No folder column at any width (Settings): the select always shows. */
-  pickerOnly?: boolean;
-  /** Opens the full page, from where the list shows in a smaller frame (Settings). */
-  onExpand?: () => void;
 }): React.ReactElement {
   const search = useRef<HTMLInputElement>(null);
-  // `/` puts the cursor in the search box.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null;
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      e.preventDefault();
-      search.current?.focus();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useSlashSearch(search);
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -314,14 +294,13 @@ export function SecretItems({
         >
           <FileUp className="h-4 w-4" />
         </Button>
-        {onExpand ? <ExpandButton onClick={onExpand} /> : null}
         <Button size="sm" className="h-9 shrink-0 gap-1.5 rounded-lg px-3.5" onClick={onNew}>
           <Plus className="h-3.5 w-3.5" />
           {t('secretsPage.new')}
         </Button>
       </div>
-      {picker ? <div className={`px-4 pb-2 pt-0.5 ${pickerOnly ? '' : 'lg:hidden'}`}>{picker}</div> : null}
-      <div className={`px-6 pb-2 pt-1.5 text-[12px] text-muted-foreground ${picker ? (pickerOnly ? 'hidden' : 'hidden lg:block') : ''}`}>
+      {picker ? <div className="px-4 pb-2 pt-0.5 lg:hidden">{picker}</div> : null}
+      <div className={`px-6 pb-2 pt-1.5 text-[12px] text-muted-foreground ${picker ? 'hidden lg:block' : ''}`}>
         {title} · <span className="tabular-nums">{items.length}</span>
       </div>
       {loading ? (

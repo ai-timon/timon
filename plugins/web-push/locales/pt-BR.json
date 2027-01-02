@@ -4,13 +4,13 @@
   "disabledHere": "Notificações desativadas neste dispositivo.",
   "enabled": "Notificações ativadas neste dispositivo.",
   "failed": "falhou",
-  "loading": "Push…",
-  "off": "As notificações estão desativadas neste dispositivo",
-  "on": "As notificações estão ativadas neste dispositivo",
   "sent": "Enviado para {count, plural, one {# dispositivo} other {# dispositivos}}.",
   "serverRefused": "O servidor recusou a inscrição.",
-  "test": "Testar",
-  "turnOff": "Desativar",
-  "turnOn": "Ativar as notificações neste dispositivo",
-  "unsupported": "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost."
+  "test": "Enviar um teste",
+  "unsupported": "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost.",
+  "title": "Notificações push",
+  "scope": "Neste dispositivo",
+  "receive": "Receber notificações",
+  "receiveHint": "Mesmo com o Timon fechado",
+  "more": "Mais ações"
 }

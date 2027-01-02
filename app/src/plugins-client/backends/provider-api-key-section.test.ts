@@ -109,7 +109,7 @@ test('the API key section writes the provider\'s key, reserved to it, and never 
     await until(() => section()?.querySelector('[data-api-key="absent"]') != null, 'the key reported missing');
     assert.ok(!section()!.querySelector('input'), 'no field on the page');
     await click(Array.from(section()!.querySelectorAll('button')).find((b) => b.textContent === 'Add a key')!);
-    const dialog = () => document.querySelector('[data-secret-dialog]');
+    const dialog = () => document.querySelector('[data-secret-form]');
     await until(() => dialog()?.querySelector('input') != null, 'the key dialog');
     const input = dialog()!.querySelector('input')!;
     assert.equal(input.type, 'password');

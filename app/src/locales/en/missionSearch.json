@@ -1,7 +1,6 @@
 {
   "missionSearch": {
-    "show": "Search missions",
-    "placeholder": "Search missions",
+    "placeholder": "Search",
     "label": "Search missions by id or by what was said",
     "clear": "Clear the search",
     "searching": "Searching…",
@@ -9,14 +8,16 @@
     "none": "No mission matches “{q}”.",
     "indexing": "The history is still being indexed: older missions may be missing.",
     "count": "{count, plural, one {# mission} other {# missions}}",
-    "idMatch": "Id starts with “{q}”",
     "archived": "Archived",
-    "copyId": "Copy the mission id",
-    "open": "Open this mission",
-    "role": {
-      "prompt": "Brief",
-      "user": "You",
-      "assistant": "Agent"
+    "byDate": "Search by date",
+    "activeDay": "has missions",
+    "noneThen": "No mission here.",
+    "countMore": "{count, plural, one {The latest # mission} other {The latest # missions}}",
+    "period": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Last 7 days",
+      "month": "This month"
     }
   }
 }

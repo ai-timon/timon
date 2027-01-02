@@ -123,7 +123,7 @@ export function daemonMessageKey(code: string): string {
  * language.
  */
 const SETTINGS_PLACES: Readonly<Record<string, readonly [SettingsCategoryId, string?]>> = {
-  integration_gave_up: ['secrets', 'connections'],
+  integration_gave_up: ['integrations', 'connections'],
   backend_launch_unauthorized: ['models', 'backends'],
   device_paired: ['network', 'devices'],
   task_fence_refused: ['security'],

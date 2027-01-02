@@ -44,7 +44,7 @@ export {
   SESSION_STORES,
 } from './provider/types.js';
 export type {
-  AccountUsage, AnyDialect, ApprovalScope, AssistantDeltaPayload, Backend, BackendCapabilities, BackendCapability,
+  AccountUsage, AnyDialect, ApprovalScope, AsideRequest, AssistantDeltaPayload, Backend, BackendCapabilities, BackendCapability,
   BackendLaunchContext, BackendName, BackendProfile, BuildSpawnOpts, Dialect, DiscoveredModel, EnvResolver,
   ElicitationHostRequest, EnvValue, HostRequestAnswer, HostRequestCancelledPayload, HostRequestCompletePayload, HostRequestKind, HostRequestPayload, HostRequestValue, ImageAttachment, LocalEnvPolicy, NativeCompact, NativeCompactContext, NativeCompactResult, NormalizedEvent, OpenSpan, PermissionDecision, PermissionModel,
   PermissionRequest, PermissionWait, ProfileRuntime, ProviderConfig, ProviderRetryKind, ProviderRetryPayload, RateLimitReporting, RegisteredProfile, RemoteDialect,

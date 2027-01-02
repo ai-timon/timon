@@ -1,7 +1,6 @@
 {
   "missionSearch": {
-    "show": "Rechercher une mission",
-    "placeholder": "Rechercher une mission",
+    "placeholder": "Rechercher",
     "label": "Rechercher une mission par id ou par ce qui y a été dit",
     "clear": "Effacer la recherche",
     "searching": "Recherche…",
@@ -9,14 +8,16 @@
     "none": "Aucune mission ne correspond à « {q} ».",
     "indexing": "L’historique est encore en cours d’indexation : des missions anciennes peuvent manquer.",
     "count": "{count, plural, one {# mission} other {# missions}}",
-    "idMatch": "L’id commence par « {q} »",
     "archived": "Archivée",
-    "copyId": "Copier l’id de la mission",
-    "open": "Ouvrir cette mission",
-    "role": {
-      "prompt": "Consigne",
-      "user": "Vous",
-      "assistant": "Agent"
+    "byDate": "Chercher par date",
+    "activeDay": "avec des missions",
+    "noneThen": "Aucune mission à ces critères.",
+    "countMore": "{count, plural, one {La dernière mission} other {Les # dernières missions}}",
+    "period": {
+      "today": "Aujourd’hui",
+      "yesterday": "Hier",
+      "week": "7 derniers jours",
+      "month": "Ce mois-ci"
     }
   }
 }

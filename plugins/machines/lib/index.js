@@ -50,7 +50,7 @@ function fleetOwner(req, res) {
     timon.identity.forbidden(req, res, {
       kind: "scope",
       reason: "the fleet of machines is managed from a browser session on this machine",
-      hint: "Open Settings → Machines on this machine."
+      hint: "Open Settings → Devices & network → Machines on this machine."
     });
     return null;
   }

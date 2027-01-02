@@ -9,7 +9,7 @@ The **Timon mobile app**, for iPhone and Android, lets you follow your agents an
 
 It is not the same thing as opening Timon in your phone's browser, which needs no app: see [Remote access to the web interface](../installation/remote-access.md).
 
-Everything is set in **Settings → Access & network → Mobile app**, in the Timon of that computer. For a server without a screen, open its own interface through its Tailscale address or an SSH tunnel ([Remote access](../installation/remote-access.md)). The address is `?settings=network/mobile-app`. If the tab is missing, the **Mobile app** plugin is turned off or uninstalled (open its card in **Marketplace**) or, with several accounts, your role does not include it: ask an administrator.
+Everything is set in **Settings → Devices & network → Mobile app**, in the Timon of that computer. For a server without a screen, open its own interface through its Tailscale address or an SSH tunnel ([Remote access](../installation/remote-access.md)). The address is `?settings=network/mobile-app`. If the tab is missing, the **Mobile app** plugin is turned off or uninstalled (open its card in **Marketplace**) or, with several accounts, your role does not include it: ask an administrator.
 
 :::warning A connected phone acts for you
 A phone uses the account that connected it: it can answer permission requests and send work to your agents, and so act on this computer. Connect only your own phones, and [disconnect](#disconnect-a-phone) a lost one at once.
@@ -19,7 +19,7 @@ A phone uses the account that connected it: it can answer permission requests an
 
 The **Mobile app** switch is **off by default**, and while it is off Timon contacts no relay and sends no notification about your agents.
 
-1. Open **Settings → Access & network → Mobile app**.
+1. Open **Settings → Devices & network → Mobile app**.
 2. Turn on **Mobile app**.
 3. Choose a **Connection**:
 
@@ -52,7 +52,7 @@ Changing the relay means connecting the phones again, with a new QR code. Scanni
 3. A QR code appears.
 4. In the app, tap **Scan the QR code**. There are no digits to type: the QR code alone connects the phone, so show it to nobody. **Hide** does not cancel it: it stays valid until the time shown.
 
-The phone joins **Your phones** and, like any other device, also appears in **Settings → Access & network → [Devices](connected-devices.md)**. If Tailscale is missing, signed out or refuses to publish, see [Make this machine reachable](connected-devices.md#make-this-machine-reachable).
+The phone joins **Your phones** and, like any other device, also appears in **Settings → Devices & network → [Devices](connected-devices.md)**. If Tailscale is missing, signed out or refuses to publish, see [Make this machine reachable](connected-devices.md#make-this-machine-reachable).
 
 ### Set up your own Cloudflare relay
 
@@ -110,7 +110,7 @@ These notifications are separate from the [push notifications](notifications.md#
 
 ## Disconnect a phone
 
-- **On the computer**: **Settings → Access & network → Mobile app → Your phones → Disconnect**. You see the phones of your account; an administrator also sees the others', except phones signed in with the server address, which only their own account sees. To use the phone again, scan a new QR code.
+- **On the computer**: **Settings → Devices & network → Mobile app → Your phones → Disconnect**. You see the phones of your account; an administrator also sees the others', except phones signed in with the server address, which only their own account sees. To use the phone again, scan a new QR code.
 - **On the phone**: **Sign out**, in the app's settings.
 - **A phone signed in with the server address**: use **Sign out** on that phone.
 
@@ -139,7 +139,7 @@ Check first that the computer is on, awake and online, that Timon runs on it, an
 | Paired through a relay that is not in use, next to a phone | The connection was changed after that phone was connected | Disconnect the phone and scan a new QR code, or go back to the former connection |
 | Twenty phones are already connected | That is the limit of a relay connection | Disconnect one |
 | Cloudflare refused this key | The key is incomplete, expired or lacks a permission | Create a new one from Timon's button, without changing its permissions. The other messages about Cloudflare say what to do |
-| Timon could not keep this machine's key in its vault | The secrets vault is off or cannot be opened, so this computer has no identity yet | Make **Settings → Secrets** work again, then choose **Try again**. A relay already in use starts again by itself within a minute; if you were setting up **My Cloudflare**, finish its steps |
+| Timon could not keep this machine's key in its vault | The secrets vault is off or cannot be opened, so this computer has no identity yet | Make **Settings → Security & data → Vault** work again, then choose **Try again**. A relay already in use starts again by itself within a minute; if you were setting up **My Cloudflare**, finish its steps |
 | The relay's address now leads to a private network | The name of the relay now gives an address of a local network, which Timon refuses | Check the DNS of this computer's network: a filter may be answering in place of the relay |
 | The relay refused this machine | The relay could not verify this computer | Under **Connection**, open **Set up the relay again** |
 
@@ -153,7 +153,7 @@ Check first that the computer is on, awake and online, that Timon runs on it, an
 | Timon can't be reached. Turn on Tailscale on this phone | Tailscale is off on the phone, or signed in to another account | Turn it on, with the computer's account |
 | Update the app | The app and Timon are too far apart | Update both |
 
-Some versions of the app still call the Mobile app tab **Phone**, and its plugin **Remote phone**: they mean **Settings → Access & network → Mobile app**.
+Some versions of the app still call the Mobile app tab **Phone**, and its plugin **Remote phone**: they mean **Settings → Devices & network → Mobile app**.
 
 **If you used the Remote phone plugin**, this tab replaces it and nothing carries over: turn the switch on, choose the connection, then **Sign out** on each phone and scan a new QR code. Revoke the former phones in [Devices](connected-devices.md), and remove the old copy with `timon plugin remove timon-plugin-remote-phone`.
 

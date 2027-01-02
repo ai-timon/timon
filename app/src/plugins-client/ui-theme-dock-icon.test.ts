@@ -27,7 +27,7 @@ async function mount(ctx: TestContext, bridge: Bridge | undefined) {
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
-  const { DockIconSetting } = await import('./ui-theme-dock-icon');
+  const { DockIconRow } = await import('./ui-theme-dock-icon');
   const root = createRoot(dom.window.document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   ctx.after(async () => {
@@ -36,12 +36,12 @@ async function mount(ctx: TestContext, bridge: Bridge | undefined) {
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   const flush = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
-  await act(() => { root.render(React.createElement(DockIconSetting)); });
+  await act(() => { root.render(React.createElement(DockIconRow)); });
   await flush();
   const doc = dom.window.document;
-  const checked = () => doc.querySelector<HTMLButtonElement>('[data-choice="dock-icon"] [aria-pressed="true"]')?.dataset.option ?? null;
+  const checked = () => doc.querySelector('[data-choice="dock-icon"] [aria-checked="true"]')?.textContent?.toLowerCase() ?? null;
   const pick = async (icon: string) => {
-    await act(() => { doc.querySelector<HTMLButtonElement>(`[data-choice="dock-icon"] [data-option="${icon}"]`)?.click(); });
+    await act(() => { Array.from(doc.querySelectorAll<HTMLButtonElement>('[data-choice="dock-icon"] [role=radio]')).find((b) => b.textContent?.toLowerCase() === icon)?.click(); });
     await flush();
   };
   return { doc, checked, pick };

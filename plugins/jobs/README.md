@@ -5,7 +5,7 @@ two levels: a **job** is one request and everything it started, a
 **workstream** (*chantier*) is a goal with milestones. Its id is `jobs`: its
 routes, its data and the place of its card depend on it, so it never changes.
 
-The public SDK (API 40) supplies the work and the caller's scope. Nothing here
+The public SDK (API 45) supplies the work and the caller's scope. Nothing here
 needs a change in the daemon or the app. The package starts no missions.
 Removing it unloads its router and withdraws its MCP servers.
 
@@ -56,6 +56,10 @@ the screen, are listed in `src/workstreams/routes.ts`.
 - `job_status` climbs to whoever asked and shows a whole conversation. A link
   only goes down: a task with its chain, a mission with what it started, a
   series with its tasks. States follow the same rules in both.
+- `src/workstreams/groups.ts` gives the workstreams to `ctx.missionGroups`:
+  Timon finds the missions behind the links, also through their tasks, and its
+  Missions list shows them under their workstream. The plugin never computes
+  which mission belongs where.
 - `activity.runningWork` names what `activity.running` counts. `live` is true
   only while a turn is open and no question holds it: a task stays in progress
   while its mission rests. The card animates `live` work and nothing else.
@@ -73,6 +77,11 @@ the screen, are listed in `src/workstreams/routes.ts`.
 - Any number of workstreams can be active at once.
 - The tools have their own server, **timon_workstreams**, so that an agent
   given the read-only `timon_jobs` gains no tool that writes.
+- When an agent must link work and update a workstream is written twice, in the
+  server's instructions (`WORKSTREAM_INSTRUCTIONS`) and in the descriptions of
+  `workstream_link` and `workstream_save`, because a CLI may show only one of
+  them. Change both together. Nothing of it is in the daemon's preamble: it
+  reaches the agents the server is attached to, and goes with the plugin.
 - Migrations are written by hand in `lib/migrations/`, because a release
   copies `lib/` and no other folder of the package.
 

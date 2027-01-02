@@ -45,6 +45,7 @@ import { pluginInactiveRefusal, pluginOfTask } from './plugins/plugin-standby-st
 import { projectWorkRefusal } from './users/project-work.js';
 import { permissionSourceHolder } from './users/permission-source.js';
 import { mainAgentName, orchestratorForProject } from './main-agent.js';
+import { parentWithoutCreator } from './orchestrator-mission.js';
 import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, judgeNamedAgent, namedAgentBelongs, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, roleSeedCwd, type RoleAgentPreview } from './agent-seed.js';
@@ -390,27 +391,7 @@ export function taskOrchestrator(
   // pair the fallback agent with a mission of nobody we know, and the two
   // halves of the lineage would disagree again.
   const agent = findOrchestratorName(task);
-  return { agent, missionId: fallbackOrchestratorMission(agent, linkedMissionId) };
-}
-
-/**
- * Orchestrator mission to use as `parent_mission_id` when the task has no
- * known creator (no `creator_mission_id`, or one naming a mission that no
- * longer exists: legacy tasks, or created outside an orchestrator mission). Best-effort: the orchestrator's
- * running mission, otherwise its most recent one. Returns null if no
- * mission is known.
- *
- * `linkedMissionId` is the mission the lineage is being written for, and is
- * never a candidate. A task given to the orchestrator agent itself is spawned
- * BEFORE its lineage is set, so the orchestrator's most recent running mission
- * is that very mission: picking it made the mission its own parent, and every
- * delegation downstream was then refused as a cycle.
- */
-function fallbackOrchestratorMission(orchestratorName: string | null, linkedMissionId: string | null): string | null {
-  if (!orchestratorName) return null;
-  const missions = dbApi.listMissions(20, [orchestratorName]).filter((m) => m.id !== linkedMissionId);
-  const running = missions.find((m) => m.status === 'running');
-  return (running ?? missions[0])?.id ?? null;
+  return { agent, missionId: parentWithoutCreator(task, linkedMissionId) };
 }
 
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
@@ -2556,8 +2537,8 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // for the lineage graph. Both come from the mission that created the
       // task (creator_mission_id, set at kanban_add) — the one the
       // orchestrator's wake-up will resume with the project's context. The
-      // project's orchestrator is only a fallback for tasks with no creator
-      // (see taskOrchestrator).
+      // project's orchestrator only hears about a task with no creator: none
+      // of its missions is the parent (see taskOrchestrator).
       const lineage = taskOrchestrator(task, missionId);
       dbApi.setMissionLineage(missionId, {
         parentMissionId: lineage.missionId,
@@ -2879,11 +2860,11 @@ export function lastMissionError(missionId: string): string | null {
     // Recorded after the CLI's own words when both exist: the cause, rather than its symptom.
     if (ev.type === 'fence_refused') {
       const verb = p.access === 'write' ? 'write to' : 'read';
-      return `the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) did not let it ${verb} ${String(p.display ?? '?')}; see Settings › System › Security.`;
+      return `the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) did not let it ${verb} ${String(p.display ?? '?')}; see Settings › Security & data.`;
     }
     // No path to name: the CLI's words, and the fence as the likely cause.
     if (ev.type === 'fence_suspected') {
-      return `the backend stopped on "${clip(String(p.said ?? '?'))}" without naming a path; the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) may have refused it, see Settings › System › Security.`;
+      return `the backend stopped on "${clip(String(p.said ?? '?'))}" without naming a path; the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) may have refused it, see Settings › Security & data.`;
     }
     if (ev.type === 'assistant') {
       // Only the CLI's own error-coded message, never what the model wrote.

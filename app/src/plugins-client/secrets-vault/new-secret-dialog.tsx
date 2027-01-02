@@ -2,25 +2,18 @@
 
 /**
  * A new secret: a name, a value, a note. Nobody receives it until the operator
- * opens it from its sheet, which this dialog hands over to on success.
+ * opens it from its sheet, which this step hands over to on success.
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Button } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
+import { Textarea } from '@/components/kit/actions/textarea';
 import { t } from '@/lib/i18n';
 import { blankDraft, buildCreatePayload, draftErrorKey, type NewSecretDraft } from '@/lib/secrets';
 import { createSecretRow } from './api';
 import type { useRun } from './use-run';
+import { VaultStep } from './vault-frame';
 
 export function NewSecretDialog({
   open,
@@ -54,44 +47,36 @@ export function NewSecretDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next && !run.busy) close(); }}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('secretsPage.newTitle')}</DialogTitle>
-          <DialogDescription>{t('secretsPage.newHint')}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">{t('secretsPage.field.name')}</span>
-            <Input
-              value={draft.name}
-              placeholder="GITHUB_TOKEN" // i18n-exempt: sample variable name
-              onChange={(e) => setDraft({ ...draft, name: e.target.value.toUpperCase() })}
-              // code-font: an environment variable name
-              className="font-mono"
-            />
-            <span className="text-[11px] text-muted-foreground">{t('secretsPage.field.nameHint')}</span>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">{t('secretsPage.field.value')}</span>
-            <Input
-              type="password"
-              autoComplete="new-password"
-              value={draft.value}
-              placeholder={t('secretsPage.field.valuePlaceholder')}
-              onChange={(e) => setDraft({ ...draft, value: e.target.value })}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">{t('secretsPage.field.note')}</span>
-            <Textarea rows={2} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
-          </label>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" disabled={run.busy} onClick={close}>{t('common.cancel')}</Button>
-          <Button disabled={run.busy} onClick={() => void submit()}>{t('secretsPage.create')}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <VaultStep
+      open={open}
+      title={t('secretsPage.newTitle')}
+      description={t('secretsPage.newHint')}
+      busy={run.busy}
+      onClose={close}
+      onSubmit={() => void submit()}
+      footer={<>
+        <Button variant="ghost" disabled={run.busy} onClick={close}>{t('common.cancel')}</Button>
+        <Button type="submit" variant="primary" loading={run.busy}>{t('secretsPage.create')}</Button>
+      </>}
+    >
+      <Input
+        label={t('secretsPage.field.name')}
+        help={t('secretsPage.field.nameHint')}
+        value={draft.name}
+        placeholder="GITHUB_TOKEN" // i18n-exempt: sample variable name
+        onChange={(e) => setDraft({ ...draft, name: e.target.value.toUpperCase() })}
+        // code-font: an environment variable name
+        className="font-mono"
+      />
+      <Input
+        type="password"
+        label={t('secretsPage.field.value')}
+        autoComplete="new-password"
+        value={draft.value}
+        placeholder={t('secretsPage.field.valuePlaceholder')}
+        onChange={(e) => setDraft({ ...draft, value: e.target.value })}
+      />
+      <Textarea label={t('secretsPage.field.note')} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+    </VaultStep>
   );
 }

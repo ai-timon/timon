@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} uruchomień i {sends} wiadomości na godzinę, {running} misji jednocześnie"
     },
     "settings": {
-      "title": "Autoryzacje",
-      "empty": "Żadna wtyczka nie działa w twoim imieniu."
+      "title": "Autoryzowane wtyczki",
+      "empty": "Żadna wtyczka nie działa w twoim imieniu.",
+      "revokeConfirm": "{name} nie będzie już mogła działać w Twoim imieniu.",
+      "answer": "Twoja odpowiedź",
+      "answerHint": "Możesz cofnąć ten dostęp w każdej chwili."
     },
     "rights": {
       "title": "Działa w imieniu kont",
@@ -463,6 +466,9 @@
         "dictation": "Udostępniać silnik dyktowania",
         "callSphere": "Rysowanie kuli rozmów głosowych",
         "dataSources": "Dostarczanie danych na żywo do Twoich pustych widżetów",
+        "missionGroups": "Grupowanie Twoich misji według celu",
+        "chatCommands": "Odpowiadać na polecenia wpisywane w czacie",
+        "models": "Zadawać pytania modelom AI w ramach Twoich subskrypcji",
         "forge": "Czytać lub proponować zmiany na platformach z kodem",
         "google": "Używać Twojego połączenia z Google",
         "approvals": "Widzieć zatwierdzenia czekające na jej własnych zadaniach",
@@ -628,6 +634,16 @@
       "agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "goal": {
+        "label": "Cel",
+        "description": "Sprawia, że agent pracuje w rozmowie, dopóki wyznaczony przez Ciebie cel nie zostanie osiągnięty i udowodniony.",
+        "commands": {
+          "goal": {
+            "description": "Sprawia, że agent pracuje, dopóki cel nie zostanie osiągnięty i udowodniony.",
+            "hint": "<cel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Pusty widżet",

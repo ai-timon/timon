@@ -1,5 +1,5 @@
 /**
- * Settings → Access & network → Mobile app: the switch, the connection, the
+ * Settings → Devices & network → Mobile app: the switch, the connection, the
  * phones, their notifications and the plugins they show. Everything about the
  * phones of this computer is here; a phone reached over Tailscale is also a
  * device like another, in Devices.

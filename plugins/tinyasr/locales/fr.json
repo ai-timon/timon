@@ -8,6 +8,7 @@
   "download": "Télécharger",
   "cancel": "Annuler",
   "delete": "Supprimer",
+  "deleteConfirm": "Supprimer ce modèle ({language}) ?",
   "retry": "Réessayer",
   "notAllowed": "Votre compte ne peut pas modifier les réglages.",
   "unreachable": "Timon n'a pas pu lire l'état des modèles TinyASR.",

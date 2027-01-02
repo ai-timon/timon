@@ -161,7 +161,7 @@ a daemon running in portable mode stops with the app.
 
 ## Text too small or blurry in the desktop app
 
-Use **Interface size** in **Settings › Interface › Appearance**, or **Ctrl** and **+** (**Cmd** and **+** on macOS): it enlarges Timon itself, sharply, in every window, and is remembered. See [Appearance and plugin settings](../usage/settings.md#appearance-and-plugin-settings).
+Use **Interface size** in **Settings › Interface › General**, or **Ctrl** and **+** (**Cmd** and **+** on macOS): it enlarges Timon itself, sharply, in every window, and is remembered. See [Appearance and plugin settings](../usage/settings.md#appearance-and-plugin-settings).
 
 On Linux, text that looks blurry rather than small usually comes from display scaling:
 

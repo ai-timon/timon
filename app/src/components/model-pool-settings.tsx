@@ -10,8 +10,11 @@
 import { useState, type ReactElement } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/kit/actions/button';
+import { IconButton } from '@/components/kit/actions/icon-button';
+import { Select } from '@/components/kit/actions/select';
+import { SettingsRow } from '@/components/kit/display/settings-row';
+import { SettingsSection } from '@/components/kit/settings/settings-section';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu } from '@/components/chat/llm-menu';
 import { AccountStateBadge } from '@/components/account-state-badge';
@@ -53,46 +56,35 @@ export function ModelPoolSettings({ setting, busy, onSave }: {
   };
 
   return (
-    <section className="space-y-3" aria-label={t('modelPool.title')}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-medium leading-snug">{t('modelPool.title')}</span>
-            {locked && (
-              <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
-                {setting.source === 'config' ? t('settingsPage.definedInConfig') : t('settingsPage.forcedByEnv')}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
+    <section className="flex min-w-0 flex-col gap-2" aria-label={t('modelPool.title')}>
+      <SettingsSection title={t('modelPool.title')}>
+        <SettingsRow
+          variant="select"
+          title={t('modelPool.scope')}
+          description={<>
             {t('modelPool.description')}
-          </p>
-        </div>
-        <Select value={scope} onValueChange={(v) => setScope(v as PoolScope)}>
-          <SelectTrigger className="h-9 w-72 max-w-full text-[12.5px]" aria-label={t('modelPool.scope')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {POOL_SCOPES.map((s) => (
-              <SelectItem key={s} value={s}>{t(`modelPool.scopes.${s}`)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+            {locked && <span className="block">{t(setting.source === 'config' ? 'settingsPage.definedInConfig' : 'settingsPage.forcedByEnv')}</span>}
+          </>}
+          control={(props) => (
+            <Select {...props} size="sm" value={scope} onValueChange={(v) => setScope(v as PoolScope)}
+              options={POOL_SCOPES.map((s) => ({ value: s, label: t(`modelPool.scopes.${s}`) }))} />
+          )}
+        />
+      </SettingsSection>
 
-      <div className="space-y-1 rounded-xl bg-panel/40 p-2">
+      <div className="rounded-kit-card bg-kit-surface-1 p-1">
         {entries.length === 0 && (
-          <p className="px-2 py-2 text-[12px] text-muted-foreground">
+          <p className="m-0 px-4 py-3 text-kit-ui text-kit-muted-foreground">
             {scope === 'default' ? t('modelPool.empty') : t('modelPool.inherits')}
           </p>
         )}
-        <ol className="space-y-1">
+        <ol className="m-0 flex list-none flex-col p-0">
           {entries.map((entry, index) => {
             const backend = catalog.backends.find((b) => b.id === entry.backend);
             const model = backend?.models.find((m) => m.slug === entry.model);
             const name = model ? (model.presetLabel ?? model.label) : entry.model || t('fallbackSettings.defaultModel');
             return (
-              <li key={`${entry.backend} ${entry.model}`} className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/60 sm:flex-nowrap">
+              <li key={`${entry.backend} ${entry.model}`} className="flex flex-wrap items-center gap-2 min-h-12 px-4 py-2 sm:flex-nowrap">
                 <BrandMark
                   icon={model?.icon}
                   brand={model?.brand}
@@ -105,26 +97,22 @@ export function ModelPoolSettings({ setting, busy, onSave }: {
                 <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0">
                   {/* The badge belongs to the name: beside the controls, it would shift them on its row only. */}
                   <span className="flex items-center gap-2">
-                    <span className="truncate text-[12.5px] font-medium">{name}</span>
+                    <span className="truncate text-kit-ui font-semibold text-kit-foreground">{name}</span>
                     <AccountStateBadge backend={backend} />
                   </span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-kit-small text-kit-muted-foreground">
                     {backend ? backendLabel(catalog, entry.backend) : t('modelPool.gone')}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
                   <Select
+                    size="sm"
                     value={entry.level}
                     disabled={frozen}
+                    aria-label={t('modelPool.levelOf', { model: name })}
                     onValueChange={(v) => write(entries.map((e, i) => (i === index ? { ...e, level: v as PoolLevel } : e)))}
-                  >
-                    <SelectTrigger className="h-7 w-28 shrink-0 text-[11.5px]" aria-label={t('modelPool.levelOf', { model: name })}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POOL_LEVELS.map((l) => <SelectItem key={l} value={l}>{t(`modelPool.levels.${l}`)}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                    options={POOL_LEVELS.map((l) => ({ value: l, label: t(`modelPool.levels.${l}`) }))}
+                  />
                   <span className="flex shrink-0">
                     <IconAction label={t('modelPool.up', { model: name })} disabled={frozen || index === 0} onClick={() => move(index, -1)}>
                       <ArrowUp className="size-3.5" aria-hidden />
@@ -143,14 +131,7 @@ export function ModelPoolSettings({ setting, busy, onSave }: {
         </ol>
         {!locked && (
           <LlmMenu backend="" model="" reasoningEffort={null} onPick={(b, m) => add(b, m)} busy={busy} confirm={false}>
-            <button
-              type="button"
-              disabled={busy}
-              className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
-            >
-              <Plus className="size-3.5" aria-hidden />
-              {t('modelPool.add')}
-            </button>
+            <Button variant="ghost" size="sm" disabled={busy} icon={<Plus />}>{t('modelPool.add')}</Button>
           </LlmMenu>
         )}
       </div>
@@ -165,8 +146,6 @@ function IconAction({ label, disabled, onClick, children }: {
   children: ReactElement;
 }): ReactElement {
   return (
-    <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" title={label} aria-label={label} disabled={disabled} onClick={onClick}>
-      {children}
-    </Button>
+    <IconButton size="sm" icon={children} className="text-kit-muted-foreground" title={label} aria-label={label} disabled={disabled} onClick={onClick} />
   );
 }

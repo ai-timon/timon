@@ -115,8 +115,11 @@ import {
   isBackendCoolingDownFor,
   interruptionForCooldown,
   cooldownReason,
+  exactReopening,
   fallbackFor,
+  type FallbackTarget,
 } from './backend-fallback.js';
+import type { PluginTurnQuota as TurnQuota } from './plugins/sdk-contract/missions.js';
 import { backendStillDry } from './backend-recheck.js';
 import { defaultPermissionModeFor, losesModesUnderFence, noteMissionFenceAnswer, resolvedPermissionModeFor, supportedPermissionModesOf } from './backends/catalog.js';
 import { resolveSupportedPermissionMode } from './backends/permission-models.js';
@@ -155,7 +158,7 @@ import { issueMissionApiToken, ownerForSpawn, PLUGIN_OWNER_PREFIX, revokeEarlier
 import { missionEgressEnv } from './egress/service.js';
 import { baseBackendId, isAccountInstanceId, splitBackendInstance } from './backends/instance-id.js';
 import { backendOwnerPlugin, backendTrust, builtinSignInKeys, type BackendTrust } from './backends/registry.js';
-import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
+import { DEFAULT_BACKEND_CAPABILITIES, type AsideRequest } from './backends/types.js';
 import { cancelMissionElicitations, completeHostRequest, routeHostRequest, withdrawHostRequest } from './elicitations.js';
 import { BUILTIN_DECLARATIONS } from './backends/builtin-declarations.js';
 import { checkDaemonNode, chooseLaunchNode, launchInterpreter, NoTrustedNodeError, withLaunchPath, type DaemonNodeCheck } from './host/launch-path.js';
@@ -494,6 +497,8 @@ export type RunningAgent = {
    *  granted to its own agent mid-turn): relaunch on the same session before
    *  the next message, as for a new permission mode (`sendToAgent`). */
   relaunchPending?: boolean;
+  /** Side questions this process is answering (`askLiveAside`). */
+  asides?: number;
   /** The process is killed to make room for ANOTHER backend on the same
    *  mission (`switchMissionBackend`). Its exit must neither finish the mission
    *  nor publish `mission_complete`: the thread continues on another CLI. */
@@ -1666,11 +1671,11 @@ function fenceRefusalBullet(unguarded: boolean): string {
   return unguarded
     ? "- **`Operation not permitted`** on a write: usually the protection of Timon's files (its mission fence), which "
       + "in full access keeps only Timon's own data folder from you. It is no missing right the user can lend "
-      + "you: say it is that protection; only setting Mission isolation to Off (Settings → System → Security) lifts it."
+      + "you: say it is that protection; only setting Mission isolation to Off (Settings → Security & data) lifts it."
     : "- **`Operation not permitted`** on a write: usually Timon's mission fence, which keeps your writes in your "
       + "project and Timon's own files out of reach. It is no missing right the user can lend you: name the "
       + "path; the user can add its folder to the agent's extra folders, or see Mission isolation "
-      + "(Settings → System → Security).";
+      + "(Settings → Security & data).";
 }
 
 /** `missions.extra_skills` (JSON list); a malformed value reads as none. */
@@ -3554,7 +3559,11 @@ async function spawnTurn(args: {
       // The cause observed on the stream (`exhausted` on a 402), never a
       // hardcoded `rate_limit`: it is what the Kanban will show.
       dbApi.setMissionInterrupted(missionId, agent.interruptedBy ?? 'rate_limit');
-      bus.publish({ kind: 'turn_complete', missionId, outcome: 'failed' });
+      bus.publish({
+        kind: 'turn_complete', missionId, outcome: 'failed',
+        // A queued request is a wait, not a refusal.
+        ...(agent.rateLimitPending ? {} : { quota: turnQuota(agent, false) }),
+      });
       return;
     }
     // Fresh-fallback: the backend exited because the session to resume
@@ -3667,7 +3676,10 @@ async function spawnTurn(args: {
               : intent === 'idle' || intent === 'stopped' ? 'killed'
                 : requestRefused ? 'request_refused' : 'crash';
       const effectiveReason = dbApi.finishMission(missionId, status, exitCode ?? 1, reason);
-      bus.publish({ kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason });
+      bus.publish({
+        kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason,
+        ...(intent === 'idle' ? { idle: true } : {}),
+      });
       appendAgentLog(agentName, {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
@@ -5946,6 +5958,39 @@ export function isRunning(missionId: string): boolean {
   return running.has(missionId);
 }
 
+/**
+ * A side question put to the live process of a mission (`Backend.aside`), its
+ * turn left alone. `null` when it cannot answer: no process, one on its way out,
+ * a backend without the method, a refusal, `signal` aborted, or the process gone
+ * before its answer. Never throws: the caller has the transcript to fall back on.
+ */
+export async function askLiveAside(
+  missionId: string,
+  ask: Pick<AsideRequest, 'question' | 'history'>,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const live = running.get(missionId);
+  const proc = live?.proc;
+  if (!live?.backend.aside || !proc || live.switching || live.terminationIntent
+    || proc.exitCode !== null || proc.signalCode !== null || signal.aborted) return null;
+  // The provider is told to give up, and is not waited for: it may never settle.
+  const stop = new AbortController();
+  const giveUp = (): void => stop.abort();
+  const stopped = new Promise<null>((resolve) => { stop.signal.addEventListener('abort', () => resolve(null), { once: true }); });
+  proc.once('exit', giveUp);
+  signal.addEventListener('abort', giveUp, { once: true });
+  live.asides = (live.asides ?? 0) + 1;
+  try {
+    return await Promise.race([live.backend.aside(proc, { ...ask, signal: stop.signal }), stopped]);
+  } catch {
+    return null;
+  } finally {
+    live.asides -= 1;
+    proc.off('exit', giveUp);
+    signal.removeEventListener('abort', giveUp);
+  }
+}
+
 export function liveMissionUploadScope(missionId: string): MissionUploadScope | null {
   return running.get(missionId)?.uploadScope ?? null;
 }
@@ -6425,7 +6470,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         if (now - lastActivity < REAP_IDLE_MS()) continue;
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
-        bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
+        bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason, idle: true });
         notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
@@ -8298,25 +8343,45 @@ function openMissionSession(
   });
 }
 
-/** A rejected chat turn has no Kanban completion to trigger its fallback.
- *  Wait for `result`: changing backend while the provider is still producing
- *  output would cut a live turn and lose the final events of its transcript. */
-function fallbackRejectedChat(agent: RunningAgent): void {
+/** Where a rejected chat turn goes on, or null: it has no Kanban completion to trigger its fallback. */
+function rejectedChatTarget(agent: RunningAgent): FallbackTarget | null {
   if (!agent.rateLimited || agent.rateLimitPending || agent.terminationIntent
       || agent.switching || backendSwitches.has(agent.missionId)
-      || running.get(agent.missionId) !== agent) return;
+      || running.get(agent.missionId) !== agent) return null;
   const mission = dbApi.getMission(agent.missionId);
-  // Task and workflow runners own their retries and terminal transitions.
-  if (!mission || mission.status !== 'running' || mission.task_id || mission.workflow_run_id
-      || dbApi.getTaskByMission(agent.missionId)) return;
-  if (keepsChosenAi(mission)) return;
-  const target = fallbackFor(agent.backend.name, {
+  if (!mission || mission.status !== 'running' || !movesOnQuota(mission)) return null;
+  return fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',
     fromModel: missionModel(loadConfig(agent.agentName), mission),
     missionOwnerUserId: mission.owner_user_id ?? null,
   });
-  if (!target) return;
+}
+
+/** May Timon move this conversation to another backend when its quota is gone? Task and
+ *  workflow runners own their retries and terminal transitions. */
+export function movesOnQuota(mission: MissionRow): boolean {
+  return !mission.task_id && !mission.workflow_run_id && !dbApi.getTaskByMission(mission.id) && !keepsChosenAi(mission);
+}
+
+/** The quota that ended a turn, as the bus announces it (`BusEvent` `turn_complete`). */
+function turnQuota(agent: RunningAgent, continues: boolean): TurnQuota {
+  const model = modelOfAgent(agent);
+  return {
+    backend: agent.backend.name,
+    model,
+    kind: agent.interruptedBy === 'exhausted' ? 'exhausted' : 'rate_limit',
+    resetsAt: exactReopening(agent.backend.name, model),
+    continues,
+  };
+}
+
+/** `quota` is read with the target: a listener of `turn_complete` may change the mission's model. */
+type RejectedChat = { target: FallbackTarget; quota: TurnQuota };
+
+/** Called on `result` only: changing backend while the provider is still producing
+ *  output would cut a live turn and lose the final events of its transcript. */
+function fallbackRejectedChat(agent: RunningAgent, { target, quota }: RejectedChat): void {
   void switchMissionBackend(agent.missionId, {
     backend: target.backend,
     model: target.model,
@@ -8324,8 +8389,15 @@ function fallbackRejectedChat(agent: RunningAgent): void {
     causeDetail: `${agent.backend.name} ${agent.interruptedBy ?? 'rate_limit'}`,
     message: 'Your previous backend rejected the last turn because its quota is exhausted. '
       + 'Continue this same conversation and answer the latest user request in the context above.',
-  }).catch((err: unknown) => {
-    console.warn(`[fallback] chat ${agent.missionId.slice(0, 8)} could not switch: ${(err as Error).message}`);
+  }).then(
+    // A mission gone, or moved there meanwhile, opens no turn and throws nothing.
+    (out) => (out?.turnStarted ? null : out?.reason ?? 'mission not found'),
+    (err: unknown) => (err as Error).message,
+  ).then((why) => {
+    if (why === null) return;
+    console.warn(`[fallback] chat ${agent.missionId.slice(0, 8)} could not switch: ${why}`);
+    // The turn was announced as going on elsewhere: whoever waits for that must hear that it does not.
+    bus.publish({ kind: 'turn_stranded', missionId: agent.missionId, quota });
   });
 }
 
@@ -8401,6 +8473,9 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
     return;
   }
+  // With no turn running, the quota reading comes from a side question's own
+  // request: it is no part of the conversation, and must not mark it limited.
+  if (type === 'rate_limit_event' && agent.asides && !agent.turnActive) return;
   // The CLI holds its turn on a request to its host (an MCP elicitation): it
   // becomes the daemon's own record (card, audit line), never a raw event.
   if (type === HOST_REQUEST) {
@@ -8528,6 +8603,8 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   let echo = false;
   /** This `result` is the one that ends a turn stopped by the usage limit. */
   let quotaEnded = false;
+  /** Where the conversation goes once this rejected turn is stored. */
+  let rejectedTo: RejectedChat | null = null;
   if (type === 'result') {
     if (transient) {
       const judged = judgeTransientTurn(agent, payload, unattended, !overloaded);
@@ -8672,11 +8749,18 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
       clearBackendCooldown(agent.backend.name, modelOfAgent(agent));
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
+    // Chosen before the turn is announced, so the announcement says whether the conversation goes on.
+    const target = rejectedChatTarget(agent);
+    if (target) rejectedTo = { target, quota: turnQuota(agent, false) };
     if (steered) {
       if (!agent.switching) agent.steerCancelled = false;
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId, outcome: 'cancelled' });
     } else if (!replaying && !echo) {
-      bus.publish({ kind: 'turn_complete', missionId: agent.missionId });
+      const unserved = agent.rateLimited && !agent.rateLimitPending && (rejectedTo !== null || rl !== null || isFailedResult(payload));
+      bus.publish({
+        kind: 'turn_complete', missionId: agent.missionId,
+        ...(unserved ? { quota: turnQuota(agent, rejectedTo !== null) } : {}),
+      });
     }
     if ((requestRefused || (sterile && !replaying)) && !echo && !steered) finalizeBouncedTask(agent);
     else if ((tripped || quotaEnded) && !echo && !steered) finalizeUnservedTask(agent);
@@ -8714,7 +8798,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   appendAgentLog(agent.agentName, {
     missionId: agent.missionId, type, ts: row.timestamp, payload: stored,
   });
-  if (type === 'result') fallbackRejectedChat(agent);
+  if (rejectedTo) fallbackRejectedChat(agent, rejectedTo);
 }
 
 /** One event per turn stopped for its silence, in the journal and on the bus:

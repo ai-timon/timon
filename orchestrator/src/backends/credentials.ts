@@ -261,7 +261,7 @@ function resolverFailure(): string {
 
 /** The only wording a plugin's failing resolver ever leaves behind. */
 export const RESOLVER_FAILED =
-  'credential resolver failed: check that this account has a connection to the backend (Settings › Secrets › Connections)';
+  'credential resolver failed: check that this account has a connection to the backend (Settings › Integrations › Connections)';
 
 /**
  * Same question as `probeProfileEnv`, for a plugin's `env` function: call it,

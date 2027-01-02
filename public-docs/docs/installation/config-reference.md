@@ -65,6 +65,9 @@ Generated from the configuration schema and the loader's environment override ta
 | `pluginPolicy.spawn.approved` | string[] | [] | Plugin IDs explicitly approved to spawn missions. | — |
 | `pluginPolicy.spawn.autoApproveSigned` | boolean | true | Approve signed and built-in plugins that declare missions:spawn without listing them in approved. | — |
 | `pluginPolicy.spawn.denied` | string[] | [] | Plugin IDs refused mission spawning, even when signed or listed in approved. | — |
+| `pluginPolicy.models` | object | See child fields | Rate limit for the questions plugins that declare models:ask put to a model. | — |
+| `pluginPolicy.models.max` | integer | 60 | Maximum questions one plugin may ask a model on its own in a window; zero denies them. A plugin with no mission limit has none here either. | — |
+| `pluginPolicy.models.windowMs` | integer | 3600000 | Time window in milliseconds. | — |
 | `pluginPolicy.exec` | object | See child fields | Allowed binaries for plugin host execution; built-in denials still apply. | — |
 | `pluginPolicy.exec.allow` | string[] | [] | Operator allowlist; an empty list refuses access. | — |
 | `pluginPolicy.kanban` | object | See child fields | Operator grants for plugin access to the Kanban. | — |

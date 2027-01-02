@@ -1,0 +1,20 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "Aplikacja",
+      "rowTitle": "Samodzielna aplikacja",
+      "rowOffer": "Otwiera się we własnym oknie jako {name}",
+      "row": {
+        "browser": "Zainstalowana: skrót dodaje się z aplikacji na komputer",
+        "unsupported": "Zainstalowana: otwiera się z Timona we własnym oknie",
+        "none": "Zainstalowana na Twoim koncie, ale nie na tym komputerze",
+        "installed": "Zainstalowana na tym komputerze",
+        "missing": "Na tym komputerze brakuje jej skrótu",
+        "mobile": "Zainstalowana: dodaj ją z jej okna do ekranu głównego tego telefonu"
+      },
+      "unavailable": "Niedostępna, dopóki wtyczka jest wyłączona",
+      "installOpen": "Zainstaluj jako aplikację",
+      "manage": "Zarządzaj aplikacją"
+    }
+  }
+}

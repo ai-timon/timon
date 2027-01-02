@@ -96,6 +96,9 @@ test('?selected= opens the mission, listed or not, and the URL follows the panel
 
     // Opening a row writes it into the URL.
     await render('');
+    assert.ok(document.querySelector('[data-mission-list]'), 'the page opens on the conversations');
+    await React.act(async () => { Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Runs')!.click(); });
+    await until(() => document.querySelector('tbody tr') !== null, 'the runs');
     const row = Array.from(document.querySelectorAll('tbody tr')).find((tr) => tr.textContent?.includes(listed.title));
     assert.ok(row !== undefined, 'the listed row');
     await React.act(async () => { row!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });

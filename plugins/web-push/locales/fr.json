@@ -4,13 +4,13 @@
   "disabledHere": "Notifications désactivées sur cet appareil.",
   "enabled": "Notifications activées sur cet appareil.",
   "failed": "échec",
-  "loading": "Push…",
-  "off": "Notifications inactives sur cet appareil",
-  "on": "Notifications actives sur cet appareil",
   "sent": "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
   "serverRefused": "Le serveur a refusé l'abonnement.",
-  "test": "Tester",
-  "turnOff": "Désactiver",
-  "turnOn": "Activer les notifications sur cet appareil",
-  "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost."
+  "test": "Envoyer un test",
+  "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost.",
+  "title": "Notifications push",
+  "scope": "Sur cet appareil",
+  "receive": "Recevoir les notifications",
+  "receiveHint": "Même quand Timon est fermé",
+  "more": "Plus d’actions"
 }

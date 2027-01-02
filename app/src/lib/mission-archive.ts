@@ -44,11 +44,11 @@ export async function setMissionArchived(id: string, archived: boolean): Promise
 
 /**
  * The list the Archives view reads: same scope as the chat's own list (the
- * project's agents, else the agent alone), archived missions only.
+ * project's agents, else the agent alone, else every mission), archived missions only.
  */
-export function archivedMissionsQuery(scope: { project: string | null; agent: string }): string {
+export function archivedMissionsQuery(scope: { project: string | null; agent: string | null }): string {
   const qs = new URLSearchParams({ limit: '300', archived: 'only' });
   if (scope.project) qs.set('project', scope.project);
-  else qs.set('agent', scope.agent);
+  else if (scope.agent) qs.set('agent', scope.agent);
   return `/api/ui/missions?${qs}`;
 }
