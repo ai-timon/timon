@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
 import { mount } from '../test-support';
-import { DecisionCard } from './decision-card';
+import { DecisionCard, type DecisionProgress } from './decision-card';
 
 test('unanswered questions gate the tabs, multi-select and single answers are sent together', async () => {
   let result: unknown;
@@ -25,6 +25,27 @@ test('unanswered questions gate the tabs, multi-select and single answers are se
   await page.render(<DecisionCard variant="answered" answer="One, Two, Three" time="16:44" />);
   assert.equal(page.get('p').textContent, 'You answered: One, Two, Three· 16:44');
   assert.ok(!page.document.querySelector('button'));
+  await page.unmount();
+});
+
+test('answers kept by the caller are shown, and every change is handed over', async () => {
+  const seen: DecisionProgress[] = [];
+  let sent: unknown;
+  const view = (progress: DecisionProgress) => <DecisionCard questions={[{ title: 'Choose', options: [{ label: 'One' }, { label: 'Two' }] }, { title: 'Why?' }]}
+    progress={progress} onProgressChange={next => { seen.push(next); }} onAnswers={answers => { sent = answers; }} />;
+  const open = { selected: [], text: '' };
+  const page = await mount(view({ answers: [open, { selected: [], text: 'Calm' }], index: 1 }));
+  assert.equal(page.get('h3').textContent, 'Choose', 'the question left open, not one whose Send would do nothing');
+  await page.click(page.document.querySelectorAll('input')[1]!);
+  assert.deepEqual(seen.at(-1), { answers: [{ selected: [1], text: '' }, { selected: [], text: 'Calm' }], index: 0 });
+  assert.equal(page.document.querySelectorAll('input')[1]!.checked, false, 'the caller decides');
+  await page.render(view(seen.at(-1)!));
+  await page.click(page.get('button[type=submit]'));
+  assert.equal(seen.at(-1)!.index, 1);
+  await page.render(view(seen.at(-1)!));
+  assert.equal(page.get<HTMLTextAreaElement>('textarea').value, 'Calm');
+  await page.click(page.get('button[type=submit]'));
+  assert.deepEqual(sent, seen.at(-1)!.answers);
   await page.unmount();
 });
 
