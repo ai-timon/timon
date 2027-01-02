@@ -10,7 +10,7 @@ const at = (year: number, month: number, day: number, hour = 9, minute = 5): num
 const plain = (text: string): string => text.replace(/[\u00a0\u2009\u202f]/g, ' ');
 
 const EXPECTED: [Locale, { today: string; yesterday: string; day: string; otherYear: string; time: string; date: string; run: string; range: string }][] = [
-  ['fr', { today: 'Aujourd’hui', yesterday: 'Hier', day: 'mar. 5 janv.', otherYear: 'jeu. 31 déc. 2026', time: '09:05', date: '5 janv.', run: '5 janv., 09:05', range: '3–5 janv.' }],
+  ['fr', { today: 'Aujourd’hui', yesterday: 'Hier', day: 'mar. 5 janv.', otherYear: 'jeu. 31 déc. 2026', time: '09:05', date: '5 janv.', run: '5 janv., 09:05', range: '3–5 janv.' }], // french-ok: the French dates are the case under test
   ['en', { today: 'Today', yesterday: 'Yesterday', day: 'Tue, Jan 5', otherYear: 'Thu, Dec 31, 2026', time: '09:05 AM', date: 'Jan 5', run: 'Jan 5, 09:05 AM', range: 'Jan 3 – 5' }],
   ['ja', { today: '今日', yesterday: '昨日', day: '1月5日(火)', otherYear: '2026年12月31日(木)', time: '09:05', date: '1月5日', run: '1月5日 09:05', range: '01/03～01/05' }],
 ];
