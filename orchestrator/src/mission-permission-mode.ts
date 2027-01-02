@@ -138,7 +138,7 @@ export function missionPermissionState(
 /** Whether the backend serving `missionId` can take a new level mid-mission. */
 export function missionPermissionSwitchable(missionId: string): boolean {
   const mission = dbApi.getMission(missionId);
-  // A working candidate of a comparison edits its copy and asks for the rest, whatever happens.
+  // A working candidate of a comparison keeps the mode its conversation had when it was launched.
   if (!mission || compareWorkOf(mission)) return false;
   return switchableBackend(backendOf(mission, agentConfigOf(mission)), missionId);
 }

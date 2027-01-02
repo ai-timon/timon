@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { PermissionMode } from '../../src/backends/permission-models.js';
 
 const { AGENT, PAIRS, answer, call, conversation } = await import('./compare-models.js');
 const agent = await import('../../src/agent.js');
@@ -32,14 +33,14 @@ after(() => rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDel
 
 export const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-/** Makes `cwd` the folder of the agent the conversations belong to. */
-export function workIn(cwd: string): void {
+/** Makes `cwd` the folder of the agent the conversations belong to, in `mode` (`null`: none set). */
+export function workIn(cwd: string, mode: PermissionMode | null = 'auto'): void {
   agent.upsertAgent({
     name: AGENT,
     system_prompt: 'Test agent.',
     config: {
       backend: 'claude', cwd, skills: [], mcp_servers: ['timon'], memory_scope: 'NONE',
-      permission_mode: 'bypassPermissions', allowed_tools: ['Bash', 'Write', 'Edit'],
+      ...(mode ? { permission_mode: mode } : {}), allowed_tools: ['Bash', 'Write', 'Edit'],
     },
   });
 }

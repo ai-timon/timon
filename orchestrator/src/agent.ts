@@ -1,6 +1,6 @@
 import { localLlmLevers, withLocalLlmLevers } from './local-llm.js';
 import { daemonMessage } from './daemon-message.js';
-import { COMPARE_CHANNEL, COMPARE_WORK_MODE, compareWorkOf, inCompareCopy, isCompareMission } from './compare-missions.js';
+import { COMPARE_CHANNEL, compareWorkOf, inCompareCopy, isCompareMission } from './compare-missions.js';
 import type { DispatchHold } from './dispatch-wait.js';
 import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
@@ -3099,8 +3099,8 @@ async function spawnTurn(args: {
   const readOnlyCommands = scopedReadOnlyLaunch(missionRow);
   if (readOnlyMission) cfg.permission_mode = READ_ONLY_PERMISSION_MODE;
   // A model of a comparison doing the work in its copy of the project: held to it at every turn too.
+  // Its mode is the one its launch wrote on the row, which nothing changes (`missionPermissionSwitchable`).
   const copyWork = missionRow ? compareWorkOf(missionRow) : null;
-  if (copyWork) cfg.permission_mode = COMPARE_WORK_MODE;
   // Its conversation is its own: the agent's latest session belongs to another person, or, under
   // a plugin's shared owner (`plugin:<id>`), to another peer's job. Only the session this mission
   // itself started is resumed, whatever the caller passed.

@@ -11,7 +11,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, utimesSync, wri
 import { join } from 'node:path';
 
 const {
-  AGENT, PAIRS, answer, asThePerson, call, compare, conversation, launches, launchOf, other, owner,
+  AGENT, PAIRS, answer, asPrivileged, asThePerson, call, compare, conversation, launches, launchOf, other, owner,
 } = await import('../../../tests/helpers/compare-models.js');
 const {
   ROOT, branches, comparedRows, compareWork, copiesLeft, copyOf, detail, git, project, snapshot, underWay, workIn,
@@ -38,7 +38,7 @@ const { reconcileStaleWorktrees } = await import('../../worktree-gc.js');
 
 type Availability = { work: { available: boolean; backends: string[]; reason: { code: string; error: string } | null } };
 
-test('each model works in a copy of its own, on its own branch, from the last commit, and edits without bypassing permissions', async () => {
+test('each model works in a copy of its own, on its own branch, from the last commit, in the mode of the agent and with none of its grants', async () => {
   const { repo, ids, json } = await underWay();
   assert.equal(json.mode, 'work');
   const prompts = new Set<string>();
@@ -324,7 +324,10 @@ test('a restart loses neither the copy nor its state, and the model stays in it 
   assert.deepEqual(view.candidates.map((each) => [each.state, each.changes?.total]), [['done', 1], ['failed', 0]]);
 
   assert.equal(missionPermissionState(one, RESTRICTED)?.switchable, false);
-  dbApi.setMissionPermissionModeOverride(one, 'bypassPermissions');
+  // What becomes of the conversation's mode changes nothing for a model already at work.
+  dbApi.setMissionPermissionModeOverride(origin, 'bypassPermissions');
+  const raised = await asPrivileged(() => call('POST', `/api/missions/${one}/permission-mode`, { mode: 'bypassPermissions' }));
+  assert.deepEqual([raised.status, raised.json.code], [409, 'permission_mode_fixed']);
   launches.length = 0;
   await agent.respawnWithResume(one, 'Go on.');
   assert.equal(launches[0]!.opts.cfg.permission_mode, 'auto');
