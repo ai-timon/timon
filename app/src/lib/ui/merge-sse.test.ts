@@ -23,16 +23,16 @@ test('frames cut in the middle never mix', async () => {
   const merged = mergeSse([a.response, b.response]);
   assert.equal(merged.headers.get('content-type'), 'text/event-stream');
   const text = merged.text();
-  const accent = new TextEncoder().encode('data: déjà\n\n');
-  a.send(accent.slice(0, 8));
+  const price = new TextEncoder().encode('data: 1€\n\n');
+  a.send(price.slice(0, 8));
   await turn();
   b.send('event: event\ndata: b1\n\n');
   await turn();
-  a.send(accent.slice(8));
+  a.send(price.slice(8));
   await turn();
   a.end();
   b.end();
-  assert.equal(await text, 'event: event\ndata: b1\n\ndata: déjà\n\n');
+  assert.equal(await text, 'event: event\ndata: b1\n\ndata: 1€\n\n');
 });
 
 test('a source that breaks or was refused leaves the others running', async () => {
