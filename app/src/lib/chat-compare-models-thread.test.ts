@@ -258,6 +258,7 @@ test('the request leaves the field for the thread, and the answers are written l
     await chat.until(() => chat.cards()[1]!.textContent!.includes('Stopped'), 'the stop');
     assert.deepEqual(chat.daemon.stopped, ['c2'], 'the other answers are left alone');
     await chat.until(() => !chat.stream(), 'the connection to be given back');
+    assert.equal(localStorage.getItem(draftKey('sable', 'm1')), null, 'a reload does not bring the request back in the field');
   });
 });
 
