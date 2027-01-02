@@ -4,17 +4,19 @@
  * (`tests/helpers/compare-models.ts`): no CLI runs, the test writes what a model would.
  */
 import '../../test-home.js';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const {
   AGENT, PAIRS, answer, asThePerson, call, compare, conversation, launches, launchOf, other, owner,
 } = await import('../../../tests/helpers/compare-models.js');
+const {
+  ROOT, branches, comparedRows, compareWork, copiesLeft, copyOf, detail, git, project, snapshot, underWay, workIn,
+} = await import('../../../tests/helpers/compare-work.js');
+type WorkComparison = import('../../../tests/helpers/compare-work.js').WorkComparison;
 const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
 const { dbApi } = await import('../../db.js');
 const agent = await import('../../agent.js');
@@ -29,84 +31,10 @@ const { writeMeta } = await import('../../projects.js');
 const { comparedWorkRefusal } = await import('../../read-only-mission.js');
 const { setSetting } = await import('../../settings.js');
 const { RESTRICTED } = await import('../../users/privileged-overrides.js');
-const { WORKTREES_ROOT, createWorktree } = await import('../../worktree.js');
+const { createWorktree } = await import('../../worktree.js');
 const { reconcileStaleWorktrees } = await import('../../worktree-gc.js');
 
-type Changes = {
-  files: { path: string; status: string; added: number | null; removed: number | null }[]; total: number; truncated: boolean;
-} | null;
-type WorkComparison = {
-  group: string; mode: string; message: string; code?: string;
-  candidates: { mission_id: string; backend: string; model: string; state: string; changes?: Changes }[];
-};
 type Availability = { work: { available: boolean; backends: string[]; reason: { code: string; error: string } | null } };
-
-const ROOT = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-compare-work-')));
-after(() => rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
-
-const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-
-/** Makes `cwd` the folder of the agent the conversations belong to. */
-function workIn(cwd: string): void {
-  agent.upsertAgent({
-    name: AGENT,
-    system_prompt: 'Test agent.',
-    config: {
-      backend: 'claude', cwd, skills: [], mcp_servers: ['timon'], memory_scope: 'NONE',
-      permission_mode: 'bypassPermissions', allowed_tools: ['Bash', 'Write', 'Edit'],
-    },
-  });
-}
-
-/** A project with a package whose dependencies are installed and ignored by git. */
-function project(): string {
-  const repo = join(ROOT, randomUUID());
-  mkdirSync(join(repo, 'src'), { recursive: true });
-  mkdirSync(join(repo, 'pkg', 'node_modules', 'dep'), { recursive: true });
-  git(repo, 'init', '-q', '-b', 'main');
-  for (const [key, value] of [['user.email', 't@example.test'], ['user.name', 'T'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']] as const) {
-    git(repo, 'config', key, value);
-  }
-  writeFileSync(join(repo, '.gitignore'), 'node_modules\n*.log\n');
-  writeFileSync(join(repo, 'README.md'), 'one\ntwo\n');
-  writeFileSync(join(repo, 'src', 'app.txt'), 'app\n');
-  writeFileSync(join(repo, 'src', 'old.txt'), 'a\nb\nc\n');
-  writeFileSync(join(repo, 'pkg', 'package.json'), '{}\n');
-  writeFileSync(join(repo, 'pkg', 'node_modules', 'dep', 'index.js'), 'dep\n');
-  git(repo, 'add', '.');
-  git(repo, 'commit', '-q', '-m', 'one');
-  workIn(repo);
-  return repo;
-}
-
-/** Every file of the project with its bytes, and what git says of it. */
-function snapshot(repo: string): Record<string, string> {
-  const files: Record<string, string> = { HEAD: git(repo, 'rev-parse', 'HEAD', 'main'), status: git(repo, 'status', '--porcelain') };
-  for (const entry of readdirSync(repo, { recursive: true, withFileTypes: true })) {
-    const path = join(entry.parentPath, entry.name);
-    if (entry.isFile() && !path.startsWith(join(repo, '.git') + (path[repo.length] ?? ''))) files[path] = readFileSync(path, 'base64');
-  }
-  return files;
-}
-
-const copyOf = (missionId: string): string => join(WORKTREES_ROOT, compareCopyName(missionId));
-const compareWork = (id: string, models: unknown = PAIRS, message = 'Rename the app.') =>
-  call<WorkComparison>('POST', `/api/missions/${id}/compare`, { message, models, mode: 'work' });
-const detail = async (origin: string, group: string) =>
-  (await call<WorkComparison>('GET', `/api/missions/${origin}/compare/${group}`)).json;
-const copiesLeft = (): string[] => (existsSync(WORKTREES_ROOT) ? readdirSync(WORKTREES_ROOT).filter((name) => name.startsWith('compare-')) : []);
-const comparedRows = (origin: string): number => dbApi.listMissions(1000).filter((one) => one.forked_from === origin).length;
-const branches = (repo: string): string => git(repo, 'branch', '--list', 'timon/compare/*');
-
-/** A work comparison under way: the project, the conversation, the two models at work. */
-async function underWay(models?: unknown) {
-  const repo = project();
-  const origin = conversation();
-  const r = await compareWork(origin, models);
-  assert.equal(r.status, 201, JSON.stringify(r.json));
-  const ids = r.json.candidates.map((one) => one.mission_id) as [string, string];
-  return { repo, origin, ids, group: r.json.group, json: r.json };
-}
 
 test('each model works in a copy of its own, on its own branch, from the last commit, and edits without bypassing permissions', async () => {
   const { repo, ids, json } = await underWay();
