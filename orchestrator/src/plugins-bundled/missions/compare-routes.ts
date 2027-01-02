@@ -32,15 +32,16 @@ import {
 } from '../../agent.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { resolveLaunchBackend } from '../../backends/account-launch.js';
-import { catalogClaimsModel, promptlessPermissionMode } from '../../backends/catalog.js';
+import { catalogClaimsModel, defaultPermissionModeFor, promptlessPermissionMode } from '../../backends/catalog.js';
 import { asBackendName, backendForModel, backendNames, getBackend, type BackendName } from '../../backends/index.js';
 import { bus } from '../../bus.js';
 import { applyWork, KeepRefusedError, oneAtATime, type AppliedWork } from '../../compare-apply.js';
 import { copyChanges, copyDirective, copyFolder, copyRoot, copySource, createCopies, discardCopies, type CopySource } from '../../compare-copies.js';
 import {
-  COMPARE_CHANNEL, COMPARE_WORK_MODE, compareMarkOf, isCompareMission, type CompareMark, type CompareMode, type CompareWork,
+  COMPARE_CHANNEL, compareMarkOf, isCompareMission, type CompareMark, type CompareMode, type CompareWork,
 } from '../../compare-missions.js';
 import { db, dbApi, type MissionRow } from '../../db.js';
+import { missionPermissionState } from '../../mission-permission-mode.js';
 import { purgeMissionFiles, purgeMissionRows } from '../../mission-purge.js';
 import { lastTurnStatus } from '../../mission-return.js';
 import { missionBackend } from '../../mission-usage-limit.js';
@@ -51,6 +52,7 @@ import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { buildBackendSwitchKickoff } from '../../summary.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { requireAuth, viewerFromRequest } from '../../users/identity.js';
+import { effectiveLevel, overrideAuthority, permissionModeRefusal, rejectOverride, RESTRICTED } from '../../users/privileged-overrides.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { rejectIfAgentDenied } from '../../users/sharing-gate.js';
 
@@ -74,7 +76,8 @@ const KeepBodySchema = z.object({ mission_id: z.string().trim().min(1).max(100) 
 
 const DiscardBodySchema = z.object({}).strict();
 
-type Choice = { backend: BackendName; model: string };
+/** `permissionMode`: the mode the model is launched in, and keeps. */
+type Choice = { backend: BackendName; model: string; permissionMode: string };
 
 /** `waiting`: launched, nothing written yet. `quota`: its provider refused, it stays on its model. */
 export type CandidateState = 'waiting' | 'writing' | 'done' | 'failed' | 'stopped' | 'quota';
@@ -92,9 +95,18 @@ function backendRefusal(backend: string, ownerUserId: string | null, mode: Compa
   }
 }
 
+/**
+ * The mode a model at work runs in on `backend`: the conversation's, at the level that backend has for it.
+ * `plan` and `dontAsk` could write nothing, and the person just asked for work: the backend's default then.
+ */
+function workPermissionMode(origin: MissionRow, backend: BackendName): string {
+  const mode = missionPermissionState(origin.id, RESTRICTED)?.configured ?? 'default';
+  return mode === 'plan' || mode === 'dontAsk' ? defaultPermissionModeFor(backend) : effectiveLevel(mode, backend);
+}
+
 /** The choices as they will run, or the first reason to launch none of them. */
 function readChoices(
-  asked: readonly { backend: string; model: string }[], ownerUserId: string | null, mode: CompareMode,
+  asked: readonly { backend: string; model: string }[], origin: MissionRow, mode: CompareMode,
 ): Choice[] | ApiErrorBody {
   if (asked.length < MIN_MODELS || asked.length > MAX_MODELS) {
     return apiError('compare_model_count', `choose ${MIN_MODELS} or ${MAX_MODELS} models`);
@@ -104,13 +116,14 @@ function readChoices(
   }
   const choices: Choice[] = [];
   for (const { backend, model } of asked) {
-    const refusal = backendRefusal(backend, ownerUserId, mode);
+    const refusal = backendRefusal(backend, origin.owner_user_id ?? null, mode);
     if (refusal && mode === 'work') return apiError('compare_work_backend_refused', refusal, { detail: refusal });
     if (refusal) return apiError('compare_backend_refused', refusal, { detail: refusal });
     if (!catalogClaimsModel(backend, model) && backendForModel(model)) {
       return apiError('compare_model_refused', `model "${model}" does not belong to backend ${backend}`, { model, backend });
     }
-    choices.push({ backend, model });
+    const permissionMode = mode === 'work' ? workPermissionMode(origin, backend) : promptlessPermissionMode(getBackend(backend));
+    choices.push({ backend, model, permissionMode });
   }
   return choices;
 }
@@ -174,7 +187,7 @@ async function launchAll(
   const group = randomUUID();
   const launched: Promise<unknown>[] = work?.launched ?? [];
   const ids: string[] = [];
-  for (const [index, { backend, model }] of choices.entries()) {
+  for (const [index, { backend, model, permissionMode }] of choices.entries()) {
     const missionId = work?.ids[index] ?? randomUUID();
     const mark: CompareMark = {
       group, origin: origin.id, index, context, through,
@@ -184,8 +197,7 @@ async function launchAll(
     const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta }, {
       missionId,
       explicitResume: null,
-      // The mode every turn of it runs in, whatever this row says later (`spawnTurn`).
-      permissionModeOverride: work ? COMPARE_WORK_MODE : promptlessPermissionMode(getBackend(backend)),
+      permissionModeOverride: permissionMode,
       backendOverride: backend,
       modelOverride: model,
       cwdOverride: work ? copyFolder(work.source, missionId) : origin.cwd_override ?? undefined,
@@ -488,10 +500,18 @@ export function registerCompareRoutes(app: IRouter): void {
     }
     if (rejectIfAgentDenied(req, res, origin.agent_name, 'launch')) return;
     const { message, mode } = parsed.data;
-    const choices = readChoices(parsed.data.models, origin.owner_user_id ?? null, mode);
+    const choices = readChoices(parsed.data.models, origin, mode);
     if (!Array.isArray(choices)) {
       res.status(400).json(choices);
       return;
+    }
+    // Written on a mission, a mode is a choice of the caller: the rights of changing it on a conversation.
+    for (const { backend, permissionMode } of mode === 'work' ? choices : []) {
+      const refusal = permissionModeRefusal(permissionMode, overrideAuthority(req), backend);
+      if (refusal) {
+        rejectOverride(req, res, 'mission.permission_mode_denied', `mission:${origin.id}`, refusal);
+        return;
+      }
     }
     // The answer being written would be missing from the context, or cut in the middle.
     if (missionTurnActive(origin.id) || turnPreparing(origin.id)) {

@@ -10,11 +10,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { PermissionMode } from '../../src/backends/permission-models.js';
 
-const { AGENT, PAIRS, call, conversation } = await import('./compare-models.js');
+const { AGENT, PAIRS, answer, call, conversation } = await import('./compare-models.js');
 const agent = await import('../../src/agent.js');
 const { dbApi } = await import('../../src/db.js');
 const { compareCopyName } = await import('../../src/compare-missions.js');
+const { TIMON_HOME } = await import('../../src/paths.js');
 const { WORKTREES_ROOT } = await import('../../src/worktree.js');
 
 export type Changes = {
@@ -31,14 +33,14 @@ after(() => rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDel
 
 export const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-/** Makes `cwd` the folder of the agent the conversations belong to. */
-export function workIn(cwd: string): void {
+/** Makes `cwd` the folder of the agent the conversations belong to, in `mode` (`null`: none set). */
+export function workIn(cwd: string, mode: PermissionMode | null = 'auto'): void {
   agent.upsertAgent({
     name: AGENT,
     system_prompt: 'Test agent.',
     config: {
       backend: 'claude', cwd, skills: [], mcp_servers: ['timon'], memory_scope: 'NONE',
-      permission_mode: 'bypassPermissions', allowed_tools: ['Bash', 'Write', 'Edit'],
+      ...(mode ? { permission_mode: mode } : {}), allowed_tools: ['Bash', 'Write', 'Edit'],
     },
   });
 }
@@ -97,3 +99,48 @@ export async function underWay(models?: unknown) {
   const ids = r.json.candidates.map((one) => one.mission_id) as [string, string];
   return { repo, origin, ids, group: r.json.group, json: r.json };
 }
+
+export const keep = (origin: string, group: string, missionId: string, as?: string | null) =>
+  call<WorkComparison>('POST', `/api/missions/${origin}/compare/${group}/keep`, { mission_id: missionId }, as);
+export const discard = (origin: string, group: string, as?: string | null) =>
+  call<WorkComparison>('POST', `/api/missions/${origin}/compare/${group}/discard`, undefined, as);
+export const thread = (origin: string) => dbApi.listEvents(origin).map(({ type, payload }) => `${type} ${payload}`);
+export const put = (root: string, path: string, content: string | Buffer): void => {
+  mkdirSync(join(root, path, '..'), { recursive: true });
+  writeFileSync(join(root, path), content);
+};
+export const read = (root: string, path: string): string => readFileSync(join(root, path), 'utf8');
+/** Folders Timon works in, which must be gone once a gesture is over. */
+export const undoFolders = (): string[] => {
+  const root = join(TIMON_HOME, 'compare-undo');
+  return existsSync(root) ? readdirSync(root) : [];
+};
+
+export type Bench = Awaited<ReturnType<typeof underWay>>;
+/** The first model finished, after `work` in its copy. */
+export async function worked(work: (copy: string, bench: Bench) => void): Promise<Bench> {
+  const bench = await underWay();
+  work(copyOf(bench.ids[0]), bench);
+  answer(bench.ids[0], 'Done.');
+  return bench;
+}
+/** A file changed, one deleted, one added in folders that did not exist. */
+export const broad = (copy: string): void => {
+  writeFileSync(join(copy, 'README.md'), 'one\nTWO\n');
+  rmSync(join(copy, 'src', 'old.txt'));
+  put(copy, 'deep/er/new.txt', 'new\n');
+};
+
+/** Keeping the first model is refused, and nothing moved: the project, the conversation, the copies. */
+export async function keepRefused({ repo, origin, ids, group }: Bench, status: number, code: string) {
+  const state = () => JSON.stringify([snapshot(repo), thread(origin), snapshotOfCopies(ids)]);
+  const before = state();
+  const r = await keep(origin, group, ids[0]);
+  assert.deepEqual([r.status, r.json.code], [status, code], JSON.stringify(r.json));
+  assert.equal(state(), before);
+  assert.deepEqual(undoFolders(), []);
+  const view = await detail(origin, group);
+  assert.deepEqual([view.kept, view.applied, view.discarded], [null, null, false]);
+  return r.json;
+}
+const snapshotOfCopies = (ids: readonly string[]) => ids.map((id) => (existsSync(copyOf(id)) ? git(copyOf(id), 'status', '--porcelain') : 'gone'));

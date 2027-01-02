@@ -117,6 +117,13 @@ export async function asThePerson<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); } finally { person = false; }
 }
 
+let privileged = false;
+/** Runs `run` with the right to choose any permission mode, `bypassPermissions` included. */
+export async function asPrivileged<T>(run: () => Promise<T>): Promise<T> {
+  privileged = true;
+  try { return await run(); } finally { privileged = false; }
+}
+
 export async function call<T = Record<string, unknown>>(
   method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, as: string | null = owner.id,
 ): Promise<Reply<T>> {
@@ -126,7 +133,7 @@ export async function call<T = Record<string, unknown>>(
     app.use((req, _res, next) => {
       req.auth = {
         kind: person ? 'session' : 'api-token', user: person ? dbApi.getUserById(as) : null, isSuperadmin: false, actorId: as, missionId: null,
-        permissions: ['missions:read', 'missions:spawn'],
+        permissions: ['missions:read', 'missions:spawn', ...(privileged ? ['agents:privileged-config'] : [])],
       } as never;
       next();
     });
