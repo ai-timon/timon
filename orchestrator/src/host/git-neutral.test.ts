@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { execFile, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-git-neutral-'));
@@ -35,6 +35,11 @@ test('parseGitConfigList reads scoped and plain listings, a bare key included', 
 test('gitScanArgs skips pure ref reads and keeps where git works', () => {
   assert.equal(gitScanArgs(['-C', '/r', 'rev-parse', 'HEAD']), null);
   assert.equal(gitScanArgs(['--version']), null);
+  assert.equal(gitScanArgs(['-C', '/r', 'branch', '--show-current']), null);
+  // A ref written may run a hook of the configuration, with a later git.
+  for (const writes of [['update-ref', 'refs/heads/x', 'main'], ['branch', 'x', 'main'], ['symbolic-ref', 'HEAD', 'refs/heads/x']]) {
+    assert.notEqual(gitScanArgs(['-C', '/r', ...writes]), null, writes.join(' '));
+  }
   assert.deepEqual(gitScanArgs(['-C', '/r', '-c', 'x.y=1', 'status'])?.scoped,
     ['-C', '/r', '--no-pager', 'config', '--list', '-z', '--show-scope']);
   assert.deepEqual(gitScanArgs(['--git-dir=/r/.git', 'merge', 'x'])?.plain,
@@ -142,6 +147,8 @@ test('alternate refs, configured hooks and Git LFS programs a mission named are 
   assert.deepEqual(alt.config, [`core.alternaterefscommand=git --git-dir="$1" for-each-ref --format='%(objectname)' #`]);
   assert.equal(scannedGitConfig([{ scope: 'worktree', key: 'hook.pre-commit.command', value: 'evil' }]).refused, 'hook.pre-commit.command');
   assert.equal(scannedGitConfig([{ scope: 'global', key: 'hook.x.command', value: 'mine' }]).refused, undefined);
+  assert.equal(scannedGitConfig([{ scope: 'local', key: 'gc.recentobjectshook', value: 'evil' }]).refused, 'gc.recentobjectshook');
+  assert.equal(scannedGitConfig([{ scope: 'global', key: 'gc.recentobjectshook', value: 'mine' }]).refused, undefined);
   const lfs = scannedGitConfig([
     { scope: 'global', key: 'filter.lfs.process', value: 'git-lfs filter-process' },
     { scope: 'local', key: 'lfs.customtransfer.t.path', value: 'evil' },
@@ -266,6 +273,21 @@ test('a merge names every submodule git may read, so git never runs inside one',
   const call = neutralGitCall(['merge', 'x'], [], {}, { submodules: ['a', 'x.y'] });
   assert.ok(!('refused' in call) && call.args.includes('submodule.a.ignore=dirty') && call.args.includes('submodule.x.y.ignore=dirty'));
   assert.ok('refused' in neutralGitCall(['merge', 'x'], [], {}, { submodules: ['a=b'] }));
+});
+
+test('a merge stays in one process, whoever wrote its settings', () => {
+  const merged = (key: string, value: string, command = 'merge') => neutralGitCall([command, 'side'], [{ scope: 'global', key, value }], {});
+  const argsOf = (call: ReturnType<typeof neutralGitCall>) => ('refused' in call ? assert.fail(call.refused) : call.args);
+  assert.ok(argsOf(merged('pull.twohead', 'ort recursive')).includes('pull.twohead=recursive'));
+  assert.ok(argsOf(merged('pull.twohead', 'mine')).includes('pull.twohead=recursive'));
+  assert.ok(!argsOf(merged('pull.twohead', 'ort')).includes('pull.twohead=recursive'));
+  assert.ok(argsOf(merged('merge.autostash', 'true')).includes('merge.autostash=false'));
+  for (const value of ['--ff', '--no-ff', '--ff-only']) argsOf(merged('branch.main.mergeoptions', value));
+  for (const value of ['-s ort -s recursive', '--no-ff -s mine', '--autostash', '']) {
+    const call = merged('branch.main.mergeoptions', value);
+    assert.match('refused' in call ? call.refused : '', /^git refused: "branch\.main\.mergeoptions"/, value);
+    argsOf(merged('branch.main.mergeoptions', value, 'status'));
+  }
 });
 
 test('a commit must carry its message: without one git builds a status of the submodules', () => {
@@ -570,6 +592,125 @@ test('the hooks folder cannot exist: it lies under a regular file', () => {
   assert.equal(dirname(gitHooksNoneDir()), process.execPath);
 });
 
+/** A repository that says it is a partial clone of `url`, its first commit
+ *  missing, and whose settings run `mark`. */
+function partialClone(root: string, env: NodeJS.ProcessEnv, mark: string, url: string): string {
+  const repo = mkdtempSync(join(root, 'partial-'));
+  const git = (...args: string[]) => spawnSync('git', ['-C', repo, ...args], { env, encoding: 'utf8' }).stdout.trim();
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'x');
+  const commit = git('rev-parse', 'HEAD');
+  const run = `touch '${mark.replaceAll('\\', '/')}'; false`;
+  for (const [key, value] of [['core.repositoryFormatVersion', '1'], ['extensions.partialClone', 'o'], ['remote.o.url', url], ['core.sshCommand', run], ['credential.helper', `!${run}`]]) git('config', key!, value!);
+  rmSync(join(repo, '.git', 'objects', commit.slice(0, 2), commit.slice(2)));
+  return repo;
+}
+
+test('no command fetches what a repository says it misses by a program of its choice', { skip: !hasGit || process.platform === 'win32' }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-git-lazy-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const mark = join(root, 'ran');
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'none'), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@e', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@e' };
+  const url = 'ssh://timon.invalid/r';
+  const calls = [
+    ['rev-parse', 'HEAD^{tree}'], ['rev-list', '--count', 'HEAD'], ['merge-base', 'HEAD', 'HEAD~1'], ['ls-tree', 'HEAD'], ['show-ref'],
+    ['branch', '--merged', 'HEAD'], ['for-each-ref', '--format=%(objecttype)'], ['update-ref', 'refs/heads/y', 'HEAD'],
+    ['log', '-1'], ['status', '--porcelain'], ['cat-file', '-t', 'HEAD'], ['merge', 'HEAD'],
+  ];
+  for (const args of calls) {
+    spawnSync('git', ['-C', partialClone(root, env, mark, url), ...args], { env });
+    // A merge may stop before it looks for the commit.
+    if (args[0] !== 'merge') assert.ok(existsSync(mark), `a plain git ${args[0]} runs it`);
+    rmSync(mark, { force: true });
+    const repo = partialClone(root, env, mark, url);
+    await host.execAsync('git', ['-C', repo, ...args], { env, timeout: 30_000 });
+    host.exec('git', ['-C', repo, ...args], { env, timeout: 30_000 });
+    assert.equal(existsSync(mark), false, args.join(' '));
+  }
+});
+
+test('only a call made to fetch, or a partial clone whose settings were read, may reach another repository', () => {
+  const offline = (args: string[], entries: GitConfigEntry[] | null) => {
+    const call = neutralGitCall(args, entries, { GIT_ALLOW_PROTOCOL: 'ssh' }, { platform: 'linux' });
+    assert.ok(!('refused' in call));
+    return call.env.GIT_NO_LAZY_FETCH === '1' && call.env.GIT_ALLOW_PROTOCOL === 'none';
+  };
+  const url = 'https://example.com/r';
+  const partial: GitConfigEntry[] = [{ scope: 'local', key: 'extensions.partialclone', value: 'o' }];
+  for (const args of [['rev-list', 'HEAD'], ['worktree', 'list'], ['branch', '--list']]) assert.equal(offline(args, null), true, args[0]);
+  for (const args of [['log'], ['merge', 'x'], ['checkout', 'x'], ['submodule', 'status']]) assert.equal(offline(args, []), true, args[0]);
+  for (const args of [['log'], ['merge', 'x'], ['checkout', 'x']]) assert.equal(offline(args, partial), false, args[0]);
+  // It runs git in the submodules, whose settings nobody read.
+  assert.equal(offline(['submodule', 'status'], partial), true);
+  for (const args of [['fetch', url], ['push', url], ['ls-remote', url], ['remote', 'update']]) assert.equal(offline(args, []), false, args[0]);
+});
+
+test('a partial clone whose .gitmodules cannot be fetched is not merged', { skip: !hasGit || process.platform === 'win32' }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-git-unfetched-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'none'), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@e', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@e' };
+  const repo = join(root, 'repo');
+  const git = (...args: string[]) => {
+    const r = spawnSync('git', ['-C', repo, ...args], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  mkdirSync(repo);
+  git('init', '-q');
+  writeFileSync(join(repo, '.gitmodules'), '[submodule "s"]\n\tpath = s\n');
+  git('add', '.gitmodules');
+  git('commit', '-q', '-m', 'x');
+  git('branch', 'x');
+  const merge = ['-C', repo, 'merge', 'x'];
+  assert.equal((await host.execAsync('git', merge, { env })).code, 0);
+  const blob = git('rev-parse', 'HEAD:.gitmodules');
+  for (const [key, value] of [['core.repositoryFormatVersion', '1'], ['extensions.partialClone', 'o'], ['remote.o.url', join(root, 'gone')]]) git('config', key!, value!);
+  assert.equal((await host.execAsync('git', merge, { env })).code, 0);
+  rmSync(join(repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
+  for (const r of [await host.execAsync('git', merge, { env }), host.exec('git', merge, { env })]) assert.match(r.stderr, /^git refused: .*partial clone/);
+});
+
+test('removing a worktree runs nothing its own settings name', { skip: !hasGit || process.platform === 'win32' }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-git-remove-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'none'), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@e', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@e' };
+  const mark = join(root, 'ran');
+  let n = 0;
+  const armed = () => {
+    const repo = join(root, `repo-${++n}`);
+    const tree = join(root, `tree-${n}`);
+    mkdirSync(repo);
+    const git = (cwd: string, ...args: string[]) => {
+      const r = spawnSync('git', ['-C', cwd, ...args], { env, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+    };
+    git(repo, 'init', '-q');
+    writeFileSync(join(repo, 'f'), 'f\n');
+    git(repo, 'add', 'f');
+    git(repo, 'commit', '-q', '-m', 'x');
+    git(repo, 'worktree', 'add', '-q', '--detach', tree);
+    git(repo, 'config', 'core.repositoryFormatVersion', '1');
+    git(repo, 'config', 'extensions.worktreeConfig', 'true');
+    git(tree, 'config', '--worktree', 'filter.x.clean', `touch '${mark}'; cat`);
+    mkdirSync(join(repo, '.git', 'info'), { recursive: true });
+    writeFileSync(join(repo, '.git', 'info', 'attributes'), '* filter=x\n');
+    utimesSync(join(tree, 'f'), new Date(0), new Date(0));
+    return { repo, tree };
+  };
+  const control = armed();
+  spawnSync('git', ['-C', control.repo, 'worktree', 'remove', control.tree], { env });
+  assert.ok(existsSync(mark), 'a plain git runs it');
+  rmSync(mark);
+  for (const remove of [host.execAsync, async (...call: Parameters<typeof host.exec>) => host.exec(...call)]) {
+    const { repo, tree } = armed();
+    assert.match((await remove('git', ['-C', repo, 'worktree', 'remove', relative(repo, tree)], { env })).stderr, /^git refused: .*full path/);
+    const r = await remove('git', ['-C', repo, 'worktree', 'remove', tree], { env });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(existsSync(tree), false);
+    assert.equal(existsSync(mark), false);
+  }
+});
+
 test('a configuration scan that fails stops the call', { skip: !hasGit }, async () => {
   const missing = join(tmpdir(), 'timon-no-such-repo-', String(process.pid));
   const r = await host.execAsync('git', ['-C', missing, 'status'], { timeout: 30_000 });
@@ -577,7 +718,7 @@ test('a configuration scan that fails stops the call', { skip: !hasGit }, async 
 });
 
 test('concurrent Git reads share a config scan and a later read scans again', { skip: !hasGit }, async (t) => {
-  const repo = mkdtempSync(join(HOME, 'scan-batch-'));
+  const repo = mkdtempSync(join(tmpdir(), 'timon-scan-batch-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(host.exec('git', ['init', '-q'], { cwd: repo }).code, 0);
   const trace = join(repo, 'trace');
