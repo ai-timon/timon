@@ -195,6 +195,7 @@ async function mountCockpit(t: TestContext, project: string, given: Record<strin
   install('React', React);
 
   const { workspaceScope, sharedPinnedIslandsScope } = await import('@/lib/workspace-scope');
+  const { islandDisplayScope } = await import('@/components/islands/use-island-snapshot');
   const key = await workspaceScope(OWNER, VIEW, project);
   const pinnedScope = await sharedPinnedIslandsScope(OWNER);
   const rows = shared ?? new Map<string, unknown>();
@@ -212,6 +213,8 @@ async function mountCockpit(t: TestContext, project: string, given: Record<strin
     }
     const scope = url.searchParams.get('scope') ?? '';
     if (method === 'GET') { read.add(scope); return Response.json({ layout: rows.get(scope) ?? null }); }
+    // The view derived from the arrangement is published on a timer, which a slow machine lets fire: nobody's choice is in it.
+    if (scope.startsWith(islandDisplayScope(''))) return Response.json({ ok: true });
     writes.push({ method, scope });
     if (method === 'DELETE') rows.delete(scope);
     else rows.set(scope, (JSON.parse(String(init?.body)) as { layout: unknown }).layout);

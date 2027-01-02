@@ -239,6 +239,12 @@ export async function openRail(state: Daemon, props: Partial<Parameters<typeof M
       });
       await until(() => !!document.querySelector('[data-mission-view="archives"]'), 'the filter menu');
     },
+    async closeFilter() {
+      await React.act(async () => {
+        document.querySelector('[data-mission-view]')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      await until(() => !document.querySelector('[data-mission-view]'), 'the filter menu to close');
+    },
     async type(text: string) {
       const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
       const set = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!;
