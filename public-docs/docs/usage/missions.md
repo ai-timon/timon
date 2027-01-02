@@ -164,6 +164,10 @@ To read what two or three models answer to the same request, write it in the mes
 
 Each answer shows its model, its state and how long it took, and can be stopped on its own with **Stop**. A model that fails or has no quota left does not affect the others. Close the page and come back: the comparison is still there.
 
+Press **Keep this answer** under the one you prefer. Your request and that answer become an ordinary exchange of the conversation, and your next messages go to the model that wrote it. Models still writing are stopped. To read what the others said, press **See the other answers** under the kept answer, now or later.
+
+One answer can be kept per comparison, once it is finished. If you send or edit a message before choosing, the comparison stays readable where it is but its answers can no longer be kept: start a new one. Someone you share the conversation with for reading sees the kept exchange, not the other answers.
+
 Each model costs one request on its own subscription. They read the conversation and the agent's folder, but change no file and answer without the agent's memory or the web. The list only holds the models that can guarantee this.
 
 The button says why when a comparison cannot start: the conversation has no message yet, an answer is in progress, the message box is empty, or it holds an attachment or a reply, which are not sent to the compared models. It is not offered in a conversation shared with you for reading, nor in the small chats such as **Multichat**.
