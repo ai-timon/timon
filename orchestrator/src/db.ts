@@ -17,6 +17,7 @@ import { emitAccountChange } from './users/account-changes.js';
 import { closeUserConnections } from './users/live-connections.js';
 import { pluginActive } from './plugins/plugin-activity.js';
 import { isReadOnlySource } from './read-only-mark.js';
+import { notComparedSql } from './compare-missions.js';
 import Database from 'better-sqlite3';
 import { assertAccountWrite, mutationLicenseState } from './license/index.js';
 import { randomUUID } from 'node:crypto';
@@ -5455,7 +5456,7 @@ function missionListSql(whereSql: string, indexHint = ''): string {
             LEFT JOIN mission_span_totals pt ON pt.mission_id = p.id
            ORDER BY p.started_at DESC, p.id DESC`;
 }
-const listMissionsStmt = db.prepare(missionListSql(''));
+const listMissionsStmt = db.prepare(missionListSql(`WHERE ${notComparedSql('m.')}`));
 /**
  * The same page as `missionListSql`, same filter, order and LIMIT, with only
  * what picks the rows a chat rail shows first: id, start, latest activity
@@ -5477,7 +5478,7 @@ function missionHeadsSql(whereSql: string, indexHint = ''): string {
             LEFT JOIN mission_stats st ON st.mission_id = p.id
            ORDER BY p.started_at DESC, p.id DESC`;
 }
-const listMissionHeadsStmt = db.prepare(missionHeadsSql(''));
+const listMissionHeadsStmt = db.prepare(missionHeadsSql(`WHERE ${notComparedSql('m.')}`));
 /** One row of `listMissionHeads`: what orders a page and the rail. */
 export type MissionListHead = { id: string; started_at: number; last_event_at: number | null };
 /**
@@ -5507,7 +5508,7 @@ export function missionListQuery(
   // cap saturation read 100 "running" missions
   // where there were 11 (2026-08-22) — an ignored filter lies more efficiently than an
   // error.
-  const where: string[] = [];
+  const where: string[] = [notComparedSql('m.')];
   const params: unknown[] = [];
   if (agentNames) {
     // A mission of another project that wrote into this one is listed with it.
@@ -5553,7 +5554,7 @@ export function missionListQuery(
                   WHERE up.user_id = ? AND up.mission_id = m.id AND up.pinned_at IS NOT NULL)`);
     params.push(archivedFor);
   }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const whereSql = `WHERE ${where.join(' AND ')}`;
   // Forced, not left to the planner: without ANALYZE statistics it may still
   // prefer `idx_missions_task`, which visits the task's missions of every
   // account before the owner filter drops them; the scan time would then tell
@@ -5571,7 +5572,7 @@ const agentAttendedStmt = db.prepare(`SELECT 1 FROM missions m WHERE m.agent_nam
 const ACTIVE_MISSIONS_SQL =
   `SELECT id, agent_name, status, started_at, ended_at, source_channel, task_id
      FROM missions
-    WHERE (status = 'running' OR ended_at >= ?)`;
+    WHERE (status = 'running' OR ended_at >= ?) AND ${notComparedSql()}`;
 const listActiveMissionsStmt = db.prepare(ACTIVE_MISSIONS_SQL);
 const listActiveMissionsOwnedStmt = db.prepare(`${ACTIVE_MISSIONS_SQL} AND owner_user_id = ?`);
 // Missions started per agent and per day. The bucket is how many of the later
@@ -5584,7 +5585,7 @@ const MISSION_STARTS_BY_DAY_SQL =
         + (started_at >= @d4) + (started_at >= @d5) + (started_at >= @d6) AS day,
           COUNT(*) AS n
      FROM missions
-    WHERE started_at >= @d0`;
+    WHERE started_at >= @d0 AND ${notComparedSql()}`;
 const missionStartsByDayStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} GROUP BY agent_name, day`);
 const missionStartsByDayOwnedStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} AND owner_user_id = @owner GROUP BY agent_name, day`);
 // ───────────────────────────────────── INSERT OR REPLACE,
@@ -5596,6 +5597,7 @@ const missionStartsByDayOwnedStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} AND
 const lastActivityByAgentStmt = db.prepare(
   `SELECT agent_name, MAX(COALESCE(ended_at, started_at)) AS at
      FROM missions
+    WHERE ${notComparedSql()}
     GROUP BY agent_name`,
 );
 const latestResultPayloadStmt = db.prepare(
@@ -6069,7 +6071,8 @@ const deletePushDeliveriesForSubStmt = db.prepare(`DELETE FROM push_deliveries W
 
 // erase the others. ── web push prepared statements
 const activeMissionsStmt = db.prepare(
-  `SELECT id, agent_name, started_at FROM missions WHERE status = 'running' ORDER BY started_at DESC LIMIT 10`,
+  `SELECT id, agent_name, started_at FROM missions
+    WHERE status = 'running' AND ${notComparedSql()} ORDER BY started_at DESC LIMIT 10`,
 );
 const recentEventCountStmt = db.prepare(
   `SELECT COUNT(*) as n FROM events WHERE timestamp >= ?`,
@@ -6082,7 +6085,7 @@ const sparklineStmt = db.prepare(
 const activityByAgentStmt = db.prepare(
   `SELECT m.agent_name as agent, COUNT(e.id) as count
    FROM events e JOIN missions m ON e.mission_id = m.id
-   WHERE e.timestamp >= ?
+   WHERE e.timestamp >= ? AND ${notComparedSql('m.')}
    GROUP BY m.agent_name ORDER BY count DESC LIMIT 5`,
 );
 const taskCountsStmt = db.prepare(
@@ -6094,7 +6097,7 @@ const taskCountsStmt = db.prepare(
 // rotation) — we update the row rather
 const latestSessionStmt = db.prepare(
   `SELECT session_id FROM missions
-   WHERE agent_name = ? AND session_id IS NOT NULL
+   WHERE agent_name = ? AND session_id IS NOT NULL AND ${notComparedSql()}
      AND started_at > COALESCE((SELECT fenced_at FROM agent_session_fences WHERE agent_name = missions.agent_name), -1)
    ORDER BY started_at DESC LIMIT 1`,
 );
@@ -9641,7 +9644,7 @@ export const dbApi = {
     const fts = toMissionFtsQuery(opts.q);
     if (!fts) return [];
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
-    const where: string[] = ['f.text MATCH ?'];
+    const where: string[] = ['f.text MATCH ?', notComparedSql('m.')];
     const params: unknown[] = [fts];
     if (opts.agents) {
       if (!opts.agents.length) return [];
@@ -9692,7 +9695,7 @@ export const dbApi = {
     const prefix = opts.prefix.toLowerCase();
     if (!prefix) return [];
     const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
-    const where: string[] = ['m.id >= ?', 'm.id < ?'];
+    const where: string[] = ['m.id >= ?', 'm.id < ?', notComparedSql('m.')];
     const params: unknown[] = [prefix, `${prefix}\uffff`];
     if (opts.agents) {
       if (!opts.agents.length) return [];
@@ -9755,7 +9758,7 @@ export const dbApi = {
     const wanted = [...new Set(ids)].slice(0, 500);
     if (!wanted.length) return [];
     const owner = missionScopeSql(viewer, 'm.');
-    const where = `WHERE m.id IN (${wanted.map(() => '?').join(', ')})${owner.sql === '1=1' ? '' : ` AND ${owner.sql}`}`;
+    const where = `WHERE m.id IN (${wanted.map(() => '?').join(', ')}) AND ${notComparedSql('m.')}${owner.sql === '1=1' ? '' : ` AND ${owner.sql}`}`;
     return db.prepare(missionListSql(where)).all(...wanted, ...owner.params, wanted.length) as MissionListRow[];
   },
   /**
@@ -9775,7 +9778,7 @@ export const dbApi = {
     return db.prepare(
       `WITH page AS (
          SELECT m.id, m.agent_name, m.status, m.started_at, m.source_channel FROM missions m
-          WHERE m.agent_name = ? AND ${owner.sql} ${archive}
+          WHERE m.agent_name = ? AND ${notComparedSql('m.')} AND ${owner.sql} ${archive}
           ORDER BY m.started_at DESC
           LIMIT ?
        )
@@ -10130,7 +10133,7 @@ export const dbApi = {
   getLatestSessionForAgent(agentName: string, ownerUserId?: string | null): string | null {
     const row = (ownerUserId === undefined ? latestSessionStmt.get(agentName)
       : db.prepare(`SELECT session_id FROM missions WHERE agent_name = ? AND owner_user_id IS ?
-          AND session_id IS NOT NULL
+          AND session_id IS NOT NULL AND ${notComparedSql()}
           AND started_at > COALESCE((SELECT fenced_at FROM agent_session_fences WHERE agent_name = missions.agent_name), -1)
           ORDER BY started_at DESC LIMIT 1`).get(agentName, ownerUserId)) as
       { session_id: string } | undefined;
@@ -11675,7 +11678,7 @@ export const dbApi = {
     const activeMissions = (scopedMissions
       ? db.prepare(
           `SELECT id, agent_name, started_at FROM missions m
-            WHERE status = 'running' AND ${missionOwner.sql}
+            WHERE status = 'running' AND ${notComparedSql('m.')} AND ${missionOwner.sql}
             ORDER BY started_at DESC LIMIT 10`,
         ).all(...missionOwner.params)
       : activeMissionsStmt.all()) as {
@@ -11699,7 +11702,7 @@ export const dbApi = {
       ? db.prepare(
           `SELECT m.agent_name as agent, COUNT(e.id) as count
              FROM events e JOIN missions m ON e.mission_id = m.id
-            WHERE e.timestamp >= ? AND ${missionOwner.sql}
+            WHERE e.timestamp >= ? AND ${notComparedSql('m.')} AND ${missionOwner.sql}
             GROUP BY m.agent_name ORDER BY count DESC LIMIT 5`,
         ).all(todayMs, ...missionOwner.params)
       : activityByAgentStmt.all(todayMs)) as {

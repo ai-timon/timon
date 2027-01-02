@@ -664,6 +664,20 @@ export function resolvedPermissionModeFor(backend: string | null | undefined, mo
 }
 
 /**
+ * The mode of a launch that writes nothing and has nobody to ask (a one-shot, a
+ * compared mission). `plan` everywhere, except on a CLI that asks for approvals
+ * through Timon's bridge and honours `dontAsk` (Claude Code): there plan mode
+ * answers with Sonnet whatever `--model` says (2.1.340), so a Haiku summary cost
+ * about 29 times its price. `dontAsk` refuses every tool nobody allowed and keeps
+ * the requested model; the caller bounds the tools the launch is handed. A sandbox
+ * or protocol backend keeps `plan`: for it `dontAsk` would not mean read-only.
+ */
+export function promptlessPermissionMode(backend: { name: string; permissionModel: PermissionModel }): 'plan' | 'dontAsk' {
+  if (backend.permissionModel !== 'mcp-bridge') return 'plan';
+  return resolvedPermissionModeFor(backend.name, 'dontAsk') === 'dontAsk' ? 'dontAsk' : 'plan';
+}
+
+/**
  * The mode the daemon gives an agent it creates on `backend` without being told
  * one: `auto` where the provider has a judge behind it (it lists `auto`, or
  * lists nothing, as claude), else `acceptEdits`. Never `plan`: an agent seeded

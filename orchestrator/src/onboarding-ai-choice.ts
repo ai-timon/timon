@@ -8,6 +8,7 @@
  * Recorded, never read off the config: a choice may hold no model, like a seed.
  * A module of its own because the spawn path (`agent.ts`) reads it too.
  */
+import { isCompareMission } from './compare-missions.js';
 import { dbApi } from './db.js';
 
 /** `source.channel` of the setup conversation: the client hides its bootstrap turn by origin. */
@@ -52,7 +53,9 @@ export function forgetMainAgentAiChoice(): void {
   dbApi.deleteSetting(MAIN_AGENT_AI_CHOSEN_KEY);
 }
 
-/** Must this conversation stay on its AI, even out of quota? */
+/** Must this conversation stay on its AI, even out of quota? Always for a compared mission: another
+ *  model answering under the name of the chosen one would make the comparison a lie. */
 export function keepsChosenAi(mission: { source_channel: string | null }): boolean {
+  if (isCompareMission(mission)) return true;
   return mission.source_channel === SETUP_CHANNEL && mainAgentAiChosen();
 }

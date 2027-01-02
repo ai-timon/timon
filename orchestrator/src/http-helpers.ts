@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { channelReceipt, findChannelMission, serializeReceipt } from './channel-receipts.js';
 import { loadConfig, spawnAgent } from './agent.js';
+import { COMPARE_CHANNEL, COMPARE_CHANNEL_RESERVED } from './compare-missions.js';
 import { dbApi } from './db.js';
 import { expandSlashCommand } from './slash.js';
 import { delegationRefusal } from './delegation-guard.js';
@@ -173,6 +174,10 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
   if (previousMission) { res.status(200).json({ mission_id: previousMission, idempotent: true }); return; }
   if (body.trace_id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.trace_id)) {
     res.status(400).json(apiError('trace_id_invalid', 'trace_id must be a UUID'));
+    return;
+  }
+  if (body.source_channel === COMPARE_CHANNEL) {
+    res.status(400).json(apiError('invalid_body', COMPARE_CHANNEL_RESERVED));
     return;
   }
   const agent = body.agent_name ?? body.agent;
