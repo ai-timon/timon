@@ -281,6 +281,9 @@ export function fixedGitConfig(): string[] {
     'fetch.recurseSubmodules=false',
     'push.recurseSubmodules=no',
     'log.showSignature=false',
+    // The mere presence of `rr-cache` turns it on, and git then writes the
+    // conflicts it records there.
+    'rerere.enabled=false',
   ];
 }
 

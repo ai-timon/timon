@@ -6,7 +6,7 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -21,9 +21,12 @@ const { TimonConfigSchema } = await import('../config/schema.js');
 const { createGenericHost } = await import('./generic.js');
 const { gitReach } = await import('./git-place.js');
 const { scannedGitConfig } = await import('./git-neutral.js');
+const { refreshWorktreeBase } = await import('../worktree.js');
 
 const host = createGenericHost(TimonConfigSchema.parse({}));
 const needsGit = { skip: spawnSync('git', ['--version']).status !== 0 };
+/** 2.43 gives 2043. */
+const gitVersion = (([, major, minor]) => Number(major) * 1000 + Number(minor))(/(\d+)\.(\d+)/.exec(spawnSync('git', ['--version'], { encoding: 'utf8' }).stdout ?? '') ?? ['', '0', '0']);
 const needsLinks = { skip: needsGit.skip || process.platform === 'win32' };
 test.after(() => rmSync(USER_HOME, { recursive: true, force: true }));
 
@@ -195,6 +198,31 @@ test('a link in the git directory leads no write into the Timon home', needsLink
       mkdirSync(join(r, '.git', 'refs', 'tags', 'deep'), { recursive: true });
       symlinkSync(agents, join(r, '.git', 'refs', 'tags', 'deep', 'er'));
     }, ['update-ref', 'refs/tags/deep/er/new', 'main']],
+    ['refs that lead into the object store', (r) => {
+      const ab = join(r, '.git', 'objects', 'ab');
+      mkdirSync(ab, { recursive: true });
+      symlinkSync(agents, join(ab, 'evil'));
+      relink(r, 'refs/tags', join(r, '.git', 'objects'));
+    }, ['update-ref', 'refs/tags/ab/evil/new', 'main']],
+    ['refs that lead to the git directory', (r) => {
+      const ab = join(r, '.git', 'objects', 'ab');
+      mkdirSync(ab, { recursive: true });
+      symlinkSync(agents, join(ab, 'evil'));
+      relink(r, 'refs/tags', join(r, '.git'));
+    }, ['update-ref', 'refs/tags/objects/ab/evil/new', 'main']],
+    ['rr-cache/<id>/thisimage', (r) => {
+      const { id, folder } = recordedConflict(r);
+      relink(r, `rr-cache/${id}/thisimage`, VICTIM);
+      assert.ok(existsSync(join(folder, 'preimage')));
+    }, ['merge', '--no-edit', 'other']],
+    ['objects/pack/multi-pack-index', (r) => {
+      for (const branch of ['main', 'side']) {
+        const packed = spawnSync('git', ['-C', r, 'pack-objects', '-q', '--revs', join(r, '.git', 'objects', 'pack', 'pack')], { env, input: `${branch}\n` });
+        assert.equal(packed.status, 0);
+      }
+      for (const [key, value] of [['maintenance.incremental-repack.enabled', 'true'], ['maintenance.incremental-repack.auto', '-1'], ['maintenance.gc.enabled', 'false'], ['gc.autoDetach', 'false'], ['maintenance.autoDetach', 'false']]) plain(r, 'config', key!, value!);
+      relink(r, 'objects/pack/multi-pack-index', token);
+    }, ['commit', '-q', '--allow-empty', '-m', 'x']],
   ];
   for (const [what, plant, args] of cases) {
     const local = { ...env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'protocol.file.allow', GIT_CONFIG_VALUE_0: 'always' };
@@ -203,7 +231,8 @@ test('a link in the git directory leads no write into the Timon home', needsLink
     plain(trapped, 'pack-refs', '--all');
     plant(trapped);
     spawnSync('git', ['-C', trapped, ...args], { env: local });
-    assert.notEqual(picture(), kept, `${what}: a plain git writes there`);
+    // Shown on git 2.43: a later one may write its pack index another way.
+    if (!what.startsWith('objects/pack') || gitVersion <= 2043) assert.notEqual(picture(), kept, `${what}: a plain git writes there`);
 
     resetHome();
     const repo = repository();
@@ -219,6 +248,125 @@ test('a link in the git directory leads no write into the Timon home', needsLink
   const repo = repository();
   relink(repo, 'logs', shared);
   assert.equal((await run(repo, ['branch', 'new', 'main'])).code, 0);
+});
+
+/** Leaves in `rr-cache` the conflict that merging `other` into `main` gives, as
+ *  a mission would: made in the repository, then the merge undone. */
+function recordedConflict(repo: string): { id: string; folder: string } {
+  plain(repo, 'checkout', '-q', '-b', 'other', 'main');
+  writeFileSync(join(repo, 'f.txt'), 'chosen by the mission\n');
+  plain(repo, 'commit', '-qam', 'other');
+  plain(repo, 'checkout', '-q', 'main');
+  writeFileSync(join(repo, 'f.txt'), 'main moved\n');
+  plain(repo, 'commit', '-qam', 'main moved');
+  mkdirSync(join(repo, '.git', 'rr-cache'), { recursive: true });
+  assert.notEqual(spawnSync('git', ['-C', repo, 'merge', '--no-edit', 'other'], { env }).status, 0);
+  writeFileSync(join(repo, 'f.txt'), 'resolved\n');
+  plain(repo, 'rerere');
+  plain(repo, 'reset', '-q', '--hard', 'main');
+  const [id] = readdirSync(join(repo, '.git', 'rr-cache'));
+  return { id: id!, folder: join(repo, '.git', 'rr-cache', id!) };
+}
+
+test('bringing a task worktree up to date writes nothing through rr-cache', needsLinks, async () => {
+  const kept = resetHome();
+  const repo = repository();
+  const { folder } = recordedConflict(repo);
+  // `refreshWorktreeBase` takes no environment: the identity is the repository's.
+  plain(repo, 'config', 'user.name', 'T');
+  plain(repo, 'config', 'user.email', 't@example.com');
+  const tree = join(USER_HOME, `tree-${++n}`);
+  plain(repo, 'worktree', 'add', '-q', '-b', 'task', tree, 'main');
+  rmSync(join(folder, 'thisimage'), { force: true });
+  symlinkSync(VICTIM, join(folder, 'thisimage'));
+  const out = await refreshWorktreeBase(tree, 'other');
+  assert.equal(out.status, 'failed');
+  assert.match(out.status === 'failed' ? out.reason : '', /rr-cache.*link/);
+  assert.equal(picture(), kept);
+
+  // Without a link, the conflict is reported as ever and nothing is recorded.
+  rmSync(join(folder, 'thisimage'));
+  const before = picture(join(repo, '.git', 'rr-cache'));
+  assert.deepEqual(await refreshWorktreeBase(tree, 'other'), { status: 'conflict', base: 'other', files: ['f.txt'] });
+  assert.equal(picture(join(repo, '.git', 'rr-cache')), before);
+  // Proof that the attack is real: what a plain git does with the same link.
+  plain(tree, 'merge', '--abort');
+  symlinkSync(VICTIM, join(folder, 'thisimage'));
+  spawnSync('git', ['-C', tree, 'merge', '--no-edit', 'other'], { env });
+  assert.match(readFileSync(VICTIM, 'utf8'), /chosen by the mission/);
+});
+
+test('a folder of the git directory that cannot be listed is not taken for an empty one', { skip: needsLinks.skip || process.getuid?.() === 0 }, async () => {
+  const logs = (repo: string) => {
+    const folder = join(repo, '.git', 'logs');
+    rmSync(join(folder, 'HEAD'), { force: true });
+    symlinkSync(join(HOME, 'daemon-token'), join(folder, 'HEAD'));
+    chmodSync(folder, 0o311);
+    return folder;
+  };
+  const args = ['commit', '-q', '--allow-empty', '-m', 'x'];
+  const kept = resetHome();
+  const trapped = repository();
+  const hidden = logs(trapped);
+  spawnSync('git', ['-C', trapped, ...args], { env });
+  chmodSync(hidden, 0o755);
+  assert.notEqual(picture(), kept, 'a plain git writes there');
+
+  resetHome();
+  const repo = repository();
+  const folder = logs(repo);
+  const r = await run(repo, args);
+  chmodSync(folder, 0o755);
+  assert.match(r.stderr, /^git refused: "logs\/" .*cannot be read/);
+  assert.equal(picture(), kept);
+});
+
+test('git init makes no repository behind a link', needsLinks, async () => {
+  const fresh = join(HOME, 'agents', 'fresh');
+  const folder = () => {
+    const dir = join(USER_HOME, `new-${++n}`);
+    mkdirSync(dir);
+    return dir;
+  };
+  resetHome();
+  const trapped = folder();
+  symlinkSync(fresh, join(trapped, '.git'));
+  plain(trapped, 'init', '-q');
+  assert.equal(existsSync(fresh), true, 'a plain git makes one there');
+
+  const kept = resetHome();
+  const dir = folder();
+  symlinkSync(fresh, join(dir, '.git'));
+  for (const r of [await run(dir, ['init', '-q']), host.exec('git', ['init', '-q', '-b', 'main', dir], { cwd: USER_HOME, env })]) {
+    assert.match(r.stderr, /^git refused: /);
+  }
+  assert.equal(picture(), kept);
+  assert.equal((await run(folder(), ['init', '-q'])).code, 0);
+  assert.equal(host.exec('git', ['init', '-q', join(HOME, 'workspace', 'fresh')], { cwd: USER_HOME, env }).code, 0);
+});
+
+// Git LFS is not needed: the call is refused before git starts it.
+test('Git LFS is not sent to store files in the Timon home', needsLinks, async () => {
+  const kept = resetHome();
+  const lfs = { ...env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'filter.lfs.required', GIT_CONFIG_VALUE_0: 'false' };
+  const calls = [['status', '--porcelain'], ['commit', '-q', '--allow-empty', '-m', 'x'], ['checkout', '-q', 'side']];
+  const elsewhere = join(USER_HOME, 'lfs-store');
+  mkdirSync(elsewhere);
+  symlinkSync(join(HOME, 'agents'), join(elsewhere, 'objects'));
+  for (const storage of [join(HOME, 'agents'), '../../.timon/agents', elsewhere]) {
+    const repo = repository();
+    plain(repo, 'config', 'lfs.storage', storage);
+    for (const args of calls) assert.match((await run(repo, args, lfs)).stderr, /^git refused: Git LFS/, `${storage} ${args[0]}`);
+  }
+  const linked = repository();
+  symlinkSync(join(HOME, 'agents'), join(linked, '.git', 'lfs'));
+  for (const args of calls) assert.match((await run(linked, args, lfs)).stderr, /^git refused: .*lfs/, args[0]);
+  assert.equal(picture(), kept);
+
+  const shared = repository();
+  plain(shared, 'config', 'lfs.storage', join(USER_HOME, 'shared-lfs'));
+  mkdirSync(join(shared, '.git', 'lfs', 'objects'), { recursive: true });
+  for (const args of calls) assert.equal((await run(shared, args, lfs)).code, 0, args[0]);
 });
 
 test('a worktree is created and removed in the working folders only', needsGit, async () => {
