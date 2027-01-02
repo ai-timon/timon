@@ -6,7 +6,7 @@
  * another device shows the same thing; the stream only adds the words while
  * they are written.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { holdWhileVisible } from '@/lib/hidden-stream';
 import { useAfterConversation } from '@/lib/load-priority';
 import {
@@ -20,8 +20,15 @@ const PAINT_MS = 80;
 /** `EventSource.CLOSED`: the browser gave up, and will not come back alone. */
 const CLOSED = 2;
 
-/** The comparisons of `missionId` still waiting for a choice, and how to add the one just started. */
-export function usePendingComparisons(missionId: string | null): [readonly Comparison[], (started: Comparison) => void] {
+/**
+ * The comparisons of `missionId` still waiting for a choice, and how to add the
+ * one just started. `kept`: the ones the thread holds an answer of. They leave
+ * as the answer shows, and for good: editing it out of the
+ * thread does not bring a choice already made back.
+ */
+export function usePendingComparisons(
+  missionId: string | null, kept: ReadonlySet<string>,
+): [readonly Comparison[], (started: Comparison) => void] {
   const [held, setHeld] = useState<{ missionId: string | null; list: readonly Comparison[] }>({ missionId: null, list: [] });
   const ready = useAfterConversation();
   const add = useCallback((found: readonly Comparison[], owner: string) => setHeld((previous) => {
@@ -40,6 +47,11 @@ export function usePendingComparisons(missionId: string | null): [readonly Compa
     return () => { current = false; };
   }, [missionId, ready, add]);
   const addOne = useCallback((started: Comparison) => add([started], started.mission_id), [add]);
+  // Before the browser paints: the cards are never seen beside the exchange that replaces them.
+  useLayoutEffect(() => {
+    setHeld((now) => (now.list.some(({ group }) => kept.has(group))
+      ? { ...now, list: now.list.filter(({ group }) => !kept.has(group)) } : now));
+  }, [held, kept]);
   return [held.missionId === missionId ? held.list : [], addOne];
 }
 

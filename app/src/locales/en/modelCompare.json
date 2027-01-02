@@ -28,6 +28,9 @@
     },
     "askedFor": "Answers in place of {model}",
     "stop": "Stop",
+    "keep": "Keep this answer",
+    "seeOthers": "See the other answers",
+    "hideOthers": "Hide the other answers",
     "loadFailed": "Could not load this answer.",
     "retry": "Try again"
   }

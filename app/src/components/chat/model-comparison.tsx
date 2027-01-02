@@ -15,7 +15,10 @@ import { useWorkspaceWidth } from '@/hooks/use-workspace-width';
 import { useBackendCatalog } from '@/lib/backends';
 import { formatElapsed } from '@/lib/elapsed';
 import { t } from '@/lib/i18n';
-import { candidateName, isOpen, readAnswer, stopCandidate, type Candidate, type CandidateState, type Comparison } from '@/lib/model-comparison';
+import {
+  candidateName, CompareError, isOpen, readAnswer, readComparison, stopCandidate,
+  type Candidate, type CandidateState, type Comparison, type KeptFrom,
+} from '@/lib/model-comparison';
 import { cn } from '@/lib/utils';
 
 /** Under it, a column of text is cut into too many lines to be compared. */
@@ -29,15 +32,34 @@ const DOT: Record<CandidateState, Status> = {
   waiting: 'idle', writing: 'working', done: 'done', failed: 'blocked', stopped: 'idle', quota: 'blocked',
 };
 
-export function ModelComparison({ comparison: initial, onPainted }: {
+export function ModelComparison({ comparison: initial, without = null, onKeep, onPainted }: {
   comparison: Comparison;
+  /** The answer shown elsewhere: no card of its own. */
+  without?: string | null;
+  /** Has an answer join the conversation. Absent, the cards are only read. */
+  onKeep?: (comparison: Comparison, missionId: string) => Promise<void>;
   /** The answers changed height: the page keeps the thread at its end. */
   onPainted: () => void;
 }): ReactElement {
   const { comparison, readAt, live, refresh } = useLiveComparison(initial);
   const catalog = useBackendCatalog();
   const { width, measure } = useWorkspaceWidth(false);
-  const { candidates } = comparison;
+  const candidates = comparison.candidates.filter(({ mission_id }) => mission_id !== without);
+  const [keeping, setKeeping] = useState<string | null>(null);
+  /** The daemon found the conversation changed: it would refuse every answer. */
+  const [outdated, setOutdated] = useState(false);
+  const keepable = !!onKeep && comparison.kept === null && !outdated;
+  const keep = async (missionId: string) => {
+    setKeeping(missionId);
+    try {
+      await onKeep?.(comparison, missionId);
+    } catch (err) {
+      toast.error((err as Error).message);
+      if (err instanceof CompareError && err.code === 'compare_conversation_moved') setOutdated(true);
+    }
+    await refresh();
+    setKeeping(null);
+  };
   const [chosen, setChosen] = useState(candidates[0]!.mission_id);
   const names = candidates.map((candidate) => candidateName(catalog, candidate));
   const [sideBySide, setSideBySide] = useState(false);
@@ -68,7 +90,7 @@ export function ModelComparison({ comparison: initial, onPainted }: {
 
   return (
     <div ref={measure} className="flex w-full min-w-0 flex-col gap-3" role="group" aria-label={t('modelCompare.answers')}>
-      {!sideBySide && (
+      {!sideBySide && candidates.length > 1 && (
         <PillTabs
           aria-label={t('modelCompare.answers')}
           className="w-full"
@@ -92,6 +114,7 @@ export function ModelComparison({ comparison: initial, onPainted }: {
             // Hidden, not unmounted: what it read is still there when its tab comes back.
             hidden={!sideBySide && candidate.mission_id !== chosen}
             onStopped={refresh}
+            keep={keepable ? { busy: keeping === candidate.mission_id, blocked: keeping !== null, run: () => void keep(candidate.mission_id) } : null}
           />
         ))}
       </div>
@@ -99,7 +122,53 @@ export function ModelComparison({ comparison: initial, onPainted }: {
   );
 }
 
-function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped }: {
+/** How long the answers just opened may take to be drawn, and the thread be moved for them. */
+const OPENING_MS = 2_000;
+
+/** Under a kept answer: what the other models said, on demand. */
+export function OtherAnswers({ missionId, kept, className }: {
+  missionId: string;
+  kept: KeptFrom;
+  /** On the action alone: the answers take the whole width. */
+  className?: string;
+}): ReactElement {
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [loading, setLoading] = useState(false);
+  const block = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
+  const toggle = async () => {
+    if (comparison) { setComparison(null); return; }
+    setLoading(true);
+    try {
+      const found = await readComparison(missionId, kept.group);
+      if (!found.candidates.some(({ mission_id }) => mission_id !== kept.missionId)) throw new Error(t('apiErrors.compare_not_found'));
+      openedAt.current = Date.now();
+      setComparison(found);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  // Read from their start, even under the last message, where the thread would stay at its end.
+  const onPainted = useCallback(() => {
+    const opened = block.current;
+    if (!opened || Date.now() - openedAt.current > OPENING_MS) return;
+    // Taller than the thread, `nearest` would settle for their end.
+    const above = opened.getBoundingClientRect().top < (opened.closest('[data-chat-thread]')?.getBoundingClientRect().top ?? 0);
+    opened.scrollIntoView({ block: above ? 'start' : 'nearest' });
+  }, []);
+  return (
+    <div ref={block} className="flex w-full min-w-0 scroll-my-12 flex-col items-start gap-3">
+      <Button variant="ghost" size="sm" className={className} loading={loading} onClick={() => void toggle()}>
+        {t(comparison ? 'modelCompare.hideOthers' : 'modelCompare.seeOthers')}
+      </Button>
+      {comparison && <ModelComparison comparison={comparison} without={kept.missionId} onPainted={onPainted} />}
+    </div>
+  );
+}
+
+function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped, keep }: {
   candidate: Candidate;
   name: string;
   /** The model that was chosen, when another one answered. */
@@ -108,6 +177,8 @@ function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped }
   live: string;
   hidden: boolean;
   onStopped: () => Promise<void>;
+  /** `null`: the answer can no longer be kept. `blocked`: one of them is on its way. */
+  keep: { busy: boolean; blocked: boolean; run: () => void } | null;
 }): ReactElement {
   const { mission_id: missionId } = candidate;
   const open = isOpen(candidate);
@@ -168,9 +239,22 @@ function AnswerCard({ candidate, name, asked, elapsed, live, hidden, onStopped }
         </p>
       )}
       {/* The one action of the card, at the same height on every card. */}
-      {open && (
+      {(open || keep) && (
         <div className="mt-auto pt-1">
-          <Button className="w-full" loading={stopping} onClick={() => void stop()}>{t('modelCompare.stop')}</Button>
+          {open
+            ? <Button key="stop" className="w-full" loading={stopping} onClick={() => void stop()}>{t('modelCompare.stop')}</Button>
+            : keep && (
+              <Button
+                key="keep"
+                className="w-full"
+                loading={keep.busy}
+                // Until its whole text is read, and for good when it has none.
+                disabled={!keep.busy && (keep.blocked || state !== 'done' || !answer)}
+                onClick={keep.run}
+              >
+                {t('modelCompare.keep')}
+              </Button>
+            )}
         </div>
       )}
     </section>
