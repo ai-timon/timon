@@ -715,9 +715,11 @@ export function IslandWorkspaceView({
       target: where,
     }));
     const opened = openedTab(result.tree, clean, options.existing);
-    if (opened && chatPicker.current) selectTab(opened);
+    // This very opening may fold the screen into tabs: `chatPicker` only knows it after the next render.
+    if (opened && share !== undefined && swipeTabs && !fitsMinimums(result.tree, room(), box.gap, minOf)) setChatPick({ viewKey, tabId: opened });
+    else if (opened && chatPicker.current) selectTab(opened);
     return opened;
-  }, [resolve, types, narrow, apply, titleOf, selectTab, room, box.gap, minOf]);
+  }, [resolve, types, narrow, apply, titleOf, selectTab, swipeTabs, viewKey, room, box.gap, minOf]);
 
   const openRef = useRef(open);
   openRef.current = open;
