@@ -1,6 +1,7 @@
 /**
  * Comparing models: one request sent from a conversation to two or three models,
- * each answering in a read-only mission of its own (`compare-missions.ts`).
+ * each answering in a read-only mission of its own (`compare-missions.ts`), or
+ * working in its own copy of the project.
  *
  *   POST /api/missions/:id/compare               send the request to each model
  *   GET  /api/missions/:id/compare               the backends that can answer, and the conversation's comparisons
@@ -15,25 +16,32 @@
  * missions, and each state is read from what the mission recorded. It therefore
  * reads the same after a restart. Nothing is written in the conversation until an
  * answer is kept. Stopping one model goes through the routes that stop any mission.
+ *
+ * With `mode: 'work'` the models do the work instead of answering, each in a copy
+ * of the project of its own (`compare-copies.ts`).
  */
 import { randomUUID } from 'node:crypto';
 import type { IRouter, Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  adoptExchange, isRunning, killAgent, killAgentAndWait, missionTurnActive, planSwitchContext, renderSwitchContext,
-  spawnAgent, TurnInFlightError, turnPreparing, type SwitchContextMode,
+  adoptExchange, isRunning, killAgent, killAgentAndWait, missionTurnActive, missionWriteScope, planSwitchContext,
+  renderSwitchContext, spawnAgent, TurnInFlightError, turnPreparing, type SwitchContextMode,
 } from '../../agent.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { resolveLaunchBackend } from '../../backends/account-launch.js';
 import { catalogClaimsModel, promptlessPermissionMode } from '../../backends/catalog.js';
 import { asBackendName, backendForModel, backendNames, getBackend, type BackendName } from '../../backends/index.js';
 import { bus } from '../../bus.js';
-import { COMPARE_CHANNEL, compareMarkOf, isCompareMission, type CompareMark } from '../../compare-missions.js';
+import { copyChanges, copyDirective, copyFolder, copySource, createCopies, discardCopies, type CopySource } from '../../compare-copies.js';
+import {
+  COMPARE_CHANNEL, COMPARE_WORK_MODE, compareMarkOf, compareWorkOf, isCompareMission, type CompareMark, type CompareMode,
+} from '../../compare-missions.js';
 import { db, dbApi, type MissionRow } from '../../db.js';
+import { purgeMissionFiles, purgeMissionRows } from '../../mission-purge.js';
 import { lastTurnStatus } from '../../mission-return.js';
 import { missionBackend } from '../../mission-usage-limit.js';
 import { missionInTurn } from '../../mission-wait.js';
-import { comparedBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
+import { comparedBackendRefusal, comparedWorkRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
 import { messageTextOf } from '../../reply-to.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { buildBackendSwitchKickoff } from '../../summary.js';
@@ -51,6 +59,7 @@ const CompareBodySchema = z.object({
     backend: z.string().trim().min(1).max(100),
     model: z.string().trim().min(1).max(200),
   }).strict()).max(20),
+  mode: z.enum(['answer', 'work']).default('answer'),
 }).strict();
 
 const KeepBodySchema = z.object({ mission_id: z.string().trim().min(1).max(100) }).strict();
@@ -61,9 +70,9 @@ type Choice = { backend: BackendName; model: string };
 export type CandidateState = 'waiting' | 'writing' | 'done' | 'failed' | 'stopped' | 'quota';
 
 /** Why no comparison of this account can run on `backend`, `null` when one can. */
-function backendRefusal(backend: string, ownerUserId: string | null): string | null {
+function backendRefusal(backend: string, ownerUserId: string | null, mode: CompareMode): string | null {
   if (!asBackendName(backend)) return `backend ${backend} is not available`;
-  const refusal = comparedBackendRefusal(backend);
+  const refusal = mode === 'work' ? comparedWorkRefusal(backend) : comparedBackendRefusal(backend);
   if (refusal) return refusal;
   try {
     resolveLaunchBackend(backend, ownerUserId);
@@ -74,7 +83,9 @@ function backendRefusal(backend: string, ownerUserId: string | null): string | n
 }
 
 /** The choices as they will run, or the first reason to launch none of them. */
-function readChoices(asked: readonly { backend: string; model: string }[], ownerUserId: string | null): Choice[] | ApiErrorBody {
+function readChoices(
+  asked: readonly { backend: string; model: string }[], ownerUserId: string | null, mode: CompareMode,
+): Choice[] | ApiErrorBody {
   if (asked.length < MIN_MODELS || asked.length > MAX_MODELS) {
     return apiError('compare_model_count', `choose ${MIN_MODELS} or ${MAX_MODELS} models`);
   }
@@ -83,7 +94,8 @@ function readChoices(asked: readonly { backend: string; model: string }[], owner
   }
   const choices: Choice[] = [];
   for (const { backend, model } of asked) {
-    const refusal = backendRefusal(backend, ownerUserId);
+    const refusal = backendRefusal(backend, ownerUserId, mode);
+    if (refusal && mode === 'work') return apiError('compare_work_backend_refused', refusal, { detail: refusal });
     if (refusal) return apiError('compare_backend_refused', refusal, { detail: refusal });
     if (!catalogClaimsModel(backend, model) && backendForModel(model)) {
       return apiError('compare_model_refused', `model "${model}" does not belong to backend ${backend}`, { model, backend });
@@ -115,25 +127,57 @@ function lastMessageId(missionId: string): number {
   return last?.id ?? 0;
 }
 
-/** Launches every model at once. One that fails to start is a failed answer; the others go on. */
-async function launchAll(origin: MissionRow, message: string, choices: readonly Choice[]): Promise<string> {
+/** The copies could not be made: none is left, and no model was launched. */
+class CopiesFailedError extends Error {}
+
+/** One copy of the project per model, then the models in them. Whatever stops it, nothing of it stays. */
+async function launchInCopies(origin: MissionRow, message: string, choices: readonly Choice[], source: CopySource): Promise<string> {
+  const ids = choices.map(() => randomUUID());
+  const launched: Promise<unknown>[] = [];
+  try {
+    return await launchAll(origin, message, choices, { source, ids, launched });
+  } catch (err) {
+    for (const id of ids) await killAgentAndWait(id, { source: 'a comparison that could not start' });
+    // A launch still on its way would write its row again, or start in a folder being removed.
+    await Promise.all(launched);
+    for (const id of ids) {
+      await killAgentAndWait(id, { source: 'a comparison that could not start' });
+      if (purgeMissionRows(id)) purgeMissionFiles(id, origin.agent_name);
+    }
+    await discardCopies(source, ids);
+    throw err;
+  }
+}
+
+/**
+ * Launches every model at once. One that fails to start is a failed answer; the others go on.
+ * `work`: in a copy of the project each, `launched` being filled for the caller that cleans up.
+ */
+async function launchAll(
+  origin: MissionRow, message: string, choices: readonly Choice[],
+  work?: { source: CopySource; ids: readonly string[]; launched: Promise<unknown>[] },
+): Promise<string> {
   // Before the context is made: a summary takes time, and a message sent meanwhile is not in it.
   const through = lastMessageId(origin.id);
-  const { prompt, context } = await sharedPrompt(origin, message, choices);
+  const { prompt, context } = await sharedPrompt(origin, work ? message + copyDirective(work.source) : message, choices);
+  if (work) await createCopies(work.source, work.ids).catch((err: Error) => { throw new CopiesFailedError(err.message); });
   const group = randomUUID();
-  const launched: Promise<unknown>[] = [];
+  const launched: Promise<unknown>[] = work?.launched ?? [];
   const ids: string[] = [];
   for (const [index, { backend, model }] of choices.entries()) {
-    const missionId = randomUUID();
-    const mark: CompareMark = { group, origin: origin.id, index, context, through };
-    const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta: readOnlySourceMeta({ compare: mark }) }, {
+    const missionId = work?.ids[index] ?? randomUUID();
+    const mark: CompareMark = {
+      group, origin: origin.id, index, context, through, ...(work ? { work: { repo: work.source.repo, base: work.source.base } } : {}),
+    };
+    const meta = work ? { compare: mark } : readOnlySourceMeta({ compare: mark });
+    const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta }, {
       missionId,
       explicitResume: null,
       // The mode every turn of it runs in, whatever this row says later (`spawnTurn`).
-      permissionModeOverride: promptlessPermissionMode(getBackend(backend)),
+      permissionModeOverride: work ? COMPARE_WORK_MODE : promptlessPermissionMode(getBackend(backend)),
       backendOverride: backend,
       modelOverride: model,
-      cwdOverride: origin.cwd_override ?? undefined,
+      cwdOverride: work ? copyFolder(work.source, missionId) : origin.cwd_override ?? undefined,
       ownerUserId: origin.owner_user_id ?? null,
       remoteOrigin: dbApi.missionRemoteOrigin(origin.id),
       traceId: group,
@@ -209,11 +253,36 @@ function comparisonView(req: Request, origin: string, group: string) {
     mission_id: origin,
     message: first.mission.mission,
     context: first.mark.context,
+    mode: (first.mark.work ? 'work' : 'answer') satisfies CompareMode,
     started_at: first.mission.started_at,
     /** The mission whose answer joined the conversation, `null` while none did. */
     kept: candidates.find(({ mark }) => mark.kept)?.mission.id ?? null,
     candidates: candidates.map(({ mission }) => candidateView(mission)),
   };
+}
+
+/** `comparisonView`, with what each model at work changed in its copy (`null`: the copy cannot be read). */
+async function comparisonDetail(req: Request, origin: string, group: string) {
+  const view = comparisonView(req, origin, group);
+  if (!view || view.mode === 'answer') return view;
+  return {
+    ...view,
+    candidates: await Promise.all(view.candidates.map(async (candidate) => {
+      const mission = dbApi.getMission(candidate.mission_id);
+      const work = mission ? compareWorkOf(mission) : null;
+      return { ...candidate, changes: work ? await copyChanges(candidate.mission_id, work) : null };
+    })),
+  };
+}
+
+/** Whether the models can do the work here: the backends that could, and why none of them may. */
+async function workAvailability(origin: MissionRow) {
+  const backends = backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null, 'work') === null);
+  const source = await copySource(missionWriteScope(origin.id)?.cwd ?? null);
+  const none = 'no backend of this account can be kept in a copy of the project on this machine';
+  const reason = 'code' in source ? source
+    : backends.length === 0 ? apiError('compare_work_backend_refused', none, { detail: none }) : null;
+  return { available: reason === null, reason, backends };
 }
 
 /** What a model wrote in its last turn, every step of it, as its card showed it. */
@@ -242,6 +311,9 @@ function answerToKeep(req: Request, origin: string, group: string, missionId: st
   const candidates = candidatesOf(req, origin, group);
   const chosen = candidates.find(({ mission }) => mission.id === missionId);
   if (!chosen) throw new KeepRefusedError(404, apiError('compare_not_found', 'no such answer in a comparison of this conversation'));
+  if (chosen.mark.work) {
+    throw new KeepRefusedError(409, apiError('compare_work_keep_unavailable', 'the work of a model in its copy of the project cannot be kept yet'));
+  }
   if (candidates.some(({ mark }) => mark.kept)) {
     throw new KeepRefusedError(409, apiError('compare_already_kept', 'an answer of this comparison was already kept'));
   }
@@ -326,11 +398,12 @@ export function registerCompareRoutes(app: IRouter): void {
     if (!origin) return;
     const parsed = CompareBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError('invalid_body', 'expected { message, models: [{ backend, model }] } (message: 1 to 20000 characters)'));
+      res.status(400).json(apiError('invalid_body', 'expected { message, models: [{ backend, model }], mode?: "answer" | "work" } (message: 1 to 20000 characters)'));
       return;
     }
     if (rejectIfAgentDenied(req, res, origin.agent_name, 'launch')) return;
-    const choices = readChoices(parsed.data.models, origin.owner_user_id ?? null);
+    const { message, mode } = parsed.data;
+    const choices = readChoices(parsed.data.models, origin.owner_user_id ?? null, mode);
     if (!Array.isArray(choices)) {
       res.status(400).json(choices);
       return;
@@ -340,30 +413,42 @@ export function registerCompareRoutes(app: IRouter): void {
       res.status(409).json(apiError('turn_in_progress', 'a turn is in progress: wait for its end, or stop it, before comparing'));
       return;
     }
+    const source = mode === 'work' ? await copySource(missionWriteScope(origin.id)?.cwd ?? null) : null;
+    if (source && 'code' in source) {
+      res.status(409).json(source);
+      return;
+    }
     try {
-      const group = await launchAll(origin, parsed.data.message, choices);
+      const group = source
+        ? await launchInCopies(origin, message, choices, source)
+        : await launchAll(origin, message, choices);
       auditRequest(req, 'mission.compare', origin.id);
-      res.status(201).json(comparisonView(req, origin.id, group));
+      res.status(201).json(await comparisonDetail(req, origin.id, group));
     } catch (err) {
+      if (err instanceof CopiesFailedError) {
+        res.status(500).json(apiError('compare_work_failed', `the copies of the project could not be made: ${err.message}`, { detail: err.message }));
+        return;
+      }
       res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
     }
   });
 
-  app.get('/api/missions/:id/compare', (req, res) => {
+  app.get('/api/missions/:id/compare', async (req, res) => {
     const origin = conversation(req, res);
     if (!origin) return;
     const groups = new Map<string, number>();
     for (const { trace_id, started_at } of comparedMissions(origin)) groups.set(trace_id, started_at);
     res.json({
-      backends: backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null) === null),
+      backends: backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null, 'answer') === null),
       groups: [...groups].map(([group, started_at]) => ({ group, started_at })),
+      work: await workAvailability(origin),
     });
   });
 
-  app.get('/api/missions/:id/compare/:group', (req, res) => {
+  app.get('/api/missions/:id/compare/:group', async (req, res) => {
     const origin = conversation(req, res);
     if (!origin) return;
-    const view = comparisonView(req, origin.id, String(req.params.group ?? ''));
+    const view = await comparisonDetail(req, origin.id, String(req.params.group ?? ''));
     if (!view) {
       res.status(404).json(apiError('compare_not_found', 'no such comparison of this conversation'));
       return;

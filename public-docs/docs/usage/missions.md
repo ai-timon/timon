@@ -202,6 +202,29 @@ Follow an answer on its mission's stream, and stop it like any mission, with `DE
 
 Nothing starts if one choice is refused (400): fewer than two models or more than three, the same one twice, or a backend that cannot guarantee a read-only run. A conversation with a turn in progress answers 409, an anonymous request 401, and a mission that is not yours, or is only shared with you, 404.
 
+#### Letting each model do the work
+
+Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. Your project and the other copies are never written. Without `mode`, or with `"answer"`, the models answer read-only as above.
+
+Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits it freely and asks you for the rest, such as running a command: its permission requests reach you like those of any mission of yours, and a write outside its copy is refused. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
+
+Installed packages (`node_modules`) are not copied: they are links to those of your project. Each model is told not to install or rebuild packages in its copy, since that would change yours.
+
+Nothing is created when the work cannot start:
+
+| Code | Status | Why |
+| --- | --- | --- |
+| `compare_work_backend_refused` | 400 | On this machine, nothing can keep this backend in its copy, or it runs elsewhere. |
+| `compare_work_no_git` | 409 | The agent's folder is not tracked by git, or has no commit yet. |
+| `compare_work_unsaved` | 409 | The project has changes that are not committed: the copies would not hold them. |
+| `compare_work_disk` | 409 | Free disk space is under the floor Timon keeps (`TIMON_DISK_MIN_FREE_MB`). |
+| `compare_work_failed` | 500 | A copy could not be made. Those already made were removed. |
+
+- `GET /api/missions/<id>/compare` also gives `work`: `available`, the `backends` that can do the work, and `reason`, `null` or the `code` and `error` of what prevents it.
+- `GET /api/missions/<id>/compare/<group>` gives the `mode` of the comparison. In `work`, each candidate also has `changes`: `files`, `total` and `truncated`. Each file has its `path`, its `status` (`added`, `modified` or `deleted`) and the lines `added` and `removed`, `null` when they are not counted (a binary file, or a new file over 1 MB). New files count even before git follows them. At most 200 files are listed: `truncated` says when there are more, and `total` how many. `changes` is `null` when the copy cannot be read.
+
+A copy stays as long as its mission, restarts included. Deleting the conversation or the candidate's mission for good removes it, with the changes it holds. Keeping the work of a model is not possible yet: `keep` answers 409 (`compare_work_keep_unavailable`).
+
 ### Sharing a conversation
 
 On an installation with several accounts, a conversation is private to the person who started it: other members do not read it, even when they share its project, its Kanban card or its trace. Reading a card shows the card, its attachments and its state, never the conversation of the mission working on it, nor the approval card that mission waits on. An administrator whose permissions read every mission still does.
