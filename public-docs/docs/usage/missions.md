@@ -294,6 +294,7 @@ Nothing is created when the work cannot start:
 | `compare_work_backend_refused` | 400 | On this machine, nothing can keep this backend in its copy, or it runs elsewhere. |
 | `compare_work_no_git` | 409 | The agent's folder is not tracked by git, or has no commit yet. |
 | `compare_work_unsaved` | 409 | The project has changes that are not committed: the copies would not hold them. |
+| `compare_work_git_refused` | 409 | Timon leaves changes in this repository to [Git in a terminal](git.md#branches): its own configuration includes another file, for example. `params.detail` says what. |
 | `compare_work_disk` | 409 | Free disk space is under the floor Timon keeps (`TIMON_DISK_MIN_FREE_MB`). |
 | `compare_work_failed` | 500 | A copy could not be made. Those already made were removed. The reason is in the daemon's log. |
 
@@ -307,6 +308,7 @@ On top of the refusals above, `keep` changes nothing and leaves the copies where
 | Code | Status | Why |
 | --- | --- | --- |
 | `compare_work_unsaved` | 409 | The project has changes that are not committed. |
+| `compare_work_git_refused` | 409 | The repository became one Timon leaves to Git in a terminal since the copies were made: `params.detail` says why. |
 | `compare_work_conflict` | 409 | You and the model changed the same place, or a file git does not follow is in the way. `files` names them, 200 at most, and `params.count` says how many there are. Merging needs git 2.38 or later. |
 | `compare_work_not_a_file` | 409 | The work holds a git repository of its own, or a link that leaves the project: `params.path` names it. |
 | `compare_work_copy_gone` | 409 | The copy no longer exists, or was thrown away. |

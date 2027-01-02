@@ -149,6 +149,7 @@
     "compare_conversation_moved": "The conversation has changed since this comparison: start a new comparison.",
     "compare_work_no_git": "The models can only do the work in a project tracked by git, with at least one commit: each one gets a copy of it.",
     "compare_work_unsaved": "The project has changes that are not committed: commit them first, then try again.",
+    "compare_work_git_refused": "Timon does not change this repository, and wrote nothing in it: {detail}",
     "compare_work_disk": "There is not enough free disk space to make a copy of the project for each model.",
     "compare_work_backend_refused": "This provider cannot do the work in a comparison: {detail}",
     "compare_work_failed": "The copies of the project could not be made, and nothing was started. Try again.",

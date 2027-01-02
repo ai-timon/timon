@@ -147,6 +147,7 @@
     "compare_conversation_moved": "La conversation a changé depuis cette comparaison : lancez-en une nouvelle.",
     "compare_work_no_git": "Les modèles ne peuvent faire le travail que dans un projet suivi par git, avec au moins un commit : chacun en reçoit une copie.",
     "compare_work_unsaved": "Le projet a des changements qui ne sont pas dans un commit : faites d'abord un commit, puis réessayez.",
+    "compare_work_git_refused": "Timon ne modifie pas ce dépôt, et n'y a rien écrit : {detail}",
     "compare_work_disk": "Il n'y a pas assez de place sur le disque pour faire une copie du projet par modèle.",
     "compare_work_backend_refused": "Ce fournisseur ne peut pas faire le travail dans une comparaison : {detail}",
     "compare_work_failed": "Les copies du projet n'ont pas pu être faites, et rien n'a été lancé. Réessayez.",
