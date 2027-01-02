@@ -40,6 +40,10 @@
  *    limits stop it. Reading any process's RSS needs a per-OS source (/proc,
  *    libproc, the Win32 API) that plain node does not expose.
  *
+ * A strict equality that fails on a page element used to run into these limits,
+ * Node describing React's whole tree for the message: test-dom-assert-preload.mjs
+ * keeps that message short.
+ *
  * Every limit reads an env override (TIMON_TEST_*), so a slow machine can
  * breathe; none can be switched off, 0 included.
  *
@@ -70,6 +74,7 @@ import { ensureRoot, neutralTmpdir, ROOT_NAME } from './test-tmp.mjs';
 
 const MIN = 60_000;
 const RSS_PRELOAD = join(dirname(fileURLToPath(import.meta.url)), 'test-rss-preload.mjs');
+const DOM_ASSERT_PRELOAD = join(dirname(fileURLToPath(import.meta.url)), 'test-dom-assert-preload.mjs');
 const RSS_POLL_MS = 200;
 
 function envInt(name, fallback) {
@@ -314,6 +319,9 @@ function main() {
     // Named on a pipe too: Node 24's default there is spec, not TAP, and the
     // `# pass` / `# fail` lines agents and scripts read would be gone.
     `--test-reporter=${process.stdout.isTTY ? 'spec' : 'tap'}`,
+    // On the argv, which every test file's process inherits: a program a test
+    // spawns keeps Node's own assert.
+    '--import', pathToFileURL(DOM_ASSERT_PRELOAD).href,
     ...cfg.imports.flatMap((m) => ['--import', m]),
     ...flags,
     ...(explicit ? files : cfg.files),
