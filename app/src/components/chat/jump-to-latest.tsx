@@ -19,6 +19,10 @@ export function offersJumpToLatest(
   return box.scrollHeight - box.scrollTop - box.clientHeight > followSlack;
 }
 
+/** How long the heights keep moving once the thread has its new width: the
+ *  bubbles take theirs a frame or more after it. */
+const REFLOW_SETTLE_MS = 250;
+
 /**
  * The button that brings a reader who went up the thread back to its last
  * message. It floats over the bottom of the thread, centred on the reading
@@ -44,25 +48,39 @@ export function JumpToLatest({
   const [fresh, setFresh] = useState(false);
   /** Thread geometry when the reader left its end: growth below the viewport
    *  (`fromBottom` increases with `scrollHeight`) is new messages, whereas
-   *  older history prepended above keeps `fromBottom` unchanged. */
-  const leftAt = useRef<{ height: number; fromBottom: number } | null>(null);
+   *  older history prepended above keeps `fromBottom` unchanged. `last`: the
+   *  element of the last message. */
+  const leftAt = useRef<{ height: number; fromBottom: number; last: Element | null } | null>(null);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    let width = el.clientWidth;
+    let reflow: ReturnType<typeof setTimeout> | null = null;
     const measure = () => {
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        if (reflow !== null) clearTimeout(reflow);
+        reflow = setTimeout(() => { reflow = null; measure(); }, REFLOW_SETTLE_MS);
+      }
       const away = offersJumpToLatest(el, followSlack);
-      const fromBottom = el.scrollHeight - el.scrollTop;
+      const left = leftAt.current;
+      const now = {
+        height: el.scrollHeight,
+        fromBottom: el.scrollHeight - el.scrollTop,
+        last: el.firstElementChild?.lastElementChild ?? null,
+      };
+      leftAt.current = away ? now : null;
       if (!away) {
-        leftAt.current = null;
-        setFresh(false);
-      } else if (leftAt.current === null) {
-        leftAt.current = { height: el.scrollHeight, fromBottom };
-      } else if (el.scrollHeight > leftAt.current.height && fromBottom > leftAt.current.fromBottom) {
-        leftAt.current = { height: el.scrollHeight, fromBottom };
-        setFresh(true);
-      } else {
-        leftAt.current = { height: el.scrollHeight, fromBottom };
+        // Text wrapping again can bring the end near for a moment.
+        if (reflow === null) setFresh(false);
+      } else if (left !== null) {
+        // While the text wraps again the heights say nothing: only another
+        // last message does.
+        const arrived = reflow !== null
+          ? now.last !== left.last
+          : now.height > left.height && now.fromBottom > left.fromBottom;
+        if (arrived) setFresh(true);
       }
       setShown(away);
     };
@@ -76,6 +94,7 @@ export function JumpToLatest({
       for (const child of Array.from(el.children)) grow.observe(child);
     }
     return () => {
+      if (reflow !== null) clearTimeout(reflow);
       el.removeEventListener('scroll', measure);
       grow?.disconnect();
     };
