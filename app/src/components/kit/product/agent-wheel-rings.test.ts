@@ -359,6 +359,17 @@ test('100 TIMs, 40 projects, or none at all', async () => {
   await page.unmount();
 });
 
+test('the dots of a ring that turns fade in with the rest', async () => {
+  const five = [{ id: 'atlas', name: 'Atlas', agents: ['Alex', 'Sable', 'Cannelle', 'Indigo', 'Mousse'].map((name) => tim(name)) }];
+  const page = await wheel({ projects: five });
+  await page.click(page.fab());
+  const dots = page.document.querySelector('[data-kit-wheel] span.rounded-full.size-1')!.parentElement!;
+  const classes = dots.className;
+  // Before the assert: a wheel left open would fail the next test too.
+  await page.unmount();
+  assert.match(classes, /motion-safe:fade-in/, 'or they stand alone, before the ring and the faces');
+});
+
 test('press, wait, then drag: the button goes where it is let go, and nothing opens', async () => {
   const places: unknown[] = [];
   const page = await wheel({ onMove: (place) => { places.push(place); } });
