@@ -3282,7 +3282,7 @@ var rpc = object({
   params: optional(unknown())
 });
 var call = object({ name: string2(), arguments: optional(unknown()) });
-function serveMcp(router, path, server2, tools) {
+function serveMcp(router, path, server2, tools, instructions) {
   router.post(path, async (req, res) => {
     const request = rpc.safeParse(req.body);
     const id2 = request.success ? request.data.id ?? null : null;
@@ -3306,7 +3306,12 @@ function serveMcp(router, path, server2, tools) {
         }
         const supported = ["2025-11-25", "2025-06-18", "2025-03-26"];
         const protocolVersion = supported.includes(version2.data.protocolVersion) ? version2.data.protocolVersion : supported[0];
-        answer2({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: server2, version: "0.1.0" } });
+        answer2({
+          protocolVersion,
+          capabilities: { tools: {} },
+          serverInfo: { name: server2, version: "0.1.0" },
+          ...instructions ? { instructions } : {}
+        });
         return;
       }
       case "ping":
@@ -3961,6 +3966,10 @@ function createWorkstreamService(ctx, onChange) {
 }
 
 // src/workstreams/tools.ts
+var WORKSTREAM_INSTRUCTIONS = `Workstreams are the person's goals, shown on their screen. Nothing updates them but you:
+- As soon as you create a task or start a mission for a workstream, link it with workstream_link (root task only).
+- Each time linked work reports back, in the same turn as you account for it, call workstream_save: update nextAction and waitingOn, and validate the milestones actually reached, each with its proof. A finished task does not prove a milestone by itself.
+- Never close a workstream on your own judgment: workstream_close says when you may.`;
 var answer = (text2, isError = false) => ({ isError, content: [{ type: "text", text: text2 }] });
 function tool({ name: name2, description, readOnly }, input, run) {
   return {
@@ -4001,7 +4010,7 @@ function workstreamTools(service) {
     // WorkstreamSaved
     tool({
       name: "workstream_save",
-      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
+      description: "Create or change a workstream, validate a milestone with its proof, or propose the delivery. When linked work reports back, in the same turn: update nextAction and waitingOn, validate milestones really reached (a finished task alone proves none). Fields left out stay as they are. To close one, use workstream_close. state active reopens one an agent closed; only a person changes a delivery a person confirmed.",
       readOnly: false
     }, saveInput, (input) => service.save(input)),
     // WorkstreamDetail
@@ -4013,7 +4022,7 @@ function workstreamTools(service) {
     // WorkstreamDetail
     tool({
       name: "workstream_link",
-      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it.",
+      description: "Link a task, mission, series, TO DO idea or pull request to a workstream, or unlink it. Link work as soon as you create it, root task only.",
       readOnly: false
     }, linkInput, (input) => service.link(input))
   ];
@@ -4080,7 +4089,7 @@ async function apply(ctx) {
   const groups = provideMissionGroups(ctx, (request) => workstreams.placeMission(request));
   const workstreams = createWorkstreamService(ctx, (account) => groups.changed(account));
   registerWorkstreamRoutes(router, workstreams);
-  serveMcp(router, "/mcp/workstreams", workstreamServer, workstreamTools(workstreams));
+  serveMcp(router, "/mcp/workstreams", workstreamServer, workstreamTools(workstreams), WORKSTREAM_INSTRUCTIONS);
   await ctx.mcpServers.put(server, { name: "timon_jobs", transport: { type: "plugin", path: "/mcp" } });
   ctx.effect(() => async () => {
     await ctx.mcpServers.rm(server);
