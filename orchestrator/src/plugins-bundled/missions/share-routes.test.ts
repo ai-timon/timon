@@ -114,7 +114,7 @@ const call: Call = async (method, path, who, body) => {
 };
 
 const M = `/api/missions/${aliceMission}`;
-const READS = [M, `${M}/messages/1`, `${M}/spans`, `${M}/spans/none`, `${M}/media/none.png`];
+const READS = [M, `${M}/messages/1`, `${M}/spans`, `${M}/spans/none`, `${M}/media/none.png`, `${M}/tool-images/1/0/0`];
 
 /** The read routes answer 404 to `who` (existence hidden), whatever their own sub-resource. */
 async function cannotRead(who: string): Promise<void> {

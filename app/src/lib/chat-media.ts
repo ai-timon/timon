@@ -14,7 +14,7 @@
 import { t } from './i18n';
 
 export type ChatMediaKind = 'image' | 'video';
-export type ChatMediaSource = 'file' | 'url' | 'data' | 'generated';
+export type ChatMediaSource = 'file' | 'url' | 'data' | 'generated' | 'tool';
 
 export type ChatMediaBlock = {
   file: string;
@@ -23,6 +23,8 @@ export type ChatMediaBlock = {
   source: ChatMediaSource;
   caption?: string;
   host?: string;
+  /** Of an image of a tool call (`source: 'tool'`, `tool-images.ts`): who opened it, in words. */
+  origin?: string;
 };
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -78,6 +80,7 @@ export function parseGeneratedMedia(items: unknown): ChatMediaBlock[] {
 
 /** Where a block comes from, in words; also its name when it has no caption. */
 export function mediaProvenance(block: ChatMediaBlock): string {
+  if (block.origin) return block.origin;
   if (block.source === 'generated') return t('chatMedia.generated');
   if (block.source === 'url' && block.host) return t('chatMedia.fromHost', { host: block.host });
   return t(block.kind === 'video' ? 'chatMedia.video' : 'chatMedia.image');
@@ -100,10 +103,13 @@ export async function mediaIsServed(url: string): Promise<boolean> {
   }
 }
 
+/** The `file` of an image of a tool call: not one of ours, the place where its result keeps it. */
+const TOOL_IMAGE_FILE = /^tool-images\/\d+\/\d+\/\d+$/;
+
 /** Same-origin, through the Next proxy. `file` is validated, the mission id
  *  is encoded: nothing else enters the path. */
 export function chatMediaUrl(missionId: string, file: string): string {
-  return `/api/ui/missions/${encodeURIComponent(missionId)}/media/${encodeURIComponent(file)}`;
+  return `/api/ui/missions/${encodeURIComponent(missionId)}/${TOOL_IMAGE_FILE.test(file) ? file : `media/${encodeURIComponent(file)}`}`;
 }
 
 export function chatMediaDownloadUrl(missionId: string, file: string): string {

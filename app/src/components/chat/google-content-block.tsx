@@ -98,18 +98,37 @@ export function resetGoogleAccountNamesForTests(): void {
 /** setTimeout's ceiling (about 24.8 days): a later date is waited for in steps. */
 const MAX_TIMER = 2 ** 31 - 1;
 
+/** Draws the component again once `date` is past; null waits for nothing. */
+function useWakeAt(date: number | null): void {
+  const [woken, setWoken] = useState(0);
+  useEffect(() => {
+    if (date === null) return;
+    const timer = setTimeout(() => setWoken(Date.now()), Math.min(Math.max(0, date - Date.now()) + 50, MAX_TIMER));
+    return () => clearTimeout(timer);
+  }, [date, woken]);
+}
+
 /** The block's state, which turns to expired by itself when its date comes. */
 export function useGoogleContentState(mark: GoogleContentMark): { state: GoogleContentState; email: string | null } {
   const accounts = useGoogleAccountNames();
-  const [now, setNow] = useState(() => Date.now());
-  const state = googleContentState(mark, now, accounts);
-  const waitUntil = state.kind === 'live' ? state.expiresAt : null;
-  useEffect(() => {
-    if (waitUntil === null) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.min(Math.max(0, waitUntil - Date.now()) + 50, MAX_TIMER));
-    return () => clearTimeout(timer);
-  }, [waitUntil, now]);
+  const state = googleContentState(mark, Date.now(), accounts);
+  useWakeAt(state.kind === 'live' ? state.expiresAt : null);
   return { state, email: accounts ? accountOfMark(mark, accounts)?.email ?? null : null };
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * The items that may still be shown, those of no account included; one leaves by
+ * itself when its date comes. The accounts are only read when one names some.
+ */
+export function useLiveGoogleItems<T extends { google?: GoogleContentMark }>(items: readonly T[]): readonly T[] {
+  const marked = items.some((item) => item.google);
+  const accounts = useSyncExternalStore(marked ? subscribe : noSubscription, () => store.names, () => null);
+  const live = marked ? items.filter(({ google }) => !google || googleContentState(google, Date.now(), accounts).kind === 'live') : items;
+  const dates = marked ? live.flatMap(({ google }) => (google ? [google.expires_at] : [])) : [];
+  useWakeAt(dates.length ? Math.min(...dates) : null);
+  return live;
 }
 
 const SERVICE_ICON: Readonly<Record<GoogleContentService, LucideIcon>> = { gmail: Mail, calendar: CalendarDays, drive: HardDrive };

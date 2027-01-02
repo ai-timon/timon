@@ -43,6 +43,7 @@ import { missionRunsTask, missionTaskIds } from './mission-tasks.js';
 import { resolveMissionCwd } from './mission-cwd.js';
 import { isFileReadCall, noteToolCalls, noteToolResults, projectSeriesIds, writeTargetsOf, type WriteScope } from './cross-project-writes.js';
 import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
+import { markProducedImages } from './tool-images.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -384,6 +385,9 @@ export type RunningAgent = {
   /** Wall clock of the most recent turn boundary (turn started or `result`
    *  received). Drives the elapsed-time chip on the strip. */
   turnSince: number;
+  /** When the current turn opened. Unlike `turnSince`, a message that joins the
+   *  turn in progress does not move it. */
+  turnStartedAt: number;
   /** Where the turn budget (`REAP_TURN_MAX_MS`) of an autonomous mission counts
    *  from: the start of a turn Timon started, then the end of it. A turn the CLI
    *  opens by itself moves nothing, so that a chain of them shares one budget. */
@@ -3312,6 +3316,7 @@ async function spawnTurn(args: {
     // daemon's downtime as a hung or idle turn.
     turnActive: reattach ? reattach.turnActive : true,
     turnSince: Date.now(),
+    turnStartedAt: Date.now(),
     budgetSince: Date.now(),
     turnOpenedByTimon: reattach ? reattach.turnActive : true,
     rateLimited: false,
@@ -8279,6 +8284,7 @@ function openMissionSession(
         // one still owed must not leave in the middle of it.
         try { dbApi.openMissionTurn(missionId, false); } catch {}
         bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+        agent.turnStartedAt = Date.now();
       }
       agent.quotaTurnEnded = false;
       agent.turnActive = true;
@@ -8358,6 +8364,7 @@ function beginTurn(live: RunningAgent, origin?: UserEventOrigin | null): void {
   openTurn(live.missionId, origin, wasActive);
   live.turnActive = true;
   live.turnSince = Date.now();
+  if (!wasActive) live.turnStartedAt = live.turnSince;
   if (!wasActive) bus.publish({ kind: 'turn_started', missionId: live.missionId, at: live.turnSince });
   // Clear any rate-limit flag from a prior turn so a real crash on
   // this turn isn't misclassified as a throttle pause.
@@ -8587,7 +8594,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // Google's tool results carry their origin and deadline from the first write
   // on: the 30-day retention and a disconnect erase them by that mark.
   if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
-  else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
+  else if (type === 'user') {
+    stored = markGoogleToolResults(agent.missionId, stored);
+    stored = markProducedImages(agent.missionId, stored, agent.turnActive ? agent.turnStartedAt : null);
+  }
   // Before the row of the `result`: the last event of an ended turn stays its
   // `result` (the death autopsy reads it), and "repeated" looks at the previous one.
   // A turn we were cutting anyway is our gesture, not a silent agent.

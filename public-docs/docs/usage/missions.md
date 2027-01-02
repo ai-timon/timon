@@ -388,6 +388,8 @@ An enlarged image fills the window. Opened from a pack, it gives access to all i
 - **Move around a zoomed image** by dragging it, or with the arrow keys.
 - **Download** it from the top right corner, and close it with the cross or `Escape`.
 
+While an agent on Claude works, its last bubble also shows the images of the turn in two small piles: those it **viewed** (a photo it read, a screenshot of a page) and those it **created** (an image file made or changed during the turn, then opened by the agent). Click a pile to browse its images in the same window, with the name of each one and where it comes from. When the turn is over, the images it viewed fold under its tool calls, where you find them by opening the call; those it created stay in the bubble. An image the agent also shows you with `chat_show_media` is not repeated among those it created.
+
 The agent can show:
 
 - **a file of the mission**, by its absolute path inside the mission's working folder, outside any hidden folder (a name starting with `.`, such as `.git`). Images: PNG, JPEG, GIF, WebP, AVIF. Videos: MP4, WebM, MOV, Ogg. A refused path tells the agent why (`path_outside_roots`, `path_hidden_segment` or `not_found`), so it can move the file. A symlink that leads outside the working folder or into a hidden folder answers `not_found`, like a missing file;
@@ -407,6 +409,8 @@ When you invoke a skill with `/skill` in a follow-up message to an agent on Code
 Agents that expose their reasoning (opencode, Hermes, Codex, Copilot) show it as a collapsed **Reasoning** block above the answer.
 
 Images written inside a message, a note or an inbox item (Markdown `![…](…)`) are not loaded: their caption is shown instead, marked "Image not shown".
+
+From the API, `GET /api/missions/<id>/tool-images/<event>/<block>/<index>` returns one image an agent opened while it worked (a file it read, a screenshot). `<event>` is the id of the `user` event that holds the tool result, `<block>` the position of that `tool_result` in `message.content`, and `<index>` the position of the image in the result's `content`, both counted from 0. Anyone who can read the conversation can read it; an image read from Google is no longer served after its deadline. A `tool_result` that carries `timon_produced: true` shows a file created or changed during the same turn.
 
 ## Previewing files in the Files widget
 
