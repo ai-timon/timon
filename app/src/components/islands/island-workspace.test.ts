@@ -612,6 +612,27 @@ test('on a chat page with no room left, the content opened with a share is the o
   await w.act(() => { assert.ok(w.bus.openInIsland({ type: FAKE, params: { id: 'panel' } }, { edge: 'right', share: 0.32 })); });
   assert.equal(w.workspace().dataset.islandWorkspace, 'stacked');
   assert.ok(document.querySelector('[data-board="panel"]'), 'what was just asked for is on screen');
+  // And so is one that joins its island, whatever had the focus.
+  const beside = w.bus.islandTabsOnScreen().find((tab) => tab.content.params.id === 'panel')!.id;
+  await w.act(() => { assert.ok(w.bus.openInIsland({ type: FAKE, params: { id: 'second' } }, { edge: 'right', share: 0.32, beside })); });
+  assert.equal(document.querySelector('[data-board="panel"]'), null);
+  assert.ok(document.querySelector('[data-board="second"]'));
+});
+
+test('a content opened beside a tab joins its island, and that island alone gives its place back once empty', async (t) => {
+  const w = await mount(t);
+  await w.render(w.tree.defaultIslandTree(), true);
+  const islands = () => w.tree.collectLeaves(w.calls.at(-1)!.tree.root).map((leaf) => leaf.tabs.map((tab) => tab.content.params.id ?? 'page'));
+  const tabOf = (id: string) => w.bus.islandTabsOnScreen().find((tab) => tab.content.params.id === id)!.id;
+  const open = (id: string, beside?: string) => w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id } }, { edge: 'right', share: 0.3, beside }); });
+  await open('a');
+  await w.act(() => { w.bus.activateIslandTab(w.bus.islandTabsOnScreen()[0]!.id); });
+  await open('b', tabOf('a'));
+  assert.deepEqual(islands(), [['page'], ['a', 'b']], 'not where the focus was');
+  for (const id of ['a', 'b']) await w.act(() => { w.bus.closeIslandTab(tabOf(id)); });
+  assert.deepEqual(islands(), [['page']]);
+  await open('a', 'gone');
+  assert.deepEqual(islands(), [['page'], ['a']], 'a tab closed since: as without it');
 });
 
 test('the bus names the tab it opened, and re-targets it in place (TODO #819)', async (t) => {

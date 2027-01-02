@@ -5,10 +5,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  allLeaves, closeTab, collectLeaves, defaultIslandTree, HOST_ROUTE, insertAt, insertAtRoot, insertAtShare, layoutRects, readIslandTree, removeLeaf, resizeAt,
+  addTab, allLeaves, closeTab, collectLeaves, defaultIslandTree, HOST_ROUTE, insertAt, insertAtRoot, insertAtShare, layoutRects, readIslandTree, removeLeaf, resizeAt,
   type IslandTree,
 } from './island-tree';
-import { PINNED_PANEL } from './conversation-panels';
+import { GALLERY_PANEL, PINNED_PANEL, toggleConversationPanel } from './conversation-panels';
+import { announceIslandWorkspace } from './island-bus';
 
 const BOX = { x: 0, y: 0, width: 1380, height: 800 };
 const STAGE = { box: BOX, gap: 8, minOf: () => ({ width: 280, height: 160 }) };
@@ -40,6 +41,41 @@ test('opening and closing the pinned messages leaves every column as wide as bef
     }
     assert.deepEqual(widths(tree), before, edge);
   }
+});
+
+test('the two panels share one island, and its place comes back in every order of opening and closing', () => {
+  let tree = withColumns();
+  const before = widths(tree);
+  const tabs = () => allLeaves(tree).flatMap((leaf) => leaf.tabs);
+  const withdraw = announceIslandWorkspace({
+    open: (content, edge, _pinned, share, beside) => {
+      const host = allLeaves(tree).find((leaf) => leaf.tabs.some((tab) => tab.id === beside));
+      tree = host ? addTab(tree, host.id, content).tree
+        : insertAtShare(tree, leafOf(tree, HOST_ROUTE).id, edge as 'right', content, share!, STAGE).tree;
+      return true;
+    },
+    activate: () => assert.fail('both are reached by opening'),
+    close: (id) => { tree = closeTab(tree, id).tree; },
+  });
+  const press = (panel: typeof PINNED_PANEL) => toggleConversationPanel(panel, {
+    present: true, narrow: false, tabs: tabs(), front: allLeaves(tree).map((leaf) => leaf.active),
+  }, null);
+  try {
+    for (const [first, second] of [[PINNED_PANEL, GALLERY_PANEL], [GALLERY_PANEL, PINNED_PANEL]] as const) {
+      for (const closing of [[0, 1], [1, 0]] as const) {
+        press(first);
+        press(second);
+        const island = leafOf(tree, second.type);
+        assert.deepEqual(island.tabs.map((tab) => tab.content.type), [first.type, second.type]);
+        assert.equal(island.active, island.tabs[1]!.id, 'the one just asked for is in front');
+        for (const i of closing) tree = closeTab(tree, island.tabs[i]!.id).tree;
+        assert.deepEqual(widths(tree), before, `${first.key} first, tab ${closing[0]} closed first`);
+      }
+    }
+    press(GALLERY_PANEL);
+    press(GALLERY_PANEL);
+    assert.deepEqual(widths(tree), before, 'the same button closes it');
+  } finally { withdraw(); }
 });
 
 test('an arrangement stored with the panel open gives the place back too', () => {

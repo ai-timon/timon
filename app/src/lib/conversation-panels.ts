@@ -20,7 +20,10 @@ const panel = (key: string, share: number): ConversationPanel => ({ key, type: `
 /** A short list beside the conversation, which keeps most of the room: about 340 px on a 1440 px screen. */
 export const PINNED_PANEL = panel('pinned-messages', 0.32);
 
-const PANELS: readonly ConversationPanel[] = [PINNED_PANEL];
+/** Wider: two columns of pictures. */
+export const GALLERY_PANEL = panel('gallery', 0.38);
+
+const PANELS: readonly ConversationPanel[] = [PINNED_PANEL, GALLERY_PANEL];
 
 // Same rule as a mission of `@timon/missions:chat` (`chat-island-params.ts`).
 const MISSION = /^[A-Za-z0-9_.:-]{1,128}$/;
@@ -45,10 +48,16 @@ export function conversationPanelShown(which: ConversationPanel, bus: IslandBusS
   return open !== null && bus.front?.includes(open.id) === true;
 }
 
-/** Opens the panel beside the chat, brings it forward when another tab hides it, closes it when it is in front. */
+/**
+ * Opens the panel beside the chat, or in the island of another panel of that
+ * conversation; brings it forward when another tab hides it, closes it when it is in front.
+ */
 export function toggleConversationPanel(which: ConversationPanel, bus: IslandBusSnapshot, missionId: string | null): void {
   const open = tabOf(which, bus, missionId);
-  if (!open) openInIsland({ type: which.type, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right', share: which.share });
+  if (!open) {
+    const beside = PANELS.map((other) => tabOf(other, bus, missionId)).find((tab) => tab !== null)?.id;
+    openInIsland({ type: which.type, params: { missionId } }, { edge: bus.narrow ? 'center' : 'right', share: which.share, beside });
+  }
   else if (conversationPanelShown(which, bus, missionId)) closeIslandTab(open.id);
   else activateIslandTab(open.id);
 }

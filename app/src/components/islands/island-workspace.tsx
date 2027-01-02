@@ -670,7 +670,7 @@ export function IslandWorkspaceView({
     return { x: 0, y: 0, width: Math.max(0, (frame?.clientWidth ?? 0) - nav - box.gap), height: Math.max(0, (frame?.clientHeight ?? 0) - box.gap) };
   }, [box]);
 
-  const open = useCallback((content: IslandContent, edge: DropRegion | 'float', pinned = false, share?: number): TabId | null => {
+  const open = useCallback((content: IslandContent, edge: DropRegion | 'float', pinned = false, share?: number, beside?: TabId): TabId | null => {
     const resolved = resolve(content);
     const type = types.get(content.type);
     if (!resolved || !type) return null;
@@ -683,7 +683,8 @@ export function IslandWorkspaceView({
       : (collectLeaves(current.root).find((leaf) => leaf.tabs.some((x) => x.content.type === HOST_ROUTE)) ?? collectLeaves(current.root)[0]!).id;
     // A content that belongs with others (a terminal of the same scope) joins their island.
     const groupKey = type.options.groupBy;
-    const group = groupKey && (edge === 'float' || edge === 'center')
+    const group = beside ? allLeaves(current).find((leaf) => leaf.tabs.some((x) => x.id === beside))
+      : groupKey && (edge === 'float' || edge === 'center')
       ? allLeaves(current).find((leaf) => leaf.tabs.some((x) => x.content.type === clean.type && x.content.params[groupKey] === clean.params[groupKey]))
       : undefined;
     let result: IslandResult;
@@ -726,7 +727,7 @@ export function IslandWorkspaceView({
   const viewKeyRef = useRef(viewKey);
   viewKeyRef.current = viewKey;
   const handle = useMemo<IslandWorkspaceHandle>(() => ({
-    open: (content, edge, pinned, share) => openRef.current(content, edge, pinned, share) !== null,
+    open: (content, edge, pinned, share, beside) => openRef.current(content, edge, pinned, share, beside) !== null,
     openTab: (content, edge, pinned) => openRef.current(content, edge, pinned),
     setParams: (tabId, params) => setParamsRef.current(tabId, params) === null,
     activate: selectTab,

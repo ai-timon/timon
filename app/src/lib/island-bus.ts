@@ -19,8 +19,9 @@ export type IslandWorkspaceHandle = {
    * Opens a content against `edge` of the focused island, in a tab of it
    * (`center`), or in a popup of its own (`float`). `share`: the part of the
    * focused island's place it takes against an edge, half of it by default.
+   * `beside`: an open tab whose island it joins instead, wherever that is.
    */
-  open(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean, share?: number): boolean;
+  open(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean, share?: number, beside?: TabId): boolean;
   /** `open`, naming the tab that shows the content (a new one, or the open one moved), `null` when refused. */
   openTab?(content: IslandContent, edge: DropRegion | 'float', pinned?: boolean): TabId | null;
   /**
@@ -105,9 +106,9 @@ export function islandWorkspaceReady(): boolean {
  */
 export function openInIsland(
   content: IslandContent,
-  { edge = 'right', pinned = false, share }: { edge?: DropRegion | 'float'; pinned?: boolean; share?: number } = {},
+  { edge = 'right', pinned = false, share, beside }: { edge?: DropRegion | 'float'; pinned?: boolean; share?: number; beside?: TabId } = {},
 ): boolean {
-  return handle ? handle.open(content, edge, pinned, share) : false;
+  return handle ? handle.open(content, edge, pinned, share, beside) : false;
 }
 
 /**
