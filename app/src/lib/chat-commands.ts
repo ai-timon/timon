@@ -37,6 +37,11 @@ export function commandReceipt(body: unknown): { name: string; message: string |
   return { name: command.name, message: typeof command.message === 'string' && command.message ? command.message : null };
 }
 
+/** What the person reads of a command that ran. */
+export function receiptText({ name, message }: { name: string; message: string | null }): string {
+  return message ? `/${name} · ${message}` : t('chatPage.commandDone', { name });
+}
+
 /** The command broke: nothing was sent, and the text goes back to the person. */
 export function isCommandFailure(body: unknown): boolean {
   return (body as { code?: unknown } | null)?.code === 'chat_command_failed';

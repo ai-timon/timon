@@ -384,7 +384,7 @@ import { CompactionTrace } from '@/components/chat/compaction-trace';
 import { chatHref } from '@/lib/chat-island-params';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { apiErrorMessage } from '@/lib/api-error';
-import { commandReceipt, commandRows, isCommandFailure, type ChatCommand } from '@/lib/chat-commands';
+import { commandReceipt, commandRows, isCommandFailure, receiptText, type ChatCommand } from '@/lib/chat-commands';
 import { isFenceRefusal } from '@/lib/mission-isolation';
 
 // Cards a few messages only carry, and the model dialog: fetched when one is
@@ -5148,10 +5148,9 @@ export function ChatClient({
   function noteCommand(body: unknown): boolean {
     const receipt = commandReceipt(body);
     if (!receipt) return false;
-    const { name, message } = receipt;
     setMessages((m) => [...m, {
       id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '',
-      notice: message ? `/${name} · ${message}` : i18n('chatPage.commandDone', { name }),
+      notice: receiptText(receipt),
     }]);
     return true;
   }
