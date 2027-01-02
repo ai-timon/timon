@@ -221,7 +221,8 @@ function WorkFoot({ discarded, discarding, blocked, onDiscard }: {
         {t(discarded ? 'modelCompare.work.discarded' : 'modelCompare.work.untouched')}
       </p>
       {!discarded && (
-        <Button variant="ghost" loading={discarding} disabled={blocked} onClick={() => { asked.current = true; onDiscard(); }}>
+        // Out by its own margin: alone on its line, its words start under those above.
+        <Button variant="ghost" className="-ms-4" loading={discarding} disabled={blocked} onClick={() => { asked.current = true; onDiscard(); }}>
           {t('modelCompare.work.discard')}
         </Button>
       )}
