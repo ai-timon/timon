@@ -34,6 +34,10 @@ Timon leaves two kinds of repository for you to change with Git in a terminal, a
 
 Timon also runs no Git command that reads settings in a repository whose own configuration loads a file under a condition (`includeIf` in its `.git/config`), and a message says so. Put that setting in your own `~/.gitconfig`, where Timon accepts it. This needs Git 2.26 or later: an older Git does not say which file a setting comes from.
 
+When a repository's own configuration includes another file (`include.path` in its `.git/config`, often `../.gitconfig`), Timon still shows its state, its branches and its history, but runs no Git command that changes it: no switch, no fetch or push, no commit, no merge, and no worktree for a Kanban task. Set the same file in your own `~/.gitconfig` instead, under `[include]`, and everything works. Timon also leaves to a terminal a repository whose `.git/config` is a symbolic link, as the `repo` tool of Android and `git-new-workdir` make them, and one whose Git folder has another name than `.git` and sits among the project's files.
+
+A merge by Timon puts no uncommitted change aside (`merge.autostash`): when one is in the way, the merge stops and says so.
+
 ### Several repositories in one project
 
 A project folder can hold more than one Git repository: a notes repository nested inside the project and ignored by it, for instance. The widget finds, besides the project's own repository, every first-level folder that is a repository the project ignores, and every repository folder listed in the project's `.worktreelinks` file.

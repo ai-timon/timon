@@ -275,6 +275,21 @@ test('a merge names every submodule git may read, so git never runs inside one',
   assert.ok('refused' in neutralGitCall(['merge', 'x'], [], {}, { submodules: ['a=b'] }));
 });
 
+test('a merge stays in one process, whoever wrote its settings', () => {
+  const merged = (key: string, value: string, command = 'merge') => neutralGitCall([command, 'side'], [{ scope: 'global', key, value }], {});
+  const argsOf = (call: ReturnType<typeof neutralGitCall>) => ('refused' in call ? assert.fail(call.refused) : call.args);
+  assert.ok(argsOf(merged('pull.twohead', 'ort recursive')).includes('pull.twohead=recursive'));
+  assert.ok(argsOf(merged('pull.twohead', 'mine')).includes('pull.twohead=recursive'));
+  assert.ok(!argsOf(merged('pull.twohead', 'ort')).includes('pull.twohead=recursive'));
+  assert.ok(argsOf(merged('merge.autostash', 'true')).includes('merge.autostash=false'));
+  for (const value of ['--ff', '--no-ff', '--ff-only']) argsOf(merged('branch.main.mergeoptions', value));
+  for (const value of ['-s ort -s recursive', '--no-ff -s mine', '--autostash', '']) {
+    const call = merged('branch.main.mergeoptions', value);
+    assert.match('refused' in call ? call.refused : '', /^git refused: "branch\.main\.mergeoptions"/, value);
+    argsOf(merged('branch.main.mergeoptions', value, 'status'));
+  }
+});
+
 test('a commit must carry its message: without one git builds a status of the submodules', () => {
   assert.ok('refused' in neutralGitCall(['-C', '/r', 'commit', '-a'], [], {}));
   assert.ok('refused' in neutralGitCall(['commit', '--amend'], [], {}));
