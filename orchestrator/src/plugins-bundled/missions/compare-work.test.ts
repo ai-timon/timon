@@ -334,11 +334,8 @@ test('an agent working in a folder of the project works in the same folder of it
   assert.equal(launchOf(id).opts.cfg.cwd, join(copyOf(id), 'src'));
 });
 
-test('the work of a model cannot be kept yet, and a comparison stays its owner\'s', async () => {
+test('a comparison at work stays its owner\'s', async () => {
   const { origin, ids, group } = await underWay();
-  answer(ids[0]);
-  const keep = await call('POST', `/api/missions/${origin}/compare/${group}/keep`, { mission_id: ids[0] });
-  assert.deepEqual([keep.status, keep.json.code], [409, 'compare_work_keep_unavailable']);
   const body = { message: 'Rename the app.', models: PAIRS, mode: 'work' };
   const before = copiesLeft();
   for (const [as, status] of [[null, 401], [other.id, 404]] as const) {

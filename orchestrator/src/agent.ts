@@ -4893,6 +4893,12 @@ export type AdoptedExchange = {
   events: readonly { type: 'user' | 'assistant' | 'result'; payload: object }[];
   /** Last word of the caller, inside the transaction that writes: a throw leaves everything as it was. */
   claim: () => void;
+  /**
+   * What must happen right before the exchange is written, with the conversation
+   * held and its process stopped. A throw gives it up; what it returns undoes it
+   * if the exchange cannot be written after all.
+   */
+  before?: () => Promise<() => Promise<void>>;
 };
 
 /**
@@ -4903,7 +4909,7 @@ export type AdoptedExchange = {
  * for the same reason, as `rewindMissionTo` does.
  * Throws `TurnInFlightError` while a turn runs or is being prepared.
  */
-export async function adoptExchange(missionId: string, { backend, model, events, claim }: AdoptedExchange): Promise<void> {
+export async function adoptExchange(missionId: string, { backend, model, events, claim, before }: AdoptedExchange): Promise<void> {
   const live = running.get(missionId);
   if (live?.turnActive || turnPreparing(missionId) || turnRetryAwaited(missionId) || compactionHook?.isActive(missionId)) {
     throw new TurnInFlightError('a turn is in progress — wait for it to finish (or stop it) first');
@@ -4930,7 +4936,8 @@ export async function adoptExchange(missionId: string, { backend, model, events,
       : model && model !== previousModel
         ? [{ type: 'model_switch', payload: { type: 'model_switch', model, previous_model: previousModel, status: 'next_turn', backend } }]
         : [];
-    const written = db.transaction(() => {
+    const undo = await before?.();
+    const write = db.transaction(() => {
       claim();
       const rows = [...notice, ...events].map(({ type, payload }) => ({ type, payload, row: dbApi.insertEvent(missionId, type, payload) }));
       replaceMissionLaunch(missionId, backend, m.owner_user_id);
@@ -4941,7 +4948,14 @@ export async function adoptExchange(missionId: string, { backend, model, events,
       // How the previous turn ended (a quota, a stop) says nothing of this answer.
       dbApi.setMissionInterrupted(missionId, null);
       return rows;
-    })();
+    });
+    let written: ReturnType<typeof write>;
+    try {
+      written = write();
+    } catch (err) {
+      await undo?.();
+      throw err;
+    }
     // Once committed: an open thread never shows an exchange that was rolled back.
     for (const { type, payload, row } of written) {
       bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload, id: row.id });

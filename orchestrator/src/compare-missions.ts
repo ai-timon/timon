@@ -28,6 +28,10 @@ export type CompareMark = {
   through: number;
   /** This answer is the one kept in the conversation. */
   kept?: true;
+  /** With `kept`, for a model that did the work: how many of its files arrived in the project. */
+  applied?: number;
+  /** The copies of this comparison are given up: nothing of them can be kept, and one still there is being removed. */
+  discarded?: true;
   /** Set when the model does the work, in a copy of the project of its own; absent when it only answers. */
   work?: CompareWork;
 };
@@ -37,6 +41,8 @@ export type CompareMode = 'answer' | 'work';
 
 /** Where the copy of a working candidate comes from. Its folder and its branch follow from the mission's id. */
 export type CompareWork = {
+  /** Top folder of the project the copy was made from: where a kept result goes, wherever the agent works by then. */
+  root: string;
   /** The git directory of the project, shared with the copy. */
   repo: string;
   /** The commit the copy was made from. */

@@ -47,8 +47,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadConfig } from './agent.js';
 import { chainTasksOf } from './chain-code.js';
-import { compareCopyBranch, compareCopyMission } from './compare-missions.js';
-import { dbApi, type TaskRow } from './db.js';
+import { discardCopyOf } from './compare-copies.js';
+import { compareCopyBranch, compareCopyMission, compareMarkOf } from './compare-missions.js';
+import { dbApi, type MissionRow, type TaskRow } from './db.js';
 import { settingBool, settingInt } from './settings.js';
 import { WORKTREES_ROOT, currentBranch, deleteBranchGuarded, removeWorktreeGuarded } from './worktree.js';
 import { disposeDoneTaskWorktree, taskHolders } from './worktree-service.js';
@@ -301,10 +302,10 @@ async function collectDetachedBranches(tasks: TaskRow[], graceMs: number, now: n
   return out;
 }
 
-/** Whether the folder is the copy of a compared model whose mission still exists. */
-function holdsComparedWork(entry: string): boolean {
+/** The mission of the compared model whose copy the folder is, while it exists. */
+function comparedMissionOf(entry: string): MissionRow | undefined {
   const mission = compareCopyMission(entry);
-  return mission !== null && dbApi.getMission(mission) !== undefined;
+  return mission === null ? undefined : dbApi.getMission(mission);
 }
 
 /** Folders of `~/.timon/worktrees/` no task talks about any more — task
@@ -316,8 +317,13 @@ async function collectOrphans(known: Set<string>, graceMs: number, now: number, 
 
   for (const entry of readdirSync(WORKTREES_ROOT)) {
     const path = join(WORKTREES_ROOT, entry);
-    // A compared model's copy lives as long as its mission.
-    if (holdsComparedWork(entry)) continue;
+    // A compared model's copy lives as long as its mission, unless it was given up:
+    // its removal failed then, a file of it being open somewhere.
+    const ofCompared = comparedMissionOf(entry);
+    if (ofCompared) {
+      if (compareMarkOf(ofCompared)?.discarded && await discardCopyOf(ofCompared)) out.disposed += 1;
+      continue;
+    }
     // The folder carries its task's id: a task in the database is enough to
     // claim it, even if its worktree_path column is not written yet — unless
     // that task is DONE, past its grace and records no worktree: it let go of
@@ -370,7 +376,7 @@ async function collectOrphans(known: Set<string>, graceMs: number, now: number, 
     const own = [`timon/task/${entry}`, `timon/merge/${entry}`, ...(compared ? [compareCopyBranch(compared)] : [])];
     const branch = checkedOut && own.includes(checkedOut) ? checkedOut : null;
     const unclaimed = (): boolean => {
-      if (holdsComparedWork(entry)) return false;
+      if (comparedMissionOf(entry)) return false;
       const task = dbApi.getTask(entry);
       if (task && (task.status !== 'DONE' || task.worktree_path)) return false;
       return !dbApi.listTasks().some((t) => t.worktree_path === path || (branch !== null && t.status !== 'DONE' && t.branch_name === branch));
@@ -461,7 +467,7 @@ export async function reconcileStaleWorktrees(): Promise<void> {
     live.add(t.id);
     if (t.worktree_path) live.add(t.worktree_path);
   }
-  const shells = sweepShells(WORKTREES_ROOT, graceMs, now, (name, path) => live.has(name) || live.has(path) || holdsComparedWork(name));
+  const shells = sweepShells(WORKTREES_ROOT, graceMs, now, (name, path) => live.has(name) || live.has(path) || comparedMissionOf(name) !== undefined);
   if (shells.purged > 0) {
     console.log(`[worktree-gc] ${shells.purged} worktree shell(s) purged (no .git left, only ignored files)`);
   }

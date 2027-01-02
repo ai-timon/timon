@@ -204,7 +204,7 @@ Nothing starts if one choice is refused (400): fewer than two models or more tha
 
 #### Letting each model do the work
 
-Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. Your project and the other copies are never written. Without `mode`, or with `"answer"`, the models answer read-only as above.
+Add `"mode": "work"` to the request and each model changes files instead of only answering, in a copy of the project of its own. No model writes in your project or in another copy: your files change only when you keep a result. Without `mode`, or with `"answer"`, the models answer read-only as above.
 
 Each copy is a git worktree on a branch of its own, made from the last commit of the agent's folder. The model edits it freely, and a write outside its copy is refused. For a command, it depends on the provider: one that asks before acting, such as Claude, sends you its permission requests like any mission of yours, while one with a sandbox of its own, such as Codex, runs its commands inside its copy without asking. It works without the agent's MCP servers, pre-approved tools and extra folders, and without Timon's own tools.
 
@@ -223,7 +223,25 @@ Nothing is created when the work cannot start:
 - `GET /api/missions/<id>/compare?work=1` also gives `work`: `available`, the `backends` that can do the work, and `reason`, `null` or the `code` and `error` of what prevents it.
 - `GET /api/missions/<id>/compare/<group>` gives the `mode` of the comparison. In `work`, each candidate also has `changes`: `files`, `total` and `truncated`. Each file has its `path`, its `status` (`added`, `modified` or `deleted`) and the lines `added` and `removed`, `null` when they are not counted (a binary file, or a new file over 1 MB). New files count even before git follows them. At most 200 files are listed: `truncated` says when there are more, and `total` how many. `changes` is `null` when the copy cannot be read, or is given up. Three more fields say what became of the copies: `copy`, for each candidate, whether its copy is still on the disk; `discarded`, whether the copies are given up, so that no result can be kept any more; `applied`, how many files of the kept result arrived in your project (0 when that model changed none), `null` while none is kept.
 
-A copy stays as long as its mission, restarts included. Deleting the conversation or the candidate's mission for good removes it, with the changes it holds. Keeping the work of a model is not possible yet: `keep` answers 409 (`compare_work_keep_unavailable`).
+`POST /api/missions/<id>/compare/<group>/keep` puts the files of the chosen model in your project, then its answer in the conversation: both, or neither. The files arrive uncommitted, for you to read and commit: your branch, your index and your history do not change. New, changed, deleted and binary files all arrive, those the model committed included, but not the ones git ignores. If you committed something else since the copies were made, the two are merged. Every copy of the comparison is then removed, and the models still at work are stopped. A model that changed no file has its answer kept alone.
+
+On top of the refusals above, `keep` changes nothing and leaves the copies where they are when:
+
+| Code | Status | Why |
+| --- | --- | --- |
+| `compare_work_unsaved` | 409 | The project has changes that are not committed. |
+| `compare_work_conflict` | 409 | You and the model changed the same place, or a file git does not follow is in the way. `files` names them, 200 at most, and `params.count` says how many there are. Merging needs git 2.38 or later. |
+| `compare_work_not_a_file` | 409 | The work holds a git repository of its own, or a link that leaves the project: `params.path` names it. |
+| `compare_work_copy_gone` | 409 | The copy no longer exists, or was thrown away. |
+| `compare_work_project_gone` | 409 | The project is no longer where the copies were made from. |
+| `compare_work_keep_failed` | 500 | The files could not be written, for example because another program holds one open. The project was put back as it was. |
+| `compare_work_not_restored` | 500 | The files could not all be put back either. Timon keeps what they held and tries again when it starts. |
+
+If Timon stops in the middle, it puts the project back as it was at its next start.
+
+`POST /api/missions/<id>/compare/<group>/discard` keeps nothing: the models still at work are stopped, and every copy is removed with its branch and its changes. What the models wrote stays readable. Asking again is no error. It answers like `GET` on the group, or 409 (`compare_no_copies`) for a comparison whose models only answered.
+
+A copy still in use, by a terminal open in it for example, may stay after either gesture: `copy` is then `true`, and the automatic cleanup of the worktrees removes it later. Until you keep or discard, a copy stays as long as its mission, restarts included. Deleting the conversation or the candidate's mission for good removes it, with the changes it holds.
 
 ### Sharing a conversation
 

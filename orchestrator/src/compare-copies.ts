@@ -25,8 +25,6 @@ const GIT_OPTS = { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 };
 
 /** The project the copies are made from. */
 export type CopySource = CompareWork & {
-  /** Top folder of the checkout the agent works in. */
-  root: string;
   /** The agent's folder inside it, '' when it is the top one. */
   folder: string;
 };
@@ -57,7 +55,7 @@ export async function copySource(cwd: string | null): Promise<CopySource | ApiEr
   return source;
 }
 
-const copyRoot = (missionId: string): string => join(WORKTREES_ROOT, compareCopyName(missionId));
+export const copyRoot = (missionId: string): string => join(WORKTREES_ROOT, compareCopyName(missionId));
 
 /** Where a candidate works: the agent's folder, in its copy. */
 export const copyFolder = (source: CopySource, missionId: string): string => resolve(copyRoot(missionId), source.folder);
@@ -126,36 +124,45 @@ function linesOf(path: string): number | null {
   }
 }
 
+const gitFields = async (root: string, ...args: string[]): Promise<string[]> =>
+  (await execFileHost('git', ['-C', root, ...args], GIT_OPTS)).stdout.split('\0').filter(Boolean);
+
+/** Every file of a copy that differs from `base`, its lines not counted. `fresh`: those git does not follow yet. */
+export async function filesChanged(root: string, base: string): Promise<{ files: Map<string, ChangedFile>; fresh: Set<string> }> {
+  const [states, untracked] = await Promise.all([
+    gitFields(root, 'diff', '--name-status', '-z', '--no-renames', base, '--'),
+    gitFields(root, 'ls-files', '-z', '--others', '--exclude-standard'),
+  ]);
+  const files = new Map<string, ChangedFile>();
+  for (let i = 0; i + 1 < states.length; i += 2) {
+    const path = states[i + 1]!;
+    const status = states[i] === 'A' ? 'added' : states[i] === 'D' ? 'deleted' : 'modified';
+    files.set(path, { path, status, added: null, removed: null });
+  }
+  const fresh = new Set(untracked);
+  for (const path of fresh) {
+    const known = files.get(path);
+    // Taken out of the index but still there: changed, not deleted.
+    if (known) known.status = 'modified';
+    else files.set(path, { path, status: 'added', added: null, removed: null });
+  }
+  return { files, fresh };
+}
+
 /** What a candidate changed since its copy was made, committed or not; `null` when the copy cannot be read. */
 export async function copyChanges(missionId: string, work: CompareWork): Promise<CopyChanges | null> {
   const root = copyRoot(missionId);
   // Without its `.git`, git would answer for a repository around the folder.
   if (!existsSync(join(root, '.git'))) return null;
-  const git = async (...args: string[]): Promise<string[]> =>
-    (await execFileHost('git', ['-C', root, ...args], GIT_OPTS)).stdout.split('\0').filter(Boolean);
   try {
-    const [states, counts, untracked] = await Promise.all([
-      git('diff', '--name-status', '-z', '--no-renames', work.base, '--'),
-      git('diff', '--numstat', '-z', '--no-renames', work.base, '--'),
-      git('ls-files', '-z', '--others', '--exclude-standard'),
+    const [{ files, fresh }, counts] = await Promise.all([
+      filesChanged(root, work.base),
+      gitFields(root, 'diff', '--numstat', '-z', '--no-renames', work.base, '--'),
     ]);
-    const files = new Map<string, ChangedFile>();
-    for (let i = 0; i + 1 < states.length; i += 2) {
-      const path = states[i + 1]!;
-      const status = states[i] === 'A' ? 'added' : states[i] === 'D' ? 'deleted' : 'modified';
-      files.set(path, { path, status, added: null, removed: null });
-    }
     for (const count of counts) {
       const [, added = '-', removed = '-', path = ''] = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(count) ?? [];
       const file = files.get(path);
       if (file && added !== '-') Object.assign(file, { added: Number(added), removed: Number(removed) });
-    }
-    const fresh = new Set(untracked);
-    for (const path of fresh) {
-      const known = files.get(path);
-      // Taken out of the index but still there: changed, not deleted.
-      if (known) known.status = 'modified';
-      else files.set(path, { path, status: 'added', added: null, removed: null });
     }
     const sorted = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : 1));
     const listed = sorted.slice(0, MAX_FILES);

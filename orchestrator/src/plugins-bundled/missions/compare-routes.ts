@@ -7,6 +7,7 @@
  *   GET  /api/missions/:id/compare               the backends that can answer, and the conversation's comparisons
  *   GET  /api/missions/:id/compare/:group        one comparison: each model, its state, the mission to follow
  *   POST /api/missions/:id/compare/:group/keep   one answer joins the conversation, which goes on with its model
+ *   POST /api/missions/:id/compare/:group/discard   no work is kept: the models stop and their copies are removed
  *
  * Authentication: an identity (401 without), then the rule of `/fork`: a
  * conversation the caller does not own answers 404, one shared with them for
@@ -18,9 +19,11 @@
  * answer is kept. Stopping one model goes through the routes that stop any mission.
  *
  * With `mode: 'work'` the models do the work instead of answering, each in a copy
- * of the project of its own (`compare-copies.ts`).
+ * of the project of its own (`compare-copies.ts`). Keeping one puts its files in the
+ * project first (`compare-apply.ts`), then its answer in the conversation: both or neither.
  */
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import type { IRouter, Request, Response } from 'express';
 import { z } from 'zod';
 import {
@@ -32,9 +35,10 @@ import { resolveLaunchBackend } from '../../backends/account-launch.js';
 import { catalogClaimsModel, promptlessPermissionMode } from '../../backends/catalog.js';
 import { asBackendName, backendForModel, backendNames, getBackend, type BackendName } from '../../backends/index.js';
 import { bus } from '../../bus.js';
-import { copyChanges, copyDirective, copyFolder, copySource, createCopies, discardCopies, type CopySource } from '../../compare-copies.js';
+import { applyWork, KeepRefusedError, oneAtATime, type AppliedWork } from '../../compare-apply.js';
+import { copyChanges, copyDirective, copyFolder, copyRoot, copySource, createCopies, discardCopies, type CopySource } from '../../compare-copies.js';
 import {
-  COMPARE_CHANNEL, COMPARE_WORK_MODE, compareMarkOf, compareWorkOf, isCompareMission, type CompareMark, type CompareMode,
+  COMPARE_CHANNEL, COMPARE_WORK_MODE, compareMarkOf, isCompareMission, type CompareMark, type CompareMode, type CompareWork,
 } from '../../compare-missions.js';
 import { db, dbApi, type MissionRow } from '../../db.js';
 import { purgeMissionFiles, purgeMissionRows } from '../../mission-purge.js';
@@ -67,6 +71,8 @@ const CompareBodySchema = z.object({
 }).strict();
 
 const KeepBodySchema = z.object({ mission_id: z.string().trim().min(1).max(100) }).strict();
+
+const DiscardBodySchema = z.object({}).strict();
 
 type Choice = { backend: BackendName; model: string };
 
@@ -171,7 +177,8 @@ async function launchAll(
   for (const [index, { backend, model }] of choices.entries()) {
     const missionId = work?.ids[index] ?? randomUUID();
     const mark: CompareMark = {
-      group, origin: origin.id, index, context, through, ...(work ? { work: { repo: work.source.repo, base: work.source.base } } : {}),
+      group, origin: origin.id, index, context, through,
+      ...(work ? { work: { root: work.source.root, repo: work.source.repo, base: work.source.base } } : {}),
     };
     const meta = work ? { compare: mark } : readOnlySourceMeta({ compare: mark });
     const launch = spawnAgent(origin.agent_name, prompt, { channel: COMPARE_CHANNEL, meta }, {
@@ -265,16 +272,26 @@ function comparisonView(req: Request, origin: string, group: string) {
   };
 }
 
-/** `comparisonView`, with what each model at work changed in its copy (`null`: the copy cannot be read). */
+/** `comparisonView`, with what became of the copies, and what each model changed in its own (`null`: it cannot be read). */
 async function comparisonDetail(req: Request, origin: string, group: string) {
   const view = comparisonView(req, origin, group);
   if (!view || view.mode === 'answer') return view;
+  const marks = new Map(candidatesOf(req, origin, group).map(({ mission, mark }) => [mission.id, mark]));
+  const discarded = [...marks.values()].some((mark) => mark.discarded);
   return {
     ...view,
+    /** How many files of the kept result arrived in the project, `null` while none was kept. */
+    applied: view.kept ? marks.get(view.kept)?.applied ?? 0 : null,
+    /** The copies are given up: no result can be kept any more, even if one is still there. */
+    discarded,
     candidates: await Promise.all(view.candidates.map(async (candidate) => {
-      const mission = dbApi.getMission(candidate.mission_id);
-      const work = mission ? compareWorkOf(mission) : null;
-      return { ...candidate, changes: work ? await copyChanges(candidate.mission_id, work) : null };
+      const work = marks.get(candidate.mission_id)?.work;
+      return {
+        ...candidate,
+        copy: existsSync(copyRoot(candidate.mission_id)),
+        // One being removed has lost files already: they would read as deleted by the model.
+        changes: work && !discarded ? await copyChanges(candidate.mission_id, work) : null,
+      };
     })),
   };
 }
@@ -282,6 +299,10 @@ async function comparisonDetail(req: Request, origin: string, group: string) {
 /** Whether the models can do the work here: the backends that could, and why none of them may. */
 async function workAvailability(origin: MissionRow) {
   const backends = backendNames().filter((name) => backendRefusal(name, origin.owner_user_id ?? null, 'work') === null);
+  if (backends.length === 0) {
+    const none = 'no backend of this account can be kept in a copy of the project on this machine';
+    return { available: false, reason: apiError('compare_work_backend_refused', none, { detail: none }), backends };
+  }
   const source = await copySource(missionWriteScope(origin.id)?.cwd ?? null);
   const reason = 'code' in source ? source : null;
   return { available: reason === null, reason, backends };
@@ -297,19 +318,10 @@ function answerText(missionId: string): string {
   for (const { type, payload } of rows) {
     if (type === 'result') { over = true; continue; }
     // A turn that was played again leaves the error of the first try behind.
-  if (backends.length === 0) {
-    const none = 'no backend of this account can be kept in a copy of the project on this machine';
-    return { available: false, reason: apiError('compare_work_backend_refused', none, { detail: none }), backends };
-  }
     if (over) { texts = []; over = false; }
     texts.push(messageTextOf(type, payload));
   }
   return texts.filter(Boolean).join('\n\n');
-}
-
-/** Why an answer cannot be kept. */
-class KeepRefusedError extends Error {
-  constructor(readonly status: number, readonly body: ApiErrorBody) { super(body.error); }
 }
 
 /** The answer to keep, or a `KeepRefusedError`. */
@@ -317,11 +329,11 @@ function answerToKeep(req: Request, origin: string, group: string, missionId: st
   const candidates = candidatesOf(req, origin, group);
   const chosen = candidates.find(({ mission }) => mission.id === missionId);
   if (!chosen) throw new KeepRefusedError(404, apiError('compare_not_found', 'no such answer in a comparison of this conversation'));
-  if (chosen.mark.work) {
-    throw new KeepRefusedError(409, apiError('compare_work_keep_unavailable', 'the work of a model in its copy of the project cannot be kept yet'));
-  }
   if (candidates.some(({ mark }) => mark.kept)) {
     throw new KeepRefusedError(409, apiError('compare_already_kept', 'an answer of this comparison was already kept'));
+  }
+  if (chosen.mark.discarded) {
+    throw new KeepRefusedError(409, apiError('compare_work_copy_gone', 'the copies of this comparison were thrown away'));
   }
   if (lastMessageId(origin) !== chosen.mark.through) {
     throw new KeepRefusedError(409, apiError('compare_conversation_moved', 'the conversation changed since this comparison'));
@@ -332,15 +344,80 @@ function answerToKeep(req: Request, origin: string, group: string, missionId: st
   }
   const text = view.state === 'done' ? answerText(missionId) : '';
   if (!text) throw new KeepRefusedError(409, apiError('compare_answer_unusable', 'this model gave no complete answer'));
-  return { message: chosen.mission.mission, text, view };
+  return { message: chosen.mission.mission, text, view, work: chosen.mark.work };
 }
 
 const markKept = db.prepare(`UPDATE missions SET source_meta = json_set(source_meta, '$.compare.kept', json('true')) WHERE id = ?`);
+const markApplied = db.prepare(`UPDATE missions SET source_meta = json_set(source_meta, '$.compare.applied', ?) WHERE id = ?`);
+const markDiscarded = db.prepare(`UPDATE missions SET source_meta = json_set(source_meta, '$.compare.discarded', json('true')) WHERE id = ?`);
+
+const stillOpen = (mission: MissionRow): boolean => ['waiting', 'writing'].includes(candidateView(mission).state);
+
+/**
+ * Stops the models and removes their copies, already marked as given up. One that
+ * cannot go, a file of it being open somewhere, is left to the cleanup of the worktrees.
+ */
+async function removeCopies(candidates: readonly { mission: MissionRow }[], work: CompareWork, source: string): Promise<void> {
+  // An idle process too: it stands in its copy.
+  await Promise.all(candidates
+    .filter(({ mission }) => isRunning(mission.id) || stillOpen(mission))
+    .map(({ mission }) => killAgentAndWait(mission.id, { source })));
+  await discardCopies(work, candidates.map(({ mission }) => mission.id));
+}
+
+/** The files of a model at work arrive in the project, its answer joins the conversation, then every copy goes. */
+async function keepWork(req: Request, origin: string, group: string, missionId: string, work: CompareWork): Promise<void> {
+  await oneAtATime(work.repo, async () => {
+    let applied: AppliedWork | null = null;
+    await adoptAnswer(req, origin, group, missionId, {
+      before: async () => {
+        applied = await applyWork(missionId, work);
+        return applied.undo;
+      },
+      marked: () => {
+        markApplied.run(applied?.files ?? 0, missionId);
+        for (const { mission } of candidatesOf(req, origin, group)) markDiscarded.run(mission.id);
+      },
+    });
+    // The result is kept: nothing from here on may say otherwise.
+    try {
+      await (applied as AppliedWork | null)?.finish();
+      await removeCopies(candidatesOf(req, origin, group), work, 'another result of the comparison was kept');
+    } catch (err) {
+      console.warn(`[compare] ${group.slice(0, 8)} was kept, its copies are still there: ${(err as Error).message}`);
+    }
+  });
+}
+
+/** No result is wanted: the models stop and every copy goes. What they wrote stays readable. */
+async function discardWork(req: Request, origin: string, group: string): Promise<void> {
+  const work = candidatesOf(req, origin, group).find(({ mark }) => mark.work)?.mark.work;
+  if (!work) throw new KeepRefusedError(409, apiError('compare_no_copies', 'the models of this comparison only answered: there is no copy to throw away'));
+  await oneAtATime(work.repo, async () => {
+    const candidates = candidatesOf(req, origin, group);
+    for (const { mission } of candidates) markDiscarded.run(mission.id);
+    await removeCopies(candidates, work, 'the work of the comparison was thrown away');
+  });
+}
 
 /** The request and the chosen answer join the conversation, and the models still writing are stopped. */
 async function keepAnswer(req: Request, origin: string, group: string, missionId: string): Promise<void> {
+  const { work } = answerToKeep(req, origin, group, missionId);
+  if (work) return keepWork(req, origin, group, missionId, work);
+  await adoptAnswer(req, origin, group, missionId);
+  await Promise.all(candidatesOf(req, origin, group)
+    .filter(({ mission }) => stillOpen(mission))
+    .map(({ mission }) => killAgentAndWait(mission.id, { source: 'another answer of the comparison was kept' })));
+}
+
+/** Writes the exchange. `marked` runs in the transaction that does; `before` as `adoptExchange` says. */
+async function adoptAnswer(
+  req: Request, origin: string, group: string, missionId: string,
+  work?: { before: () => Promise<() => Promise<void>>; marked: () => void },
+): Promise<void> {
   const { message, text, view } = answerToKeep(req, origin, group, missionId);
   await adoptExchange(origin, {
+    ...(work ? { before: work.before } : {}),
     backend: view.backend as BackendName,
     model: view.model,
     events: [
@@ -357,11 +434,9 @@ async function keepAnswer(req: Request, origin: string, group: string, missionId
     claim: () => {
       answerToKeep(req, origin, group, missionId);
       markKept.run(missionId);
+      work?.marked();
     },
   });
-  await Promise.all(candidatesOf(req, origin, group)
-    .filter(({ mission }) => ['waiting', 'writing'].includes(candidateView(mission).state))
-    .map(({ mission }) => killAgentAndWait(mission.id, { source: 'another answer of the comparison was kept' })));
 }
 
 const comparedOf = db.prepare(
@@ -483,7 +558,7 @@ export function registerCompareRoutes(app: IRouter): void {
     try {
       await keepAnswer(req, origin.id, group, parsed.data.mission_id);
       auditRequest(req, 'mission.compare.keep', origin.id);
-      res.json(comparisonView(req, origin.id, group));
+      res.json(await comparisonDetail(req, origin.id, group));
     } catch (err) {
       if (err instanceof KeepRefusedError) {
         res.status(err.status).json(err.body);
@@ -492,6 +567,30 @@ export function registerCompareRoutes(app: IRouter): void {
       } else {
         res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
       }
+    }
+  });
+
+  app.post('/api/missions/:id/compare/:group/discard', async (req, res) => {
+    // Scoped by `conversation`: `scopedDb(viewer).getMission`.
+    const origin = conversation(req, res);
+    if (!origin) return;
+    if (!DiscardBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json(apiError('invalid_body', 'expected an empty body'));
+      return;
+    }
+    if (rejectIfAgentDenied(req, res, origin.agent_name, 'launch')) return;
+    const group = String(req.params.group ?? '');
+    if (candidatesOf(req, origin.id, group).length === 0) {
+      res.status(404).json(apiError('compare_not_found', 'no such comparison of this conversation'));
+      return;
+    }
+    try {
+      await discardWork(req, origin.id, group);
+      auditRequest(req, 'mission.compare.discard', origin.id);
+      res.json(await comparisonDetail(req, origin.id, group));
+    } catch (err) {
+      if (err instanceof KeepRefusedError) res.status(err.status).json(err.body);
+      else res.status(launchErrorStatus(err, 500)).json(missionLaunchErrorBody(err));
     }
   });
 }
