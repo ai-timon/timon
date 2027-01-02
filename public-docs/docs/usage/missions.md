@@ -96,21 +96,25 @@ From top to bottom, the list shows:
 - your other conversations, by day, the one that moved last first. **Show more** reads the older ones.
 - **Routines**: one row per routine, which opens its latest run. **4 runs** under it unfolds them all, each by its date. A row says when the latest run failed, and a run that waits for you is in **For you**.
 
+Click the heading **Pinned** or **Workstreams** to fold its section and save space; click it again to unfold it. Your choice is remembered, and what waits for you stays at the top of the list.
+
 Without that plugin the list is the same, without the workstreams. When they cannot be read, a line says so and your missions stay listed.
 
-A line such as **5 tasks · 1 failed** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click.
+A line such as **5 tasks · 1 failed** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click. A thin line ties them to their conversation, as it ties the conversations of a workstream to it.
 
 Point at a row, or reach it with the keyboard, to pin it, stop it, or open its menu (**…**), which a right click also opens. On a phone, **…** is always there. The menu opens the conversation beside the page, renames, forks, shares, copies its id, pins, archives or deletes it. Under a conversation, a task keeps the name it has on the board: only a mission an agent delegated can be renamed there. **Workstream** puts it in one of your open workstreams, or takes it out of the one you put it in; a conversation that is there through its task shows a check mark and stays.
 
 The funnel, in the search field, opens the filter menu, and wears a dot when a choice differs from the default:
 
-- **Search by date** opens a calendar (see [Searching past missions](#searching-past-missions)).
+- **Search by date** opens a calendar in the menu itself; the arrow at its top goes back to the other choices (see [Searching past missions](#searching-past-missions)).
 - **Show** switches between **Current missions** and **Archives**, the missions you archived (see [Archiving a mission](#archiving-a-mission)).
 - **Agent** keeps the conversations of one agent of the list, in this window only.
-- **Automated missions** shows the missions you did not start yourself (on by default).
-- **Avatar** shows the agent's face on each row (on by default).
+- **Workstreams** shows their section, when a plugin keeps some. Without it, their missions are listed with the others.
+- **Pinned conversations** shows their section. Without it, they are listed with the others and keep their pin.
+- **Automated missions** shows the missions you did not start yourself.
+- **Avatar** shows the agent's face on each row.
 
-The last two are remembered for your account. While an agent works, a ring pulses around its avatar. The pen next to the funnel starts a new conversation.
+The last four are on by default, and remembered for your account. While an agent works, a ring pulses around its avatar. The pen next to the funnel starts a new conversation.
 
 `GET /api/missions?origin=user` (or `automated`, `task`, `routine`, `agent`, `system`) applies the same filter, and each mission carries its `origin`.
 
