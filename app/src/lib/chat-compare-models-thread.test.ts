@@ -70,6 +70,8 @@ type Options = {
   turnActive?: boolean;
   /** What POST /compare answers in place of a comparison. */
   refusal?: { status: number; body: object };
+  /** The list of the comparisons cannot be read. */
+  unreadable?: boolean;
 };
 
 async function openChat(options: Options = {}) {
@@ -124,6 +126,7 @@ async function openChat(options: Options = {}) {
   install('fetch', async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/ui/missions?')) return Response.json({ missions: [{ id: 'm1', agent: 'sable', started_at: 1, last_event_at: 2, running: false }] });
     if (url === '/api/ui/missions/m1/compare') {
+      if (options.unreadable) return Response.json({ error: 'down' }, { status: 503 });
       if (init?.method !== 'POST') return Response.json({ backends: ['claude', 'codex'], groups: daemon.candidates.length ? [{ group: 'g1', started_at: 1 }] : [] });
       const body = JSON.parse(String(init.body)) as { message: string; models: { backend: string; model: string }[] };
       daemon.posts.push(body);
@@ -756,6 +759,17 @@ test('the kept answer stays on screen for who was at the end, and who was readin
       assert.equal(box.top, to);
     });
   }
+});
+
+test('a render does not take back who just left the end, when the comparisons cannot be read', async () => {
+  await inChat({ unreadable: true }, async (chat) => {
+    const { el, box } = layOut(chat, 1_200);
+    el.dispatchEvent(new window.Event('scroll'));
+    // The browser moves the thread before it says so: the render falls in between.
+    box.top = 1_000;
+    await chat.show('m1');
+    assert.equal(box.top, 1_000);
+  });
 });
 
 test('a network failure while keeping is said in the reader\'s words', async () => {

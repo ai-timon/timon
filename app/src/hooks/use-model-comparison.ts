@@ -19,6 +19,8 @@ const REFRESH_MS = 2_000;
 const PAINT_MS = 80;
 /** `EventSource.CLOSED`: the browser gave up, and will not come back alone. */
 const CLOSED = 2;
+/** One and the same list on every render: the thread follows its end again whenever the list changes. */
+const NONE: readonly Comparison[] = [];
 
 /**
  * The comparisons of `missionId` still waiting for a choice, and how to add the
@@ -52,7 +54,7 @@ export function usePendingComparisons(
     setHeld((now) => (now.list.some(({ group }) => kept.has(group))
       ? { ...now, list: now.list.filter(({ group }) => !kept.has(group)) } : now));
   }, [held, kept]);
-  return [held.missionId === missionId ? held.list : [], addOne];
+  return [held.missionId === missionId ? held.list : NONE, addOne];
 }
 
 /** The rows of one answer and the words of its message under way; `over` once its turn ended. */
