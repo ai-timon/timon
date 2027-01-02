@@ -51,7 +51,9 @@
  * A release built on a hosted macOS runner gives its Apple secrets under the
  * TIMON_MAC_* names (MAC_SECRET_ENV; docs/RELEASE-MAC-SIGNING.md): they are
  * renamed for electron-builder on the signing step, which signs with Developer
- * ID and notarizes. `--require-mac-signature` makes that mandatory: without a
+ * ID and notarizes, with an App Store Connect API key or with an Apple ID and
+ * an app-specific password (the key when both are given).
+ * `--require-mac-signature` makes that mandatory: without a
  * complete set the build stops before npm ci, and after it the .app and .pkg
  * are checked with codesign, stapler, spctl and pkgutil.
  *
@@ -264,8 +266,11 @@ export function materializeKeys(pem, base = tmpdir()) {
  *   password   the password of that .p12
  *   notaryKey  the text of the App Store Connect API key (.p8) notarytool signs in with
  *   notaryKeyId, notaryIssuer  that key's id and its issuer id
+ *   notaryAppleId, notaryApplePassword, notaryTeamId  the other way to sign in
+ *              to notarytool, for an account App Store Connect gives no API key:
+ *              the Apple ID, an app-specific password of it, the team id
  * They are renamed to the names electron-builder reads, on the signing step
- * only (see MAC_FORWARD and stepEnv).
+ * only (see MAC_CERTIFICATE_FORWARD, NOTARY_METHODS and stepEnv).
  */
 export const MAC_SECRET_ENV = {
   link: 'TIMON_MAC_CSC_LINK',
@@ -273,19 +278,42 @@ export const MAC_SECRET_ENV = {
   notaryKey: 'TIMON_MAC_NOTARY_API_KEY',
   notaryKeyId: 'TIMON_MAC_NOTARY_API_KEY_ID',
   notaryIssuer: 'TIMON_MAC_NOTARY_API_ISSUER',
+  notaryAppleId: 'TIMON_MAC_NOTARY_APPLE_ID',
+  notaryApplePassword: 'TIMON_MAC_NOTARY_APPLE_PASSWORD',
+  notaryTeamId: 'TIMON_MAC_NOTARY_TEAM_ID',
 };
-/** Where each of them goes for electron-builder; the notary key travels as a file (APPLE_API_KEY, see main). */
-const MAC_FORWARD = {
-  CSC_LINK: MAC_SECRET_ENV.link,
-  CSC_KEY_PASSWORD: MAC_SECRET_ENV.password,
-  APPLE_API_KEY_ID: MAC_SECRET_ENV.notaryKeyId,
-  APPLE_API_ISSUER: MAC_SECRET_ENV.notaryIssuer,
-};
-/** What electron-builder itself reads on a Mac: a Mac that holds an identity (or notary profile) of its own passes them through untouched. */
-const MAC_OWN_ENV = [
-  'CSC_LINK', 'CSC_NAME', 'CSC_KEY_PASSWORD', 'CSC_INSTALLER_LINK', 'CSC_INSTALLER_KEY_PASSWORD',
-  'APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID', 'APPLE_KEYCHAIN', 'APPLE_KEYCHAIN_PROFILE',
+/** Where the certificate goes for electron-builder. */
+const MAC_CERTIFICATE_FORWARD = { CSC_LINK: MAC_SECRET_ENV.link, CSC_KEY_PASSWORD: MAC_SECRET_ENV.password };
+/**
+ * The two ways to sign in to notarytool, the preferred one first: the secrets
+ * of each, and where they go for electron-builder. One method only reaches the
+ * signing step, since electron-builder would pick the Apple ID over the key.
+ * The notary key travels as a file (APPLE_API_KEY, see main).
+ */
+const NOTARY_METHODS = [
+  {
+    secrets: [MAC_SECRET_ENV.notaryKey, MAC_SECRET_ENV.notaryKeyId, MAC_SECRET_ENV.notaryIssuer],
+    forward: { APPLE_API_KEY_ID: MAC_SECRET_ENV.notaryKeyId, APPLE_API_ISSUER: MAC_SECRET_ENV.notaryIssuer },
+  },
+  {
+    secrets: [MAC_SECRET_ENV.notaryAppleId, MAC_SECRET_ENV.notaryApplePassword, MAC_SECRET_ENV.notaryTeamId],
+    forward: { APPLE_ID: MAC_SECRET_ENV.notaryAppleId, APPLE_APP_SPECIFIC_PASSWORD: MAC_SECRET_ENV.notaryApplePassword, APPLE_TEAM_ID: MAC_SECRET_ENV.notaryTeamId },
+  },
 ];
+/**
+ * What the Apple ID secrets look like. Apple only says no once the app is
+ * built and signed, an hour in: a value with a stray newline, or the
+ * account's own password in place of an app-specific one, stops here instead.
+ */
+const NOTARY_FORMATS = [
+  [MAC_SECRET_ENV.notaryAppleId, /^[^\s@]+@[^\s@]+$/, 'an Apple ID email address'],
+  [MAC_SECRET_ENV.notaryApplePassword, /^[a-z]{4}(?:-?[a-z]{4}){3}$/, 'an app-specific password (xxxx-xxxx-xxxx-xxxx, made at account.apple.com), never the password of the account'],
+  [MAC_SECRET_ENV.notaryTeamId, /^[A-Z0-9]{10}$/, 'a team id (10 capital letters and digits)'],
+];
+/** The notary credentials electron-builder itself reads. */
+const NOTARY_OWN_ENV = ['APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID', 'APPLE_KEYCHAIN', 'APPLE_KEYCHAIN_PROFILE'];
+/** What electron-builder itself reads on a Mac: a Mac that holds an identity (or notary profile) of its own passes them through untouched. */
+const MAC_OWN_ENV = ['CSC_LINK', 'CSC_NAME', 'CSC_KEY_PASSWORD', 'CSC_INSTALLER_LINK', 'CSC_INSTALLER_KEY_PASSWORD', ...NOTARY_OWN_ENV];
 const WIN_OWN_ENV = ['WIN_CSC_LINK', 'WIN_CSC_KEY_PASSWORD', 'CSC_LINK', 'CSC_KEY_PASSWORD'];
 /** Every variable that can hold a signing secret: no step but the signing one sees them. */
 export const SIGNING_SECRET_ENV = [...new Set([...Object.values(MAC_SECRET_ENV), ...MAC_OWN_ENV, ...WIN_OWN_ENV])];
@@ -313,13 +341,21 @@ export function signingEnv(env, platform) {
   if (platform === 'darwin') {
     const pass = {};
     for (const name of MAC_OWN_ENV) if (set(name)) pass[name] = name;
-    for (const [target, source] of Object.entries(MAC_FORWARD)) if (set(source)) pass[target] = source;
+    for (const [target, source] of Object.entries(MAC_CERTIFICATE_FORWARD)) if (set(source)) pass[target] = source;
     const problems = [];
     if (set(MAC_SECRET_ENV.link) !== set(MAC_SECRET_ENV.password)) problems.push(`${MAC_SECRET_ENV.link} and ${MAC_SECRET_ENV.password} go together: set both or neither`);
-    const notary = [MAC_SECRET_ENV.notaryKey, MAC_SECRET_ENV.notaryKeyId, MAC_SECRET_ENV.notaryIssuer];
-    if (notary.some(set) && !notary.every(set)) problems.push(`${notary.join(', ')} go together: set all three or none`);
+    for (const { secrets } of NOTARY_METHODS) {
+      if (secrets.some(set) && !secrets.every(set)) problems.push(`${secrets.join(', ')} go together: set all three or none`);
+    }
+    // The name and the expected form, never the value.
+    for (const [name, form, expected] of NOTARY_FORMATS) if (set(name) && !form.test(env[name])) problems.push(`${name} is not ${expected}; check for a space or a newline around it`);
+    const method = NOTARY_METHODS.find(({ secrets }) => secrets.every(set));
+    if (method) {
+      for (const name of NOTARY_OWN_ENV) delete pass[name];
+      Object.assign(pass, method.forward);
+    }
     // The key text becomes a file; the variable holding it is read in main().
-    const notaryKeyFrom = set(MAC_SECRET_ENV.notaryKey) ? MAC_SECRET_ENV.notaryKey : null;
+    const notaryKeyFrom = method?.secrets.includes(MAC_SECRET_ENV.notaryKey) ? MAC_SECRET_ENV.notaryKey : null;
     const found = ['CSC_LINK', 'CSC_NAME', MAC_SECRET_ENV.link].filter(set);
     const notarize = notaryCredentials((name) => (name === 'APPLE_API_KEY' ? set(name) || notaryKeyFrom !== null : name in pass));
     if (found.length) return { mode: 'identity', from: found, env: {}, pass, notarize, notaryKeyFrom, problems };
@@ -546,7 +582,7 @@ export function inspect(opts, { env = process.env, platform = process.platform, 
     else if (signing.mode !== 'identity') {
       blockers.push(`a signed macOS package is required, and no Developer ID identity is given: set ${MAC_SECRET_ENV.link} and ${MAC_SECRET_ENV.password} (see docs/RELEASE-MAC-SIGNING.md)`);
     } else if (!signing.notarize) {
-      blockers.push(`a notarized macOS package is required, and no notary credentials are given: set ${MAC_SECRET_ENV.notaryKey}, ${MAC_SECRET_ENV.notaryKeyId} and ${MAC_SECRET_ENV.notaryIssuer} (see docs/RELEASE-MAC-SIGNING.md)`);
+      blockers.push(`a notarized macOS package is required, and no notary credentials are given: set ${NOTARY_METHODS.map(({ secrets }) => secrets.join(', ')).join(', or ')} (see docs/RELEASE-MAC-SIGNING.md)`);
     }
   }
   if (opts.requireWindowsSignature) {
@@ -573,7 +609,7 @@ export function describe(state, opts) {
     `build     ${BUILD_INFO_FILE}: channel ${buildInfo.channel}, expires ${buildInfo.expiresAt ?? 'never'}${opts.expires || opts.noExpiry ? '' : ' (default: 90 days after the build)'}`,
     `keys      ${keys ? keys.source : 'none'}`,
     `google    ${google ? `agent client from ${GOOGLE_AGENT_CLIENT_ENV.clientId} and ${GOOGLE_AGENT_CLIENT_ENV.clientSecret}` : 'no agent client: the Google connector will say it is not available in this build'}`,
-    `signing   ${signing.mode === 'azure' ? 'Azure Artifact Signing (app, executables, installer)' : signing.mode === 'none' ? `no OS identity: CSC_IDENTITY_AUTO_DISCOVERY=false${platform === 'darwin' ? ', ad-hoc signature' : ''}` : `identity from ${signing.from.join(', ')}`}${platform === 'darwin' ? `; ${signing.notarize ? 'notarized by electron-builder' : 'not notarized'}${opts.requireMacSignature ? '; a Developer ID signature and a notarization ticket are required' : ''}` : ''}`,
+    `signing   ${signing.mode === 'azure' ? 'Azure Artifact Signing (app, executables, installer)' : signing.mode === 'none' ? `no OS identity: CSC_IDENTITY_AUTO_DISCOVERY=false${platform === 'darwin' ? ', ad-hoc signature' : ''}` : `identity from ${signing.from.join(', ')}`}${platform === 'darwin' ? `; ${signing.notarize ? `notarized by electron-builder${signing.pass.APPLE_ID ? ' with an Apple ID' : signing.notaryKeyFrom ? ' with an API key' : ''}` : 'not notarized'}${opts.requireMacSignature ? '; a Developer ID signature and a notarization ticket are required' : ''}` : ''}`,
     `1. version ${opts.version} in ${PACKAGES.map((pkg) => `${pkg}/package.json`).join(', ')}`,
     `2. orchestrator/${BUILD_INFO_FILE}`,
     `3. ${google ? 'write' : 'remove any'} ${googleFile} (git-ignored)`,

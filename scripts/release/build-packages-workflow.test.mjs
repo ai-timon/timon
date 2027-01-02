@@ -124,8 +124,8 @@ test('a release signs and notarizes the Mac packages on hosted runners once TIMO
   const step = wf.stepNamed('build', 'Build the package');
   // Required on both macOS legs, and only for a release, only once the switch is on.
   assert.match(step, /^ {10}REQUIRE_MAC_SIGNATURE: \$\{\{ matrix\.os == 'mac' && inputs\.purpose == 'release' && vars\.TIMON_MAC_HOSTED_SIGNING == 'true' && 'yes' \|\| '' \}\}$/m);
-  // The five Apple secrets: the Mac, a nightly and the other systems get an empty string.
-  const names = ['TIMON_MAC_CSC_LINK', 'TIMON_MAC_CSC_KEY_PASSWORD', 'TIMON_MAC_NOTARY_API_KEY', 'TIMON_MAC_NOTARY_API_KEY_ID', 'TIMON_MAC_NOTARY_API_ISSUER'];
+  // The Apple secrets, both notary methods included: the Mac, a nightly and the other systems get an empty string.
+  const names = ['TIMON_MAC_CSC_LINK', 'TIMON_MAC_CSC_KEY_PASSWORD', 'TIMON_MAC_NOTARY_API_KEY', 'TIMON_MAC_NOTARY_API_KEY_ID', 'TIMON_MAC_NOTARY_API_ISSUER', 'TIMON_MAC_NOTARY_APPLE_ID', 'TIMON_MAC_NOTARY_APPLE_PASSWORD', 'TIMON_MAC_NOTARY_TEAM_ID'];
   for (const name of names) {
     assert.match(step, new RegExp(`^ {10}${name}: \\$\\{\\{ matrix\\.os == 'mac' && inputs\\.purpose == 'release' && runner\\.environment == 'github-hosted' && secrets\\.${name} \\|\\| '' \\}\\}$`, 'm'));
     assert.match(wf.text, new RegExp(`^ {6}${name}:\\n {8}required: false\\n`, 'm'));
