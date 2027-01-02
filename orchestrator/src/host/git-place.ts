@@ -22,6 +22,8 @@
  * - **Files inside the git directory that name a place**: a symbolic ref is a
  *   path git creates, and may climb out of the folder with `..`, without any
  *   link; `commondir` says where the refs of a linked worktree are.
+ * - **Paths that lead elsewhere for each process** (`/proc/self/cwd`): what the
+ *   daemon finds behind one is not what git would. None is followed.
  *
  * Reading goes the same ways, and shows one thing: git prints what a ref holds
  * when it looks like an object id. Nothing Timon keeps has the 40 digits of an
@@ -38,6 +40,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, read
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { sameFolder, timonHomeTreeWritable, timonHomeWritable } from '../timon-home-files.js';
 import { gitWorkDir, parseCall, type GitConfigEntry } from './git-neutral.js';
+import { configFiles } from './git-config-files.js';
 import type { ExecResult } from './types.js';
 
 /** What a command does to the files of the working folder, and whether it
@@ -122,13 +125,46 @@ export function worktreeFolders(args: readonly string[]): string[] {
 
 /** What Node shows for the bytes of a name that is no text. Git opens the real
  *  name, which nothing here can. */
-const UNREADABLE = '\uFFFD';
+export const UNREADABLE = '\uFFFD';
+
+/** As many links as Linux follows in one path. */
+const MOST_LINKS = 40;
+
+/**
+ * Whether `path` goes through a folder that leads elsewhere for each process:
+ * `/proc/self/cwd` is where the program asking runs, `/dev/fd` what it has open.
+ * The system would answer for the daemon, not for git: the links are followed by
+ * hand. Windows has no such folder.
+ */
+function dependsOnProcess(path: string): boolean {
+  if (process.platform === 'win32') return false;
+  const left = path.split('/').reverse();
+  let at = '/';
+  for (let links = 0; left.length > 0;) {
+    const part = left.pop()!;
+    if (part === '' || part === '.') continue;
+    if (part === '..') { at = dirname(at); continue; }
+    at = join(at, part);
+    const known = at.toLowerCase();
+    if (known === '/proc') return true;
+    // The empty device and the folder kept in memory are the same for all.
+    if (dirname(known) === '/dev' && known !== '/dev/null' && known !== '/dev/shm') return true;
+    if (!isLink(at)) continue;
+    if (++links > MOST_LINKS) return true;
+    let link: string;
+    try { link = readlinkSync(at); } catch { return true; }
+    at = link.startsWith('/') ? '/' : dirname(at);
+    left.push(...link.split('/').reverse());
+  }
+  return false;
+}
 
 /** Where a write to `path` lands: every link followed, a dangling one included,
  *  since writing through it creates what it names. `UNREADABLE` when that
  *  cannot be told: `steps` is shared by all the links on the way, which may
  *  name each other many times. */
-function landing(path: string, steps = { left: 256 }): string {
+export function landing(path: string, steps = { left: 256 }): string {
+  if (dependsOnProcess(path)) return UNREADABLE;
   try { return realpathSync.native(path); } catch { /* something on the way does not exist */ }
   const parent = dirname(path);
   if (parent === path) return path;
@@ -142,7 +178,7 @@ function landing(path: string, steps = { left: 256 }): string {
 /** Where `target`, as a link or a file of git's spells it, leads from the real
  *  folder `base`. Step by step: after a link, `..` is the parent of where it
  *  leads, which `resolve` does not know. */
-function follow(base: string, target: string, steps = { left: 256 }): string {
+export function follow(base: string, target: string, steps = { left: 256 }): string {
   const { root } = parse(target);
   let at = root ? resolve(base, root) : base;
   for (const part of target.slice(root.length).split(sep === '\\' ? /[\\/]/ : '/')) {
@@ -159,17 +195,17 @@ function allowed(place: string): boolean {
 }
 
 /** Something has that name, a dangling link included (an old `HEAD` is one). */
-function isThere(path: string): boolean {
+export function isThere(path: string): boolean {
   try { return lstatSync(path, { throwIfNoEntry: false }) !== undefined; } catch { return false; }
 }
 
 function isLink(path: string): boolean {
-  try { return lstatSync(path).isSymbolicLink(); } catch { return false; }
+  try { return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false; } catch { return false; }
 }
 
 /** The folder whose files the repository of `from` tracks: the nearest one
  *  holding a `.git` git would accept. Null inside a bare repository or none. */
-function workRoot(from: string): string | null {
+export function workRoot(from: string): string | null {
   for (let dir = from; ; dir = dirname(dir)) {
     const dotGit = join(dir, '.git');
     try {
@@ -193,7 +229,7 @@ const READ_NOW = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
  *  Null for any other long file, unless it is `wanted`, and for one that cannot
  *  be read: git runs under the same account and reads no better. Throws when
  *  nothing can be told. */
-function placeText(path: string, wanted = false): string | null {
+export function placeText(path: string, wanted = false): string | null {
   let fd: number | undefined;
   try {
     fd = openSync(path, READ_NOW);
@@ -222,7 +258,7 @@ function climbs(text: string): boolean {
 }
 
 /** The path a `commondir` or a `.git` file holds. */
-const named = (text: string) => Buffer.from(text, 'latin1').toString().replace(/[\r\n]+$/, '');
+export const named = (text: string) => Buffer.from(text, 'latin1').toString().replace(/[\r\n]+$/, '');
 
 /**
  * Why git must not work in `gitDir`, or null: a link, a ref or a `commondir` in
@@ -232,8 +268,11 @@ const named = (text: string) => Buffer.from(text, 'latin1').toString().replace(/
  * a symbolic ref may name any file of the git directory, so git may reach each
  * of them. Each list of what to read, then of what to skip, missed some
  * (`rr-cache`, `objects/pack`, `objects/<2 hex>`).
+ *
+ * `settings`: the files the configuration was read from. Git must find no other
+ * name for one of them, such as a `MERGE_MSG` that leads there.
  */
-function strayPlace(gitDir: string, seen = new Set<string>()): string | null {
+function strayPlace(gitDir: string, seen = new Set<string>(), settings: readonly string[] = []): string | null {
   const visit = (dir: string, prefix: string): string | null => {
     if (seen.has(dir)) return null;
     seen.add(dir);
@@ -253,6 +292,7 @@ function strayPlace(gitDir: string, seen = new Set<string>()): string | null {
       if ((linked || folder) && name.includes(UNREADABLE)) return `"${name}" in the git directory has a name that is no text, so Timon cannot tell where it leads`;
       const real = linked ? landing(join(dir, entry.name)) : join(dir, entry.name);
       if (linked && !allowed(real)) return `"${name}" in the git directory is a link to a place git must not reach, ${OWN_DATA}`;
+      if (linked && settings.includes(real)) return `"${name}" in the git directory is a link to the settings of this repository`;
       const isCommon = entry.name.toLowerCase() === 'commondir';
       const text = linked || entry.isFile() ? placeText(real, isCommon) : null;
       if (text !== null && climbs(text)) return `"${name}" in the git directory is a ref that leads out of it`;
@@ -274,12 +314,13 @@ function strayPlace(gitDir: string, seen = new Set<string>()): string | null {
 
 /** The git directories a command run in `from` may find: a folder that looks
  *  like one and is not sends git further up, so each one on the way counts. */
-function* gitDirsAbove(from: string): Generator<string> {
+export function* gitDirsAbove(from: string): Generator<string> {
   for (let dir = from; ; dir = dirname(dir)) {
     yield dir;
     const dotGit = join(dir, '.git');
     const text = placeText(dotGit, true) ?? '';
-    yield text.startsWith('gitdir:') ? follow(dir, named(text.slice('gitdir:'.length).trimStart())) : landing(dotGit);
+    const at = landing(dotGit);
+    yield text.startsWith('gitdir:') && !at.includes(UNREADABLE) ? follow(dir, named(text.slice('gitdir:'.length).trimStart())) : at;
     if (dirname(dir) === dir) return;
   }
 }
@@ -323,9 +364,9 @@ function lfsMayBeElsewhere(root: string, entries: readonly GitConfigEntry[]): bo
  *
  * `add`: nothing can be read in a worktree that does not exist, so git writes
  * no file there (`--no-checkout`). A later git still updates its refs there,
- * which may run a hook of the configuration: what would make that configuration
- * another one is refused. `config.worktree` is copied, so a relative include in
- * it changes meaning; `includeIf` is refused for every command.
+ * which may run a hook of the configuration. Nothing makes that configuration
+ * another one: a repository that includes a file runs no command that writes
+ * (`git-config-files.ts`).
  *
  * `remove`: git first takes its argument for the END of a worktree's path, and
  * those paths are files a mission writes. Another one it may pick is refused.
@@ -333,15 +374,11 @@ function lfsMayBeElsewhere(root: string, entries: readonly GitConfigEntry[]): bo
 function* worktreeProblem(
   args: readonly string[],
   location: readonly string[],
-  entries: readonly GitConfigEntry[],
 ): Generator<string[], string | { failed: ExecResult } | null, ExecResult> {
   const { commandIndex } = parseCall(args);
   const action = args[commandIndex + 1];
   if (action === 'add') {
-    if (args[commandIndex + 2] !== '--no-checkout') return 'the files of a new worktree are written by a second call, once its settings can be read';
-    if (entries.some((entry) => entry.scope === 'worktree' && entry.key === 'include.path')) {
-      return 'the settings of this worktree include another file (config.worktree), which a new worktree would not find in the same place';
-    }
+    return args[commandIndex + 2] === '--no-checkout' ? null : 'the files of a new worktree are written by a second call, once its settings can be read';
   }
   if (action !== 'remove') return null;
   const [folder] = worktreeFolders(args);
@@ -418,7 +455,7 @@ export function* gitPlace(
   }
 
   if (command === 'worktree') {
-    const problem = yield* worktreeProblem(args, location, entries ?? []);
+    const problem = yield* worktreeProblem(args, location);
     if (typeof problem === 'string') return { refused: `git refused: ${problem}` };
     if (problem) return problem;
   }
@@ -436,9 +473,10 @@ export function* gitPlace(
     if (lines.length !== 2) return { refused: 'git refused: the path of this repository holds a line break' };
     const [gitDir, commonDir] = lines.map((line) => landing(resolve(from, line))) as [string, string];
     const seen = new Set<string>();
+    const settings = reach.store ? configFiles({ gitDir, commonDir }) : [];
     for (const dir of checked ? [gitDir, commonDir] : []) {
       if (reach.store && !scratch && !allowed(dir)) return { refused: `git refused: the repository "${dir}" cannot be written, ${OWN_DATA}` };
-      const stray = strayPlace(dir, seen);
+      const stray = strayPlace(dir, seen, settings);
       if (stray) return { refused: `git refused: ${stray}` };
     }
     // Git finds the repository of a worktree as `../..` from its folder there.

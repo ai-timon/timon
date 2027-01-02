@@ -269,6 +269,25 @@ function recordedConflict(repo: string): { id: string; folder: string } {
   return { id: id!, folder: join(repo, '.git', 'rr-cache', id!) };
 }
 
+// The daemon and git run in two folders: such a link leads each of them elsewhere.
+test('a link that leads elsewhere for each program leads no write into the Timon home', { skip: needsLinks.skip || process.platform !== 'linux' }, async () => {
+  const armed = () => {
+    resetHome();
+    const repo = repository();
+    mkdirSync(join(repo, '.git', 'logs'), { recursive: true });
+    rmSync(join(repo, '.git', 'logs', 'HEAD'), { force: true });
+    symlinkSync(`/proc/self/cwd/${relative(repo, VICTIM)}`, join(repo, '.git', 'logs', 'HEAD'));
+    return repo;
+  };
+  const args = ['commit', '--allow-empty', '-m', 'planted'];
+  plain(armed(), ...args);
+  assert.match(readFileSync(VICTIM, 'utf8'), /planted/, 'a plain git writes there');
+  const repo = armed();
+  const kept = picture();
+  for (const r of [await run(repo, args), host.exec('git', args, { cwd: repo, env })]) assert.match(r.stderr, /^git refused: /);
+  assert.equal(picture(), kept);
+});
+
 test('bringing a task worktree up to date writes nothing through rr-cache', needsLinks, async () => {
   const kept = resetHome();
   const repo = repository();

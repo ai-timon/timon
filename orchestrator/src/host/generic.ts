@@ -25,6 +25,7 @@ import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, gitWorktreeScanArgs, neutralGitCall, neutralGitEnv,
   offlineGitEnv, parseGitConfigList, parseSubmoduleNames, setGitRefusal, unfetchedGitmodulesArgs, type GitConfigEntry,
 } from './git-neutral.js';
+import { gitConfigFilesProblem, gitIncludeProblem, gitmodulesProblem, gitScanTree } from './git-config-files.js';
 import { gitPlace, type GitPlace } from './git-place.js';
 
 /** Where the adapter reads `host.binaries` at each resolution. */
@@ -209,7 +210,8 @@ export function createGenericHost(
   // Every git the daemon runs goes through `git-neutral.ts`: a mission writes
   // the repositories it runs in, and git executes what their configuration
   // names (GHSA-f58g). The configuration scan fails closed: a call whose
-  // scan did not answer does not run. `git-place.ts` then decides where the
+  // scan did not answer does not run. `git-config-files.ts` says whether git
+  // would read those same settings again, `git-place.ts` then decides where the
   // call works, and refuses one that would reach Timon's own data.
   type GitCall = { args: string[]; opts: ExecOpts } | { failed: ExecResult };
   const scanOptions = (opts: ExecOpts): ExecOpts => ({
@@ -230,6 +232,14 @@ export function createGenericHost(
     if ('refused' in call) return refusedGit(call.refused);
     return { args: call.args, opts: { ...opts, env: { ...call.env, ...place.env } } };
   };
+  /** The scan runs where the call will: `GIT_WORK_TREE` decides which folder git
+   *  reads its settings from. */
+  const scanEnv = (tree: string | null, opts: ExecOpts): NodeJS.ProcessEnv | undefined =>
+    (tree === null ? undefined : { ...scanOptions(opts).env, GIT_WORK_TREE: tree });
+  const includeRefusal = (args: string[], opts: ExecOpts, entries: GitConfigEntry[]): { failed: ExecResult } | null => {
+    const problem = gitIncludeProblem(args, gitFolder(opts), entries, (opts.env ?? process.env).HOME);
+    return problem === null ? null : refusedGit(`git refused: ${problem}`);
+  };
   /** What a mission wrote in a folder `git worktree` is given, added to what
    *  the scan of the repository found. */
   const withWorktree = (entries: GitConfigEntry[], found: GitConfigEntry[]) =>
@@ -248,9 +258,12 @@ export function createGenericHost(
     };
     const scan = gitScanArgs(args);
     if (!scan) return finishGitCall(args, opts, null, placed(null));
+    const unread = gitConfigFilesProblem(args, gitFolder(opts));
+    if (unread !== null) return refusedGit(`git refused: ${unread}`);
+    const env = scanEnv(gitScanTree(args, gitFolder(opts)), opts);
     let scoped = true;
-    let r = run(scan.scoped);
-    if (r.code !== 0 && !r.timedOut) { scoped = false; r = run(scan.plain); }
+    let r = run(scan.scoped, env);
+    if (r.code !== 0 && !r.timedOut) { scoped = false; r = run(scan.plain, env); }
     if (r.code !== 0) return { failed: r };
     let entries = parseGitConfigList(r.stdout, scoped);
     for (const folder of gitWorktreeScanArgs(args, gitFolder(opts))) {
@@ -258,11 +271,15 @@ export function createGenericHost(
       if (found.code !== 0) return { failed: found };
       entries = withWorktree(entries, parseGitConfigList(found.stdout, scoped));
     }
+    const included = includeRefusal(args, opts, entries);
+    if (included) return included;
     const place = placed(entries);
     const toplevel = gitToplevelArgs(args);
     if (!toplevel || !('env' in place)) return finishGitCall(args, opts, entries, place);
     const top = run(toplevel);
     if (top.code !== 0) return { failed: top };
+    const unnamed = gitmodulesProblem(top.stdout.trim());
+    if (unnamed !== null) return refusedGit(`git refused: ${unnamed}`);
     const outputs: string[] = [];
     for (const scanArgs of gitmodulesScanArgs(args, top.stdout.trim())) {
       const call = finishGitCall(scanArgs, opts, entries, { env: {} });
@@ -288,13 +305,15 @@ export function createGenericHost(
     file: string,
     scan: NonNullable<ReturnType<typeof gitScanArgs>>,
     opts: ExecOpts,
-    run: (args: string[]) => Promise<ExecResult>,
+    tree: string | null,
+    run: (args: string[], env?: NodeJS.ProcessEnv) => Promise<ExecResult>,
   ): Promise<GitConfigScan> {
-    const read = () => scanConfig(scan, run);
+    const env = scanEnv(tree, opts);
+    const read = () => scanConfig(scan, (args) => run(args, env));
     if (opts.env || (opts.cwd && typeof opts.cwd !== 'string')) return read();
     const location = scan.scoped.slice(0, -5);
     const simpleCwd = location.length === 2 && location[0] === '-C' && !opts.cwd;
-    const key = JSON.stringify([file, simpleCwd ? location[1] : opts.cwd, simpleCwd ? [] : location, opts.timeout]);
+    const key = JSON.stringify([file, simpleCwd ? location[1] : opts.cwd, simpleCwd ? [] : location, opts.timeout, tree]);
     const queued = queuedScans.get(key);
     if (queued) return queued;
     // Close admission before Git starts reading. A later call needs its own
@@ -320,7 +339,9 @@ export function createGenericHost(
     };
     const scan = gitScanArgs(args);
     if (!scan) return finishGitCall(args, opts, null, await placed(null));
-    const config = await asyncConfigScan(file, scan, opts, run);
+    const unread = gitConfigFilesProblem(args, gitFolder(opts));
+    if (unread !== null) return refusedGit(`git refused: ${unread}`);
+    const config = await asyncConfigScan(file, scan, opts, gitScanTree(args, gitFolder(opts)), run);
     if ('failed' in config) return config;
     let { entries } = config;
     for (const folder of gitWorktreeScanArgs(args, gitFolder(opts))) {
@@ -328,11 +349,15 @@ export function createGenericHost(
       if ('failed' in found) return found;
       entries = withWorktree(entries, found.entries);
     }
+    const included = includeRefusal(args, opts, entries);
+    if (included) return included;
     const place = await placed(entries);
     const toplevel = gitToplevelArgs(args);
     if (!toplevel || !('env' in place)) return finishGitCall(args, opts, entries, place);
     const top = await run(toplevel);
     if (top.code !== 0) return { failed: top };
+    const unnamed = gitmodulesProblem(top.stdout.trim());
+    if (unnamed !== null) return refusedGit(`git refused: ${unnamed}`);
     const outputs = await Promise.all(gitmodulesScanArgs(args, top.stdout.trim()).map(async (scanArgs): Promise<string | { failed: ExecResult }> => {
       const call = finishGitCall(scanArgs, opts, entries, { env: {} });
       if ('failed' in call) return call;

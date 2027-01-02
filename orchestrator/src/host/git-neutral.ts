@@ -39,12 +39,16 @@
  *   repository names (`gc.recentObjectsHook`, `gc.repackFilterTo`), and grows
  *   with each git. The git of the user and of the agents still does it.
  * - **One configuration per call**: what was scanned is what git reads, and
- *   what any git it starts reads. A repository whose settings depend on a
+ *   what any git it starts reads. Where those settings may lie is the job of
+ *   `git-config-files.ts`. A repository whose settings depend on a
  *   condition (`includeIf`) is refused whatever the command, and no call has
  *   git start another one in another worktree that was not read: the files of a
  *   new worktree are written by a second call, made and scanned from inside it
  *   (`addWorktree`), and a worktree is removed by the very path that was read
  *   (`gitPlace`).
+ * - **No merge that starts a git once it has written files**: that one reads the
+ *   `.gitmodules` the merge brought, whose submodules nobody named
+ *   (`mergeConfig`). Nothing is put aside either (`merge.autostash`).
  * - **Where git writes** is the job of `git-place.ts`, which `generic.ts` asks
  *   before each call. Only settings that name a place are replaced here.
  * - **PATH** loses every entry a mission can write (`mission-writable.ts`), so
@@ -88,7 +92,7 @@ export type GitConfigEntry = { scope: string; key: string; value: string | null 
 
 /** Scopes a mission cannot write once fenced. `command` is `-c` or
  *  `GIT_CONFIG_PARAMETERS` from the daemon's own environment. */
-const TRUSTED_SCOPES: ReadonlySet<string> = new Set(['system', 'global', 'command']);
+export const TRUSTED_SCOPES: ReadonlySet<string> = new Set(['system', 'global', 'command']);
 
 /** The values `git lfs install` writes: kept from any scope, so a repository
  *  set up with `git lfs install --local` still reads its files as content. */
@@ -315,10 +319,32 @@ export function fixedGitConfig(): string[] {
     // The mere presence of `rr-cache` turns it on, and git then writes the
     // conflicts it records there.
     'rerere.enabled=false',
+    // A `git stash` of their own, run after the merge wrote its files. Whoever
+    // set it: changes in the way stop the merge, as they do by default.
+    'merge.autostash=false',
+    'rebase.autostash=false',
     // Both: git before 2.29 reads the second one only.
     'maintenance.auto=false',
     'gc.auto=0',
   ];
+}
+
+const MERGE_COMMANDS: ReadonlySet<string> = new Set(['merge', 'pull']);
+/** Merged by git itself. Any other strategy, or a second one, is a program of
+ *  its own, and has git save and restore the worktree with `git stash`. */
+const OWN_STRATEGY = /^(ort|recursive)$/;
+/** The one kind of option a branch may give its merges: how the result is
+ *  recorded. The others pick a strategy, or stop half-way. */
+const RECORDING_OPTION = /^--(ff|no-ff|ff-only)$/;
+
+/** What keeps a merge in one process, whoever set the configuration: the pairs
+ *  to add, or the key that refuses it. */
+function mergeConfig(entries: readonly GitConfigEntry[]): { config: string[] } | { refused: string } {
+  const options = entries.find((e) => /^branch\..+\.mergeoptions$/.test(e.key) && !RECORDING_OPTION.test(e.value?.trim() ?? ''));
+  if (options) return { refused: options.key };
+  const strategies = entries.filter((e) => e.key === 'pull.twohead');
+  // `recursive`: every git knows it, those before 2.33 do not know `ort`.
+  return { config: strategies.every((e) => OWN_STRATEGY.test(e.value ?? '')) ? [] : ['pull.twohead=recursive'] };
 }
 
 const refusals = new WeakMap<ChildProcess, string>();
@@ -847,15 +873,18 @@ export function neutralGitCall(
     }
     localTransport = true;
   }
+  const { commandIndex } = parseCall(args);
+  const command = commandIndex >= 0 ? args[commandIndex]! : '';
+  const merge = MERGE_COMMANDS.has(command) ? mergeConfig(entries ?? []) : { config: [] };
+  if ('refused' in merge) return { refused: `git refused: "${merge.refused}" gives every merge options Timon does not run; only --ff, --no-ff and --ff-only are kept` };
   const config = [
     ...fixedGitConfig(),
     ...(localTransport ? ['protocol.file.allow=always'] : []),
     ...scanned.config,
+    ...merge.config,
     ...submodules.map((name) => `submodule.${name}.ignore=dirty`),
   ].flatMap((pair) => ['-c', pair]);
   const out = [...args];
-  const { commandIndex } = parseCall(args);
-  const command = commandIndex >= 0 ? args[commandIndex]! : '';
   const flags: string[] = [];
   if (DIFF_COMMANDS.has(command)) flags.push(...['--no-ext-diff', '--no-textconv'].filter((flag) => !args.includes(flag)));
   // A `diff` prints the commit a submodule is at, read from files of its own
