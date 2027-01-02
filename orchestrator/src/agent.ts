@@ -3875,7 +3875,8 @@ export type TurnSendOptions = {
   /** The message is a command of the agent (native compaction). */
   agentCommand?: boolean;
   /** A mission without a session continues from its recorded thread; only a
-   *  message written in that thread asks for it (it costs quota). */
+   *  message written in that thread asks for it (it costs quota). An answer just
+   *  kept from a comparison is replayed whoever sends (`dbApi.keptAnswerUnheard`). */
   replayContext?: boolean;
   /** False for a prompt Timon wrote for the agent alone: the thread keeps no
    *  user message nobody typed. Default true. */
@@ -4014,7 +4015,7 @@ export async function sendToAgent(
       await spawnRewoundTurn(nextTurn, rewind);
       return 'delivered';
     }
-    const replay = turn.replayContext && owesContextReplay(m, backendId);
+    const replay = dbApi.keptAnswerUnheard(missionId) || (turn.replayContext && owesContextReplay(m, backendId));
     if (turn.replayContext && !replay && !m.session_id) {
       announceSessionlessTurn(missionId, backendId, missionModel(cfg, m));
     }
@@ -4206,8 +4207,9 @@ export async function notifyMissionResourceKill(missionPrefix: string, text: str
  * point, injecting the answer.
  *
  * Returns false if the mission is still running (→ the caller must go
- * through sendToAgent) or if no session_id is available and the caller did not
- * ask to replay the recorded thread (→ fallback notify). Unlike sendToAgent, we
+ * through sendToAgent) or if no session_id is available and nothing calls for a
+ * replay of the recorded thread: neither the caller, nor a pending rewind, nor a
+ * kept answer not heard yet (→ fallback notify). Unlike sendToAgent, we
  * do NOT refuse persistent backends: a persistent claude's death is exactly the
  * case we want to replay.
  */
@@ -4226,7 +4228,9 @@ export async function respawnWithResume(
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
   const rewind = m ? dbApi.getPendingRewind(missionId) : null;
-  if (!m || (!m.session_id && !turn.replayContext && !rewind)) return false;
+  // An agent command needs a session of its own: a kept answer gives it none.
+  const replay = turn.replayContext || (!turn.agentCommand && dbApi.keptAnswerUnheard(missionId));
+  if (!m || (!m.session_id && !replay && !rewind)) return false;
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
   const cfg = loadConfig(m.agent_name);
   const backendId = m.backend_override ?? cfg.backend ?? defaultBackendName();
@@ -4873,8 +4877,9 @@ export type AdoptedExchange = {
 /**
  * Writes an exchange that took place elsewhere in an idle conversation, which goes
  * on with the model that answered. Runs no model. The session is forgotten even on
- * the same backend: it never heard that exchange, and the next message replays the
- * thread. An idle process is stopped for the same reason, as `rewindMissionTo` does.
+ * the same backend: it never heard that exchange, and the next turn replays the
+ * thread, whoever opens it (`dbApi.keptAnswerUnheard`). An idle process is stopped
+ * for the same reason, as `rewindMissionTo` does.
  * Throws `TurnInFlightError` while a turn runs or is being prepared.
  */
 export async function adoptExchange(missionId: string, { backend, model, events, claim }: AdoptedExchange): Promise<void> {

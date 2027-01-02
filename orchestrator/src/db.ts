@@ -10599,6 +10599,30 @@ export const dbApi = {
       )
       .get({ mission: missionId, backend }) !== undefined;
   },
+  /** Does the thread hold an answer kept from a model comparison that no session
+   *  has received yet? It was written without running a turn: it is heard once a
+   *  later turn opens a session or, on a backend that reports none, succeeds. */
+  keptAnswerUnheard(missionId: string): boolean {
+    return db
+      .prepare(
+        `WITH kept AS (
+           SELECT MAX(id) AS id FROM events
+           WHERE mission_id = @mission AND type = 'assistant' AND rewound_by IS NULL
+             AND json_extract(payload, '$.timon_compare') IS NOT NULL
+         )
+         SELECT 1 FROM missions, kept
+         WHERE missions.id = @mission AND missions.session_id IS NULL AND kept.id IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM events
+             WHERE mission_id = @mission AND id > kept.id AND rewound_by IS NULL
+               AND ((type = 'system' AND json_extract(payload, '$.subtype') = 'init'
+                     AND COALESCE(json_extract(payload, '$.session_id'), '') <> '')
+                 OR (type = 'result' AND json_extract(payload, '$.subtype') = 'success'
+                     AND COALESCE(json_extract(payload, '$.is_error'), 0) = 0))
+           )`,
+      )
+      .get({ mission: missionId }) !== undefined;
+  },
   /** Has the thread already said, since the last context handover, that this
    *  backend starts each turn from the message alone? Once per backend it lands
    *  on: repeating it at every turn would make it noise. */

@@ -16,6 +16,7 @@ const { waitUntil } = await import('../../../tests/helpers/wait-until.js');
 const { dbApi } = await import('../../db.js');
 const { bus } = await import('../../bus.js');
 const agent = await import('../../agent.js');
+const { resumablePilot } = await import('../../wake.js');
 
 const keep = (c: Comparison, missionId: string, as: string | null = owner.id) =>
   call<Comparison>('POST', `/api/missions/${c.mission_id}/compare/${c.group}/keep`, { mission_id: missionId }, as);
@@ -118,6 +119,68 @@ test('an empty conversation keeps an answer, and a one-shot provider still recei
   await answerRecorded(id, 'The rollback.');
   assert.equal((await keep(r.json, id)).status, 200);
   await goesOn(origin, 'gpt-6.1-sol', /The rollback\./);
+});
+
+/** A turn nobody typed, as a task return opens it: no replay is asked for. */
+async function systemTurn(origin: string, text: string) {
+  launches.length = 0;
+  const from = { kind: 'system', from: 'orchestrator' } as const;
+  const sent = await agent.sendToAgent(origin, text, undefined, from);
+  if (sent !== 'delivered') {
+    assert.equal(sent, 'no_live_process');
+    assert.equal(await agent.respawnWithResume(origin, text, undefined, from), true);
+  }
+  return launchOf(origin).opts;
+}
+
+test('a turn nobody typed hears the kept answer too, and the session it opens is then resumed', async () => {
+  for (const index of [0, 1]) {
+    const origin = conversation();
+    const r = await compare(origin);
+    const { mission_id: id, model } = r.json.candidates[index]!;
+    if (index === 0) answer(id, 'The rollback.');
+    else await answerRecorded(id, 'The rollback.');
+    assert.equal((await keep(r.json, id)).status, 200);
+    assert.equal(resumablePilot(origin), origin, 'a task return still comes back to this conversation');
+    assert.equal(await agent.respawnWithResume(origin, '/compact', undefined, null, null, undefined, { agentCommand: true }), false,
+      'a command has no session to act on');
+
+    // A launch that dies before it answers heard nothing: the thread is still owed.
+    for (const text of ['Task finished.', 'Another task finished.']) {
+      const opts = await systemTurn(origin, text);
+      assert.equal(opts.cfg.model, model);
+      assert.equal(opts.resumeSession, null);
+      assert.match(opts.message, /The plan is ready\.[\s\S]*Which risk matters most\?[\s\S]*The rollback\./);
+      assert.ok(opts.message.endsWith(text));
+      await settle(origin);
+    }
+
+    dbApi.insertEvent(origin, 'system', { type: 'system', subtype: 'init', session_id: 'session-after' });
+    dbApi.setMissionSession(origin, 'session-after');
+    const resumed = await systemTurn(origin, 'A third one.');
+    assert.equal(resumed.resumeSession, 'session-after');
+    assert.doesNotMatch(resumed.message, /The rollback\./);
+    await settle(origin);
+  }
+});
+
+test('a provider that never reported a session receives the kept answer once', async () => {
+  const origin = conversation();
+  dbApi.setMissionLlmOverrides(origin, 'codex', 'gpt-6.1-luna');
+  dbApi.clearMissionSession(origin);
+  assert.equal(dbApi.turnEndedWithoutSession(origin, 'codex'), true);
+  const r = await compare(origin);
+  const id = r.json.candidates[1]!.mission_id;
+  await answerRecorded(id, 'The rollback.');
+  assert.equal((await keep(r.json, id)).status, 200);
+  await goesOn(origin, 'gpt-6.1-sol', /The plan is ready\.[\s\S]*The rollback\./);
+
+  // That turn succeeds, without a session again: each message goes alone, as before.
+  dbApi.insertEvent(origin, 'result', { type: 'result', subtype: 'success', is_error: false });
+  launches.length = 0;
+  assert.equal((await send(origin, 'And now?')).status, 200);
+  assert.equal(launchOf(origin).opts.message, 'And now?');
+  await settle(origin);
 });
 
 test('one answer per comparison, even asked twice at once', async () => {
