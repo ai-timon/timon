@@ -421,6 +421,8 @@ Images written inside a message, a note or an inbox item (Markdown `![…](…)`
 
 From the API, `GET /api/missions/<id>/tool-images/<event>/<block>/<index>` returns one image an agent opened while it worked (a file it read, a screenshot). `<event>` is the id of the `user` event that holds the tool result, `<block>` the position of that `tool_result` in `message.content`, and `<index>` the position of the image in the result's `content`, both counted from 0. Anyone who can read the conversation can read it; an image read from Google is no longer served after its deadline. A `tool_result` that carries `timon_produced: true` shows a file created or changed during the same turn.
 
+`GET /api/missions/<id>/gallery` lists every image and document of a conversation, in order, to anyone who can read it: `created` (the images and videos the agent showed, and the images it made), `viewed` (the images it opened) and `documents` (its [HTML cards](html-cards.md)). Each entry gives the `event_id` of its message, a `timestamp`, a `name` (`null` when it has none) and a `mime` type. An image or a video also has a `file`, to read at `/api/missions/<id>/media/<file>`, or at `/api/missions/<id>/<file>` when its `source` is `tool`; `expires_at` says when an image read from Google stops being served. A document has an `id`, to read at `/api/ui-documents/<id>`. The images you sent are not listed. An answer holds the newest 500 entries at most (`limit`), and `truncated` is `true` when older ones were left out.
+
 ## Previewing files in the Files widget
 
 Click a file in the **Files** widget of a chat to open it, read-only, without leaving Timon:

@@ -54,6 +54,7 @@ import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
 import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSessions } from '../../mission-purge.js';
 import { sendImageBytes, sendMedia } from '../../media-send.js';
+import { readMissionGallery } from '../../mission-gallery.js';
 import { readToolImage } from '../../tool-images.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
@@ -1597,6 +1598,17 @@ export function registerRoutes(
       return;
     }
     sendImageBytes(req, res, () => readToolImage(mission.id, req.params));
+  });
+
+  // Every image and document of the conversation, by where the routes above
+  // (and the documents' own) serve them. Same access as reading it.
+  app.get('/api/missions/:id/gallery', async (req, res) => {
+    const mission = readMission(req.params.id, viewerFromRequest(req));
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    res.json({ mission_id: mission.id, ...(await readMissionGallery(mission.id)) });
   });
 
   // An agent shows a media in its chat: a typed request, checked, fetched or
