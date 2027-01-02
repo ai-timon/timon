@@ -32,6 +32,7 @@ import { redactText } from '../../secrets/redact.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName, type AcpTurnOutcome } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { acpMcpTool, markMcpTool } from './mcp-identity.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -401,6 +402,8 @@ export class AcpSessionDriver implements SessionDriver {
   private switchingMode = false;
   private cancelBeforePrompt = false;
   private replaying = false;
+  /** The MCP servers this session was handed: what a permission request may name (`mcp-identity.ts`). */
+  private mcpServerNames: readonly string[] = [];
   private systemSent = false;
   private turn: Turn | null = null;
   private pendingPermissions = 0;
@@ -436,6 +439,7 @@ export class AcpSessionDriver implements SessionDriver {
       const init = await this.transport.initialize();
       const capabilities = parseCapabilities(init, this.opts.permissionsByAgent);
       const servers = await this.opts.mcpServers(announcedMcp(init));
+      this.mcpServerNames = servers.map((server) => server.name);
 
       let sessionId: string | null = null;
       let result: AcpRecord = {};
@@ -912,7 +916,9 @@ export class AcpSessionDriver implements SessionDriver {
     const kind = str(call.kind) ?? known?.kind ?? null;
     const rawInput = call.rawInput ?? known?.rawInput;
     const paths = callPaths(call);
-    return {
+    const name = str((call as AcpRecord).name);
+    const mcpTool = acpMcpTool({ kind, title, input: rawInput, paths, name, announced: known }, this.mcpServerNames);
+    const request: PermissionRequest = {
       toolCallId,
       tool: toolName({ kind, title, rawInput }),
       title,
@@ -920,6 +926,8 @@ export class AcpSessionDriver implements SessionDriver {
       kind,
       ...(paths.length ? { paths } : {}),
     };
+    if (mcpTool) markMcpTool(request, mcpTool);
+    return request;
   }
 
   /** The host's answer, or a denial: a host that rejects (headless, no card
