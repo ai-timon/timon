@@ -86,22 +86,25 @@ In that table, a task, a wake-up or a sub-mission sits one level under the highe
 
 The Missions widget, the Missions page, the message box's popup, the cockpit's **Recent missions** and an empty chat of Multichat show the same rows. A row is a conversation, not a run: a task, its review and its merge, or a mission an agent delegated, are folded under the conversation that started them.
 
+A row is the agent's face, the title on one line and when the conversation last moved: the hour today, the date before. Hover the face to read which agent it is, its project when it is another one, its workstream, and who or what started the mission. A second, smaller line only appears when there is something to say: the conversation waits for you, is **Working** or **Failed**, or it started tasks.
+
 From top to bottom, the list shows:
 
 - **For you**: what waits for your answer, your approval or a permission, the oldest first. It is there even when it sits deep in a conversation or in a folded workstream, and a click opens it on the card to answer. A mission you archived comes back here, and only here, while it waits for you.
 - **Pinned**: the missions you [pinned](#pinning-a-mission).
-- **Workstreams**, when the [Chantiers](jobs.md) plugin is on: one row each, with its progress, its next step and how many of its missions wait for you. Click one to unfold its conversations, and the tasks started for it from elsewhere; your choice is remembered. The workstream of the open conversation unfolds by itself.
+- **Workstreams**, when the [Chantiers](jobs.md) plugin is on: one row each, with a ring for its progress (0 without milestones) and how many of its missions wait for you. Click one to unfold its conversations, and the tasks started for it from elsewhere; your choice is remembered. The workstream of the open conversation unfolds by itself.
 - your other conversations, by day, the one that moved last first. **Show more** reads the older ones.
-- **Routines**: one row per routine, its latest run, with the earlier runs folded under it.
+- **Routines**: one row per routine, which opens its latest run. **4 runs** under it unfolds them all, each by its date. A row says when the latest run failed, and a run that waits for you is in **For you**.
 
 Without that plugin the list is the same, without the workstreams. When they cannot be read, a line says so and your missions stay listed.
 
-A line such as **5 tasks · 1 to see · 1 in progress** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click.
+A line such as **5 tasks · 1 failed** under a conversation unfolds what it started: what waits for you first, then what runs and what failed, each with its step (**Code**, **Review, round 2**…). The finished ones are behind one more click.
 
 Point at a row, or reach it with the keyboard, to pin it, stop it, or open its menu (**…**), which a right click also opens. On a phone, **…** is always there. The menu opens the conversation beside the page, renames, forks, shares, copies its id, pins, archives or deletes it. Under a conversation, a task keeps the name it has on the board: only a mission an agent delegated can be renamed there. **Workstream** puts it in one of your open workstreams, or takes it out of the one you put it in; a conversation that is there through its task shows a check mark and stays.
 
-The funnel opens the filter menu, and wears a dot when a choice differs from the default:
+The funnel, in the search field, opens the filter menu, and wears a dot when a choice differs from the default:
 
+- **Search by date** opens a calendar (see [Searching past missions](#searching-past-missions)).
 - **Show** switches between **Current missions** and **Archives**, the missions you archived (see [Archiving a mission](#archiving-a-mission)).
 - **Agent** keeps the conversations of one agent of the list, in this window only.
 - **Automated missions** shows the missions you did not start yourself (on by default).
@@ -119,9 +122,9 @@ The field at the top of the list finds a mission among all those your account ca
 - type words of its title, or of its task's title, as the list shows it now;
 - type words to find the missions where they were said: in the first message or in what you and the agent wrote. Tool output is not searched. Several words must all appear, `"rate limit"` in quotes looks for the exact phrase, and `deploy*` for every word starting with `deploy`.
 
-The calendar inside the field finds missions by date: choose **Today**, **Yesterday**, **Last 7 days** or **This month**, or click a day, then a second one for a period. A dot marks the days that had missions. Dates and words work together: **code** and 24–31 December keep what was said about code in that week. The period appears as a tag above the results; its cross removes it.
+**Search by date**, in the filter menu of the field, finds missions by date: choose **Today**, **Yesterday**, **Last 7 days** or **This month**, or click a day, then a second one for a period. A dot marks the days that had missions. Dates and words work together: **code** and 24–31 December keep what was said about code in that week. The period appears as a tag above the results; its cross removes it.
 
-There is one row per mission, grouped by day, the latest first: its title, an excerpt with the words found highlighted (or the id, for a search by id), and the hour. Archived missions are there too, with an **Archived** badge. Click a row to open the mission; Enter opens the first one. Empty the field to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
+There is one row per mission, grouped by day, the latest first: its title, the hour, and under them an excerpt with the words found highlighted (or the id, for a search by id). Archived missions are there too, marked **Archived**. Click a row to open the mission; Enter opens the first one. Empty the field to see the list again. While Timon is still indexing an older history, a line says that some missions may be missing.
 
 From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`limit` from 1 to 50, 30 by default, and optionally `agent` or `project`). Agents search with the `mission_search` tool.
 
@@ -179,7 +182,7 @@ Both only return what your account can see, and an anonymous request is refused 
 
 ### Pinning a mission
 
-To keep a mission at the top of the missions list, click the pin of its row, or right-click it and choose **Pin**. Pinned missions have their own section, the most recently pinned on top; only what waits for you comes before them. A small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
+To keep a mission at the top of the missions list, click the pin of its row, or right-click it and choose **Pin**. Pinned missions have their own section, the most recently pinned on top; only what waits for you comes before them. Where they show outside that section, a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
 
 The filters apply to pinned missions too: hiding automated missions or choosing an agent hides the pinned ones that do not match.
 
@@ -191,7 +194,7 @@ Through the API, `POST /api/missions/<id>/pin` and `POST /api/missions/<id>/unpi
 
 To take a mission out of your list without stopping or deleting it, right-click it and choose **Archive**. A dialog says what it does first: the mission leaves your list, but its conversation stays in the database, what the agents learned from it stays in their memory, agents still find it when they search past missions, and if it is running, it keeps running. Tick **Don't show this message again** to archive directly the next times; **Show closed cards again**, in the **…** menu of **Settings › System › Updates**, brings the message back.
 
-Archiving is yours alone: another account that sees the mission keeps it in its list. A chat opened on an agent no longer lands on a mission you archived. To find one again, choose **Archives** under **Show** in the filter menu: you can open it from there, and **Restore** in its right-click menu puts it back in your list. A search in the list finds archived missions too, with an **Archived** badge: right-click one to **Restore** it from the results.
+Archiving is yours alone: another account that sees the mission keeps it in its list. A chat opened on an agent no longer lands on a mission you archived. To find one again, choose **Archives** under **Show** in the filter menu: you can open it from there, and **Restore** in its right-click menu puts it back in your list. A search in the list finds archived missions too, marked **Archived**: right-click one to **Restore** it from the results.
 
 Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/unarchive` archive and restore a mission for the signed-in account. An anonymous request is refused, and so is an agent's or the command line's, which have no archive.
 
@@ -207,7 +210,7 @@ Through the API, `POST /api/missions/<id>/purge`, with an empty JSON body, delet
 
 To continue a conversation in a new one while keeping the original as it is, right-click it in the chat's Missions list and choose **Fork**. Timon first summarises the conversation (a notice waits with you meanwhile), then starts a new mission on the same agent, seeded with that summary, and opens it in an island to the right of the page; with no workspace on screen, the chat switches to it. The new mission is named after its source, `<source title> (fork)`, and you can rename it like any other.
 
-A forked mission shows a small fork mark in the list; hover it to read which conversation it came from. If that conversation is not one you can see, the mark only says it came from another one.
+Hover the face of a forked mission in the list to read which conversation it came from. If that conversation is not one you can see, it only says that it came from another one.
 
 Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
 
@@ -240,7 +243,7 @@ The lists name a mission by its title, in this order of precedence:
 2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under a mission that has a title; otherwise it takes the title of the task whose result it brings, or the first line of the message it delivers, followed by `(+n)` when `n` more messages came with it;
 3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
-Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
+Without any, the first line of the message is shown. In the chat's mission list, a title stays on one line and ends with an ellipsis when it is longer; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
 The title of the conversation you are in is shown, centred and on one line, at the top of the chat (in the chat page, in a chat island and in each cell of the multichat); hover it to read it whole. On a phone, it has its own line in the [top bar](#a-conversation-on-a-phone). Nothing is shown until the conversation has a title, and a rename appears at once. In an island, the tab reads `agent · title`. To hide it, untick **Conversation title** in **Customize interface**, then **Chat appearance**; on a phone, its line then reads **Conversation**.
 
