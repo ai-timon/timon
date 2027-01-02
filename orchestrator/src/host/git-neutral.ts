@@ -31,6 +31,8 @@
  *   else by a neutral one. The user's own credential helper, SSH command or Git
  *   LFS keep working; the one a mission planted in `.git/config` never runs.
  *   Pure ref reads skip the scan: they run nothing configurable.
+ * - **Where git writes** is the job of `git-place.ts`, which `generic.ts` asks
+ *   before each call. Only `http.saveCookies` is replaced here.
  * - **PATH** loses every entry a mission can write (`mission-writable.ts`), so
  *   the `ssh`, `gpg` or `git-lfs` git starts cannot be one a mission planted.
  *
@@ -190,6 +192,9 @@ const KEY_RULES: readonly KeyRule[] = [
     neutral: () => 'checkout',
     keep: (_key, value) => !value?.startsWith('!'),
   },
+  // Not a program but a place: git writes the cookies it receives to
+  // `http.cookieFile`, any file on disk.
+  { match: /^http\.(.+\.)?savecookies$/, neutral: () => 'false' },
 ];
 
 /** Subcommands that only read refs, objects or settings: nothing they do runs a
@@ -302,7 +307,7 @@ type ParsedCall = {
 const GLOBAL_WITH_VALUE: ReadonlySet<string> = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 const LOCATION_OPTIONS: ReadonlySet<string> = new Set(['-C', '--git-dir', '--work-tree', '--namespace', '--bare']);
 
-function parseCall(args: readonly string[]): ParsedCall {
+export function parseCall(args: readonly string[]): ParsedCall {
   const location: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -642,7 +647,7 @@ function throughExistingAncestor(path: string): string {
 }
 
 /** The folder git works in: the last `-C`, resolved against `cwd`. */
-function gitWorkDir(args: readonly string[], cwd: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
+export function gitWorkDir(args: readonly string[], cwd: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
   const p = platform === 'win32' ? win32 : posix;
   const { location } = parseCall(args);
   let dir = cwd;

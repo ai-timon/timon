@@ -18,7 +18,7 @@ import { setSetting } from './settings.js';
 import { createWorktree } from './worktree.js';
 import { reconcileStaleWorktrees } from './worktree-gc.js';
 
-const repo = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
+const repo = join(process.env.TIMON_HOME!, 'workspace', `repo-${randomUUID()}`);
 mkdirSync(repo, { recursive: true });
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 git(repo, 'init', '-q', '-b', 'main');
