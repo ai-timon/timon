@@ -201,6 +201,10 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
+import { ModelComparison } from '@/components/chat/model-comparison';
+import { usePendingComparisons } from '@/hooks/use-model-comparison';
+import { placeComparisons, startComparison, type Comparison } from '@/lib/model-comparison';
+import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
 import { ChatMediaList, useMediaPacks } from '@/components/chat/media-block';
@@ -562,6 +566,8 @@ type Msg = {
    *  bubble then shows that sender, on the agent side, not "you". */
   origin?: MsgOrigin;
   t: string;
+  /** When a turn was asked (`user` only), to place what the thread does not hold. */
+  at?: number;
   /** trusted HTML (we sanitize when we build it): a human turn, a voice
    *  bubble. The agent's prose is NOT here but in `text`. */
   content: string;
@@ -4756,6 +4762,7 @@ export function ChatClient({
             id: crypto.randomUUID(),
             role: 'user' as const,
             t: fmtTimeAt(segment.at),
+            at: meta.timestamp,
             tag: meta.tag,
             origin: { kind, from: segment.from, missionId: segment.missionId },
             content: segment.html,
@@ -4823,6 +4830,7 @@ export function ChatClient({
           id: crypto.randomUUID(),
           role: 'user',
           t: fmtTimeAt(meta.timestamp),
+          at: meta.timestamp,
           tag: meta.tag,
           origin: readOrigin(payload.origin),
           content: html,
@@ -6193,6 +6201,34 @@ export function ChatClient({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, chatFocused, clearDictationTimers, stopAudioVisualiser, setInput]);
 
+  // The answers of several models need the page's width: no comparison in an embedded chat.
+  const compares = !compact && !readOnly;
+  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null);
+  /** Sends the draft to each model. It leaves the field once they have it, never before. */
+  const compareModels = async (models: readonly ModelPick[]): Promise<boolean> => {
+    const missionId = currentMissionId;
+    const draft = composerDraft.get();
+    const owner = draftOwner;
+    const request = textWithQuotes(draft, quotes).trim();
+    if (!missionId || !request) return false;
+    try {
+      const started = await startComparison(missionId, request, models);
+      // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
+      if (draftOwnerRef.current !== owner) {
+        if (loadDraft(owner) === draft) saveDraft(owner, '');
+        return true;
+      }
+      if (composerDraft.get() === draft) setInput('');
+      setQuotes([]);
+      setFollow(true);
+      showComparison(started);
+      return true;
+    } catch (err) {
+      toast.error((err as Error).message);
+      return false;
+    }
+  };
+
   const sendRef = useRef(send);
   sendRef.current = send;
   /** Retry button of an exhausted retry line: the last human message again,
@@ -6585,6 +6621,22 @@ export function ChatClient({
     }
     await bindMission(missionId, true);
   }, [bindMission]);
+  const comparisonsAt = useMemo(
+    () => placeComparisons(comparisons, thread.slice(threadStart), threadStart > 0 || hasOlderHistory),
+    [comparisons, thread, threadStart, hasOlderHistory],
+  );
+  const drawComparisons = (place: string | null) => comparisonsAt.get(place)?.map((comparison) => (
+    <ComparedRequest
+      key={`compare:${comparison.group}`}
+      comparison={comparison}
+      onPainted={followStream}
+      agentName={agent.name}
+      accent={accentColor}
+      iconFallback={avatarFallback}
+      compact={dense || etroit}
+      owner={shownOwner}
+    />
+  ));
   const lastMsg = messages[messages.length - 1];
   // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
   const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
@@ -6732,7 +6784,8 @@ export function ChatClient({
                     : loadingOlderHistory ? i18n('chatPage.loadingOlderMessages') : i18n('chatPage.loadOlderMessages')}
                 </button>
               )}
-              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
+              {thread.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).flatMap((m) => [
+                ...(drawComparisons(m.id) ?? []),
                 // It waits above the composer: here, only the fact that it was asked.
                 waitingIds.has(m.id) ? (
                   <AskedLine
@@ -6764,8 +6817,9 @@ export function ChatClient({
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
-                />
-              ))}
+                />,
+              ])}
+              {drawComparisons(null)}
               {streaming && (
                 <StreamingBubble
                   agentName={agent.name}
@@ -6918,6 +6972,7 @@ export function ChatClient({
               placeholder,
               send,
               sendReady,
+              ...(compares ? { compareModels } : {}),
               taRef,
               threadRef: scrollRef,
               fileRef,
@@ -7491,6 +7546,23 @@ const FLAT_BUBBLE_BOX =
 /** A bubble, which tells its avatar which message it belongs to (`BubbleMessageContext`). */
 const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) {
   return <BubbleMessageContext.Provider value={props.msg.id}><MessageBody {...props} /></BubbleMessageContext.Provider>;
+});
+
+/** A request sent to several models, which the conversation does not hold, and their answers. */
+const ComparedRequest = memo(function ComparedRequest({ comparison, onPainted, ...bubble }: {
+  comparison: Comparison;
+  onPainted: () => void;
+} & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+  const { group, message, started_at } = comparison;
+  const msg = useMemo<Msg>(() => ({
+    id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
+  }), [group, message, started_at]);
+  return (
+    <>
+      <Message {...bubble} msg={msg} missionId={null} />
+      <ModelComparison comparison={comparison} onPainted={onPainted} />
+    </>
+  );
 });
 
 function MessageBody({

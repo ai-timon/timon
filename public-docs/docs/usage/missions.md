@@ -158,6 +158,16 @@ A forked mission shows a small fork mark in the list; hover it to read which con
 
 Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
 
+### Comparing several models
+
+To read what two or three models answer to the same request, write it in the message box, click the model pill and choose **Compare several models**. Tick the models, the current one is ticked already, then press **Compare 2 models**. The request leaves the message box and the answers appear below it: side by side on a wide screen, one per tab on a narrow one or a phone.
+
+Each answer shows its model, its state and how long it took, and can be stopped on its own with **Stop**. A model that fails or has no quota left does not affect the others. Close the page and come back: the comparison is still there.
+
+Each model costs one request on its own subscription. They read the conversation and the agent's folder, but change no file and answer without the agent's memory or the web. The list only holds the models that can guarantee this.
+
+The button says why when a comparison cannot start: the conversation has no message yet, an answer is in progress, the message box is empty, or it holds an attachment or a reply, which are not sent to the compared models. It is not offered in a conversation shared with you for reading, nor in the small chats such as **Multichat**.
+
 ### Comparing models through the API
 
 `POST /api/missions/<id>/compare` sends one request from a conversation to two or three models at once. Each answers in a read-only mission of its own: it can read the agent's folder, but cannot change a file, use a connector or an MCP server, or search the web. The conversation itself receives nothing until you keep an answer.

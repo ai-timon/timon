@@ -18,6 +18,15 @@ import type { ModelPick, ModelPickerFilter } from './picker-model';
 
 export type ModelPickerMode = 'panel' | 'popover';
 
+/** Several models at once: each row is ticked or not, and `onChange` hands back the row to switch. */
+export type ModelPickerSeveral = {
+  picks: readonly ModelPick[];
+  /** From there on, only a ticked row still answers. */
+  max: number;
+  title: string;
+  back: { label: string; onClick: () => void };
+};
+
 export type ModelPickerContextValue = {
   /** `panel`: flat in a form or a column. `popover`: inside the product's popover, which owns the anchoring, the focus and the closing. */
   mode: ModelPickerMode;
@@ -41,6 +50,8 @@ export type ModelPickerContextValue = {
   target: CatalogTarget | null;
   /** The surface's own settings, rendered under the list (the composer's thinking and context). */
   footer?: ReactNode;
+  /** The product's picker only: an occupant of the slot draws one value, so it is not painted then. */
+  several?: ModelPickerSeveral;
   /** No pick possible; favourites stay usable — they are the account's, not the form's. */
   disabled: boolean;
   /** Focus the search on mount: in a popover, on request in a panel — never on a touch screen, where it would open the soft keyboard. */

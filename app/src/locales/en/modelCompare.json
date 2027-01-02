@@ -1,0 +1,34 @@
+{
+  "modelCompare": {
+    "entry": "Compare several models",
+    "title": "Compare several models",
+    "back": "Back to the model choice",
+    "scope": "2 or 3 models, one request each. No file is changed, and they answer without the agent's memory or the web.",
+    "run": "Compare {count} models",
+    "blocked": {
+      "noConversation": "Send a first message, then compare.",
+      "turn": "Available once the current answer is finished.",
+      "attachments": "Attachments and replies cannot be compared: remove them first.",
+      "empty": "Write your request first."
+    },
+    "answers": "Answers of the compared models",
+    "state": {
+      "waiting": "Waiting",
+      "writing": "Writing",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "quota": "Quota reached"
+    },
+    "note": {
+      "failed": "This model did not finish its answer. The others are not affected.",
+      "quota": "This model has no quota left for now. The others are not affected.",
+      "stopped": "Stopped before the end of its answer.",
+      "empty": "This model wrote nothing."
+    },
+    "askedFor": "Answers in place of {model}",
+    "stop": "Stop",
+    "loadFailed": "Could not load this answer.",
+    "retry": "Try again"
+  }
+}
