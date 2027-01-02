@@ -6,7 +6,7 @@
     "conversation": "Conversation",
     "agentsWorking": "{count} au travail",
     "agentsWaiting": "{count, plural, one {# vous attend} other {# vous attendent}}",
-    "atHand": "Agents du moment",
+    "atHand": "Agents à portée",
     "groupWaiting": "Vous attendent",
     "groupAtHand": "À portée",
     "groupNoProject": "Sans projet",

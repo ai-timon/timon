@@ -5,7 +5,7 @@
     "sheet": "Tabs and tools",
     "conversation": "Conversation",
     "agentsWorking": "{count} at work",
-    "agentsWaiting": "{count, plural, one {# needs you} other {# need you}}",
+    "agentsWaiting": "{count} waiting for you",
     "atHand": "Agents at hand",
     "groupWaiting": "Waiting for you",
     "groupAtHand": "At hand",
