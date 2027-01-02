@@ -1127,5 +1127,5 @@ test('an exception on a folder that does not exist is said once, naming the sett
   const said = warnings.filter((line) => line.includes(missing));
   assert.equal(said.length, 1, 'once per path, not at every launch');
   assert.match(said[0] ?? '', /opens nothing: the folder does not exist/);
-  assert.match(said[0] ?? '', /Settings › System › Security/);
+  assert.match(said[0] ?? '', /Settings › Security & data/);
 });

@@ -68,6 +68,7 @@
     "task_not_mergeable": "Nur eine Code- oder Merge-Aufgabe kann als gemergt markiert werden.",
     "task_delete_failed": "Die Aufgabe konnte nicht gelöscht werden. Bitte versuche es erneut.",
     "steer_self": "Eine Mission kann ihren eigenen Turn nicht umlenken: Setze die Anweisung stattdessen um.",
+    "chat_command_failed": "/{command} hat nicht geantwortet: Ihre Nachricht wurde nicht gesendet.",
     "invalid_reply_to": "Die Antwort bezeichnet keine Nachricht korrekt.",
     "reply_target_not_found": "Die beantwortete Nachricht gehört nicht zu dieser Unterhaltung.",
     "invalid_event_id": "Die Nachrichten-ID ist ungültig.",

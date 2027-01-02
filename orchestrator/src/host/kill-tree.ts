@@ -21,6 +21,7 @@ import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import { gitRefusal } from './git-neutral.js';
 import { getHost } from './index.js';
 import { disableJobRun, JOB_RUN_PREFIX, jobRunSetupFailed, usableJobRun } from './job-run.js';
 import { hasSystemd } from './systemd.js';
@@ -475,7 +476,7 @@ function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, l
       liveCalls.delete(endNow);
       child.stdout?.destroy();
       child.stderr?.destroy();
-      resolve({ code: overflowed ? 1 : exitCode ?? 1, stdout, stderr, ...(timedOut ? { timedOut: true } : {}) });
+      resolve({ code: overflowed ? 1 : exitCode ?? 1, stdout, stderr: gitRefusal(child) ?? stderr, ...(timedOut ? { timedOut: true } : {}) });
     };
     // Returns once the program is over and what it left is ended. `close` normally follows at once: the
     // drain is for a holder of the pipes nothing could end (a process the kernel cannot kill right now).

@@ -8,8 +8,9 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { resetBtwForTest } from './btw';
 import { forgetAllChatMissions } from './chat-mission-cache';
-import type { CandidateState } from './model-comparison';
+import type { CandidateState, ChangedFile, Changes } from './model-comparison';
 import { draftKey } from './composer-draft';
 import { waitUntil } from './test-wait';
 
@@ -29,7 +30,7 @@ const CATALOG = {
   ],
 };
 
-type Fake = { mission_id: string; backend: string; model: string; answered_model: string | null; state: CandidateState; duration_ms: number; answer: Row[] };
+type Fake = { mission_id: string; backend: string; model: string; answered_model: string | null; state: CandidateState; duration_ms: number; answer: Row[]; changes?: Changes | null };
 const candidate = (mission_id: string, backend: string, model: string, state: CandidateState, answer: Row[] = []): Fake =>
   ({ mission_id, backend, model, answered_model: null, state, duration_ms: 14_000, answer });
 
@@ -72,6 +73,16 @@ type Options = {
   refusal?: { status: number; body: object };
   /** The list of the comparisons cannot be read. */
   unreadable?: boolean;
+  /** The models are done by the time the comparison is there. */
+  instant?: boolean;
+  /** The models of the comparison the daemon holds work in copies of the project. */
+  atWork?: boolean;
+  /** At work: how many files of the kept result arrived. */
+  applied?: number;
+  /** What GET /compare?work=1 says of the work. Absent: a daemon that does not offer it. */
+  work?: object;
+  /** What the person answers to every confirmation. */
+  confirm?: boolean;
 };
 
 async function openChat(options: Options = {}) {
@@ -111,39 +122,76 @@ async function openChat(options: Options = {}) {
     rows: options.rows ?? (options.turnActive ? THREAD.slice(0, 1) : THREAD), kept: options.kept ?? null,
     keeps: [] as unknown[], sent: [] as unknown[], turnActive: !!options.turnActive,
     /** What POST /keep answers in place of keeping. */
-    refuse: null as { status: number; code: string } | null,
+    refuse: null as { status: number; code: string; params?: object; files?: string[] } | null,
+    mode: options.atWork ? 'work' : 'answer', applied: options.applied ?? null, discarded: false,
+    /** How many times one comparison was read: each has git read every copy. */
+    reads: 0, workAsked: 0, discards: 0,
+    /** The answers to what the models asked to be allowed. */
+    resolved: [] as { id: string; behavior: string }[],
     /** Held until resolved. */
     beforeKeep: Promise.resolve() as Promise<void>,
     uncut: null as Row[] | null,
     /** Held until resolved: a launch that takes its time. */
     beforePost: Promise.resolve() as Promise<void>,
+    /** Held until resolved: models to stop and copies to delete take time. */
+    beforeDiscard: Promise.resolve() as Promise<void>,
     sentElsewhere: [] as unknown[],
+    /** The models compared in the other conversation, m2. */
+    elsewhere: [] as Fake[],
+    asides: [] as unknown[],
   };
   const view = () => ({
     group: 'g1', mission_id: 'm1', message: daemon.message, started_at: options.startedAt ?? 1_000, kept: daemon.kept,
-    candidates: daemon.candidates.map(({ answer: _, ...one }) => one),
+    mode: daemon.mode, applied: daemon.applied, discarded: daemon.discarded,
+    // Kept or thrown away, the copies are gone, and what they held with them.
+    candidates: daemon.candidates.map(({ answer: _, ...one }) => (daemon.kept || daemon.discarded ? { ...one, changes: null } : one)),
   });
   install('fetch', async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/ui/missions?')) return Response.json({ missions: [{ id: 'm1', agent: 'sable', started_at: 1, last_event_at: 2, running: false }] });
     if (url === '/api/ui/missions/m1/compare') {
       if (options.unreadable) return Response.json({ error: 'down' }, { status: 503 });
       if (init?.method !== 'POST') return Response.json({ backends: ['claude', 'codex'], groups: daemon.candidates.length ? [{ group: 'g1', started_at: 1 }] : [] });
-      const body = JSON.parse(String(init.body)) as { message: string; models: { backend: string; model: string }[] };
+      const body = JSON.parse(String(init.body)) as { message: string; models: { backend: string; model: string }[]; mode?: string };
       daemon.posts.push(body);
+      daemon.mode = body.mode ?? 'answer';
       await daemon.beforePost;
       if (options.refusal) return Response.json(options.refusal.body, { status: options.refusal.status });
       daemon.message = body.message;
-      daemon.candidates = body.models.map(({ backend, model }, i) => candidate(`c${i + 1}`, backend, model, 'waiting'));
+      daemon.candidates = body.models.map(({ backend, model }, i) => (
+        options.instant ? candidate(`c${i + 1}`, backend, model, 'done', [says(5, 'Written at once.'), over(6)])
+          : candidate(`c${i + 1}`, backend, model, 'waiting')));
       return Response.json(view(), { status: 201 });
     }
+    if (url === '/api/ui/missions/m1/compare?work=1') {
+      daemon.workAsked += 1;
+      return Response.json({ backends: ['claude', 'codex'], groups: [], ...(options.work ? { work: options.work } : {}) });
+    }
+    if (url === '/api/ui/missions/m1/compare/g1/discard') {
+      daemon.discards += 1;
+      await daemon.beforeDiscard;
+      if (daemon.refuse) return Response.json({ error: 'refused', code: daemon.refuse.code }, { status: daemon.refuse.status });
+      daemon.discarded = true;
+      for (const one of daemon.candidates) if (one.state === 'writing' || one.state === 'waiting') one.state = 'stopped';
+      return Response.json(view());
+    }
+    const asked = /^\/api\/ui\/permissions\/([^/]+)\/resolve$/.exec(url)?.[1];
+    if (asked) {
+      daemon.resolved.push({ id: asked, behavior: (JSON.parse(String(init?.body)) as { behavior: string }).behavior });
+      return Response.json({ ok: true });
+    }
     if (url === '/api/ui/missions/m1/compare/g1') {
+      daemon.reads += 1;
       return daemon.candidates.length ? Response.json(view()) : Response.json({ error: 'gone', code: 'compare_not_found' }, { status: 404 });
     }
     if (url === '/api/ui/missions/m1/compare/g1/keep') {
       const { mission_id } = JSON.parse(String(init?.body)) as { mission_id: string };
       daemon.keeps.push(mission_id);
       await daemon.beforeKeep;
-      if (daemon.refuse) return Response.json({ error: 'refused', code: daemon.refuse.code }, { status: daemon.refuse.status });
+      if (daemon.refuse) {
+        const { status, ...why } = daemon.refuse;
+        return Response.json({ error: 'refused', ...why }, { status });
+      }
+      if (daemon.mode === 'work') daemon.applied = daemon.candidates.find((one) => one.mission_id === mission_id)!.changes!.total;
       const { backend, model, answer } = daemon.candidates.find((one) => one.mission_id === mission_id)!;
       for (const one of daemon.candidates) if (one.state === 'writing' || one.state === 'waiting') one.state = 'stopped';
       daemon.kept = mission_id;
@@ -165,6 +213,13 @@ async function openChat(options: Options = {}) {
       daemon.rows = daemon.uncut!;
       return Response.json({ ok: true });
     }
+    if (url === '/api/ui/chat/commands') {
+      return Response.json({ commands: [{ name: 'goal', id: 'goals:goal', plugin: 'goals', description: 'Sets a goal.', argumentHint: null }] });
+    }
+    if (url === '/api/ui/missions/m1/aside') {
+      daemon.asides.push(JSON.parse(String(init?.body)));
+      return Response.json({ answer: 'Two weeks.' });
+    }
     if (url === '/api/ui/missions/m1/send') {
       daemon.sent.push(JSON.parse(String(init?.body)));
       return Response.json({ ok: true });
@@ -172,7 +227,7 @@ async function openChat(options: Options = {}) {
     if (url.startsWith('/api/ui/auth/me')) return Response.json({ user: { id: 'u-alex', email: 'alex@example.com', name: 'Alex', status: 'active', is_superadmin: false, created_at: 1, last_login_at: null, avatar_url: null } });
     const answer = /^\/api\/ui\/missions\/(c\d)/.exec(url)?.[1];
     if (answer) {
-      const one = daemon.candidates.find(({ mission_id }) => mission_id === answer)!;
+      const one = [...daemon.candidates, ...daemon.elsewhere].find(({ mission_id }) => mission_id === answer)!;
       if (init?.method === 'DELETE') {
         daemon.stopped.push(answer);
         one.state = 'stopped';
@@ -190,6 +245,15 @@ async function openChat(options: Options = {}) {
       return Response.json({
         running: false, turn_active: false, agent_name: 'sable', access: 'control', owner: { id: 'u-alex', name: 'Alex' },
         events: [user(1, 'Sort the photos.'), says(2, 'They are sorted.'), over(3)], backend_override: 'claude', model_override: 'opus',
+      });
+    }
+    if (url === '/api/ui/missions/m2/compare') {
+      return Response.json({ backends: ['claude', 'codex'], groups: daemon.elsewhere.length ? [{ group: 'g2', started_at: 1 }] : [] });
+    }
+    if (url === '/api/ui/missions/m2/compare/g2') {
+      return Response.json({
+        group: 'g2', mission_id: 'm2', message: 'Name the album.', started_at: 1_000, kept: null,
+        mode: 'answer', applied: null, discarded: false, candidates: daemon.elsewhere.map(({ answer: _, ...one }) => one),
       });
     }
     if (url === '/api/ui/missions/m2/send') {
@@ -218,6 +282,12 @@ async function openChat(options: Options = {}) {
   const { ChatClient } = await import('../app/chat/chat-client');
   const { refreshMe } = await import('../hooks/use-me');
   const { setLocale, getLocale } = await import('./i18n');
+  const { answerConfirmsForTests } = await import('../components/confirm-dialog/confirm-dialog-context');
+  const confirms: string[] = [];
+  answerConfirmsForTests(({ title, description }) => {
+    confirms.push(`${title} ${typeof description === 'string' ? description : ''}`);
+    return options.confirm ?? true;
+  });
   // The CommonJS copy of sonner: the one the compiled component resolves.
   const { toast } = createRequire(join(process.cwd(), 'package.json'))('sonner') as typeof import('sonner');
   const errors: string[] = [];
@@ -259,7 +329,7 @@ async function openChat(options: Options = {}) {
   };
   const field = () => document.querySelector('textarea')!;
   return {
-    daemon, until, thread, button, click, field, errors, show,
+    daemon, until, thread, button, click, field, errors, show, confirms,
     text: () => thread().textContent!,
     async write(box: HTMLTextAreaElement, text: string) {
       await React.act(async () => {
@@ -270,7 +340,7 @@ async function openChat(options: Options = {}) {
     async press(target: Element, key: string) {
       await React.act(async () => { target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
     },
-    cards: () => Array.from(thread().querySelectorAll<HTMLElement>('section')),
+    cards: () => Array.from(thread().querySelectorAll<HTMLElement>('section[aria-label]')),
     shown: () => Array.from(thread().querySelectorAll<HTMLElement>('section:not(.hidden)'), (one) => one.getAttribute('aria-label')),
     tabs: () => Array.from(thread().querySelectorAll<HTMLButtonElement>('[role="radio"]')),
     stream: () => FakeStream.of('/compare/g1/stream'),
@@ -296,6 +366,7 @@ async function openChat(options: Options = {}) {
     async close() {
       await React.act(async () => { root.unmount(); });
       toast.error = toastError;
+      answerConfirmsForTests(null);
       await new Promise((resolve) => setTimeout(resolve, 0));
       forgetStoredLayouts();
       resetSlotsForTests();
@@ -570,6 +641,7 @@ test('the other answers open and close under the kept one, after a reload too', 
     await chat.click(chat.button(SEE));
     await chat.until(() => chat.text().includes('Hand-made pieces.'), 'the other answers');
     assert.deepEqual(chat.shown(), ['Opus', 'Sonnet'], 'the kept one is right above');
+    assert.doesNotMatch(chat.text(), /kept out of/, 'said of work only');
     assert.match(chat.text(), /Colour for every day\..*Hide the other answers.*Hand-made pieces\..*Shorter\./s);
     assert.ok(!chat.button(KEEP), 'only read');
     await chat.click(chat.button(HIDE));
@@ -761,6 +833,39 @@ test('the kept answer stays on screen for who was at the end, and who was readin
   }
 });
 
+test('answers finished as soon as their cards appear are shown to their last button, and who scrolled up stays there', async () => {
+  for (const away of [false, true]) {
+    forgetAllChatMissions();
+    await inChat({ draft: 'Write the welcome text.', instant: true }, async (chat) => {
+      const el = chat.thread() as HTMLElement;
+      // Under tabs, then side by side and shorter, then taller again with the answers.
+      const height = () => (chat.cards().length === 0 ? 1_600 : chat.tabs().length > 0 ? 2_000 : chat.text().includes('Written at once.') ? 2_030 : 1_950);
+      let top = 1_000;
+      const settle = () => { top = Math.min(top, height() - 600); };
+      Object.defineProperties(el, {
+        clientHeight: { configurable: true, get: () => 600 },
+        scrollHeight: { configurable: true, get: () => { settle(); return height(); } },
+        scrollTop: { configurable: true, get: () => { settle(); return top; }, set: (next: number) => { top = Math.max(0, next); settle(); } },
+      });
+      // A browser lays the page out after each change, whether the chat reads it or not.
+      const layout = new MutationObserver(settle);
+      layout.observe(el, { childList: true, subtree: true, characterData: true });
+      el.dispatchEvent(new window.Event('scroll'));
+      let release!: () => void;
+      if (away) chat.daemon.beforePost = new Promise((resolve) => { release = resolve; });
+      await chat.compareTwo();
+      await chat.until(() => !away || chat.daemon.posts.length === 1, 'the launch');
+      release?.();
+      await chat.until(() => chat.cards().length === 2, 'the cards');
+      if (away) { top = 300; el.dispatchEvent(new window.Event('scroll')); }
+      await chat.until(() => chat.text().includes('Written at once.'), 'the answers');
+      await chat.resize(1_000);
+      assert.equal(top, away ? 300 : 2_030 - 600);
+      layout.disconnect();
+    });
+  }
+});
+
 test('a render does not take back who just left the end, when the comparisons cannot be read', async () => {
   await inChat({ unreadable: true }, async (chat) => {
     const { el, box } = layOut(chat, 1_200);
@@ -812,6 +917,304 @@ test('a launch that fails leaves the words in the field, ready to be sent', asyn
     await chat.press(chat.field(), 'Enter');
     await chat.until(() => chat.daemon.sent.length === 1, 'the message');
   });
+});
+
+const KEEP_WORK = 'Keep this work';
+const DISCARD = 'Throw everything away';
+const file = (path: string, status: ChangedFile['status'] = 'modified', added: number | null = 4, removed: number | null = 1): ChangedFile =>
+  ({ path, status, added, removed });
+const changed = (...files: ChangedFile[]): Changes => ({ files, total: files.length, truncated: false });
+/** Two models that did the work, and one that changed nothing. */
+const worked = (): Fake[] => [
+  { ...candidate('c1', 'claude', 'opus', 'done', [says(5, 'Hand-made pieces.'), over(6)]), changes: changed(file('site/index.html')) },
+  {
+    ...candidate('c2', 'codex', 'gpt-6.1', 'done', [says(5, 'Colour for every day.'), over(6)]),
+    changes: changed(
+      file('site/index.html', 'modified', 12, 3), file('site/shop/index.html', 'added', 40, 0), file('notes/old.txt', 'deleted', 0, 9),
+      file('site/mug.png', 'modified', null, null),
+    ),
+  },
+  { ...candidate('c3', 'claude', 'sonnet', 'done', [says(5, 'Nothing to change.'), over(6)]), changes: changed() },
+];
+const keepWork = (chat: Chat, card: number) => chat.button(KEEP_WORK, chat.cards()[card]);
+const workToKeep = (chat: Chat, card = 1) => chat.until(() => keepWork(chat, card)?.disabled === false, 'a result to keep');
+const WORK = { available: true, reason: null, backends: ['claude'] };
+const warning = () => document.querySelector('[role="note"]')?.textContent ?? '';
+const mode = (chat: Chat) => chat.button('Do the work');
+
+test('the work is chosen in the menu, its cost is said first, and only the models that can do it are offered', async () => {
+  await inChat({ draft: 'Write the welcome text.', work: WORK }, async (chat) => {
+    await chat.openCompare();
+    assert.equal(chat.daemon.workAsked, 0, 'git is not read before the choice opens');
+    await chat.click(chat.button('Compare several models'));
+    await chat.until(() => mode(chat)?.disabled === false, 'the choice');
+    assert.equal(chat.button('Answer only')!.getAttribute('aria-checked'), 'true', 'nothing is changed by default');
+    await chat.click(document.querySelector('nav button[aria-label="OpenAI"]'));
+    await chat.click(Array.from(document.querySelectorAll('[role="checkbox"]')).find((one) => one.textContent?.includes('GPT-6.1')));
+    assert.equal(chat.button('Compare 2 models')!.disabled, false);
+
+    await chat.click(mode(chat));
+    assert.match(warning(), /Longer, and uses more quota.*own copy of the project/s);
+    assert.ok(!document.querySelector('nav button[aria-label="OpenAI"]'), 'a provider that cannot do the work');
+    assert.equal(chat.button('Compare 2 models')!.disabled, true, 'nor does its model stay ticked out of sight');
+    await chat.click(Array.from(document.querySelectorAll('[role="checkbox"]')).find((one) => one.textContent?.includes('Sonnet')));
+    await chat.click(chat.button('Compare 2 models'));
+    await chat.until(() => chat.cards().length === 2, 'the cards');
+    assert.deepEqual(chat.daemon.posts, [{
+      message: 'Write the welcome text.', models: [{ backend: 'claude', model: 'opus' }, { backend: 'claude', model: 'sonnet' }], mode: 'work',
+    }]);
+  });
+});
+
+test('work that cannot be done here is not offered, and why is written', async () => {
+  const work = { available: false, reason: { error: 'unsaved', code: 'compare_work_unsaved' }, backends: ['claude'] };
+  await inChat({ draft: 'x', work }, async (chat) => {
+    await chat.openCompare();
+    await chat.click(chat.button('Compare several models'));
+    await chat.until(() => !!document.querySelector('[role="dialog"]')?.textContent?.includes('commit them first'), 'the reason');
+    assert.equal(mode(chat)!.disabled, true);
+  });
+  forgetAllChatMissions();
+  await inChat({ draft: 'x' }, async (chat) => {
+    await chat.openCompare();
+    await chat.click(chat.button('Compare several models'));
+    await chat.until(() => !!document.querySelector('[role="checkbox"]') && !mode(chat), 'no choice from a daemon that has none');
+  });
+});
+
+test('several models at work each ask for a permission: each one is answered on its own card', async () => {
+  const held = [candidate('c1', 'claude', 'opus', 'writing'), candidate('c2', 'codex', 'gpt-6.1', 'writing')];
+  const asks = (id: string, command: string) => ({
+    type: 'permission_request', timestamp: 50,
+    payload: { id, tool_name: 'Bash', input: { command, description: command }, shell_command: command, choices: ['allow', 'paste', 'deny'] },
+  });
+  await inChat({ held, atWork: true }, async (chat) => {
+    await chat.until(() => chat.cards().length === 2 && !!chat.stream(), 'the cards');
+    await chat.emit('event', 'c1', asks('p1', 'npm run build'));
+    await chat.emit('event', 'c1', asks('p2', 'npm run lint'));
+    await chat.emit('event', 'c2', asks('p3', 'npm run images'));
+    await chat.until(() => chat.cards()[1]!.textContent!.includes('npm run images'), 'the requests');
+    const [first, second] = chat.cards();
+    assert.match(first!.textContent!, /^OpusWaiting for your answer.*npm run build.*npm run lint/s);
+    assert.doesNotMatch(first!.textContent!, /npm run images/);
+    assert.ok(!Array.from(first!.querySelectorAll('button')).some((one) => /terminal/i.test(one.textContent!)), 'a terminal is not in the copy');
+
+    await chat.click(Array.from(second!.querySelectorAll('button')).find((one) => one.textContent === 'Allow'));
+    await chat.click(Array.from(first!.querySelectorAll('button')).find((one) => one.textContent === 'Deny'));
+    await chat.until(() => chat.daemon.resolved.length === 2, 'the answers');
+    assert.deepEqual(chat.daemon.resolved, [{ id: 'p3', behavior: 'allow' }, { id: 'p1', behavior: 'deny' }]);
+    await chat.emit('event', 'c2', { type: 'permission_resolved', timestamp: 51, payload: { id: 'p3', behavior: 'allow' } });
+    await chat.emit('event', 'c1', { type: 'permission_resolved', timestamp: 51, payload: { id: 'p1', behavior: 'deny' } });
+    await chat.until(() => !chat.cards()[1]!.textContent!.includes('npm run images'), 'the answered card to leave');
+    assert.match(chat.cards()[0]!.textContent!, /npm run lint/, 'the other one still waits');
+    assert.doesNotMatch(chat.cards()[0]!.textContent!, /npm run build/);
+
+    // A reconnection replays the mission from its start.
+    await chat.emit('event', 'c2', asks('p3', 'npm run images'));
+    await journalRead(chat);
+    assert.doesNotMatch(chat.cards()[1]!.textContent!, /npm run images/);
+
+    await chat.resize(360);
+    await chat.click(chat.tabs()[1]);
+    assert.ok(chat.tabs()[0]!.querySelector('[aria-label="Opus, waiting for your answer"]'), 'said on the tab that hides it');
+  });
+});
+
+test('the files each model changed are listed under its words, and a model that changed none says so', async () => {
+  const held = worked();
+  held[0]!.changes = { ...held[0]!.changes!, total: 240, truncated: true };
+  await inChat({ held, atWork: true }, async (chat) => {
+    await workToKeep(chat);
+    const [first, second, third] = chat.cards();
+    assert.match(first!.textContent!, /240 files changed.*The first 1 files are listed, out of 240\./s);
+    assert.match(third!.textContent!, /Nothing to change\..*No file changed\./s);
+    const rows = Array.from(second!.querySelectorAll('li'));
+    assert.deepEqual(rows.map((row) => row.title), ['site/index.html', 'site/shop/index.html', 'notes/old.txt', 'site/mug.png']);
+    assert.deepEqual(rows.map((row) => row.textContent), [
+      'site/index.html+12−3', 'shop/index.html' + 'added+40', 'old.txt' + 'deleted−9', 'mug.png' + 'modified',
+    ]);
+    await chat.click(chat.button('4 files changed', second));
+    assert.equal(second!.querySelectorAll('li').length, 0, 'folded');
+    assert.match(chat.text(), /Your files have not changed\./);
+  });
+});
+
+test('models at work are not read again on a clock', async () => {
+  const held = worked().slice(0, 2);
+  held[0]!.state = 'writing';
+  await inChat({ held, atWork: true }, async (chat) => {
+    await chat.until(() => !!chat.stream() && chat.cards().length === 2, 'the cards');
+    const before = chat.daemon.reads;
+    await new Promise((resolve) => setTimeout(resolve, 2_300));
+    assert.equal(chat.daemon.reads, before, 'nothing ended: git is left alone');
+    held[0]!.state = 'done';
+    await chat.emit('turn_complete', 'c1', {});
+    await workToKeep(chat, 0);
+  });
+});
+
+test('keeping a result is confirmed with what it replaces, then its files are shown with the exchange', async () => {
+  await inChat({ held: worked(), atWork: true, confirm: false }, async (chat) => {
+    await workToKeep(chat);
+    await chat.click(keepWork(chat, 1));
+    await chat.click(keepWork(chat, 0));
+    await chat.click(keepWork(chat, 2));
+    assert.deepEqual(chat.confirms, [
+      'Keep the work of GPT-6.1? Its 4 changed files replace those in your project. The copies of the two other models are deleted; their answers stay readable.',
+      'Keep the work of Opus? Its changed file replaces the one in your project. The copies of the two other models are deleted; their answers stay readable.',
+      'Keep the work of Sonnet? This model changed no file: only its answer joins the conversation. The copies of the two other models are deleted; their answers stay readable.',
+    ]);
+    assert.deepEqual(chat.daemon.keeps, [], 'nothing without a yes');
+  });
+  forgetAllChatMissions();
+  await inChat({ held: worked(), atWork: true }, async (chat) => {
+    await workToKeep(chat);
+    keepWork(chat, 1)!.focus();
+    await chat.click(keepWork(chat, 1));
+    await chat.until(() => chat.cards().length === 0, 'the exchange');
+    assert.match(chat.text(), /Colour for every day\..*4 files changed.*shop\/index\.html.*Answer from GPT-6\.1, kept out of 3.*See the other answers/s);
+    assert.ok(document.activeElement === chat.button(SEE), 'the focus is on the thread, past the files');
+    await chat.click(chat.button(SEE));
+    await chat.until(() => chat.cards().length === 2, 'the other answers');
+    assert.ok(!chat.button(KEEP_WORK) && !chat.button(DISCARD), 'only read');
+    assert.doesNotMatch(chat.cards()[0]!.textContent!, /Could not read/);
+  });
+});
+
+test('after a reload the kept exchange says how many files it brought, and from which model', async () => {
+  await inChat({ held: worked(), atWork: true, kept: 'c2', applied: 4, rows: KEPT }, async (chat) => {
+    await chat.until(() => chat.text().includes('4 files changed'), 'the count');
+    assert.match(chat.text(), /Answer from GPT-6\.1, kept out of 3/);
+    assert.ok(!chat.button('4 files changed'), 'nothing to unfold');
+  });
+});
+
+test('a conflict keeps everything on screen and names the files', async () => {
+  await inChat({ held: worked(), atWork: true }, async (chat) => {
+    await workToKeep(chat);
+    chat.daemon.refuse = { status: 409, code: 'compare_work_conflict', params: { count: 2 }, files: ['site/index.html', 'notes/old.txt'] };
+    await chat.click(keepWork(chat, 1));
+    const alert = () => chat.thread().querySelector('[role="alert"]');
+    await chat.until(() => !!alert(), 'the refusal');
+    assert.match(alert()!.textContent!, /The work of GPT-6\.1 was not kept.*2 files have changed in your project too.*site\/index\.html.*notes\/old\.txt.*Keep another result/s);
+    assert.deepEqual(chat.errors, [], 'it does not go away by itself');
+    assert.equal(chat.cards().length, 3);
+    await workToKeep(chat, 0);
+    chat.daemon.refuse = null;
+    await chat.click(keepWork(chat, 0));
+    await chat.until(() => chat.cards().length === 0, 'another result');
+  });
+});
+
+test('throwing everything away is confirmed, and leaves the answers to read', async () => {
+  const held = worked();
+  held[2]!.state = 'writing';
+  await inChat({ held, atWork: true }, async (chat) => {
+    await workToKeep(chat);
+    chat.daemon.refuse = { status: 500, code: 'compare_work_failed' };
+    await chat.click(chat.button(DISCARD));
+    await chat.until(() => !!chat.thread().querySelector('[role="alert"]')?.textContent?.includes('The copies were not deleted'), 'the failure');
+    chat.daemon.refuse = null;
+    chat.button(DISCARD)!.focus();
+    await chat.click(chat.button(DISCARD));
+    await chat.until(() => !chat.button(DISCARD), 'the copies to go');
+    assert.match(chat.confirms[1]!, /^Throw all this work away\? The models still at work are stopped\. The copies .* Their answers stay readable\.$/);
+    assert.equal(chat.daemon.discards, 2);
+    await chat.until(() => chat.text().includes('The copies were deleted. Your files have not changed.'), 'what happened');
+    assert.ok(!chat.button(KEEP_WORK) && !chat.button(KEEP));
+    assert.match(chat.text(), /Hand-made pieces\..*Colour for every day\./s);
+    assert.ok(document.activeElement?.textContent?.includes('The copies were deleted'), 'the focus did not fall to the page');
+    assert.ok(!chat.thread().querySelector('[role="alert"]'));
+  });
+});
+
+test('copies that take time to go leave the comparison of the conversation opened meanwhile alone', async () => {
+  await inChat({ held: worked(), atWork: true }, async (chat) => {
+    chat.daemon.elsewhere = [
+      candidate('c4', 'claude', 'opus', 'done', [says(5, 'Summer light.'), over(6)]),
+      candidate('c5', 'codex', 'gpt-6.1', 'done', [says(5, 'By the sea.'), over(6)]),
+    ];
+    await workToKeep(chat);
+    let release!: () => void;
+    chat.daemon.beforeDiscard = new Promise((resolve) => { release = resolve; });
+    await chat.click(chat.button(DISCARD));
+    await chat.until(() => chat.daemon.discards === 1, 'the request');
+    await chat.show('m2');
+    const both = () => chat.cards().length === 2 && chat.text().includes('Summer light.') && chat.text().includes('By the sea.');
+    await chat.until(both, 'the comparison of the other conversation');
+    const { reads } = chat.daemon;
+    release();
+    // The comparison is read again once the answer was handled.
+    await chat.until(() => chat.daemon.reads > reads, 'the answer');
+    assert.ok(both(), 'its cards are still there');
+    await chat.show('m1');
+    await chat.until(() => chat.text().includes('The copies were deleted.'), 'what happened in the first one');
+    assert.equal(chat.cards().length, 3);
+  });
+});
+
+test('work whose files cannot be read is not kept blindly', async () => {
+  const held = worked();
+  held[1]!.changes = null;
+  await inChat({ held, atWork: true }, async (chat) => {
+    await workToKeep(chat, 0);
+    await chat.until(() => chat.cards()[1]!.textContent!.includes('Could not read the files'), 'the note');
+    assert.equal(keepWork(chat, 1)!.disabled, true);
+    held[1]!.changes = changed(file('site/index.html'));
+    await chat.click(chat.button('Try again', chat.cards()[1]));
+    await workToKeep(chat);
+  });
+});
+
+test('a side question is asked aside, never sent to the compared models', async () => {
+  await inChat({}, async (chat) => {
+    await chat.write(chat.field(), '/btw How long will it take?');
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.asides.length === 1, 'the side question');
+    assert.deepEqual(chat.daemon.posts, []);
+    assert.deepEqual(chat.daemon.sent, []);
+    assert.equal(chat.field().value, '');
+  });
+  // Its panel lives outside the page: the next test opens the same conversation.
+  resetBtwForTest();
+});
+
+test('a plugin command goes to the conversation, never to the compared models', async () => {
+  await inChat({}, async (chat) => {
+    // The slash first, as it is typed: the page reads the commands then.
+    await chat.write(chat.field(), '/');
+    await chat.write(chat.field(), '/goal The catalogue is published.');
+    await chat.compareTwo();
+    await chat.until(() => chat.daemon.sent.length === 1, 'the command');
+    assert.deepEqual(chat.daemon.posts, []);
+    assert.equal(chat.field().value, '');
+  });
+});
+
+test('with the work chosen too, a side question and a plugin command never reach the models', async () => {
+  const launch = async (chat: Chat) => {
+    await chat.openCompare();
+    await chat.click(chat.button('Compare several models'));
+    await chat.until(() => mode(chat)?.disabled === false, 'the choice');
+    await chat.click(mode(chat));
+    await chat.click(Array.from(document.querySelectorAll('[role="checkbox"]')).find((one) => one.textContent?.includes('Sonnet')));
+    await chat.click(chat.button('Compare 2 models'));
+  };
+  await inChat({ work: WORK }, async (chat) => {
+    await chat.write(chat.field(), '/');
+    await chat.write(chat.field(), '/goal The catalogue is published.');
+    await launch(chat);
+    await chat.until(() => chat.daemon.sent.length === 1, 'the command');
+    assert.deepEqual(chat.daemon.posts, []);
+  });
+  forgetAllChatMissions();
+  await inChat({ work: WORK }, async (chat) => {
+    await chat.write(chat.field(), '/btw How long will it take?');
+    await launch(chat);
+    await chat.until(() => chat.daemon.asides.length === 1, 'the side question');
+    assert.deepEqual([chat.daemon.posts, chat.daemon.sent], [[], []]);
+  });
+  resetBtwForTest();
 });
 
 test('another conversation can send while the models are being started in this one', async () => {

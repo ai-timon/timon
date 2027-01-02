@@ -8,10 +8,10 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/kit/actions/button';
+import { Input } from '@/components/kit/actions/input';
+import { Radio } from '@/components/kit/actions/radio';
+import { Textarea } from '@/components/kit/actions/textarea';
 import { t } from '@/lib/i18n';
 import {
   BROKER_PRESETS,
@@ -35,6 +35,7 @@ import {
 } from '@/lib/secrets';
 import { saveUsage } from './api';
 import type { useRun } from './use-run';
+import { NativeSelect } from '@/components/settings/native-select';
 
 export function UsageTab({ group, run }: { group: SecretGroup; run: ReturnType<typeof useRun> }): React.ReactElement {
   const stored = primaryRow(group) ?? group.rows[0]!;
@@ -58,45 +59,28 @@ export function UsageTab({ group, run }: { group: SecretGroup; run: ReturnType<t
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        {SECRET_MODES.map((mode: SecretMode) => (
-          <label
-            key={mode}
-            className={cn(
-              'flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-muted/60',
-              usage.mode === mode && 'bg-muted',
-            )}
-          >
-            <input
-              type="radio"
-              name="secret-usage"
-              className="mt-1 accent-primary"
-              checked={usage.mode === mode}
-              onChange={() => setUsage(setUsageMode(usage, mode, { mode: groupMode(group) }))}
-            />
-            <span className="flex flex-col">
-              <span className="text-[13.5px] font-medium">{t(MODE_LABEL_KEYS[mode])}</span>
-              <span className="text-[13px] text-muted-foreground">{t(MODE_HINT_KEYS[mode])}</span>
-            </span>
-          </label>
-        ))}
-      </div>
+    <div className="flex min-w-0 flex-col gap-5 px-4 py-3">
+      <Radio
+        label={<span className="sr-only">{t('secretsPage.vault.field.usage')}</span>}
+        value={usage.mode}
+        onValueChange={(mode) => setUsage(setUsageMode(usage, mode as SecretMode, { mode: groupMode(group) }))}
+        options={SECRET_MODES.map((mode) => ({ value: mode, label: t(MODE_LABEL_KEYS[mode]), help: t(MODE_HINT_KEYS[mode]) }))}
+      />
 
       {usage.mode === 'inject' ? (
-        <p className="m-0 px-3 text-[13px] text-muted-foreground">
+        <p className="m-0 text-kit-small text-kit-muted-foreground">
           {t('secretsPage.usage.variable')}{' '}
           {/* code-font: an environment variable name */}
-          <span className="font-mono text-foreground">{group.name}</span>
+          <span className="break-all font-mono text-kit-foreground">{group.name}</span>
         </p>
       ) : (
         <BrokerFields usage={usage} onChange={setUsage} />
       )}
 
       {dirty ? (
-        <div className="flex items-center gap-2 px-3">
-          <Button size="sm" disabled={run.busy} onClick={() => void save()}>{t('common.save')}</Button>
+        <div className="flex items-center justify-end gap-2">
           <Button size="sm" variant="ghost" disabled={run.busy} onClick={() => setUsage(initial)}>{t('common.cancel')}</Button>
+          <Button size="sm" variant="primary" loading={run.busy} onClick={() => void save()}>{t('common.save')}</Button>
         </div>
       ) : null}
     </div>
@@ -108,90 +92,65 @@ function BrokerFields({ usage, onChange }: { usage: UsageEditor; onChange: (next
     // The list didn't return the stored spec; showing empty inputs would invite
     // the operator to overwrite a host allowlist they can't see.
     return (
-      <div className="flex items-center gap-3 px-3">
-        <span className="text-[13px] text-muted-foreground">{t('secretsPage.brokerSpecKept')}</span>
-        <Button size="sm" variant="secondary" onClick={() => onChange({ ...usage, brokerSpecKnown: true })}>
-          {t('secretsPage.brokerSpecEdit')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0 text-kit-small text-kit-muted-foreground">{t('secretsPage.brokerSpecKept')}</span>
+        <Button size="sm" onClick={() => onChange({ ...usage, brokerSpecKnown: true })}>{t('secretsPage.brokerSpecEdit')}</Button>
       </div>
     );
   }
   const advanced = usage.brokerPreset === 'advanced';
   const errorKey = usageErrorKey(usage);
   return (
-    <div className="flex flex-col gap-4 px-3">
+    <div className="flex min-w-0 flex-col gap-4">
       {advanced ? (
-        <label className="flex flex-col gap-1">
-          <span className="text-[12px] text-muted-foreground">{t('secretsPage.field.brokerJson')}</span>
-          <Textarea
-            rows={10}
-            value={usage.brokerJson}
-            // code-font: the broker's JSON specification
-            className="font-mono text-[12.5px]"
-            onChange={(e) => onChange({ ...usage, brokerJson: e.target.value })}
-          />
-          <span className="text-[12px] text-muted-foreground">{t('secretsPage.brokerPresetHint.advanced')}</span>
-        </label>
+        <Textarea
+          label={t('secretsPage.field.brokerJson')}
+          help={t('secretsPage.brokerPresetHint.advanced')}
+          rows={10}
+          value={usage.brokerJson}
+          // code-font: the broker's JSON specification
+          className="font-mono text-kit-small"
+          onChange={(e) => onChange({ ...usage, brokerJson: e.target.value })}
+        />
       ) : (
         <>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[12px] text-muted-foreground">{t('secretsPage.field.brokerPreset')}</span>
-            <div className="flex flex-wrap gap-1.5">
-              {BROKER_PRESETS.map((preset: BrokerPreset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  aria-pressed={usage.brokerPreset === preset}
-                  onClick={() => onChange(setUsagePreset(usage, preset))}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    usage.brokerPreset === preset && 'bg-muted text-foreground',
-                  )}
-                >
-                  {t(BROKER_PRESET_LABEL_KEYS[preset])}
-                </button>
-              ))}
-            </div>
-            <span className="text-[12px] text-muted-foreground">{t(BROKER_PRESET_HINT_KEYS[usage.brokerPreset])}</span>
-          </div>
+          <NativeSelect
+            label={t('secretsPage.field.brokerPreset')}
+            help={t(BROKER_PRESET_HINT_KEYS[usage.brokerPreset])}
+            value={usage.brokerPreset}
+            onChange={(e) => onChange(setUsagePreset(usage, e.target.value as BrokerPreset))}
+          >
+            {BROKER_PRESETS.map((preset) => <option key={preset} value={preset}>{t(BROKER_PRESET_LABEL_KEYS[preset])}</option>)}
+          </NativeSelect>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] text-muted-foreground">{t('secretsPage.field.brokerHosts')}</span>
-            <Textarea
-              rows={2}
-              value={usage.brokerHosts}
-              placeholder="api.github.com" // i18n-exempt: sample host name
-              // code-font: host names
-              className="font-mono text-[12.5px]"
-              onChange={(e) => onChange({ ...usage, brokerHosts: e.target.value })}
-            />
-            <span className="text-[12px] text-muted-foreground">{t('secretsPage.field.brokerHostsHint')}</span>
-          </label>
+          <Textarea
+            label={t('secretsPage.field.brokerHosts')}
+            help={t('secretsPage.field.brokerHostsHint')}
+            value={usage.brokerHosts}
+            placeholder="api.github.com" // i18n-exempt: sample host name
+            // code-font: host names
+            className="font-mono text-kit-small"
+            onChange={(e) => onChange({ ...usage, brokerHosts: e.target.value })}
+          />
 
           {usage.brokerPreset === 'header' ? (
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted-foreground">{t('secretsPage.field.brokerHeader')}</span>
-              <Input
-                value={usage.brokerHeaderName}
-                placeholder="X-Api-Key" // i18n-exempt: HTTP header name
-                // code-font: an HTTP header name
-                className="font-mono"
-                onChange={(e) => onChange({ ...usage, brokerHeaderName: e.target.value })}
-              />
-            </label>
+            <Input
+              label={t('secretsPage.field.brokerHeader')}
+              value={usage.brokerHeaderName}
+              placeholder="X-Api-Key" // i18n-exempt: HTTP header name
+              // code-font: an HTTP header name
+              className="font-mono"
+              onChange={(e) => onChange({ ...usage, brokerHeaderName: e.target.value })}
+            />
           ) : null}
         </>
       )}
 
-      <button
-        type="button"
-        className="self-start text-[13px] text-muted-foreground hover:text-foreground"
-        onClick={() => onChange(advanced ? leaveAdvanced(usage) : setUsagePreset(usage, 'advanced'))}
-      >
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => onChange(advanced ? leaveAdvanced(usage) : setUsagePreset(usage, 'advanced'))}>
         {t(advanced ? 'secretsPage.brokerSimple' : 'secretsPage.brokerAdvanced')}
-      </button>
+      </Button>
 
-      {errorKey ? <p className="m-0 text-[12.5px] text-destructive">{t(errorKey)}</p> : null}
+      {errorKey ? <p className="m-0 text-kit-small text-kit-destructive">{t(errorKey)}</p> : null}
     </div>
   );
 }

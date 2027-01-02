@@ -226,6 +226,17 @@ export function formatRelativeTime(
   return english ? text.replace(/\.(?=\s|$)/g, '') : text;
 }
 
+/** A day by its distance from today, as a heading: "Today", "Yesterday", `Hier` in French. */
+export function formatRelativeDay(days: number, locale?: Locale): string {
+  const [first = '', ...rest] = relativeTimeFormat({ numeric: 'auto', style: 'long' }, locale).format(days, 'day');
+  return first.toLocaleUpperCase(intlLocale(locale)) + rest.join('');
+}
+
+/** A period, what its two ends share said once: "Dec 24 – 26", `24–26 déc.` in French. */
+export function formatDateRange(from: Date, to: Date, options: Intl.DateTimeFormatOptions, locale?: Locale): string {
+  return dateTimeFormat(options, locale).formatRange(from, to);
+}
+
 /**
  * An age in its narrowest form, for a line of metadata (`12m`, `3h`, `3j` in French):
  * the largest unit that fits, no "ago".

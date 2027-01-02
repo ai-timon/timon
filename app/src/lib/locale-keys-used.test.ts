@@ -64,7 +64,7 @@ test('every call passes exactly the arguments of its English message', () => {
 });
 
 /** Search keywords: a French reader types "français" to find the language setting. french-ok: the word a French reader types */
-const FRENCH_ON_PURPOSE = new Set(['settingsSearch.tabKeywords.interface.language']);
+const FRENCH_ON_PURPOSE = new Set(['settingsSearch.tabKeywords.interface.general']);
 
 test('English holds no French copy', () => {
   const french = leafKeys(english).filter((key) => {

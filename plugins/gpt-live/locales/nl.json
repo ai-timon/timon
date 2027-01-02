@@ -1,5 +1,5 @@
 {
-  "enable": "Gespreksmodus inschakelen",
+  "enable": "GPT-Live-gesprek",
   "toggleFailed": "De instelling kon niet worden gewijzigd.",
   "pace": "Spreektempo",
   "paceCalm": "Rustig",
@@ -13,5 +13,6 @@
   "hostAccount": "Codex op deze computer",
   "codexSignedOut": "Codex is niet aangemeld met ChatGPT.",
   "codexReady": "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version}).",
-  "disabled": "GPT-Live staat uit in de instellingen."
+  "disabled": "GPT-Live staat uit in de instellingen.",
+  "paceHint": "Vanaf het volgende gesprek"
 }

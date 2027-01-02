@@ -13,10 +13,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Copy, Download, KeyRound, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/kit/actions/button';
+import { useInlineConfirm } from '@/components/settings/use-inline-confirm';
+import { Input } from '@/components/kit/actions/input';
 import { TonePill } from '@/components/provider-page/provider-status-pill';
 import {
   acpAction, acpStateLine, fetchAcpAuthMethods, fetchAcpRegistry, installAcpAgent, orderAuthMethods, removeAcpAgent,
@@ -24,7 +23,6 @@ import {
 } from '@/lib/providers';
 import { filterAcpAgents } from '@/lib/provider-list';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
 /** The provider id the daemon's overview gives an installed catalogue agent (`provider-overview.ts`). */
 export function catalogProviderId(agentId: string): string {
@@ -41,7 +39,7 @@ export function ProviderCatalog({ onOpen }: {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   // An ACP agent whose build carries no checksum, waiting for the person's explicit go.
-  const [unverified, setUnverified] = useState<AcpAgent | null>(null);
+  const confirm = useInlineConfirm();
   // Sign-in methods by agent, read on a click: asking starts the agent's program on the daemon.
   const [signIns, setSignIns] = useState<Record<string, AcpAuthMethod[]>>({});
 
@@ -63,10 +61,19 @@ export function ProviderCatalog({ onOpen }: {
   const install = (agent: AcpAgent, acceptUnverified: boolean): Promise<void> => run(`install:${agent.id}`, async () => {
     const wasInstalled = agent.installed !== null;
     await installAcpAgent(agent.id, acceptUnverified);
-    setUnverified(null);
     toast.success(t(wasInstalled ? 'providersSettings.acp.updated' : 'providersSettings.acp.installed', { name: agent.name }));
     await loadRegistry();
   });
+
+  /** Nothing vouches for what would be downloaded: said, and asked, first. */
+  const installUnverified = async (agent: AcpAgent): Promise<void> => {
+    if (await confirm.ask({
+      title: t('providersSettings.acp.confirmTitle', { name: agent.name }),
+      description: t('providersSettings.acp.confirmBody'),
+      confirmLabel: t('providersSettings.acp.confirmAction'),
+      destructive: true,
+    }, agent.id)) await install(agent, true);
+  };
 
   const toggleSignIn = (agent: AcpAgent): Promise<void> => {
     if (signIns[agent.id]) {
@@ -89,36 +96,35 @@ export function ProviderCatalog({ onOpen }: {
   return (
     <section className="space-y-3" aria-labelledby="providers-catalog-title" data-provider-catalog>
       <div className="space-y-1">
-        <h4 id="providers-catalog-title" className="m-0 text-sm font-semibold">{t('providersSettings.acp.title')}</h4>
-        <p className="m-0 max-w-[70ch] text-xs leading-relaxed text-muted-foreground">{t('providersSettings.acp.description')}</p>
+        <h4 id="providers-catalog-title" className="m-0 text-kit-ui font-semibold">{t('providersSettings.acp.title')}</h4>
+        <p className="m-0 max-w-[70ch] text-kit-small leading-relaxed text-kit-muted-foreground">{t('providersSettings.acp.description')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 max-w-sm flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('providersSettings.acp.search')} aria-label={t('providersSettings.acp.search')} className="h-8 pl-8 text-[13px]" />
+        <div className="min-w-48 flex-1">
+          <Input size="sm" icon={<Search />} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('providersSettings.acp.search')} aria-label={t('providersSettings.acp.search')} />
         </div>
-        <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5" disabled={busy !== null || refreshing} onClick={() => void loadRegistry(true)}>
-          <RefreshCw aria-hidden className={cn('size-3.5', refreshing && 'animate-spin')} />
+        <Button size="sm" variant="ghost" disabled={busy !== null || refreshing} onClick={() => void loadRegistry(true)} icon={<RefreshCw className={refreshing ? 'animate-spin' : undefined} />}>
           {t('providersSettings.acp.refresh')}
         </Button>
       </div>
-      {registry?.stale && <p className="m-0 text-xs text-warning">{t('providersSettings.acp.stale')}</p>}
-      {registryError && <p className="m-0 text-xs text-destructive" role="alert">{registryError}</p>}
-      {!registry && !registryError && <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p>}
-      {registry && registry.agents.length === 0 && <p className="m-0 text-[13px] text-muted-foreground">{t('providersSettings.acp.empty')}</p>}
+      {registry?.stale && <p className="m-0 text-kit-small text-kit-warning">{t('providersSettings.acp.stale')}</p>}
+      {registryError && <p className="m-0 text-kit-small text-kit-destructive" role="alert">{registryError}</p>}
+      {!registry && !registryError && <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('common.loading')}</p>}
+      {registry && registry.agents.length === 0 && <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('providersSettings.acp.empty')}</p>}
       {registry && registry.agents.length > 0 && agents.length === 0 && (
-        <p className="m-0 text-[13px] text-muted-foreground">{t('providersSettings.acp.noMatch', { query: query.trim() })}</p>
+        <p className="m-0 text-kit-ui text-kit-muted-foreground">{t('providersSettings.acp.noMatch', { query: query.trim() })}</p>
       )}
       {agents.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 rounded-xl bg-panel p-1">
+        <ul className="m-0 flex list-none flex-col gap-0.5 rounded-kit-card bg-kit-surface-1 p-1">
           {agents.map((agent) => (
             <CatalogRow
               key={agent.id}
               agent={agent}
               busy={busy}
               signIn={signIns[agent.id] ?? null}
-              onInstall={() => (agent.integrity === 'none' ? setUnverified(agent) : void install(agent, false))}
+              onInstall={() => void (agent.integrity === 'none' ? installUnverified(agent) : install(agent, false))}
+              question={confirm.question(agent.id)}
               onOpen={() => onOpen(catalogProviderId(agent.id))}
               onSignIn={() => void toggleSignIn(agent)}
               onRemove={() => void remove(agent)}
@@ -127,32 +133,16 @@ export function ProviderCatalog({ onOpen }: {
         </ul>
       )}
 
-      <Dialog open={unverified !== null} onOpenChange={(open) => { if (!open && busy === null) setUnverified(null); }}>
-        <DialogContent className="sm:max-w-lg">
-          {unverified && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t('providersSettings.acp.confirmTitle', { name: unverified.name })}</DialogTitle>
-                <DialogDescription>{t('providersSettings.acp.confirmBody')}</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="ghost" disabled={busy !== null} onClick={() => setUnverified(null)}>{t('providersSettings.cancel')}</Button>
-                <Button variant="destructive" disabled={busy !== null} onClick={() => void install(unverified, true)}>
-                  {t('providersSettings.acp.confirmAction')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }
 
 function CatalogRow({
-  agent, busy, signIn, onInstall, onOpen, onSignIn, onRemove,
+  agent, busy, signIn, question, onInstall, onOpen, onSignIn, onRemove,
 }: {
   agent: AcpAgent; busy: string | null; signIn: AcpAuthMethod[] | null;
+  /** Asked before an install nothing vouches for. */
+  question: ReactElement | null;
   onInstall: () => void; onOpen: () => void; onSignIn: () => void; onRemove: () => void;
 }): ReactElement {
   const action = acpAction(agent);
@@ -161,40 +151,38 @@ function CatalogRow({
   const asking = busy === `auth:${agent.id}`;
   const runnable = agent.installed !== null && agent.installed.state === 'ok';
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-3 py-2.5" data-catalog-agent={agent.id}>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-kit-item px-3 py-2.5" data-catalog-agent={agent.id}>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="m-0 truncate text-[13px] font-medium">{agent.name}</p>
+        <p className="m-0 truncate text-kit-ui font-medium">{agent.name}</p>
         <TonePill tone={line.tone} className="flex" data-catalog-state={line.key.split('.').pop() ?? ''}>{t(line.key, line.vars)}</TonePill>
-        {agent.supported && agent.description ? <p className="m-0 truncate text-[11px] text-muted-foreground">{agent.description}</p> : null}
+        {agent.supported && agent.description ? <p className="m-0 truncate text-kit-small text-kit-muted-foreground">{agent.description}</p> : null}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1">
         {action !== 'none' && (
-          <Button size="sm" className="h-7 gap-1.5 text-xs" disabled={busy !== null} onClick={onInstall}>
-            {action === 'verify' ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+          <Button variant="primary" size="sm" disabled={busy !== null} onClick={onInstall} icon={action === 'verify' ? <ShieldCheck /> : <Download />}>
             {working ? t('providersSettings.acp.installing') : t(`providersSettings.acp.${action}`)}
           </Button>
         )}
         {runnable && (
-          <Button size="sm" variant="ghost" className="h-7 gap-1.5 text-xs" disabled={busy !== null} aria-expanded={signIn !== null} onClick={onSignIn}>
-            <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          <Button size="sm" variant="ghost" disabled={busy !== null} aria-expanded={signIn !== null} onClick={onSignIn} icon={<KeyRound />}>
             {asking
               ? t('providersSettings.acp.signIn.loading', { name: agent.name })
               : t(signIn ? 'providersSettings.acp.signIn.hide' : 'providersSettings.acp.signIn.show')}
           </Button>
         )}
         {agent.installed && (
-          <Button size="sm" variant="ghost" className="h-7 gap-1.5 text-xs" disabled={busy !== null} onClick={onRemove}>
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={onRemove} icon={<Trash2 />}>
             {t('providersSettings.acp.remove')}
           </Button>
         )}
         {runnable && (
-          <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={busy !== null} onClick={onOpen}>
+          <Button size="sm" disabled={busy !== null} onClick={onOpen}>
             {t('providersSettings.acp.open')}
             <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           </Button>
         )}
       </div>
+      {question && <div className="basis-full">{question}</div>}
       {signIn && <SignInMethods agentName={agent.name} methods={signIn} />}
     </li>
   );
@@ -203,7 +191,7 @@ function CatalogRow({
 /** What the agent said about its sign-in: the suggested method first, and every method billed per token marked. */
 function SignInMethods({ agentName, methods }: { agentName: string; methods: AcpAuthMethod[] }): ReactElement {
   if (methods.length === 0) {
-    return <p className="m-0 basis-full text-xs text-muted-foreground">{t('providersSettings.acp.signIn.none', { name: agentName })}</p>;
+    return <p className="m-0 basis-full text-kit-small text-kit-muted-foreground">{t('providersSettings.acp.signIn.none', { name: agentName })}</p>;
   }
   const anyBilled = methods.some((m) => m.billedPerToken);
   const allBilled = methods.every((m) => m.billedPerToken);
@@ -214,41 +202,41 @@ function SignInMethods({ agentName, methods }: { agentName: string; methods: Acp
     <div className="basis-full space-y-2 pt-1">
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {methods.map((method) => (
-          <li key={method.id} className="space-y-1 rounded-md bg-background px-2.5 py-2 text-xs">
+          <li key={method.id} className="space-y-1 rounded-kit-item bg-kit-surface-2 px-2.5 py-2 text-kit-small">
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span className="font-medium">{method.name}</span>
               {method.recommended && (
-                <Badge variant="outline" className="gap-1 border-emerald-500/40 text-emerald-800 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1 text-kit-success">
                   <CheckCircle2 className="h-3 w-3" aria-hidden />{t('providersSettings.acp.signIn.recommended')}
-                </Badge>
+                </span>
               )}
               {method.billedPerToken && (
-                <Badge variant="outline" className="gap-1 border-warning/40 text-warning">
+                <span className="inline-flex items-center gap-1 text-kit-warning">
                   <AlertTriangle className="h-3 w-3" aria-hidden />{t('providersSettings.acp.signIn.billed')}
-                </Badge>
+                </span>
               )}
             </p>
-            {method.description && <p className="m-0 text-muted-foreground">{method.description}</p>}
+            {method.description && <p className="m-0 text-kit-muted-foreground">{method.description}</p>}
             {method.recommended && method.command && (
               <div className="space-y-1">
-                <p className="m-0 text-muted-foreground">{t('providersSettings.acp.signIn.terminal')}</p>
+                <p className="m-0 text-kit-muted-foreground">{t('providersSettings.acp.signIn.terminal')}</p>
                 <div className="flex items-start gap-2">
                   {/* code-font: a command to copy into a terminal */}
-                  <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 font-mono text-[11px]">{method.command}</code>
-                  <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" onClick={() => copy(method.command ?? '')}>
-                    <Copy className="h-3.5 w-3.5" aria-hidden />{t('providersSettings.acp.signIn.copy')}
+                  <code className="min-w-0 flex-1 break-all rounded bg-kit-surface-2 px-2 py-1 font-mono text-kit-small">{method.command}</code>
+                  <Button size="sm" variant="ghost" onClick={() => copy(method.command ?? '')} icon={<Copy />}>
+                    {t('providersSettings.acp.signIn.copy')}
                   </Button>
                 </div>
               </div>
             )}
             {method.recommended && !method.command && (
-              <p className="m-0 text-muted-foreground">{t('providersSettings.acp.signIn.agentStep', { name: agentName })}</p>
+              <p className="m-0 text-kit-muted-foreground">{t('providersSettings.acp.signIn.agentStep', { name: agentName })}</p>
             )}
           </li>
         ))}
       </ul>
       {anyBilled && (
-        <p className="m-0 text-xs leading-relaxed text-warning">
+        <p className="m-0 text-kit-small leading-relaxed text-kit-warning">
           {t(allBilled ? 'providersSettings.acp.signIn.allBilled' : 'providersSettings.acp.signIn.billedNote', { name: agentName })}
         </p>
       )}

@@ -54,7 +54,14 @@ test('the WebUI tab reads the daemon, and answers the PWA question per origin', 
     if (panel) {
       await React.act(async () => { document.querySelector('button')!.click(); });
     }
-    const text = document.getElementById('root')!.textContent ?? '';
+    const node = document.getElementById('root')!;
+    let text = node.textContent ?? '';
+    // The steps and the raw facts each have a page of their own, one row away.
+    for (let page = 0; !panel && page < node.querySelectorAll('button[aria-labelledby]').length; page += 1) {
+      await React.act(async () => { node.querySelectorAll<HTMLButtonElement>('button[aria-labelledby]')[page]!.click(); });
+      text += `\n${node.textContent ?? ''}`;
+      await React.act(async () => { node.querySelector<HTMLButtonElement>('button')!.click(); });
+    }
     await React.act(async () => { root.unmount(); });
     return text;
   };

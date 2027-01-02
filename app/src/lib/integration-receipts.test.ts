@@ -89,12 +89,12 @@ test('TODO #631: a message still retrying cannot be discarded, and several failu
 
 test('a transport that listens shows its state and why it is off the air; one that does not shows nothing', async () => {
   const error = await mount([{ ...connection('c1', {}), listener: { state: 'error', reason: 'wrong key' } }]);
-  await error.until(() => error.listed() > 0 && !!document.querySelector('h4'), 'the connection to show');
+  await error.until(() => error.listed() > 0 && !!document.querySelector('[data-integration]'), 'the connection to show');
   const text = document.getElementById('root')!.textContent ?? '';
   assert.ok(text.includes('Not connected')); assert.ok(text.includes('wrong key'));
   await error.unmount();
   const off = await mount([{ ...connection('c2', {}), listener: { state: 'off', reason: null } }]);
-  await off.until(() => !!document.querySelector('h4'), 'the connection to show');
+  await off.until(() => !!document.querySelector('[data-integration]'), 'the connection to show');
   assert.doesNotMatch(document.getElementById('root')!.textContent ?? '', /Not connected|Online|Connecting/);
   await off.unmount();
 });

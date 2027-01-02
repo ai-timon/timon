@@ -1,0 +1,27 @@
+{
+  "name": "@timon-ai/plugin-mission-row",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": { "./client": "./lib/client.js" },
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.45.0"
+  },
+  "timon": {
+    "id": "example-mission-row",
+    "apiVersion": 45,
+    "kind": "behavior",
+    "label": "Plain mission lines",
+    "description": "Replaces the line of a conversation in every list of missions with two plain lines of text.",
+    "permissions": [],
+    "client": {
+      "slots": ["mission.row"],
+      "external": ["react", "@timon/ui"],
+      "mode": "esm"
+    },
+    "settings": [],
+    "license": { "required": false }
+  }
+}

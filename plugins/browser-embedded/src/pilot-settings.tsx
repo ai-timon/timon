@@ -1,5 +1,5 @@
 /**
- * Settings › Access & network › Browser: the optional navigation pilot of the
+ * Settings › Tools › Browser: the optional navigation pilot of the
  * signed-in account. A graft of the Browser tab (`settings.browser`).
  *
  * The daemon owns the list (`GET /api/native-browser/pilot-model`): only the

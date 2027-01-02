@@ -319,7 +319,7 @@ The built-in browser is driven by its own `timon-browser` tools (`navigate_page`
 
 The optional browser pilot helps the agent choose between links or tabs. For example, when looking for help, the agent can ask `choose_navigation` to compare “Home” and “Support”. The pilot suggests one target. The agent checks it against the current page before acting. Known steps and exact matches need no extra model call, and a `run_sequence` never asks the pilot.
 
-Turn it on in **Settings → Access & network → Browser**, under **Navigation pilot**. It only covers suggestions between links and tabs: it never fills, submits, signs in or confirms anything. Your choice is saved for your account and leaves the conversation model unchanged.
+Turn it on in **Settings → Tools → Browser**, under **Navigation pilot**. It only covers suggestions between links and tabs: it never fills, submits, signs in or confirms anything. Your choice is saved for your account and leaves the conversation model unchanged.
 
 - **Off** is the default. The main agent decides.
 - **Mission account** uses a small model on the mission's current subscription, when the catalogue lists one. Nothing goes to another provider.
@@ -383,15 +383,18 @@ match ignores case): an unknown name is refused, so a typo cannot start a second
 workspace. Pass `create_workspace: true` to create one on purpose.
 `project_create` with `with_orchestrator: true` (and a `cwd`) also creates the
 project's orchestrator, `<slug>.main`, unless the project already has one; the
-project's agents then report to it, and it to your main agent.
-`project_demo_create` always comes with its orchestrator and its coder. `project_update`
+project's agents then report to it, and it to your main agent. Only an agent
+that can already hand work to every agent, such as your main agent, may ask for it.
+`project_demo_create` always comes with its orchestrator and its coder, under the
+same rule. `project_update`
 changes only the fields you pass and never moves the `cwd` of a project that
 already has one. All three need `projects:manage` on the account that launched
 the mission.
 `project_set_role` pins the agent that runs a task type on a project, with the
 same permission. It refuses an agent whose working directory is not the
 project's; pass `force: true` when the agent is meant to serve several projects
-(a researcher or an ops agent, for example).
+(a researcher or an ops agent, for example). An agent can only pin an agent it
+[may hand work to](agents.md#who-can-hand-work-to-whom).
 
 What a message does depends on its `kind`. A `request` wakes the agent it is
 addressed to and expects an answer; a `response` that answers a request goes
@@ -721,7 +724,7 @@ A secret is only open to the mission that asked for it, not to other missions of
 
 ### Agent pointer in the built-in browser
 
-In **Settings → Access & network → Browser**, choose **Agent pointer speed**.
+In **Settings → Tools → Browser**, choose **Agent pointer speed**.
 The choice is saved immediately and applies to the next click, hover or drag.
 Agents use **Fast** by default. Your own mouse is unaffected.
 

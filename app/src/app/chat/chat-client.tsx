@@ -104,7 +104,8 @@ import { hljsLanguageFor } from '@/lib/file-icons';
 import { humanizeTool } from '@/lib/humanize-tool';
 import { callIntent, permissionRequestText, shellCommandText } from '@/lib/permission-request';
 import { toolDisplayTitle, toolLabel } from '@/lib/tool-label';
-import { approvalScopesOf, type ApprovalScope } from '@/lib/approval-scopes';
+import type { ApprovalScope } from '@/lib/approval-scopes';
+import { permissionAfter, permissionOf, type PermissionState, type PermissionView } from '@/lib/permission-card';
 import {
   applyResolution,
   COMMAND_REQUEST_EVENT,
@@ -112,15 +113,12 @@ import {
   parseCommandRequest,
   parseCommandResolution,
   pasteIntoTerminal,
-  shellCardOf,
-  type CommandDecision,
   type CommandRequestView,
 } from '@/lib/command-requests';
-import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
 import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
 import { ShellPermissionBody } from '@/components/chat/shell-permission-body';
-import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
+import { crossProjectTargetsOf, projectsOf } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -202,9 +200,12 @@ import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessio
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
 import { createStreamPresentation, createStreamTextStore, type StreamTextStore } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
-import { ModelComparison, OtherAnswers } from '@/components/chat/model-comparison';
-import { usePendingComparisons } from '@/hooks/use-model-comparison';
-import { keepAnswer, placeComparisons, readKeptFrom, startComparison, type Comparison, type KeptFrom } from '@/lib/model-comparison';
+import { KeptWorkNote, ModelComparison, OtherAnswers, type DrawAsk } from '@/components/chat/model-comparison';
+import { useComparisons } from '@/hooks/use-model-comparison';
+import {
+  keepAnswer, keptWork, placeComparisons, readKeptFrom, startComparison,
+  type CompareMode, type Comparison, type KeptFrom, type KeptWork,
+} from '@/lib/model-comparison';
 import type { ModelPick } from '@/components/model-picker';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
 import { chipInput } from '@/lib/chat-post';
@@ -252,6 +253,8 @@ import {
 import { t as i18n } from '@/lib/i18n';
 import { enqueue, editText, loadQueue, moveDown, moveUp, putBack, remove as removeQueued, saveQueue, takeHead, clear as clearQueued, type QueuedTurn } from '@/lib/queued-turns';
 import { QueuedTurnsPanel } from '@/components/chat/queued-turns-panel';
+import { askBtw, btwQuestion, openBtw, useBtwSummary, BTW_QUESTION_MAX } from '@/lib/btw';
+import { BtwPanel } from '@/components/chat/btw-panel';
 import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
@@ -351,9 +354,7 @@ import { fetchLatestMission } from '@/lib/latest-mission';
 import { applyMissionTitleChange, parseMissionTitleChange } from '@/lib/mission-title';
 import { isThreadEnd, nextHeaderScrollState, threadUpTravel } from '@/lib/header-scroll';
 import { projectSlugOf } from '@/lib/project-slug';
-import { planReceiptOf, type PlanReceipt } from '@/lib/series-plan-blocs';
 import {
-  askAnswersOf,
   askFormStateFromAnswers,
   type AskUserQuestion,
 } from '@/lib/ask-user-answers';
@@ -386,6 +387,7 @@ import { CompactionTrace } from '@/components/chat/compaction-trace';
 import { chatHref } from '@/lib/chat-island-params';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { apiErrorMessage } from '@/lib/api-error';
+import { commandReceipt, commandRows, isCommandFailure, receiptText, type ChatCommand } from '@/lib/chat-commands';
 import { isFenceRefusal } from '@/lib/mission-isolation';
 
 // Cards a few messages only carry, and the model dialog: fetched when one is
@@ -399,13 +401,13 @@ const SetupAvatarCard = dynamic(() => import('@/components/chat/setup-avatar-car
 
 
 
-/** `pasted`: a shell command card answered "Paste into a terminal" — refused
- *  to the agent, typed (without Enter) in the user's terminal instead.
- *  `late`: the card expired but can still be answered; the answer reaches the
- *  mission as a new message (#142).
- *  `set_aside`: a form nobody answered, closed because the person wrote to the
- *  agent instead. */
-type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'late' | 'set_aside';
+/** The thread once `type` happened to one of its permission cards. */
+function withPermissionEvent(messages: Msg[], type: string, payload: unknown): Msg[] {
+  return messages.map((x) => {
+    const perm = x.perm && permissionAfter(x.perm, type, payload);
+    return perm === x.perm ? x : { ...x, perm };
+  });
+}
 
 
 /** Tool invocation rendered inside an assistant bubble. We keep the raw id
@@ -618,32 +620,7 @@ type Msg = {
    *  sub-agent dispatcher (token-burner — see TIMON preamble). */
   danger?: boolean;
   /** Permission-card payload (role === 'permission'). */
-  perm?: {
-    request_id: string;
-    tool_name: string;
-    input: unknown;
-    state: PermissionState;
-    /** Wider answers than "this once" the agent behind the card understands. */
-    scopes?: ApprovalScope[];
-    /** What a wider Allow covers when Timon keeps it (`Bash(npm test)`). */
-    motif?: string;
-    /** A one-line shell command the card can paste into a terminal instead
-     *  (`choices` then holds `paste`). */
-    shell_command?: string;
-    choices?: CommandDecision[];
-    /** When an autonomous mission's card is auto-resolved (ms epoch); absent = never. */
-    expires_at?: number;
-    /** The local files the shell command would run, read by the daemon. */
-    script_previews?: ScriptPreview[];
-    /** Files that changed between the card and the Allow, which was refused for it. */
-    script_changed?: string[];
-    /** The other projects' files this call would write: the card says so before its buttons. */
-    cross_project?: CrossProjectTarget[];
-    /** A question form's answers, as its resolution stored them (cf. `askAnswersOf`). */
-    answers?: Record<string, unknown>;
-    /** A series plan card's receipt, as its resolution stored it (cf. `planReceiptOf`). */
-    plan_receipt?: PlanReceipt;
-  };
+  perm?: PermissionView;
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
   /** A screen arrangement the agent proposes (role === 'proposal'). */
@@ -1567,6 +1544,7 @@ export function ChatClient({
    *  rewound to: its new text, and the images the original carried. */
   const editedTurn = useRef<{ text: string; images: Array<{ media_type: string; data: string }> } | null>(null);
   const [currentMissionId, setCurrentMissionId] = useState<string | null>(null);
+  const btwSummary = useBtwSummary(currentMissionId);
   // Typing works from the first paint; sending waits for the conversation
   // and its agent (`lib/chat-send-ready.ts`).
   const opening = chatOpening(hostAgentId, missionParam);
@@ -1943,9 +1921,6 @@ export function ChatClient({
   // The person's pins older than the list (`?pinned=1`): kept apart too, for
   // the same reason — the bind picks by activity, never a pin of long ago.
   const [missionPins, setMissionPins] = useState<MissionSummary[]>([]);
-  // The list holds only its first rows (`?first=`), the rest on its way: the
-  // rail's filters and counts say so instead of "none".
-  const [missionsPartial, setMissionsPartial] = useState(false);
   // A title the daemon writes (generated as a first turn starts, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
@@ -2159,62 +2134,65 @@ export function ChatClient({
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const agentCwdRef = useRef<string | undefined>(undefined);
   agentCwdRef.current = agent.cwd;
+  const onContentClick = useCallback((ev: MouseEvent) => {
+    const target = ev.target as HTMLElement | null;
+    const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
+    if (!btn) {
+      const image = ev.button === 0 ? clickedUserImage(target) : null;
+      if (image) {
+        ev.preventDefault();
+        setEnlargedImage(image);
+        return;
+      }
+      // A link to a file the agent made points at the machine it runs on and
+      // never works from a browser: open it in the Files viewer instead.
+      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const cwd = agentCwdRef.current;
+      if (!link || !cwd || ev.button !== 0) return;
+      const resolved = resolveFileLink(link.getAttribute('href') ?? '', [cwd]);
+      if (!resolved) return;
+      ev.preventDefault();
+      if (resolved.kind === 'outside') setExternalLink(resolved.path);
+      else void openAgentFile(agentId, resolved.path);
+      return;
+    }
+    ev.preventDefault();
+    // data-copy = text the DOM doesn't carry in plain form (truncated
+    // citation). Otherwise we read the block's <code>: textContent gives
+    // the exact code, stripped of hljs markup.
+    const text =
+      btn.dataset.copy ??
+      btn.parentElement?.querySelector('pre > code')?.textContent ??
+      '';
+    if (!text) return;
+    void copyToClipboard(text).then((ok) => {
+      if (!ok) {
+        toast.error(i18n('chatPage.copyFailed'));
+        return;
+      }
+      btn.classList.add('copied');
+      btn.setAttribute('title', i18n('chatPage.copied'));
+      btn.setAttribute('aria-label', i18n('chatPage.copied'));
+      if (btn.classList.contains('url-copy')) toast.success(i18n('chatPage.copied'));
+      window.setTimeout(() => {
+        btn.classList.remove('copied');
+        const label = btn.dataset.copyLabel ?? i18n('chatPage.copy');
+        btn.setAttribute('title', label);
+        btn.setAttribute('aria-label', label);
+      }, 1500);
+    });
+  }, [agentId]);
   useEffect(() => {
     const root = scrollRef.current;
     if (!root) return;
-    const onClick = (ev: MouseEvent) => {
-      const target = ev.target as HTMLElement | null;
-      const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
-      if (!btn) {
-        const image = ev.button === 0 ? clickedUserImage(target) : null;
-        if (image) {
-          ev.preventDefault();
-          setEnlargedImage(image);
-          return;
-        }
-        // A link to a file the agent made points at the machine it runs on and
-        // never works from a browser: open it in the Files viewer instead.
-        const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
-        const cwd = agentCwdRef.current;
-        if (!link || !cwd || ev.button !== 0) return;
-        const resolved = resolveFileLink(link.getAttribute('href') ?? '', [cwd]);
-        if (!resolved) return;
-        ev.preventDefault();
-        if (resolved.kind === 'outside') setExternalLink(resolved.path);
-        else void openAgentFile(agentId, resolved.path);
-        return;
-      }
-      ev.preventDefault();
-      // data-copy = text the DOM doesn't carry in plain form (truncated
-      // citation). Otherwise we read the block's <code>: textContent gives
-      // the exact code, stripped of hljs markup.
-      const text =
-        btn.dataset.copy ??
-        btn.parentElement?.querySelector('pre > code')?.textContent ??
-        '';
-      if (!text) return;
-      void copyToClipboard(text).then((ok) => {
-        if (!ok) {
-          toast.error(i18n('chatPage.copyFailed'));
-          return;
-        }
-        btn.classList.add('copied');
-        btn.setAttribute('title', i18n('chatPage.copied'));
-        btn.setAttribute('aria-label', i18n('chatPage.copied'));
-        if (btn.classList.contains('url-copy')) toast.success(i18n('chatPage.copied'));
-        window.setTimeout(() => {
-          btn.classList.remove('copied');
-          const label = btn.dataset.copyLabel ?? i18n('chatPage.copy');
-          btn.setAttribute('title', label);
-          btn.setAttribute('aria-label', label);
-        }, 1500);
-      });
-    };
-    root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
-  }, [agentId]);
+    root.addEventListener('click', onContentClick);
+    return () => root.removeEventListener('click', onContentClick);
+  }, [onContentClick]);
 
+  /** The answers of the side questions: outside the thread, same links and copy buttons. */
+  const btwAnswersRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => followAppLinks(() => scrollRef.current, router), [router]);
+  useEffect(() => followAppLinks(() => btwAnswersRef.current, router), [router]);
 
   // load agent details
   useEffect(() => {
@@ -2388,6 +2366,8 @@ export function ChatClient({
 
   // Available skills + MCP servers for the side-panel pickers.
   const [allSkills, setAllSkills] = useState<SkillItem[]>([]);
+  const [chatCommands, setChatCommands] = useState<ChatCommand[]>([]);
+  const slashItems = useMemo(() => [...allSkills, ...commandRows(chatCommands, allSkills)], [allSkills, chatCommands]);
   const [allMcp, setAllMcp] = useState<McpItem[]>([]);
   const [accountConnectors, setAccountConnectors] = useState<AccountConnectorsState>();
   // Both are read on demand: until a read has finished, an empty list is
@@ -2886,6 +2866,10 @@ export function ChatClient({
       // A failed read counts as finished: the card then says "none", as before.
       if (!cancelled) setSkillsRead(true);
     });
+    void sharedGet('/api/ui/chat/commands').then(async (r) => {
+      const payload = r.ok ? await r.json() : { commands: [] };
+      if (!cancelled) setChatCommands(payload.commands || []);
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [agent.cwd, agentSettled, allowSkills]);
   useEffect(() => {
@@ -3065,7 +3049,6 @@ export function ChatClient({
         setMissions(page.list);
         setMissionAncestors(page.ancestors);
         setMissionPins(page.pins);
-        setMissionsPartial(page.partial);
         if (!page.partial) missionsWholeFor.current = scope;
       };
       // The first read of a list asks for what fills a screen, then for the
@@ -3794,7 +3777,8 @@ export function ChatClient({
       return 'queued';
     };
     try {
-      const res = await postTurn(mid, { input: text + '\n' });
+      // A page wrote this, not the person: it never runs a plugin's command.
+      const res = await postTurn(mid, { input: text + '\n', commands: false });
       // The agent is still talking: out at the end of its turn, like a typed message.
       if (res.status === 409) return queue(i18n('chatPage.messageQueuedInline'));
       if (res.status === 429) return queue(quotaNotice(await res.json().catch(() => ({}) as Record<string, unknown>)));
@@ -4378,34 +4362,12 @@ export function ChatClient({
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
-      if (!p.id || !p.tool_name) return;
-      const scopes = approvalScopesOf(p.scopes);
-      const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
-      const shell = shellCardOf(p);
-      const scripts = scriptPreviewsOf(p.script_previews);
-      const crossProject = crossProjectTargetsOf(p.cross_project);
+      const perm = permissionOf(payload);
+      if (!perm) return;
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
-        if (m.some((x) => x.perm?.request_id === p.id)) return m;
-        return [
-          ...m,
-          {
-            id: 'perm:' + p.id,
-            role: 'permission',
-            t: fmtTimeAt(meta.timestamp),
-            content: '',
-            perm: {
-              request_id: p.id!, tool_name: p.tool_name!, input: p.input, state: 'pending',
-              ...(scopes.length ? { scopes } : {}),
-              ...(motif ? { motif } : {}),
-              ...(shell ?? {}),
-              ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
-              ...(scripts.length ? { script_previews: scripts } : {}),
-              ...(crossProject.length ? { cross_project: crossProject } : {}),
-            },
-          },
-        ];
+        if (m.some((x) => x.perm?.request_id === perm.request_id)) return m;
+        return [...m, { id: 'perm:' + perm.request_id, role: 'permission', t: fmtTimeAt(meta.timestamp), content: '', perm }];
       });
       // Sidebar badge reacts to pending_action_at exposed by the missions
       // listing. Trigger an extra refresh now so the badge appears within
@@ -4414,23 +4376,10 @@ export function ChatClient({
       return;
     }
     if (meta.type === 'permission_resolved') {
-      // A paste keeps `behavior: 'deny'` for older readers; `choice` says what was clicked.
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny'; choice?: string; script_changed?: unknown; decision?: unknown; origin?: unknown };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const changed = scriptChangedOf(p.script_changed);
-      // What the person answered to a question form: the card keeps showing it.
-      const answers = askAnswersOf(p.decision);
-      // What a series plan sent and where: the card shows it as its receipt.
-      const receipt = planReceiptOf(p.decision);
-      setMessages((m) =>
-        m.map((x) => {
-          if (!x.perm || x.perm.request_id !== p.id) return x;
-          const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed'
-            : p.origin === 'user_message' ? 'set_aside' : 'denied';
-          return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}), ...(receipt ? { plan_receipt: receipt } : {}) } };
-        }),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       // Clear the "action requise" badge in the sidebar as soon as the
       // resolution lands (typically within a second of the user click).
       refreshRailLive();
@@ -4628,12 +4577,7 @@ export function ChatClient({
     }
     // A Web Push reached a phone: the card's deadline moved further out.
     if (meta.type === 'permission_timeout_adapted') {
-      const p = payload as { id?: string; expires_at?: unknown };
-      const expiresAt = p.expires_at;
-      if (!p.id || typeof expiresAt !== 'number') return;
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, expires_at: expiresAt } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       return;
     }
     // Server-authoritative expiry: the mission ended while a card was
@@ -4642,28 +4586,18 @@ export function ChatClient({
     if (meta.type === 'permission_expired') {
       const p = payload as { id?: string; late_answerable?: boolean };
       if (!p.id) return;
-      const state: PermissionState = p.late_answerable === true ? 'late' : 'expired';
-      if (state === 'late') reopenQuestionForm(p.id);
+      if (p.late_answerable === true) reopenQuestionForm(p.id);
       else closeQuestionForm(p.id);
-      setMessages((m) =>
-        m.map((x) =>
-          x.perm && x.perm.request_id === p.id
-            ? { ...x, perm: { ...x.perm, state } }
-            : x,
-        ),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
     // An expired card answered later: it now shows the answer, like a resolved one.
     if (meta.type === 'permission_late_answered') {
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny' };
+      const p = payload as { id?: string };
       if (!p.id) return;
       closeQuestionForm(p.id);
-      const state: PermissionState = p.behavior === 'allow' ? 'allowed' : 'denied';
-      setMessages((m) =>
-        m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, state } } : x)),
-      );
+      setMessages((m) => withPermissionEvent(m, meta.type, payload));
       refreshRailLive();
       return;
     }
@@ -5152,6 +5086,17 @@ export function ChatClient({
     return body;
   }
 
+  /** Shows what a plugin answered to its command. `false` when the daemon's answer is about no command. */
+  function noteCommand(body: unknown): boolean {
+    const receipt = commandReceipt(body);
+    if (!receipt) return false;
+    setMessages((m) => [...m, {
+      id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '',
+      notice: receiptText(receipt),
+    }]);
+    return true;
+  }
+
   /**
    * Sends the oldest queued turn, if the previous turn is finished. Only
    * one at a time: the message immediately relaunches a turn, the
@@ -5194,9 +5139,11 @@ export function ChatClient({
         });
         return false;
       }
+      const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
+      // A plugin answered it: no turn starts, so none will end to send the next one.
+      if (noteCommand(sw)) return flushQueuedTurn();
       setThinking(true);
       if (streamIsClosed(activeStream.current)) openStream(mid);
-      const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
       if (sw.switched) noteBackendSwitch(sw, setMessages);
       return true;
     } catch {
@@ -5254,6 +5201,7 @@ export function ChatClient({
       });
       if (res.ok) {
         setQueue(removeQueued(queuedTurns.current, id));
+        noteCommand(await res.json().catch(() => null));
         return;
       }
       // The turn ended meanwhile: nothing left to steer, so the message goes
@@ -5582,6 +5530,38 @@ export function ChatClient({
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
+    // A side question (`/btw`) never reaches the agent: taken here, before the
+    // steer, the queue and a form that waits. Refused, it stays in the field.
+    const aside = keepDraft ? null : btwQuestion(composerDraft.get());
+    if (aside !== null) {
+      const missionId = activeMissionId.current;
+      if (!missionId) {
+        toast(i18n('btw.noConversation'));
+        return;
+      }
+      if (!aside) {
+        openBtw(missionId);
+        setInput('');
+        return;
+      }
+      if (pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0) {
+        toast(i18n('btw.noAttachments'));
+        return;
+      }
+      const question = textWithQuotes(aside, quotes);
+      if (question.length > BTW_QUESTION_MAX) {
+        toast.error(i18n('apiErrors.aside_body_invalid', { max: BTW_QUESTION_MAX }));
+        return;
+      }
+      if (!askBtw(missionId, question)) {
+        openBtw(missionId);
+        toast(i18n('apiErrors.aside_in_progress'));
+        return;
+      }
+      setInput('');
+      setQuotes([]);
+      return;
+    }
     const draftText = replay !== null ? replay : textWithQuotes(composerDraft.get(), quotes);
     const fromBox = attachmentsForTurn(draftText.trim(), boxed);
     const txt = fromBox.text;
@@ -5635,6 +5615,9 @@ export function ChatClient({
       setReply(null);
     }
 
+    /** Nothing was sent: the text returns to the composer, unless something was written there since. */
+    const giveBack = (): void => { if (!keepDraft) setInput((now) => now || txt); };
+
     // The agent is working (TODO #488): the message either redirects the turn
     // now or waits for its end, as the user chose — never a parallel turn.
     const workingMid = activeMissionId.current;
@@ -5669,8 +5652,16 @@ export function ChatClient({
             ...replyField(replyTo),
           }),
         });
-        if (res.ok) return;
         const j = await res.json().catch(() => ({}) as Record<string, unknown>);
+        if (res.ok) {
+          noteCommand(j);
+          return;
+        }
+        if (isCommandFailure(j)) {
+          giveBack();
+          toast.error(apiErrorMessage(j));
+          return;
+        }
         if (isReplyRefusal(j)) {
           toast.error(i18n('chatPage.replyRefused'));
           return;
@@ -5711,6 +5702,10 @@ export function ChatClient({
           const body: unknown = JSON.parse(text);
           // A refusal the reader can act on is said in their words, not as a failed spawn.
           if (isFenceRefusal(body)) return apiErrorMessage(body, { status: res.status });
+          if (isCommandFailure(body)) {
+            giveBack();
+            return apiErrorMessage(body);
+          }
           detail = String((body as { error?: unknown }).error ?? text);
         } catch { detail = text; }
       } catch { /* no body */ }
@@ -5755,11 +5750,20 @@ export function ChatClient({
         const res = await startMission(spawnBody());
         if (!res.ok) throw new Error(await spawnFailure(res));
         const j = await res.json();
+        if (noteCommand(j)) {
+          setThinking(thinking);
+          return;
+        }
         noteSkippedAttachments(j);
         showStartedMission(j.mission_id);
       } else {
         const mid = activeMissionId.current;
         const res = await sendTurn(mid, sendBody());
+        // No turn starts for a command its plugin answered: the agent is as it was.
+        if (res.ok && noteCommand(await res.clone().json().catch(() => null))) {
+          setThinking(thinking);
+          return;
+        }
         if (res.ok) {
           contextSent.current = true;
           // The mission may have died (restart / crash) and was just
@@ -5837,6 +5841,7 @@ export function ChatClient({
         // the same session and split the thread (TIM-0167). Say what failed.
         if (!res.ok && !(await missionGone(res))) {
           const j: unknown = await res.clone().json().catch(() => null);
+          if (isCommandFailure(j)) giveBack();
           throw new Error(apiErrorMessage(j, { status: res.status }));
         }
         // The mission is gone. We fall back to a fresh spawn — keeping the
@@ -5848,6 +5853,10 @@ export function ChatClient({
           const fresh = await startMission(spawnBody());
           if (!fresh.ok) throw new Error(await spawnFailure(fresh));
           const j = await fresh.json();
+          if (noteCommand(j)) {
+            setThinking(false);
+            return;
+          }
           noteSkippedAttachments(j);
           activeMissionId.current = j.mission_id;
           pinMissionInUrl(j.mission_id, agentId);
@@ -5948,7 +5957,7 @@ export function ChatClient({
       // one that would send the voice elsewhere (TODO #492).
       const failure = choiceFailure();
       toast.error(failure.message, {
-        action: { label: i18n('dictation.choice.openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'interface', tab: 'voice' }); } },
+        action: { label: i18n('dictation.choice.openSettings'), onClick: () => { openSettingsFromAnywhere({ category: 'voice', tab: 'dictation' }); } },
       });
       return;
     }
@@ -6190,7 +6199,9 @@ export function ChatClient({
   // The answers of several models need the page's width: no comparison in an embedded chat.
   const compares = !compact && !readOnly;
   const keptGroups = useMemo(() => new Set(messages.flatMap(({ keptFrom }) => (keptFrom ? [keptFrom.group] : []))), [messages]);
-  const [comparisons, showComparison] = usePendingComparisons(compares ? currentMissionId : null, keptGroups);
+  const {
+    pending: comparisons, show: showComparison, works: keptWorks, rememberWork,
+  } = useComparisons(compares ? currentMissionId : null, keptGroups);
   // The cards are taller than the exchange that replaces them, and its bubbles get their
   // height later: the browser moves the thread up in between, which would read as the
   // reader leaving its end. Put there first, before anything measures that move.
@@ -6203,23 +6214,37 @@ export function ChatClient({
   /** The cards leave in the render that brings the exchange: both come from the rows read here. */
   const keepCompared = useCallback(async (comparison: Comparison, candidate: string): Promise<void> => {
     try {
-      await keepAnswer(comparison, candidate);
+      const changes = comparison.candidates.find(({ mission_id }) => mission_id === candidate)?.changes ?? null;
+      const work = keptWork(await keepAnswer(comparison, candidate), candidate, changes);
+      if (work) rememberWork(comparison.group, work);
       focusKept.current = comparison.group;
     } finally {
       // Refused too: what moved the conversation is not on screen yet.
       if (activeMissionId.current === comparison.mission_id) await resumeStreamLatest.current(true);
     }
-  }, []);
+  }, [rememberWork]);
+  /** Deleting the copies may take time: another conversation may be on screen, with comparisons of its own. */
+  const showDiscarded = useCallback((comparison: Comparison) => {
+    if (activeMissionId.current === comparison.mission_id) showComparison(comparison);
+  }, [showComparison]);
   /** Sends the draft to each model. It leaves the field once they have it, never before. */
-  const compareModels = async (models: readonly ModelPick[]): Promise<boolean> => {
+  const compareModels = async (models: readonly ModelPick[], mode: CompareMode): Promise<boolean> => {
     const missionId = currentMissionId;
     const draft = composerDraft.get();
     const owner = draftOwner;
     const request = textWithQuotes(draft, quotes).trim();
     if (!missionId || !request) return false;
+    // A side question or a plugin's command is not a request for the models, which
+    // would read it as words: it goes the way Enter sends it.
+    const typed = /^\/(\S+)/.exec(request)?.[1]?.toLowerCase();
+    if (btwQuestion(draft) !== null
+      || (typed && [...chatCommands, ...commandRows(chatCommands, allSkills)].some(({ id }) => id === typed))) {
+      void sendRef.current();
+      return true;
+    }
     setStartingComparisons((now) => new Set(now).add(missionId));
     try {
-      const started = await startComparison(missionId, request, models);
+      const started = await startComparison(missionId, request, models, mode);
       // Starting may take the time of a summary: another conversation may be on screen, or other words in the field.
       if (draftOwnerRef.current !== owner) {
         if (loadDraft(owner) === draft) saveDraft(owner, '');
@@ -6492,7 +6517,6 @@ export function ChatClient({
       missions: railMissions,
       missionAncestors,
       missionPins,
-      missionsPartial,
       delegations,
       currentMissionId,
       thinking,
@@ -6502,7 +6526,7 @@ export function ChatClient({
       onKill: killMission,
       onMissionsChanged: reloadMissions,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, missionsPartial, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,
@@ -6640,6 +6664,7 @@ export function ChatClient({
       key={`compare:${comparison.group}`}
       comparison={comparison}
       onKeep={place === null ? keepCompared : undefined}
+      onDiscarded={showDiscarded}
       onPainted={followStream}
       agentName={agent.name}
       accent={accentColor}
@@ -6828,6 +6853,7 @@ export function ChatClient({
                   hideToolNoise={setup}
                   owner={shownOwner}
                   onRetryTurn={m.id === retryableLineId ? retryTurn : undefined}
+                  work={m.keptFrom && keptWorks.get(m.keptFrom.group)}
                 />,
                 ...(m.keptFrom && compares && currentMissionId ? [
                   <OtherAnswers
@@ -6835,7 +6861,7 @@ export function ChatClient({
                     missionId={currentMissionId}
                     kept={m.keptFrom}
                     focusFor={focusKept}
-                    // Its label under the text of the bubble, past the avatar's column.
+                    // Under the text of the bubble, past the avatar's column.
                     className={cn('-ml-3', dense || etroit ? 'sm:ml-0.5' : 'sm:ml-12')}
                   />,
                 ] : []),
@@ -6897,6 +6923,7 @@ export function ChatClient({
             setup={setup}
             summary={phone ? {
               cards: readOnly ? [] : waitingCards.map((m) => ({ id: cardRequestId(m)!, form: waitingCardOf(m, currentMissionId, agentShown).form })),
+              aside: readOnly ? null : btwSummary,
               queued: queuedView.length,
               tools: inlineRunning ? 0 : barTools.length,
               subagents: subagentRuns.filter((run) => run.status === 'running').length,
@@ -6933,6 +6960,14 @@ export function ChatClient({
                           : null}
               </WaitingCardDock>
             ))}
+            {!readOnly && (
+              <BtwPanel
+                missionId={currentMissionId}
+                answersRef={btwAnswersRef}
+                onContentClick={onContentClick}
+                onDismiss={() => taRef.current?.focus({ preventScroll: true })}
+              />
+            )}
             <QueuedTurnsPanel
               turns={queuedView}
               onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}
@@ -7006,7 +7041,7 @@ export function ChatClient({
               addAnyFiles,
               attachmentBox: draftOwner,
               capturePastedText,
-              allSkills,
+              allSkills: slashItems,
               onSlashTyped: onComposerEngaged,
               onComposerEngaged,
               recording,
@@ -7571,9 +7606,9 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 });
 
 /** A request sent to several models, which the conversation does not hold, and their answers. */
-const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPainted, ...bubble }: {
+const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onDiscarded, onPainted, ...bubble }: {
   comparison: Comparison;
-} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
+} & Pick<Parameters<typeof ModelComparison>[0], 'onKeep' | 'onDiscarded' | 'onPainted'> & Pick<Parameters<typeof MessageBody>[0], 'agentName' | 'accent' | 'iconFallback' | 'compact' | 'owner'>) {
   const { group, message, started_at } = comparison;
   const msg = useMemo<Msg>(() => ({
     id: `compare:${group}`, role: 'user', t: formatMsgTime(started_at), content: renderPromptText(message), typed: message,
@@ -7581,10 +7616,27 @@ const ComparedRequest = memo(function ComparedRequest({ comparison, onKeep, onPa
   return (
     <>
       <Message {...bubble} msg={msg} missionId={null} />
-      <ModelComparison comparison={comparison} onKeep={onKeep} onPainted={onPainted} />
+      <ModelComparison comparison={comparison} onKeep={onKeep} onDiscarded={onDiscarded} drawAsk={drawComparedAsk} onPainted={onPainted} />
     </>
   );
 });
+
+/** What a compared model at work asks to be allowed: the card of any agent, on the card of its answer. */
+const drawComparedAsk: DrawAsk = (perm, { missionId, name }, onGone) => (
+  <PermissionCard
+    docked
+    msg={{
+      id: perm.request_id, role: 'permission', t: '', content: '',
+      // A command pasted into a terminal would run in the project, not in the copy this model works in.
+      perm: { ...perm, choices: perm.choices?.filter((choice) => choice !== 'paste') },
+    }}
+    missionId={missionId}
+    agentName={name}
+    accent=""
+    iconFallback=""
+    onGone={onGone}
+  />
+);
 
 function MessageBody({
   msg,
@@ -7604,8 +7656,11 @@ function MessageBody({
   hideToolNoise = false,
   owner = null,
   onRetryTurn,
+  work,
 }: {
   msg: Msg;
+  /** The answer was kept from compared models that did the work: what it brought in the project. */
+  work?: KeptWork;
   proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
@@ -8025,6 +8080,7 @@ function MessageBody({
             )
           ) : null}
         </div>
+        {work && <KeptWorkNote work={work} className="pb-2 sm:px-3.5 sm:pb-0" />}
         {!sender && html && (
           <MessageActionBar
             message={{

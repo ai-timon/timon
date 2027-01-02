@@ -60,8 +60,11 @@
       "limitsValue": "{spawns} Starts und {sends} Nachrichten pro Stunde, {running} Missionen gleichzeitig"
     },
     "settings": {
-      "title": "Autorisierungen",
-      "empty": "Kein Plugin handelt für dich."
+      "title": "Autorisierte Plugins",
+      "empty": "Kein Plugin handelt für dich.",
+      "revokeConfirm": "{name} kann dann nicht mehr für Sie handeln.",
+      "answer": "Ihre Antwort",
+      "answerHint": "Sie können diesen Zugriff jederzeit widerrufen."
     },
     "rights": {
       "title": "Handelt für Konten",
@@ -463,6 +466,9 @@
         "dictation": "Eine Diktier-Engine bereitstellen",
         "callSphere": "Die Kugel der Sprachanrufe zeichnen",
         "dataSources": "Live-Daten für Ihre freien Widgets bereitstellen",
+        "missionGroups": "Ihre Missionen nach Ziel gruppieren",
+        "chatCommands": "Auf Befehle antworten, die Sie im Chat eingeben",
+        "models": "KI-Modellen Fragen stellen, über Ihre Abonnements",
         "forge": "Änderungen auf Code-Plattformen lesen oder vorschlagen",
         "google": "Deine Google-Verbindung verwenden",
         "approvals": "Die Freigaben sehen, die auf seine eigenen Aufgaben warten",
@@ -628,6 +634,16 @@
       "agent-chat": {
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
+      },
+      "goal": {
+        "label": "Ziel",
+        "description": "Lässt einen Agenten in einer Unterhaltung weiterarbeiten, bis Ihr Ziel erreicht und belegt ist.",
+        "commands": {
+          "goal": {
+            "description": "Lässt den Agenten arbeiten, bis ein Ziel erreicht und belegt ist.",
+            "hint": "<Ziel> | pause | resume | clear"
+          }
+        }
       },
       "blank-widget": {
         "label": "Freies Widget",

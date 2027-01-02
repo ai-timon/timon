@@ -33,6 +33,39 @@
     "seeOthers": "Voir les autres réponses",
     "hideOthers": "Masquer les autres réponses",
     "loadFailed": "Impossible de charger cette réponse.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "work": {
+      "choice": "Ce que font les modèles",
+      "answer": "Répondre seulement",
+      "work": "Faire le travail",
+      "checking": "Timon vérifie si les modèles peuvent faire le travail ici.",
+      "noProvider": "Aucun de vos fournisseurs ne peut être tenu dans une copie du projet sur cet ordinateur.",
+      "warningTitle": "Plus long, et plus de quota utilisé",
+      "warning": "Chaque modèle travaille dans sa copie du projet. Vos fichiers ne changent que si vous gardez un résultat.",
+      "asks": "{model}, attend votre réponse",
+      "files": "{count, plural, one {# fichier modifié} other {# fichiers modifiés}}",
+      "noFile": "Aucun fichier modifié.",
+      "cut": "Les {shown, number} premiers fichiers sont affichés, sur {total, number}.",
+      "status": {
+        "added": "ajouté",
+        "modified": "modifié",
+        "deleted": "supprimé"
+      },
+      "unreadable": "Impossible de lire les fichiers modifiés par ce modèle.",
+      "keep": "Garder ce travail",
+      "keepTitle": "Garder le travail de {model} ?",
+      "keepFiles": "{count, plural, =0 {Ce modèle n’a modifié aucun fichier : seule sa réponse rejoint la conversation.} one {Son fichier modifié remplace celui de votre projet.} other {Ses # fichiers modifiés remplacent ceux de votre projet.}}",
+      "keepOthers": "{count, plural, one {La copie de l’autre modèle est supprimée ; sa réponse reste lisible.} other {Les copies des deux autres modèles sont supprimées ; leurs réponses restent lisibles.}}",
+      "untouched": "Vos fichiers n’ont pas changé.",
+      "discard": "Tout jeter",
+      "discardTitle": "Jeter tout ce travail ?",
+      "discardText": "Les copies du projet sont supprimées, avec ce que les modèles y ont modifié. Leurs réponses restent lisibles.",
+      "discardOpen": "Les modèles encore au travail sont arrêtés.",
+      "discarded": "Les copies sont supprimées. Vos fichiers n’ont pas changé.",
+      "keptFrom": "Réponse de {model}, gardée parmi {count}",
+      "notKept": "Le travail de {model} n’a pas été gardé",
+      "notDiscarded": "Les copies n’ont pas été supprimées",
+      "conflictHelp": "Gardez un autre résultat, ou lancez une nouvelle comparaison à partir de votre projet tel qu’il est maintenant."
+    }
   }
 }

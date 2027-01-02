@@ -33,6 +33,39 @@
     "seeOthers": "See the other answers",
     "hideOthers": "Hide the other answers",
     "loadFailed": "Could not load this answer.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "work": {
+      "choice": "What the models do",
+      "answer": "Answer only",
+      "work": "Do the work",
+      "checking": "Checking whether the models can do the work here.",
+      "noProvider": "None of your providers can be kept inside a copy of the project on this computer.",
+      "warningTitle": "Longer, and uses more quota",
+      "warning": "Each model works in its own copy of the project. Your files only change if you keep a result.",
+      "asks": "{model}, waiting for your answer",
+      "files": "{count, plural, one {# file changed} other {# files changed}}",
+      "noFile": "No file changed.",
+      "cut": "The first {shown, number} files are listed, out of {total, number}.",
+      "status": {
+        "added": "added",
+        "modified": "modified",
+        "deleted": "deleted"
+      },
+      "unreadable": "Could not read the files this model changed.",
+      "keep": "Keep this work",
+      "keepTitle": "Keep the work of {model}?",
+      "keepFiles": "{count, plural, =0 {This model changed no file: only its answer joins the conversation.} one {Its changed file replaces the one in your project.} other {Its # changed files replace those in your project.}}",
+      "keepOthers": "{count, plural, one {The copy of the other model is deleted; its answer stays readable.} other {The copies of the two other models are deleted; their answers stay readable.}}",
+      "untouched": "Your files have not changed.",
+      "discard": "Throw everything away",
+      "discardTitle": "Throw all this work away?",
+      "discardText": "The copies of the project are deleted, with what the models changed in them. Their answers stay readable.",
+      "discardOpen": "The models still at work are stopped.",
+      "discarded": "The copies were deleted. Your files have not changed.",
+      "keptFrom": "Answer from {model}, kept out of {count}",
+      "notKept": "The work of {model} was not kept",
+      "notDiscarded": "The copies were not deleted",
+      "conflictHelp": "Keep another result, or start a new comparison from your project as it is now."
+    }
   }
 }

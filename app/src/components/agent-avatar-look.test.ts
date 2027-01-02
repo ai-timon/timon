@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AgentAvatar, agentIdentity, lookOfAgent } from './agent-avatar';
+import { AgentAvatar, agentIdentity, lookOfAgent, pseudoIdentity } from './agent-avatar';
 import { defaultLookFor } from './mascot/agent-look';
 
 // The test runner compiles JSX to `React.createElement`.
@@ -64,4 +64,11 @@ test('a picked head wins over the order; a pick without its setting, an unknown 
     assert.match(head({ look, emoji: '🦊', avatar }), /data-agent-mascot/, 'then the mascot');
     assert.match(head({ emoji: '🦊', avatar }), /<span>🦊<\/span>/, 'then the emoji');
   }
+});
+
+test('a plugin that writes in a conversation goes by its name, not by its internal address', () => {
+  const shipped = pseudoIdentity('plugin:goal');
+  assert.deepEqual([shipped.name, shipped.label, shipped.fallback], ['plugin:goal', 'Goal', 'G']);
+  assert.equal(pseudoIdentity('plugin:my-plugin').label, 'my-plugin');
+  assert.equal(pseudoIdentity('orchestrator').label, 'orchestrator');
 });

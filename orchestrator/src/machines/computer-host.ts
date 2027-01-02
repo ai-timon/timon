@@ -210,7 +210,7 @@ export async function executeHostCommand(
     // Stopping is always allowed: no policy entry is needed, and it acts as the person it comes from.
     if (REMOTE_PERSON_COMMANDS.has(cmd.command)) return { ok: true, result: await call(cmd.command, args, 'human') };
     const entry = policy.agents.find((candidate) => candidate.agent === cmd.agent);
-    // A refusal leaves a request for the person of this computer (their decision, in Settings › Machines).
+    // A refusal leaves a request for the person of this computer (their decision, in Settings › Devices & network › Machines).
     const hostExcluded = new Set((entry?.excludedApps ?? [...DEFAULT_SHARED_EXCLUDED_APPS]).map(norm));
     // With "All applications" on this computer, an application not excluded needs no request.
     const asked = (cmd.allowedApps ?? []).filter((wanted) => !(entry?.allApps === true && !hostExcluded.has(norm(wanted.app))) && !entry?.apps.some((have) => have.app.trim().toLowerCase() === wanted.app.trim().toLowerCase()));

@@ -16,7 +16,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, writeFi
 import { copyFile, lstat, mkdir, readFile, rename, rm, rmdir, symlink, utimes } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { apiError, type ApiErrorBody } from './api-error.js';
-import { copyRoot, filesChanged } from './compare-copies.js';
+import { assertGitMayWrite, copyRoot, filesChanged, gitRefusal, type ChangedFile } from './compare-copies.js';
 import type { CompareWork } from './compare-missions.js';
 import { canonical, gitPorcelain } from './git.js';
 import { parseMergeTree } from './host/forge-scratch.js';
@@ -101,7 +101,8 @@ async function checkoutOf(cwd: string, repo: string): Promise<boolean> {
   if (!existsSync(join(cwd, '.git'))) return false;
   try {
     return canonical((await git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()) === canonical(repo);
-  } catch {
+  } catch (err) {
+    if (gitRefusal(err)) throw err;
     return false;
   }
 }
@@ -128,11 +129,8 @@ const notCarried = (path: string): KeepRefusedError => refused(apiError(
   `${path} cannot be put in the project: it is a repository of its own, or a link that leaves the project`, { path },
 ));
 
-/** The files of a copy as they are now, committed or not, written as a tree; `null` when nothing changed. */
-async function treeOfCopy(copy: string, base: string, index: string): Promise<string | null> {
-  const { files } = await filesChanged(copy, base);
-  const changed = [...files.values()];
-  if (changed.length === 0) return null;
+/** The files of a copy as they are now, committed or not, written as a tree. `changed`: those that differ from `base`. */
+async function treeOfCopy(copy: string, base: string, changed: readonly ChangedFile[], index: string): Promise<string> {
   const gone = changed.filter(({ status }) => status === 'deleted').map(({ path }) => path);
   const there = changed.filter(({ status }) => status !== 'deleted').map(({ path }) => path);
   for (const path of there) if (path.endsWith('/') || leavesByLink(copy, path)) throw notCarried(path);
@@ -344,6 +342,8 @@ export async function applyWork(missionId: string, work: CompareWork): Promise<A
     return await apply(missionId, work, folder);
   } catch (err) {
     if (err instanceof KeepRefusedError) throw err;
+    const notOurs = gitRefusal(err);
+    if (notOurs) throw refused(notOurs);
     console.error(`[compare] the work of ${missionId.slice(0, 8)} could not be put in ${work.root}: ${(err as Error).message}`);
     throw new KeepRefusedError(500, apiError('compare_work_keep_failed', 'the files could not be put in the project, which is as it was'));
   } finally {
@@ -359,13 +359,16 @@ async function apply(missionId: string, work: CompareWork, folder: string): Prom
   if (!(await checkoutOf(copy, work.repo))) {
     throw refused(apiError('compare_work_copy_gone', 'the copy of the project this model worked in no longer exists'));
   }
-  await mkdir(folder, { recursive: true });
-  const tree = await treeOfCopy(copy, base, join(folder, 'copy.index'));
-  if (!tree) return nothing;
+  const { files } = await filesChanged(copy, base);
+  if (files.size === 0) return nothing;
 
   if (!(await checkoutOf(root, work.repo))) {
     throw refused(apiError('compare_work_project_gone', 'the project is no longer where the copies were made from'));
   }
+  // Its settings may have changed since the copies were made, and the tree below is already written in its repository.
+  await assertGitMayWrite(root);
+  await mkdir(folder, { recursive: true });
+  const tree = await treeOfCopy(copy, base, [...files.values()], join(folder, 'copy.index'));
   const atRest = async (): Promise<string> => {
     const pending = await gitPorcelain(root, false);
     if (pending === null) throw new Error('git status did not answer in the project');

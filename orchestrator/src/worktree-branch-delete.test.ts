@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { deleteBranchGuarded } from './worktree.js';
 
-const repo = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
+const repo = join(process.env.TIMON_HOME!, 'workspace', `repo-${randomUUID()}`);
 mkdirSync(repo, { recursive: true });
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 git(repo, 'init', '-q', '-b', 'main');

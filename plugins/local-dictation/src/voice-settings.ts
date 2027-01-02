@@ -1,7 +1,7 @@
 import type { InterimChoice } from './desktop-speech';
 
 /**
- * The local engine's own settings (Settings → Interface → Voice dictation):
+ * The local engine's own settings (Settings → Voice → Dictation):
  * the dictation language, the provisional-text mode and the model chosen per
  * language. Kept by this client, in its `localStorage`: the models live on
  * this machine, so a choice made on another one would name models it does

@@ -25,6 +25,8 @@ export const SETUP_COMPOSER_COLUMN = 'mx-auto w-full max-w-2xl';
 export type StackSummary = {
   /** The cards waiting for the person, oldest first. */
   cards: readonly { id: string; form: boolean }[];
+  /** The panel of side questions (`/btw`) while it is open; `shown` grows each time it has something to show. */
+  aside?: { count: number; shown: number } | null;
   queued: number;
   tools: number;
   subagents: number;
@@ -32,11 +34,13 @@ export type StackSummary = {
 };
 
 /** The parts of the line, what waits for the person first. */
-export function stackSummaryParts({ cards, queued, tools, subagents, missions }: StackSummary): string[] {
+export function stackSummaryParts({ cards, aside, queued, tools, subagents, missions }: StackSummary): string[] {
   const questions = cards.filter((card) => card.form).length;
   const counts = [
     ['phoneBar.stack.questions', questions],
     ['phoneBar.stack.decisions', cards.length - questions],
+    // Open and still empty, it counts too: the line is what folds and unfolds it.
+    ['phoneBar.stack.asides', aside ? Math.max(1, aside.count) : 0],
     ['phoneBar.stack.queued', queued],
     ['phoneBar.stack.tools', tools],
     ['phoneBar.stack.subagents', subagents],
@@ -48,11 +52,13 @@ export function stackSummaryParts({ cards, queued, tools, subagents, missions }:
 /**
  * Whether the floors of a summed-up stack are shown. A card nobody was shown
  * yet opens it by itself, once; the person's own tap decides the rest of the
- * time. Closed again once nothing waits, unless they opened it themselves.
+ * time. Closed again once nothing waits, unless they opened it themselves. A
+ * side question opens it each time: they just asked for it.
  */
 function useStackOpen(summary: StackSummary | null): [boolean, () => void] {
   const [open, setOpen] = useState(false);
   const byCard = useRef(false);
+  const byAside = useRef(false);
   const cards = summary?.cards;
   const ids = (cards ?? []).map((card) => card.id).join('\n');
   const waiting = useRef(cards);
@@ -60,7 +66,7 @@ function useStackOpen(summary: StackSummary | null): [boolean, () => void] {
   useLayoutEffect(() => {
     if (!waiting.current) return;
     if (!ids) {
-      if (byCard.current) setOpen(false);
+      if (byCard.current && !byAside.current) setOpen(false);
       byCard.current = false;
       return;
     }
@@ -77,7 +83,17 @@ function useStackOpen(summary: StackSummary | null): [boolean, () => void] {
     byCard.current = true;
     setOpen(true);
   }), []);
-  return [open, () => { byCard.current = false; setOpen((was) => !was); }];
+  const asideShown = summary?.aside?.shown ?? 0;
+  useLayoutEffect(() => {
+    if (asideShown > 0) {
+      byAside.current = true;
+      setOpen(true);
+    } else if (byAside.current) {
+      byAside.current = false;
+      if (!waiting.current?.length) setOpen(false);
+    }
+  }, [asideShown]);
+  return [open, () => { byCard.current = false; byAside.current = false; setOpen((was) => !was); }];
 }
 
 /**

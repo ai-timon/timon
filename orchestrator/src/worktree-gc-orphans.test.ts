@@ -26,7 +26,7 @@ const git = (cwd: string, ...args: string[]) =>
 const LONG_AGO = Date.now() - 24 * 3600_000;
 
 function makeRepo(name: string): string {
-  const repo = join(process.env.TIMON_HOME!, `${name}-${randomUUID()}`);
+  const repo = join(process.env.TIMON_HOME!, 'workspace', `${name}-${randomUUID()}`);
   mkdirSync(repo, { recursive: true });
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'config', 'user.email', 't@example.com');

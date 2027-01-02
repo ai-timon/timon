@@ -19,7 +19,7 @@ The first time you click the mic (in the chat, or in the cockpit's voice mode), 
 - For English, French, German or Spanish, the card offers **Canary 180M Flash**, about **207 MB**.
 - In **Auto**, or for another language, it offers **Parakeet TDT v3**, about **670 MB**.
 
-Your dictation language starts as the language of Timon's interface; you can change it in **Settings → Interface → Voice → Dictation** (see below).
+Your dictation language starts as the language of Timon's interface; you can change it in **Settings → Voice → Dictation** (see below).
 
 While it downloads, the card shows the progress:
 
@@ -27,7 +27,7 @@ While it downloads, the card shows the progress:
 - **Cancel** stops it and deletes the partial files.
 - If the connection drops or the download stalls, the card says so and offers **Retry**, which resumes where it stopped.
 
-At the end, Timon checks the downloaded files, then the card says the model is ready: click the mic to dictate. You can also download models ahead of time from **Settings → Interface → Voice → Dictation → Models → Manage**.
+At the end, Timon checks the downloaded files, then the card says the model is ready: click the mic to dictate. You can also download models ahead of time from **Settings → Voice → Dictation → Speech models**.
 
 Good to know:
 
@@ -46,11 +46,11 @@ Click the mic in the chat composer and speak. The text appears in the message bo
 
 In the cockpit's **voice mode**, Timon sends your sentence to the agent after a pause, then listens again once the answer has been read aloud.
 
-Under **Settings → Interface → Voice**, the **Dictation** card follows the voice call settings. Turn on **Hold a key to talk** to dictate while you hold the key. To change it, click the displayed key and press another one. Escape cancels the change.
+In **Settings → Voice → Dictation**, under **Shortcut**, turn on **Hold a key to talk** to dictate while you hold the key. To change the key, choose **Change** and press another one. Escape cancels the change.
 
 ## Choosing the dictation language
 
-**Settings → Interface → Voice → Dictation → Language** lists **Auto** and the languages of the speech models Timon offers.
+**Settings → Voice → Dictation → Language** lists **Auto** and the languages of the speech models Timon offers.
 
 - **A language** (French, for instance): Timon dictates in that language with the installed model that knows it best. Canary keeps to the language you chose, even on a short sentence.
 - **Auto**: the model guesses the language of each sentence, among 25 European languages. On a short sentence it may take French for English and write "Yeah." or "Okay.": in Auto, provisional text only appears once you have spoken for about two seconds, which keeps most of these out of your message. If you always dictate in one language, choose it.
@@ -70,11 +70,11 @@ Your choice can only make a model wait longer, never faster: a slow model never 
 
 ## Speech models
 
-When Timon's local engine is selected or in use, **Models** shows the model for the current language and any downloads or errors. Choose **Manage** to open **Speech models** inside Settings. From there you can browse the catalog, import a local model or choose a model per language.
+When Timon's local engine is selected or in use, **Dictation model** sets the model for your dictation language, and **Speech models** shows how many are installed, with any download or error. Open it to browse the catalog, import a local model or choose a model per language.
 
-Select **Voice** above the catalog to return to the overview, or use your browser's Back button after opening **Manage**. Downloads continue and the **Models** row shows their progress. The direct link for the local engine uses `?settings=interface/voice/local`.
+The arrow above the catalog, or your browser's Back button, returns to **Dictation**. Downloads continue and the **Speech models** row shows their progress. The direct link for the local engine uses `?settings=voice/dictation/local`.
 
-The catalog groups models under **Installed**, **Available**, **From plugins** and **Your models**. Each card gives the model's size, the memory it needs, its languages and its licence, with buttons to **Download**, pause, resume or **Delete** it. A model of a gigabyte or more asks once more, with its size and memory, before the download starts.
+The catalog groups models under **Installed**, **Available**, **From plugins** and **Your models**. Each row gives the model's size, the memory it needs, its languages and its licence, with buttons to **Download**, pause, resume or **Delete** it. A model of a gigabyte or more asks once more, with its size and memory, before the download starts. Deleting a model asks first too.
 
 A plugin you installed can offer models for this engine. They appear under **From plugins** with **Add and download**: a box from the desktop app shows the plugin, where the files come from, their size and the licence, and nothing downloads unless you accept. Timon checks the files before the model can dictate, but cannot vouch for a third-party model. Your voice stays on your computer. A model you added stays when you remove the plugin; delete it from this list.
 
@@ -122,7 +122,7 @@ On Windows, when the name of your user folder has accented or non-Latin characte
 
 ## Choosing your dictation engine
 
-**Settings → Interface → Voice → Dictation → Engine** sets which engine dictates, in the chat and in the cockpit's voice mode:
+**Settings → Voice → Dictation → Engine** sets which engine dictates, in the chat and in the cockpit's voice mode:
 
 - **Automatic** (the default): Timon's own engine wherever it can run (the desktop app, and the browser's speech recognition in Chrome, Edge or Safari), and a plugin's engine only where it cannot, such as in Firefox.
 - **Browser (Web Speech)**: your browser's speech recognition, offered where the browser has one that works (not in the desktop app). Chrome and Edge send your voice to their vendor's service.
@@ -140,7 +140,7 @@ If the engine you chose cannot run (switched off, not available on this computer
 
 **TinyASR** is a small dictation engine for **English** and **French**. It runs inside Timon's window, in the desktop app and in a browser, so your voice is not sent anywhere. It is optional and experimental: Timon's own models remain the recommended choice in the desktop app.
 
-1. In **Settings → Interface → Voice → Dictation → Engine**, choose **TinyASR (experimental)** and click **Allow** on the card that opens.
+1. In **Settings → Voice → Dictation → Engine**, choose **TinyASR (experimental)** and click **Allow** on the card that opens.
 2. Choose the **Spoken language**. TinyASR does not guess it. This choice is kept on this computer.
 3. Click **Download** next to the model you need: about **35 MB** for the first language, and 32 MB for the second one. The line shows the progress, and **Cancel** stops it.
 
@@ -153,20 +153,20 @@ Click the mic to dictate: words appear while you speak. The first dictation take
 
 ## Dictation engines from plugins
 
-A plugin can bring its own dictation engine. Such an engine hears what you dictate, so Timon always says **where your voice goes**: it stays in Timon's window, it is sent to the Timon daemon of the machine you work on, or it is sent to the internet addresses the plugin names. This is what the plugin's manifest declares; Timon shows it in the plugin's card and install sheet in **Marketplace**, and in **Settings → Interface → Voice → Dictation**.
+A plugin can bring its own dictation engine. Such an engine hears what you dictate, so Timon always says **where your voice goes**: it stays in Timon's window, it is sent to the Timon daemon of the machine you work on, or it is sent to the internet addresses the plugin names. This is what the plugin's manifest declares; Timon shows it in the plugin's card and install sheet in **Marketplace**, and in **Settings → Voice → Dictation**.
 
 When you choose a plugin's engine, or the first time you dictate with one, a card asks whether this engine may hear you and names that destination. Until you click **Allow**, the microphone stays off and nothing reaches the engine. **Don't allow** keeps the engine off: Timon does not switch to another engine behind your back.
 
 - Your answer holds for the machine you are working on. Switch to another machine (**Machines**) and Timon asks again.
 - If an update of the plugin changes where your voice goes, Timon asks again.
-- **Settings → Interface → Voice → Dictation** lets you choose an engine, see its destination, and select **Allow** or **Withdraw**. Choosing an engine does not allow it: the card still asks.
+- **Settings → Voice → Dictation** lets you choose an engine, see its destination, and select **Allow** or **Withdraw**. Choosing an engine does not allow it: the card still asks.
 - An engine whose plugin does not say where your voice goes is never used.
 
 The destination is what the plugin declares and what the reviewer of a signed plugin checks; Timon cannot technically stop the code of a plugin you installed from doing something else. Install dictation plugins you trust. Timon's own engine, in the desktop app, needs no such consent: your voice stays on your computer.
 
 ## Third-party models and licences
 
-Timon does not ship or modify these models: each one is downloaded from Hugging Face when you ask for it, and stays under its own licence. Its card in **Settings → Interface → Voice → Dictation → Models → Manage** names its author and links to its licence. In the desktop app, **About Timon** (tray or menu bar icon menu, the **Timon** application menu on macOS, or **Settings › System › Installation**) shows the same list with the full NOTICE below.
+Timon does not ship or modify these models: each one is downloaded from Hugging Face when you ask for it, and stays under its own licence. Its row in **Settings → Voice → Dictation → Speech models** names its author and links to its licence. In the desktop app, **About Timon** (tray or menu bar icon menu, the **Timon** application menu on macOS, or **Settings › System › Installation**) shows the same list with the full NOTICE below.
 
 - **Parakeet TDT 0.6B v3**, by NVIDIA ([model](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)), sherpa-onnx int8 export `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`. Licence: [Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/).
 - **Canary 180M Flash**, by NVIDIA ([model](https://huggingface.co/nvidia/canary-180m-flash)), sherpa-onnx int8 export `csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8`. Licence: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -212,9 +212,9 @@ Only Timon's own window can use the microphone. Content embedded in the chat (an
 | "The microphone was disconnected" | The microphone was unplugged during dictation. What you had said stays in the message; plug it back in and click the mic. |
 | "Dictation stopped: it was started in another window or panel" | Only one dictation runs at a time. The latest one wins. |
 | "The dictation engine stopped unexpectedly" | Click the mic to start again. |
-| "The dictation engine could not start" | Try again. If it keeps failing, delete the model in **Settings → Interface → Voice → Dictation → Models → Manage** and download it again. |
+| "The dictation engine could not start" | Try again. If it keeps failing, delete the model in **Settings → Voice → Dictation → Speech models** and download it again. |
 | "The downloaded files are damaged" | Click **Retry**: the files are downloaded again. |
-| Dictation in French writes English words ("Yeah.", "Okay.") | The dictation language is **Auto**. Choose French in **Settings → Interface → Voice → Dictation**, and download Canary if Timon offers it. |
+| Dictation in French writes English words ("Yeah.", "Okay.") | The dictation language is **Auto**. Choose French in **Settings → Voice → Dictation**, and download Canary if Timon offers it. |
 | "This model points to files outside its folder: it was refused" | The local model you added is not safe to load. Use the model's original files. |
 | "This folder is not a valid model for this kind of model" | The folder is not a sherpa-onnx model of the kind you chose, or a file is damaged. |
 

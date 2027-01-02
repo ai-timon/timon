@@ -104,7 +104,7 @@
       "components/glass-profiles.tsx -> plugins-client/ui-theme-variants.ts",
       "components/glass-scope.tsx -> plugins-client/ui-theme-variants.ts",
       "components/project-panel/project-panel.tsx -> plugins-client/secrets-vault/sheets/project-secrets-section.tsx",
-      "components/settings/settings-dialog.tsx -> plugins-client/secrets-vault/secrets-page.tsx",
+      "components/settings/settings-tab-content.tsx -> plugins-client/secrets-vault/secrets-page.tsx",
       "components/theme-provider.tsx -> plugins-client/ui-theme-variants.ts",
       "components/widget-host/use-widget-style.ts -> plugins-client/ui-theme-variants.ts",
       "lib/glass-profiles.ts -> plugins-client/ui-theme-variants.ts",

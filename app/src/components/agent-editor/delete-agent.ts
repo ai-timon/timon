@@ -20,7 +20,7 @@ export async function deleteAgentAfterConfirm(
     .then((r) => (r.ok ? r.json() as Promise<{ enabled?: boolean }> : null))
     .catch(() => null);
   const toTrash = trash?.enabled !== false;
-  if (!(await confirmAction({ title: t(toTrash ? 'agentTrash.deleteConfirm' : 'agentTrash.deleteConfirmFinal', { name: shown, settingsPath: settingsPath('system', 'backup') }), confirmLabel: t('confirmDialog.delete'), destructive: true }))) return false;
+  if (!(await confirmAction({ title: t(toTrash ? 'agentTrash.deleteConfirm' : 'agentTrash.deleteConfirmFinal', { name: shown, settingsPath: settingsPath('security', 'backup') }), confirmLabel: t('confirmDialog.delete'), destructive: true }))) return false;
   try {
     const r = await fetch('/api/ui/agents/' + encodeURIComponent(name), {
       method: 'DELETE',

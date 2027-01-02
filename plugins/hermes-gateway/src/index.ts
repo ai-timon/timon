@@ -69,7 +69,7 @@ export function apply(ctx: PluginContext): void {
     defaultModel: 'hermes/default',
     models: [{ slug: 'hermes/default', label: 'Hermes — default profile' }],
     slugPrefixes: ['hermes/'],
-    subscription: { note: 'Runs on your own Hermes gateway: its models, its tools, its key (Settings › Secrets › Connections).' },
+    subscription: { note: 'Runs on your own Hermes gateway: its models, its tools, its key (Settings › Integrations › Connections).' },
   });
   ctx.connections.registerType(connectionType());
 

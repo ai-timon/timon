@@ -36,6 +36,7 @@ import {
   askerAfter, hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
   RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, sharedAsker, turnAsker, turnOpensDebt,
 } from './mission-wait.js';
+import { returnMissionOf } from './orchestrator-mission.js';
 import type { ReportedOutcome } from './prompt-presentation.js';
 import { currentTaskOrigin } from './task-origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
@@ -256,7 +257,7 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
     fromMission: missionId,
     fromAgent: m.agent_name,
     toAgent: m.parent_agent,
-    toMission: m.parent_mission_id ?? null,
+    toMission: task ? returnMissionOf(task, m, m.parent_agent) : m.parent_mission_id ?? null,
     kind: 'notification',
     payload: JSON.stringify({
       kind: 'mission_complete',

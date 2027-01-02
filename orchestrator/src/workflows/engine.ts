@@ -127,7 +127,8 @@ export function provisionInlineWorkflowAgents(slug: string, definition: Workflow
         cwd: typeof identity.cwd === 'string' ? identity.cwd : undefined,
         project: typeof identity.project === 'string' ? identity.project : undefined,
       },
-    });
+      // A node's agent runs its step; the identity has no role to ask for more.
+    }, { defaultRole: null });
   }
 }
 

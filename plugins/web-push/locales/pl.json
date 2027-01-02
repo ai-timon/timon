@@ -4,13 +4,13 @@
   "disabledHere": "Powiadomienia wyłączone dla tego urządzenia.",
   "enabled": "Powiadomienia włączone dla tego urządzenia.",
   "failed": "nie powiodło się",
-  "loading": "Push…",
-  "off": "Powiadomienia są wyłączone dla tego urządzenia",
-  "on": "Powiadomienia są włączone dla tego urządzenia",
   "sent": "Wysłano do urządzeń: {count}.",
   "serverRefused": "Serwer odrzucił subskrypcję.",
-  "test": "Testuj",
-  "turnOff": "Wyłącz",
-  "turnOn": "Włącz powiadomienia dla tego urządzenia",
-  "unsupported": "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost."
+  "test": "Wyślij test",
+  "unsupported": "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost.",
+  "title": "Powiadomienia push",
+  "scope": "Na tym urządzeniu",
+  "receive": "Odbieraj powiadomienia",
+  "receiveHint": "Nawet gdy Timon jest zamknięty",
+  "more": "Więcej działań"
 }

@@ -71,7 +71,7 @@ async function mount(catalog: BackendCatalog = CATALOG) {
       return json({ ok: true, transcriptTokens: 12_000, fitsWhole: true, mode: 'transcript' });
     }
     // Codex's account cannot run, and Claude's `krz` one is to sign in again: the daemon leaves both out.
-    if (url === '/api/ui/missions/m1/compare') return json({ backends: ['claude', 'claude@perso'], groups: [] });
+    if (/^\/api\/ui\/missions\/m\d\/compare$/.test(url)) return json({ backends: ['claude', 'claude@perso'], groups: [] });
     return json({ error: 'not found' }, 404);
   });
 
@@ -349,6 +349,25 @@ test('comparing: a refusal keeps the choice, and going back gives the single cho
     assert.equal(m.$('[role="checkbox"]'), null);
     assert.equal(m.row('Opus')?.getAttribute('aria-pressed'), 'true');
     assert.ok(m.rail('OpenAI'));
+  });
+});
+
+test('comparing: a launch that takes its time leaves alone what is ticked for another conversation', async () => {
+  let launched!: (started: boolean) => void;
+  const compare = { blocked: null, start: () => new Promise<boolean>((resolve) => { launched = resolve; }) };
+  await withMenu({ compare }, async (m) => {
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.button('Compare 2 models'), 'the choice');
+    await m.click(m.row('Sonnet'));
+    await m.click(m.button('Compare 2 models'));
+
+    await m.render({ compare, missionId: 'm2' });
+    assert.ok(m.button(COMPARE), 'the ticks of the first conversation are gone');
+    await m.click(m.button(COMPARE));
+    await m.until(() => !!m.button('Compare 2 models'), 'the choice of the second one');
+    await m.click(m.row('Sonnet'));
+    await m.React.act(async () => { launched(true); });
+    assert.equal(m.button('Compare 2 models')?.disabled, false, 'still open, still ticked');
   });
 });
 

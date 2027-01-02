@@ -254,6 +254,11 @@ export const SETTINGS: SettingDef[] = [
       + "unbounded, a silent one would hold up whoever waits for the summary — a backend "
       + "switch above all. Past this delay it is killed and the caller falls back.",
     advanced: true },
+  { key: 'TIMON_ASIDE_TIMEOUT_MS', type: 'int', default: 120_000, group: 'Missions', unit: 'ms',
+    label: 'Side question timeout',
+    description: "A side question asks the model for one answer while someone waits in front of the "
+      + "conversation. Past this delay it is given up and the conversation is left as it was.",
+    advanced: true },
   { key: 'TIMON_SESSION_ONE_SHOT_OPEN_MS', type: 'int', default: 30_000, group: 'Missions', unit: 'ms',
     label: 'Session one-shot opening timeout',
     description: "A summary, a memory pass or a Dreaming prompt on an agent that speaks a session "

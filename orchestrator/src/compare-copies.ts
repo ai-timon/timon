@@ -32,6 +32,20 @@ export type CopySource = CompareWork & {
 const noGit = (): ApiErrorBody =>
   apiError('compare_work_no_git', 'the agent\'s folder is not tracked by git, or has no commit yet: no copy of it can be made');
 
+/** What kept Timon from running git in a repository (`host/git-neutral.ts`), in its words; `null` for any other failure. */
+export function gitRefusal(err: unknown): ApiErrorBody | null {
+  const detail = /^git refused: ([\s\S]+)/.exec((err as { stderr?: string }).stderr ?? '')?.[1]?.trim();
+  return detail ? apiError('compare_work_git_refused', `Timon does not change this repository: ${detail}`, { detail }) : null;
+}
+
+/**
+ * Throws when Timon may not write in the repository of `cwd`. Asked before the first
+ * write, by a command that writes the files it is given, and is given none.
+ */
+export async function assertGitMayWrite(cwd: string): Promise<void> {
+  await execFileHost('git', ['-C', cwd, 'checkout-index'], GIT_OPTS);
+}
+
 /** What the copies of a project would be made from, or why none can be made. Writes nothing. */
 export async function copySource(cwd: string | null): Promise<CopySource | ApiErrorBody> {
   if (!cwd || !existsSync(cwd)) return noGit();
@@ -44,8 +58,10 @@ export async function copySource(cwd: string | null): Promise<CopySource | ApiEr
     source = { root: resolve(root), repo: resolve(repo), folder, base };
     // A folder git ignores has nothing in the last commit: its copy would not exist.
     if (folder) await execFileHost('git', ['-C', cwd, 'cat-file', '-e', `${base}:${folder.replace(/\/$/, '')}`], GIT_OPTS);
-  } catch {
-    return noGit();
+    // A copy could still be made where the work could never be kept: said before the models start.
+    await assertGitMayWrite(cwd);
+  } catch (err) {
+    return gitRefusal(err) ?? noGit();
   }
   const pending = await gitPorcelain(source.root, false);
   if (pending === null) return noGit();
