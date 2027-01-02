@@ -73,6 +73,11 @@ the screen, are listed in `src/workstreams/routes.ts`.
 - Any number of workstreams can be active at once.
 - The tools have their own server, **timon_workstreams**, so that an agent
   given the read-only `timon_jobs` gains no tool that writes.
+- When an agent must link work and update a workstream is written twice, in the
+  server's instructions (`WORKSTREAM_INSTRUCTIONS`) and in the descriptions of
+  `workstream_link` and `workstream_save`, because a CLI may show only one of
+  them. Change both together. Nothing of it is in the daemon's preamble: it
+  reaches the agents the server is attached to, and goes with the plugin.
 - Migrations are written by hand in `lib/migrations/`, because a release
   copies `lib/` and no other folder of the package.
 
