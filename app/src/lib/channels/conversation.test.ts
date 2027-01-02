@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decideTurn, parseNewCommand, DEFAULT_IDLE_MINUTES } from './conversation';
 import { ChannelStore } from './store';
-import { completedReply, processInbox, NEW_CONVERSATION_NOTICE, type InboxDeps } from './processor';
+import { completedReply, processInbox, processReply, NEW_CONVERSATION_NOTICE, type InboxDeps } from './processor';
 import { sendOutcome, type MissionDetails } from '../orchestrator';
 import type { ChannelConfig, InboundMessage } from './types';
 
@@ -51,12 +51,12 @@ function harness() {
     say: async (_c, _chat, text) => { log.said.push(text); },
   };
   const spawn = async (input: { mission: string }) => { log.spawned.push(input.mission); return `m${++n}`; };
-  const receive = async (text: string, agent = 'a') => {
+  const receive = async (text: string, agent = 'a', at = clock) => {
     const message: InboundMessage = { channel: 'tg', text, replyContext: { chat_id: 42 } };
-    store.accept(message, agent, `ext-${Math.random()}`, clock);
+    store.accept(message, agent, `ext-${Math.random()}`, at);
     await processInbox(store, spawn as never, deps);
   };
-  return { store, log, receive, advance: (ms: number) => { clock += ms; } };
+  return { store, log, receive, deps, spawn, advance: (ms: number) => { clock += ms; } };
 }
 
 test('five messages of one chat make one mission, /new then starts another', async () => {
@@ -127,5 +127,48 @@ test('a continued turn is answered from its own events, not the previous turn', 
   assert.equal(completedReply(mission, 7), undefined);
   mission.events.push({ id: 9, type: 'result', timestamp: 2, payload: { result: 'new' } });
   assert.equal(completedReply(mission, 7), 'new');
+  h.store.close();
+});
+
+test('messages sent before the first answer get one answer each, in order and once', async () => {
+  const h = harness();
+  const events: MissionDetails['events'] = [];
+  const mission = { id: 'm1', status: 'running', turn_active: false, events } as unknown as MissionDetails;
+  const add = (type: string, payload: unknown) => { events.push({ id: events.length + 1, type, timestamp: 1, payload }); };
+  const typed = (text: string) => add('user', { type: 'user', message: { role: 'user', content: text } });
+  h.deps.get = async () => mission;
+  h.deps.send = async (_id, input) => { typed(input); return 'sent'; };
+  await h.receive('first');
+  typed('first'); add('result', { result: 'answer 1' });
+  await h.receive('second');
+  await h.receive('third');
+  add('result', { result: 'answer 2' }); add('result', { result: 'answer 3' });
+  const sent: string[] = [];
+  const deliver = () => processReply(h.store, async () => mission, async args => { sent.push(args.text); });
+  while (await deliver());
+  assert.deepEqual(sent, ['answer 1', 'answer 2', 'answer 3']);
+  h.store.close();
+});
+
+test('a message waits for the turn under way, keeps its place, and its wait is no inactivity', async () => {
+  const h = harness();
+  await h.receive('a');
+  const mission = { id: 'm1', status: 'running', turn_active: true, events: [] } as unknown as MissionDetails;
+  h.deps.get = async () => mission;
+  h.advance(MIN);
+  await h.receive('b');
+  assert.deepEqual(h.log.sent, []);
+  const waiting = h.store.db.prepare("SELECT attempts,mission_id FROM inbox WHERE json_extract(payload,'$.text')='b'").get();
+  assert.deepEqual(waiting, { attempts: 0, mission_id: null }, 'waiting is not a failure');
+  mission.turn_active = false;
+  h.advance(40 * MIN);
+  await h.receive('c', 'a', T0 + 2 * MIN);
+  assert.deepEqual(h.log.sent, [], 'a later message does not overtake it');
+  for (let i = 0; i < 2; i++) {
+    h.store.db.prepare('UPDATE inbox SET next_at=0').run();
+    await processInbox(h.store, h.spawn as never, h.deps);
+  }
+  assert.deepEqual(h.log.sent, ['b', 'c']);
+  assert.deepEqual(h.log.spawned, ['a']);
   h.store.close();
 });

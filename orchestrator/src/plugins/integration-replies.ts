@@ -34,18 +34,26 @@ function lastWords(events: MissionReplySource['events']): string | undefined {
 /** What the agent wrote last in a turn that goes on. */
 export function turnSoFar(mission: MissionReplySource): string | null { return lastWords(mission.events) ?? null; }
 
+/** A `result` that ends the turn. After a steer, the turn goes on with the new instruction. */
+const endsTurn = ({ type, payload }: MissionReplySource['events'][number]): boolean =>
+  type === 'result' && (payload as { timon_steered?: unknown } | null)?.timon_steered !== true;
+
 export function turnResult(mission: MissionReplySource): TurnResult | undefined {
-  const resultIndex = mission.events.findIndex((event) => event.type === 'result');
+  const resultIndex = mission.events.findIndex(endsTurn);
   const terminal = !['running', 'pending', 'waiting'].includes(mission.status);
   if (resultIndex < 0 && !terminal) return;
   const events = resultIndex < 0 ? mission.events : mission.events.slice(0, resultIndex + 1);
-  const result = resultIndex < 0 ? undefined : mission.events[resultIndex]!.payload as { result?: unknown; is_error?: boolean } | null;
-  // A result settles the turn, whatever became of the mission since.
-  const failed = resultIndex < 0 ? ['failed', 'terminated', 'cancelled'].includes(mission.status) : result?.is_error === true;
+  const result = resultIndex < 0 ? undefined : mission.events[resultIndex]!.payload as { result?: unknown; is_error?: boolean; subtype?: unknown } | null;
+  // A result settles the turn, whatever became of the mission since. A cancelled one is no error for
+  // its backend, and no answer either: it still settles, as a stopped agent may stay alive and say no more.
+  // With no result but that of a steer, the mission ended before the answer.
+  const failed = resultIndex < 0
+    ? ['failed', 'terminated', 'cancelled'].includes(mission.status) || events.some((event) => event.type === 'result')
+    : result?.is_error === true || result?.subtype === 'cancelled';
   const status = failed ? 'failed' : 'done';
   const text = typeof result?.result === 'string' && result.result.trim() ? result.result.trim() : lastWords(events);
   if (text) return { text, status, empty: false };
-  return result?.is_error || ['failed', 'terminated', 'cancelled'].includes(mission.status)
+  return failed || ['failed', 'terminated', 'cancelled'].includes(mission.status)
     ? { text: '(mission failed or stopped — no text output)', status: 'failed', empty: true }
     : { text: '(turn completed — no text output)', status, empty: true };
 }
@@ -69,8 +77,9 @@ export function replyFiles(events: MissionReplySource['events'], options: { card
   const cards = new Map<string, string>();
   let missed = false;
   let extra = 0;
-  for (const { type, payload } of events) {
-    if (type === 'result') break;
+  for (const event of events) {
+    if (endsTurn(event)) break;
+    const { type, payload } = event;
     if (type === 'media') {
       const file = (payload as { file?: unknown } | null)?.file;
       if (!isStoredMediaFile(file) || pending.length >= MAX_INBOUND_ATTACHMENTS) missed = true;

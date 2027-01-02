@@ -4,6 +4,8 @@ import { decideTurn } from './conversation';
 import { getBotUsername, sendMessage } from './telegram-api';
 import { dispatchReply } from './replyDispatcher';
 import { channelStore, type ChannelStore } from './store';
+import { answeredTurn } from './turn-answer';
+import { errorText } from './error-text';
 import type { InboundMessage } from './types';
 
 function channelToken(channel: string): string | undefined {
@@ -57,22 +59,25 @@ export async function processInbox(store: ChannelStore = channelStore(), spawn =
     let text = inbound.text;
     if (chat !== undefined && cfg?.type === 'telegram') {
       const now = deps.now();
-      const decision = decideTurn({ text, agent: row.agent, conversation: store.conversation(row.channel, chat), now,
+      // Inactivity ends when the message arrives, however long it then waits for a turn to end.
+      const decision = decideTurn({ text, agent: row.agent, conversation: store.conversation(row.channel, chat), now: row.created_at,
         idleMinutes: cfg.conversation_idle_minutes, botName: await deps.botName(row.channel) });
       if (decision.kind === 'reset') {
         store.clearConversation(row.channel, chat);
         if (!decision.rest) {
           store.completeInboxCommand(row);
           // Best effort: the conversation is already reset, a lost notice is not worth a retry.
-          await deps.say(row.channel, chat, NEW_CONVERSATION_NOTICE).catch(() => console.error(`[channels] receipt ${row.id} notice failed`));
+          await deps.say(row.channel, chat, NEW_CONVERSATION_NOTICE).catch((err: unknown) => console.error(`[channels] receipt ${row.id} notice failed: ${errorText(err)}`));
           return true;
         }
         text = decision.rest;
       } else if (decision.kind === 'continue') {
         const mission = await deps.get(decision.missionId, row.channel);
+        // Written into a running turn (a wake, the previous message), this one may get no answer of its own.
+        if (mission?.turn_active || store.earlierInChat(row, chat)) { store.deferInbox(row); return true; }
         const baseline = mission ? Math.max(0, ...mission.events.map(event => event.id)) : 0;
         if (mission && await deps.send(decision.missionId, text, row.channel) === 'sent') {
-          store.completeInboxContinued(row, decision.missionId, baseline);
+          store.completeInboxContinued(row, decision.missionId, baseline, text);
           store.setConversation(row.channel, chat, decision.missionId, row.agent, now);
           return true;
         }
@@ -83,24 +88,28 @@ export async function processInbox(store: ChannelStore = channelStore(), spawn =
       idempotencyKey: `channel:${row.id}`, sourceMeta: { channel_receipt_id: row.id, raw: inbound.raw } });
     store.completeInbox(row, missionId);
     if (chat !== undefined) store.setConversation(row.channel, chat, missionId, row.agent, deps.now());
-  } catch {
+  } catch (err) {
     store.failInbox(row);
-    console.error(`[channels] receipt ${row.id} spawn failed; retry scheduled`);
+    console.error(`[channels] receipt ${row.id} spawn failed; retry scheduled: ${errorText(err)}`);
   }
   return true;
 }
 
 /** Use the first finished turn; a conversation need not exit to answer its sender. */
-export function completedReply(full: MissionDetails, afterEvent = 0): string | undefined {
-  // A conversation mission answers several messages: only the events after the one just sent count.
-  const mission = afterEvent > 0 ? { ...full, events: full.events.filter(event => event.id > afterEvent) } : full;
-  // Right after a follow-up, the status may still show the previous end: wait for the new turn's first event.
-  if (afterEvent > 0 && mission.events.length === 0) return;
-  const resultIndex = mission.events.findIndex(event => event.type === 'result');
-  const terminal = !['running', 'pending', 'waiting'].includes(mission.status);
-  if (resultIndex < 0 && !terminal) return;
-  const events = resultIndex < 0 ? mission.events : mission.events.slice(0, resultIndex + 1);
-  const result = resultIndex < 0 ? undefined : mission.events[resultIndex]!.payload as { result?: unknown; is_error?: boolean } | null;
+export function completedReply(mission: MissionDetails, afterEvent = 0, input: string | null = null, now = Date.now()): string | undefined {
+  // A conversation mission answers several messages: only the turn of the one just sent counts.
+  const turn = answeredTurn(mission, afterEvent, input, now);
+  if (!turn) return;
+  const { events, result, cancelled } = turn;
+  const text = turnText(events, result);
+  if (text) return cancelled ? `${text}\n\n${STOPPED_NOTICE}` : text;
+  return cancelled || result?.is_error || ['failed', 'terminated', 'cancelled'].includes(mission.status)
+    ? '(mission failed or stopped — no text output)' : '(turn completed — no text output)';
+}
+
+const STOPPED_NOTICE = '(the turn was stopped before it finished)';
+
+function turnText(events: MissionDetails['events'], result: { result?: unknown } | null): string | undefined {
   if (typeof result?.result === 'string' && result.result.trim()) return result.result.trim();
   // The last assistant message is the response, earlier messages may describe tool work.
   for (const event of [...events].reverse()) {
@@ -111,8 +120,6 @@ export function completedReply(full: MissionDetails, afterEvent = 0): string | u
       : typeof content === 'string' ? content : typeof payload?.text === 'string' ? payload.text : '';
     if (text.trim()) return text.trim();
   }
-  return result?.is_error || ['failed', 'terminated', 'cancelled'].includes(mission.status)
-    ? '(mission failed or stopped — no text output)' : '(turn completed — no text output)';
 }
 
 /** Poll durable mission state, including results emitted while the worker was offline. */
@@ -126,7 +133,7 @@ export async function processReply(store: ChannelStore = channelStore(), get = g
     if (text === null) {
       const mission = await get(row.mission_id, row.channel);
       if (!mission) throw new Error('mission unavailable');
-      const output = completedReply(mission, row.after_event);
+      const output = completedReply(mission, row.after_event, row.input);
       if (output === undefined) { store.deferReply(row, false); return true; }
       text = output;
       store.saveReplyText(row, text);
@@ -134,9 +141,9 @@ export async function processReply(store: ChannelStore = channelStore(), get = g
     await send({ channelName: row.channel, replyContext: JSON.parse(row.context), text, missionId: row.mission_id,
       startPart: row.part, onPart: next => store.saveReplyPart(row, next) });
     store.completeReply(row.mission_id, row.lease);
-  } catch {
+  } catch (err) {
     store.deferReply(row, true);
-    console.error(`[channels] reply ${row.mission_id} failed; retry scheduled`);
+    console.error(`[channels] reply ${row.mission_id} failed; retry scheduled: ${errorText(err)}`);
   }
   return true;
 }

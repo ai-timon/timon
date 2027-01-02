@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { ChannelStore } from './channels/store';
 import { processInbox } from './channels/processor';
 const inbound = { channel: 'tg', text: 'hello', replyContext: { chat_id: 42 } };
@@ -63,4 +64,49 @@ test('ingress budget is durable and duplicate delivery does not consume another 
   assert.ok(b.accept(inbound, 'agent', 'event-0', now));
   assert.ok(b.accept(inbound, 'agent', 'extra', now + 60_001));
   a.close(); b.close();
+});
+
+test('messages sent before the first answer is delivered keep a reply of their own, across a restart', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'channel-rearm-')), 'channels.db');
+  let store = new ChannelStore(path);
+  store.rearmReply('mission', 'tg', { chat_id: 1 }, 10);
+  const first = store.claimReply()!;
+  store.rearmReply('mission', 'tg', { chat_id: 2 }, 20);
+  store.rearmReply('mission', 'tg', { chat_id: 3 }, 30);
+  assert.equal(store.getReply('mission')!.after_event, 10, 'the reply under way is untouched');
+  store.completeReply('mission', 'stale');
+  assert.equal(store.getReply('mission')!.after_event, 10, 'a stale worker moves nothing on');
+  store.saveReplyText(first, 'one'); store.saveReplyPart(first, 1);
+  store.completeReply('mission', first.lease);
+  store.close();
+  store = new ChannelStore(path);
+  for (const [chat, after] of [[2, 20], [3, 30]]) {
+    const next = store.claimReply()!;
+    assert.deepEqual([JSON.parse(next.context), next.after_event, next.text, next.part], [{ chat_id: chat }, after, null, 0]);
+    store.completeReply('mission', next.lease);
+  }
+  store.completeReply('mission');
+  assert.equal(store.claimReply(), undefined);
+  store.close();
+});
+
+test('a database of an earlier version keeps its pending and delivered replies', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'channel-upgrade-')), 'channels.db');
+  const old = new Database(path);
+  old.exec(`CREATE TABLE replies (
+    mission_id TEXT PRIMARY KEY, channel TEXT NOT NULL, context TEXT NOT NULL,
+    text TEXT, part INTEGER NOT NULL DEFAULT 0, delivered INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0,
+    lease TEXT, lease_until INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO replies(mission_id,channel,context,text,part) VALUES ('open','tg','{}','saved',1);
+    INSERT INTO replies(mission_id,channel,context,delivered) VALUES ('done','tg','{}',1);`);
+  old.close();
+  const first = new ChannelStore(path), second = new ChannelStore(path);
+  const row = first.claimReply()!;
+  assert.deepEqual([row.mission_id, row.text, row.part, row.after_event], ['open', 'saved', 1, 0]);
+  first.rearmReply('open', 'tg', {}, 5);
+  second.completeReply('open', row.lease);
+  assert.equal(second.getReply('open')?.after_event, 5);
+  assert.equal(second.getReply('done'), undefined);
+  first.close(); second.close();
 });
