@@ -2000,6 +2000,20 @@ CREATE TABLE IF NOT EXISTS mission_user_state (
 const missionUserStateCols = (db.prepare(`PRAGMA table_info(mission_user_state)`).all() as { name: string }[]).map((c) => c.name);
 if (!missionUserStateCols.includes('pinned_at')) db.exec(`ALTER TABLE mission_user_state ADD COLUMN pinned_at INTEGER`);
 
+// The messages one account pinned in a conversation. `event_id` has no foreign
+// key: the event may move to the cold archive (an attached database), which
+// would read as its deletion. Whoever deletes events deletes their pins.
+db.exec(`
+CREATE TABLE IF NOT EXISTS message_pins (
+  user_id TEXT NOT NULL,
+  mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  event_id INTEGER NOT NULL,
+  pinned_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, mission_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS idx_message_pins_mission ON message_pins(mission_id, event_id);
+`);
+
 // A conversation its owner opened to another account, read-only
 // (`users/mission-shares.ts`). The row is the share; removing it is the
 // withdrawal. It gives the reading of that mission alone: never its control
@@ -13039,6 +13053,24 @@ export const dbApi = {
     ).run(userId, missionId, at);
     return at;
   },
+  /** Pins one message of a mission for one account only. Pinning again keeps the first stamp. */
+  pinMessage(userId: string, missionId: string, eventId: number, at: number = Date.now()): void {
+    if (!userId) throw new Error('message_pins.user_id must not be empty');
+    db.prepare(
+      `INSERT INTO message_pins (user_id, mission_id, event_id, pinned_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, mission_id, event_id) DO NOTHING`,
+    ).run(userId, missionId, eventId, at);
+  },
+  unpinMessage(userId: string, missionId: string, eventId: number): void {
+    db.prepare(`DELETE FROM message_pins WHERE user_id = ? AND mission_id = ? AND event_id = ?`).run(userId, missionId, eventId);
+  },
+  /** What one account pinned in a mission, the most recent pin first. Includes the
+   *  messages a rewind hid: undoing it brings them back, the reader filters. */
+  listMessagePins(userId: string, missionId: string): { event_id: number; pinned_at: number }[] {
+    return db.prepare(
+      `SELECT event_id, pinned_at FROM message_pins WHERE user_id = ? AND mission_id = ? ORDER BY pinned_at DESC, rowid DESC`,
+    ).all(userId, missionId) as { event_id: number; pinned_at: number }[];
+  },
   /**
    * Opens a conversation to one account, read-only (`users/mission-shares.ts`
    * decides who may). Sharing again keeps the first grant. Returns whether a
@@ -13717,6 +13749,7 @@ export const dbApi = {
       const list = ids.join(','); // integers read from the database: nothing to escape
       db.exec(`DELETE FROM mission_search WHERE event_id IS NOT NULL AND event_id IN (${list})`);
       db.exec(`DELETE FROM ${table} WHERE id IN (${list})`);
+      db.prepare(`DELETE FROM message_pins WHERE mission_id = ? AND event_id IN (${list})`).run(missionId);
       db.prepare(`UPDATE missions SET history_purged_days = ? WHERE id = ?`).run(retentionDays, missionId);
       const left = (t: string) => db.prepare(`SELECT 1 FROM ${t} WHERE mission_id = ? LIMIT 1`).get(missionId);
       const emptied = !left('events') && !(archive && left('archive.events'));

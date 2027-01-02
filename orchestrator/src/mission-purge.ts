@@ -43,6 +43,7 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   { table: 'mission_rewind_pending', column: 'mission_id', fate: 'delete', why: 'a rewind of its thread waiting for its next spawn' },
   { table: 'mission_project_writes', column: 'mission_id', fate: 'delete', why: 'its writes into other projects' },
   { table: 'mission_user_state', column: 'mission_id', fate: 'delete', why: 'per-account archive and pin of it' },
+  { table: 'message_pins', column: 'mission_id', fate: 'delete', why: 'the messages each account pinned in it' },
   { table: 'mission_shares', column: 'mission_id', fate: 'delete', why: 'the accounts it was shared with' },
   { table: 'backend_account_missions', column: 'mission_id', fate: 'delete', why: 'the account it was pinned to' },
   { table: 'mission_parent_repairs', column: 'mission_id', fate: 'delete', why: 'the parent it had before its repair' },

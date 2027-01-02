@@ -45,6 +45,7 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/phone-bar-item.tsx': 'a widget\'s icon in the single bar of a phone, in place',
   'components/phone-bar-agents.tsx': 'the agents of a chat card in the single bar of a phone, in place',
   'components/phone-wheel.tsx': 'the button of a phone\'s agents, there for good; the library\'s agent-wheel-open.tsx poses the marker',
+  'app/chat/chat-client.tsx': 'the "Pinned" button, moved into the sheet of a phone\'s bar, in place',
   'components/chat/composer.tsx': 'the composer\'s header, moved into the single bar of a phone, in place',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
