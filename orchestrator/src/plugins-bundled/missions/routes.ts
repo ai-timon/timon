@@ -83,7 +83,7 @@ import { apiError } from '../../api-error.js';
 import { timonToolAccess } from '../../mcp-tool-access.js';
 import { MAX_TOOLSET_NAMES, McpToolsetBodySchema, readMissionToolset, writeMissionToolset } from '../../mcp-toolset-store.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
-import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
+import { findMessage, findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
 import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
 import { registerElicitationRoutes } from './elicitation-routes.js';
@@ -179,6 +179,18 @@ function ownedMissionOr404(req: Request, res: Response): { id: string; agentName
   }
   return { id: m.id, agentName: m.agent_name };
 }
+
+/** The `:eventId` of a message route, or null once the 400 is sent. */
+function messageIdOf(req: Request, res: Response): number | null {
+  const eventId = z.coerce.number().int().positive().safeParse(req.params.eventId);
+  if (eventId.success) return eventId.data;
+  res.status(400).json(apiError('invalid_event_id', 'eventId must be a positive integer'));
+  return null;
+}
+
+/** Characters of a pinned message its list carries, Markdown included: the
+ *  panel shows three lines of it. */
+const PIN_TEXT_CHARS = 600;
 
 /** One line of a mission brief, for a card. Collapses whitespace so a
  *  multi-line prompt does not paint as a blank strip. */
@@ -1505,12 +1517,9 @@ export function registerRoutes(
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
     }
-    const eventId = z.coerce.number().int().positive().safeParse(req.params.eventId);
-    if (!eventId.success) {
-      res.status(400).json(apiError('invalid_event_id', 'eventId must be a positive integer'));
-      return;
-    }
-    const target = findReplyTarget(mission.id, eventId.data);
+    const eventId = messageIdOf(req, res);
+    if (eventId === null) return;
+    const target = findReplyTarget(mission.id, eventId);
     if (!target) {
       res.status(404).json(apiError('message_not_found', 'no message with that id in this conversation'));
       return;
@@ -1847,6 +1856,53 @@ export function registerRoutes(
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
     pinReply(req, res, userId, owned.id, false);
+  });
+
+  /**
+   * The messages the person asking pinned in a conversation, the most recent
+   * pin first. Same rules as the pin of a mission: per account, refused to an
+   * agent and the daemon token, 404 on a mission the caller does not hold (a
+   * conversation shared read-only included). A message a rewind hid is left
+   * out, and comes back if the rewind is undone.
+   */
+  app.get('/api/missions/:id/message-pins', (req, res) => {
+    const userId = pinCaller(req, res);
+    if (!userId) return;
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    res.json({
+      mission_id: owned.id,
+      agent_name: owned.agentName,
+      owner: dbApi.missionOwner(scopedDb(viewerFromRequest(req)).getMission(owned.id)?.owner_user_id ?? null),
+      pins: dbApi.listMessagePins(userId, owned.id).flatMap((pin) => {
+        const message = findMessage(owned.id, pin.event_id);
+        return message ? [{ ...message, text: message.text.slice(0, PIN_TEXT_CHARS), pinned_at: pin.pinned_at }] : [];
+      }),
+    });
+  });
+  app.post('/api/missions/:id/messages/:eventId/pin', (req, res) => {
+    const userId = pinCaller(req, res);
+    if (!userId) return;
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    const eventId = messageIdOf(req, res);
+    if (eventId === null) return;
+    if (!findMessage(owned.id, eventId)) {
+      res.status(404).json(apiError('message_not_found', 'no message with that id in this conversation'));
+      return;
+    }
+    dbApi.pinMessage(userId, owned.id, eventId);
+    res.json({ ok: true, event_id: eventId, pinned: true });
+  });
+  app.post('/api/missions/:id/messages/:eventId/unpin', (req, res) => {
+    const userId = pinCaller(req, res);
+    if (!userId) return;
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    const eventId = messageIdOf(req, res);
+    if (eventId === null) return;
+    dbApi.unpinMessage(userId, owned.id, eventId);
+    res.json({ ok: true, event_id: eventId, pinned: false });
   });
 
   /**

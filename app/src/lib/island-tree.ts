@@ -36,6 +36,8 @@ export type IslandLeaf = {
   headerHidden?: true;
   /** An empty place only: the island that left it, and comes back to it (`island-slot.ts`). */
   heldFor?: SlotHolder;
+  /** Opened with a share of this island's place (`insertAtShare`): while they are neighbours, it gives it back when it goes. */
+  lender?: IslandId;
   /**
    * Never stored: a column still in its page, lent to the tree for the length
    * of a gesture (`page-columns.ts`). It counts in no limit, being part of its
@@ -328,7 +330,8 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
     const active = typeof raw.active === 'string' ? raw.active : '';
     const glassScope = readGlassScope(raw.glassScope);
     const heldFor = readHolder(raw.heldFor);
-    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(raw.headerHidden === true ? { headerHidden: true } : {}), ...(heldFor ? { heldFor } : {}) };
+    const lender = typeof raw.lender === 'string' && ID_PATTERN.test(raw.lender) ? raw.lender : null;
+    return { id: readId(raw.id), kind: 'leaf', tabs, active, ...(glassScope ? { glassScope } : {}), ...(raw.headerHidden === true ? { headerHidden: true } : {}), ...(heldFor ? { heldFor } : {}), ...(lender ? { lender } : {}) };
   }
   if (raw.kind === 'split') {
     if (raw.dir !== 'row' && raw.dir !== 'column') return null;
@@ -644,18 +647,22 @@ function placeBetween(root: IslandNode, splitId: IslandId, index: number, incomi
   });
 }
 
-/** Removes the node `id` from its parent split; the place goes to the siblings pro rata. */
+/** Removes the node `id` from its parent split; the place goes back to the neighbour that lent it, else to the siblings pro rata. */
 function detachNode(root: IslandNode, id: IslandId): IslandNode | null {
   if (root.id === id) return null;
   if (root.kind === 'leaf') return root;
   const children: IslandNode[] = [];
   const ratios: number[] = [];
+  const at = root.children.findIndex((child) => child.id === id);
+  const leaving = root.children[at];
+  const lender = leaving?.kind === 'leaf' ? leaving.lender : undefined;
   root.children.forEach((child, i) => {
     if (child.id === id) return;
     const kept = detachNode(child, id);
     if (!kept) return;
     children.push(kept);
-    ratios.push(root.ratios[i] ?? 0);
+    const back = child.id === lender && Math.abs(i - at) === 1 ? root.ratios[at] ?? 0 : 0;
+    ratios.push((root.ratios[i] ?? 0) + back);
   });
   return { ...root, children, ratios };
 }
@@ -807,6 +814,35 @@ export function insertAt(
   const tab: IslandTab = { id: newIslandId(), content };
   const leaf = newLeaf(tab);
   return commit(tree, { ...tree, root: placeAgainst(tree.root, targetId, edge, leaf), focus: leaf.id });
+}
+
+/**
+ * `insertAt`, the new island taking `share` of the target's place instead of
+ * half of it. As when a gutter is dragged, neither goes under its minimum in
+ * `box`. A content already open only moves, as `insertAt` has it.
+ */
+export function insertAtShare(
+  tree: IslandTree,
+  targetId: IslandId,
+  edge: IslandEdge,
+  content: IslandContent,
+  share: number,
+  { box, gap, minOf }: { box: Rect; gap: number; minOf: (leaf: IslandLeaf) => MinSize },
+  options: OpenOptions = {},
+): IslandResult {
+  const opened = insertAt(tree, targetId, edge, content, options);
+  const id = opened.tree.focus;
+  if (opened.refused || existingTab(tree, content, options)) return opened;
+  const next = { ...opened.tree, root: mapLeaves(opened.tree.root, (leaf) => (leaf.id === id ? { ...leaf, lender: targetId } : leaf)) };
+  const first = before(edge);
+  for (const { splitId, index, size } of layoutRects(next, box, gap).gutters) {
+    const split = findNode(next.root, splitId) as IslandSplit;
+    if (split.children[first ? index : index + 1]?.id !== id) continue;
+    const a = split.ratios[index]!;
+    const pair = a + split.ratios[index + 1]!;
+    return resizeAt(next, splitId, index, pair * (first ? share : 1 - share) - a, minFractions(split, size, gap, minOf));
+  }
+  return { tree: next, refused: null };
 }
 
 /** A full-height column (or full-width row) against an edge of the whole workspace. */
@@ -1094,6 +1130,8 @@ export function closeTab(tree: IslandTree, tabId: TabId): IslandResult {
   const tab = tabById(tree, tabId);
   if (!tab) return refuse(tree, 'unknownTarget');
   if (tab.content.type === HOST_ROUTE) return refuse(tree, 'routeTab');
+  const leaf = leafOfTab(tree, tabId);
+  if (leaf?.lender && leaf.tabs.length === 1) return removeLeaf(tree, leaf.id);
   return commit(tree, stripTab(tree, tabId));
 }
 

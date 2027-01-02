@@ -584,6 +584,26 @@ test('an announced workspace opens a content next to the focused island, once', 
   assert.ok(w.mounts.includes('a'));
 });
 
+test('a content opened with a share takes it, held to its minimum, and the width set afterwards stays', async (t) => {
+  const w = await mount(t);
+  const width = (id: string) => parseFloat(document.querySelector<HTMLElement>(`[data-board="${id}"]`)!.parentElement!.style.width);
+  await w.render(w.tree.defaultIslandTree(), true);
+  await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'half' } }, { edge: 'right' }); });
+  assert.equal(width('half'), 596, 'no share: half of the place');
+  for (const [edge, share, expected] of [['right', 0.3, 354.4], ['left', 0.3, 354.4], ['right', 0.1, 280]] as const) {
+    await w.set(w.tree.defaultIslandTree());
+    await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'a' } }, { edge, share }); });
+    assert.ok(Math.abs(width('a') - expected) < 0.1, `${edge} ${share}: ${width('a')}`);
+  }
+  await w.act(() => { document.querySelector('[role="separator"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); });
+  const chosen = width('a');
+  assert.ok(chosen > 281, 'widened by hand');
+  // What is stored is the tree: read again, and asked for again, it is the same.
+  await w.set(w.tree.readIslandTree(JSON.parse(JSON.stringify(w.calls.at(-1)!.tree))));
+  await w.act(() => { w.bus.openInIsland({ type: FAKE, params: { id: 'a' } }, { edge: 'right', share: 0.1 }); });
+  assert.ok(Math.abs(width('a') - chosen) < 0.1);
+});
+
 test('the bus names the tab it opened, and re-targets it in place (TODO #819)', async (t) => {
   const w = await mount(t);
   assert.equal(w.bus.openIslandTab({ type: FAKE, params: { id: 'a' } }), null, 'no workspace: nothing opened');
@@ -1891,6 +1911,30 @@ test('focus on an island of another kind keeps the previous primary', async (t) 
   await w.set(w.tree.focusLeaf(third, leafOfMissing).tree);
   assert.equal(document.querySelector<HTMLElement>('[data-board="a"]')!.dataset.primary, 'true');
   assert.equal(document.querySelector<HTMLElement>('#route')!.dataset.primary, 'false');
+});
+
+test('the bus says which tabs are in front: the one each island shows, as it changes', async (t) => {
+  const w = await mount(t);
+  const React = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  let seen: unknown[] = [];
+  function Probe() {
+    const bus = w.bus.useIslandBus();
+    seen = (bus.front ?? []).map((id) => bus.tabs.find((tab) => tab.id === id)?.content.params.id ?? 'page');
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  await w.act(() => { root.render(React.createElement(Probe)); });
+
+  const content = (id: string) => ({ type: FAKE, params: { id } });
+  const base = w.tree.defaultIslandTree();
+  const beside = w.tree.insertAt(base, base.root.id, 'right', content('a')).tree;
+  await w.render(w.tree.addTab(beside, beside.focus!, content('b')).tree, true);
+  assert.deepEqual(seen, ['page', 'b'], '`a` is behind `b`');
+  const behind = w.bus.islandTabsOnScreen().find((tab) => tab.content.params.id === 'a')!;
+  await w.act(() => { w.bus.activateIslandTab(behind.id); });
+  assert.deepEqual(seen, ['page', 'a']);
+  await w.act(() => root.unmount());
 });
 
 test('opening a grid through the bus validates every cell and keeps the route and neighbouring content mounted', async (t) => {

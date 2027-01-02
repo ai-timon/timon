@@ -152,6 +152,8 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/missions:egress', 'Mission network', 'chat.right.widget', 320, 160],
       // What the open mission received at launch and did with secrets since.
       ['plugin:@timon/missions:secrets', 'Mission secrets', 'chat.right.widget', 280, 140],
+      // The pinned messages of the conversation, waiting in the palette too.
+      ['plugin:@timon/missions:pinned-messages', 'Pinned', 'chat.right.widget', 280, 140],
       // No Dreams tile: the module holds back its surfaces for the beta
       // as long as its `ui` option is not true (see the dedicated test below).
       // The bell: one widget, first placed on the top bar's line; a button in

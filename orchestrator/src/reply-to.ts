@@ -85,11 +85,27 @@ export type ReplyTarget = {
   text: string;
 };
 
+/** A picture sent with no words: a bubble too, with nothing to quote. */
+function holdsImage(payloadJson: string): boolean {
+  try {
+    const { message } = JSON.parse(payloadJson) as { message?: { content?: unknown } };
+    return Array.isArray(message?.content) && (message.content as Block[]).some((block) => block?.type === 'image');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The message `eventId` of `missionId`, or null when that mission has no such
  * bubble (another mission's row, a tool result, a notice). Archived rows count.
  */
 export function findReplyTarget(missionId: string, eventId: number): ReplyTarget | null {
+  const message = findMessage(missionId, eventId);
+  return message?.text ? message : null;
+}
+
+/** `findReplyTarget`, a picture sent with no words included: its text is empty. */
+export function findMessage(missionId: string, eventId: number): ReplyTarget | null {
   const rows = dbApi.scanMissionEvents(missionId, {
     where: `id = ? AND type IN (${REPLYABLE.map(() => '?').join(', ')})`,
     params: [eventId, ...REPLYABLE],
@@ -99,7 +115,7 @@ export function findReplyTarget(missionId: string, eventId: number): ReplyTarget
   const row = rows[0];
   if (!row) return null;
   const text = messageTextOf(row.type, row.payload);
-  if (!text) return null;
+  if (!text && !holdsImage(row.payload)) return null;
   return { event_id: row.id, role: row.type === 'assistant' ? 'agent' : 'user', timestamp: row.timestamp, text };
 }
 

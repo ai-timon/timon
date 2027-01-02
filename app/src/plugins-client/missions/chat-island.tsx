@@ -25,6 +25,7 @@ import { MissionPicker } from '@/app/multichat/mission-picker';
 import { useIslandContent } from '@/components/islands/island-content';
 import { t } from '@/lib/i18n';
 import { chatIslandShown } from '@/lib/chat-island-params';
+import { movePinnedMessages } from '@/lib/pinned-messages-island';
 
 // Loaded on demand: statically imported, it weighed on every page of the app.
 const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
@@ -102,6 +103,7 @@ export function ChatIsland(): ReactElement {
         onConversationShown={(id, owner) => {
           const next = chatIslandShown({ agent, missionId }, id, owner);
           if (!next) return;
+          movePinnedMessages(missionId, next.missionId);
           setParams(next);
           if (next.agent !== start.agent) {
             nonce.current += 1;

@@ -68,6 +68,7 @@ import {
   fitsMinimums,
   focusLeaf,
   insertAt,
+  insertAtShare,
   isDefaultIslandTree,
   isSlotLeaf,
   layoutRects,
@@ -661,7 +662,15 @@ export function IslandWorkspaceView({
   }, [types]);
 
   // --------------------------------------------------- announced to the app
-  const open = useCallback((content: IslandContent, edge: DropRegion | 'float', pinned = false): TabId | null => {
+  /** Where the islands are laid out. The page alone may have no box of its own: the frame around it, less the nav rail. */
+  const room = useCallback((): Rect => {
+    if (box.measured || !container.current) return box;
+    const frame = container.current.parentElement;
+    const nav = parseFloat(getComputedStyle(container.current).getPropertyValue('--timon-nav-w')) || 0;
+    return { x: 0, y: 0, width: Math.max(0, (frame?.clientWidth ?? 0) - nav - box.gap), height: Math.max(0, (frame?.clientHeight ?? 0) - box.gap) };
+  }, [box]);
+
+  const open = useCallback((content: IslandContent, edge: DropRegion | 'float', pinned = false, share?: number): TabId | null => {
     const resolved = resolve(content);
     const type = types.get(content.type);
     if (!resolved || !type) return null;
@@ -693,6 +702,10 @@ export function IslandWorkspaceView({
       });
     }
     else if (edge === 'center' || edge === 'float' || narrow) result = apply((tr) => addTab(tr, target, clean, undefined, options));
+    else if (share !== undefined) {
+      const stage = { box: room(), gap: box.gap, minOf };
+      result = apply((tr) => insertAtShare(tr, target, edge, clean, share, stage, options));
+    }
     else result = apply((tr) => insertAt(tr, target, edge, clean, options));
     if (result.refused) return null;
     const targetLeaf = allLeaves(current).find((leaf) => leaf.id === (group?.id ?? target));
@@ -704,14 +717,14 @@ export function IslandWorkspaceView({
     const opened = openedTab(result.tree, clean, options.existing);
     if (opened && chatPicker.current) selectTab(opened);
     return opened;
-  }, [resolve, types, narrow, apply, titleOf, selectTab]);
+  }, [resolve, types, narrow, apply, titleOf, selectTab, room, box.gap, minOf]);
 
   const openRef = useRef(open);
   openRef.current = open;
   const viewKeyRef = useRef(viewKey);
   viewKeyRef.current = viewKey;
   const handle = useMemo<IslandWorkspaceHandle>(() => ({
-    open: (content, edge, pinned) => openRef.current(content, edge, pinned) !== null,
+    open: (content, edge, pinned, share) => openRef.current(content, edge, pinned, share) !== null,
     openTab: (content, edge, pinned) => openRef.current(content, edge, pinned),
     setParams: (tabId, params) => setParamsRef.current(tabId, params) === null,
     activate: selectTab,
@@ -757,9 +770,6 @@ export function IslandWorkspaceView({
     });
   }, [leaves, swipeTabs]);
   const columnWidgets = new Set(allTabs.map(widgetOfTab).filter((id): id is string => id !== null && isColumnWidget(id)));
-  useEffect(() => {
-    if (announce) publishIslandTabs(handle, allTabs, narrow);
-  }, [announce, handle, allTabs, narrow]);
 
   // ------------------------------------------------------------- geometry
   const folded = useMemo(() => new Set((tree.floats ?? []).filter((f) => f.minimized === true).map((f) => f.leaf.id)), [tree.floats]);
@@ -896,6 +906,13 @@ export function IslandWorkspaceView({
   const isVisible = (leaf: IslandLeaf, tab: IslandTab): boolean => (!painted
     ? tab.content.type === HOST_ROUTE
     : stacked ? tab.id === shownInStack : leaf.active === tab.id && !folded.has(leaf.id));
+  const front = leaves.flatMap((leaf) => leaf.tabs.filter((tab) => isVisible(leaf, tab)).map((tab) => tab.id));
+  const frontKey = front.join(' ');
+  useEffect(() => {
+    if (announce) publishIslandTabs(handle, allTabs, narrow, front);
+    // `front` is a new array at each render: its content decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [announce, handle, allTabs, narrow, frontKey]);
 
   // ------------------------------------------------- exclusive contents (Q10)
   // Only what is mounted AND shown competes: a hidden tab holds nothing.
