@@ -307,7 +307,7 @@ export function useMissionGestures({ agentId, currentMissionId, patch, groups, a
         if (event.key === 'Enter') void rename(renaming.id, renaming.value);
         if (event.key === 'Escape') setRenaming(null);
       }}
-      className="h-12 w-full rounded-kit-item bg-kit-surface-4 px-3 text-kit-ui font-semibold text-kit-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring kit-coarse:text-base"
+      className="h-10 w-full rounded-kit-item bg-kit-surface-4 px-3 text-kit-ui font-semibold text-kit-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring kit-coarse:text-base"
     />
   );
 

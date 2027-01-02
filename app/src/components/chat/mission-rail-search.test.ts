@@ -41,17 +41,19 @@ test('Enter opens the first line on screen, not the daemon\'s best match', async
   } finally { await ui.close(); }
 });
 
-test('a day picked in the field\'s calendar searches without a word, and its tag takes it off', async () => {
+test('a day picked in the calendar of the filter searches without a word, and its tag takes it off', async () => {
   const ui = await openRail(daemon({ ...list, found: [found('m-7', 'Coupons', { match: 'period', excerpt: [], active_at: NOW })] }));
   try {
     await ui.until(() => !!ui.row('m-1'), 'the list');
-    await ui.click(ui.all('button').find((node) => /date/i.test(node.getAttribute('aria-label') ?? '')));
+    await ui.filter();
+    await ui.click(document.querySelector('[data-mission-by-date]'));
     const today = () => ui.all('button', document).find((node) => node.textContent?.trim() === 'Today');
     await ui.until(() => !!today(), 'the calendar');
     assert.ok(document.querySelector('[role="grid"]'));
     await ui.until(() => ui.asked('/missions/days').length > 0, 'the days that had missions');
     await ui.click(today());
     await ui.until(() => ui.all('[data-mission-search-row]').length === 1, 'the results');
+    assert.ok(ui.host.querySelector('[data-filter-dot]'), 'the filter says that one is on');
     const url = new URL(ui.asked('/missions/find')[0]!.url, 'http://localhost');
     assert.equal(url.searchParams.get('q'), null);
     const since = Number(url.searchParams.get('since'));

@@ -61,7 +61,7 @@ test('a pin moves the row at once; refused, it goes back', async () => {
     await ui.menu('m-2');
     await ui.click(ui.item('Pin'));
     await ui.until(() => ui.order().join() === 'pinned:m-2,day:m-1', 'the pinned row to move up');
-    assert.ok(ui.row('m-2')!.querySelector('[data-mission-pinned]'));
+    assert.equal(ui.row('m-2')!.querySelector('[data-mission-pinned]'), null, 'the heading already says it');
     await ui.until(() => ui.seen.reloads === 1 && ui.asked('/m-2/pin').length === 1, 'the chat to read its list again');
     state.refuse = { '/unpin': 403 };
     await ui.menu('m-2');

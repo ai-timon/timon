@@ -218,6 +218,7 @@ export function useAgentIdentities(opts: { daemonAsMain?: boolean } = {}): {
 
 const SIZE = {
   sm: { disc: 'size-6 text-[10px]', badge: 'size-3', icon: 'size-2', px: 24 },
+  row: { disc: 'size-7 text-[12px]', badge: 'size-3', icon: 'size-2', px: 28 },
   md: { disc: 'size-[34px] text-[13px]', badge: 'size-4', icon: 'size-2.5', px: 34 },
   lg: { disc: 'size-12 text-[17px]', badge: 'size-4', icon: 'size-2.5', px: 48 },
   xl: { disc: 'size-[72px] text-[26px]', badge: 'size-5', icon: 'size-3', px: 72 },
@@ -287,12 +288,14 @@ export function AgentAvatar({ identity, size = 'md', className, roleBadge = true
  * already shows the state, and a circle around it read as a frame — but keeps
  * the pulse while it works.
  */
-export function ActiveAgentAvatar({ identity, state, size, className, label, live }: {
+export function ActiveAgentAvatar({ identity, state, size, className, label, live, roleBadge }: {
   identity: AgentIdentity;
   state: ActiveState;
   size?: keyof typeof SIZE;
   className?: string;
   live?: boolean;
+  /** As on `AgentAvatar`. */
+  roleBadge?: boolean;
   /** Names the state for assistive tech where no word beside the face says it. */
   label?: string;
 }) {
@@ -324,7 +327,7 @@ export function ActiveAgentAvatar({ identity, state, size, className, label, liv
       )}
       {/* Above the ring and the pulse, so the role badge is never painted over. */}
       <span className="relative z-10 inline-grid">
-        <AgentAvatar identity={identity} size={size} className={className} live={live} />
+        <AgentAvatar identity={identity} size={size} className={className} live={live} roleBadge={roleBadge} />
       </span>
     </span>
   );

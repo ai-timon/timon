@@ -1,12 +1,13 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Check, Filter, SquarePen } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { CalendarDays, Check, Filter, SquarePen } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 
 import { useAgentIdentities } from '@/components/agent-avatar';
 import { Button, IconButton } from '@/components/kit/actions';
 import { Skeleton } from '@/components/kit/display';
+import { Popover } from '@/components/kit/overlays';
 import { useWidgetAttention } from '@/components/widget-host/widget-self';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
@@ -18,7 +19,7 @@ import { NO_SEARCH, isSearching, missionSearchUrl, shownResults, type MissionSea
 import { NativeViewCover } from '@/lib/native-view-cover';
 import type { MissionSummary } from './chat-types';
 import { MissionRow, MissionRowHostProvider, type ListedMission, type MissionRowHost } from './mission-row';
-import { MissionSearchField, MissionSearchResults, useMissionSearch } from './mission-search';
+import { MissionSearchField, MissionSearchResults, PeriodPicker, useMissionSearch } from './mission-search';
 import { MissionSections } from './mission-sections';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { useMissionGestures } from './use-mission-gestures';
@@ -167,56 +168,46 @@ export const MissionRail = memo(function MissionRail({
     identityOf, agentId, currentMissionId, openConversationId, thinking, project: scope.project, projectName,
     showAvatar: display.showAvatar, version: reads.version, onPick,
   };
-  const filtered = archives || onlyAgent !== null || missionRailDisplayChanged(display);
+  const filtered = archives || onlyAgent !== null || search.period !== null || missionRailDisplayChanged(display);
+
+  const filter = (
+    <FilterMenu key="filter" filtered={filtered} search={search} onSearch={setSearch}>
+      <Dropdown.Group>
+        <Dropdown.Label className={MENU_LABEL}>{t('missionRail.view')}</Dropdown.Label>
+        <Dropdown.RadioGroup value={archives ? 'archives' : 'current'} onValueChange={(value) => setArchives(value === 'archives')}>
+          <Choice value="current" label={t('missionRail.viewCurrent')} mark={{ 'data-mission-view': 'current' }} />
+          <Choice value="archives" label={t('missionRail.viewArchives')} mark={{ 'data-mission-view': 'archives' }} />
+        </Dropdown.RadioGroup>
+      </Dropdown.Group>
+      {!archives && agents.length > 1 && (
+        <Dropdown.Group>
+          <Dropdown.Label className={MENU_LABEL}>{t('missionList.agent')}</Dropdown.Label>
+          <Dropdown.RadioGroup value={onlyAgent ?? ''} onValueChange={(value) => setOnlyAgent(value || null)}>
+            <Choice value="" label={t('missionList.allAgents')} />
+            {agents.map((name) => <Choice key={name} value={name} label={identityOf(name).label} />)}
+          </Dropdown.RadioGroup>
+        </Dropdown.Group>
+      )}
+      <Dropdown.Group>
+        <Dropdown.Label className={MENU_LABEL}>{t('missionRail.display')}</Dropdown.Label>
+        <Toggle label={t('missionRail.automated')} checked={!display.mineOnly} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ mineOnly: !on }))} />
+        <Toggle label={t('missionRail.avatar')} checked={display.showAvatar} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ showAvatar: on }))} />
+      </Dropdown.Group>
+    </FilterMenu>
+  );
+  const create = onNew && (
+    <NewMissionMenu key="new" current={agentId} options={newMission} onNew={onNew}>
+      <IconButton size="sm" aria-label={t('missionRail.newMission')} icon={<SquarePen />} />
+    </NewMissionMenu>
+  );
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-mission-list="">
-      <div className="flex shrink-0 items-center gap-1 px-2 pb-2 pt-1">
-        <MissionSearchField search={search} onChange={setSearch} onSubmit={() => {
+      <div className="flex shrink-0 items-center px-2 pb-2 pt-1">
+        <MissionSearchField search={search} onChange={setSearch} actions={create ? [filter, create] : [filter]} onSubmit={() => {
           const first = found.phase === 'done' ? shownResults(found.answer)[0] : undefined;
           if (first) onPick(first.mission_id);
         }} />
-        <Dropdown.Root>
-          <Dropdown.Trigger asChild>
-            <IconButton size="sm" aria-label={t('missionRail.filter')} icon={(
-              <span className="relative flex">
-                <Filter />
-                {filtered && <span data-filter-dot className="absolute -end-1 -top-1 size-1.5 rounded-full bg-kit-primary" />}
-              </span>
-            )} />
-          </Dropdown.Trigger>
-          <Dropdown.Portal>
-            <Dropdown.Content sideOffset={6} align="end" className="z-50 flex max-h-[min(28rem,80vh)] min-w-48 flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-elev-2">
-              <NativeViewCover />
-              <Dropdown.Group>
-                <Dropdown.Label className={MENU_LABEL}>{t('missionRail.view')}</Dropdown.Label>
-                <Dropdown.RadioGroup value={archives ? 'archives' : 'current'} onValueChange={(value) => setArchives(value === 'archives')}>
-                  <Choice value="current" label={t('missionRail.viewCurrent')} mark={{ 'data-mission-view': 'current' }} />
-                  <Choice value="archives" label={t('missionRail.viewArchives')} mark={{ 'data-mission-view': 'archives' }} />
-                </Dropdown.RadioGroup>
-              </Dropdown.Group>
-              {!archives && agents.length > 1 && (
-                <Dropdown.Group>
-                  <Dropdown.Label className={MENU_LABEL}>{t('missionList.agent')}</Dropdown.Label>
-                  <Dropdown.RadioGroup value={onlyAgent ?? ''} onValueChange={(value) => setOnlyAgent(value || null)}>
-                    <Choice value="" label={t('missionList.allAgents')} />
-                    {agents.map((name) => <Choice key={name} value={name} label={identityOf(name).label} />)}
-                  </Dropdown.RadioGroup>
-                </Dropdown.Group>
-              )}
-              <Dropdown.Group>
-                <Dropdown.Label className={MENU_LABEL}>{t('missionRail.display')}</Dropdown.Label>
-                <Toggle label={t('missionRail.automated')} checked={!display.mineOnly} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ mineOnly: !on }))} />
-                <Toggle label={t('missionRail.avatar')} checked={display.showAvatar} disabled={!store.ready} onChange={(on) => setDisplay(() => ({ showAvatar: on }))} />
-              </Dropdown.Group>
-            </Dropdown.Content>
-          </Dropdown.Portal>
-        </Dropdown.Root>
-        {onNew && (
-          <NewMissionMenu current={agentId} options={newMission} onNew={onNew}>
-            <IconButton size="sm" aria-label={t('missionRail.newMission')} icon={<SquarePen />} />
-          </NewMissionMenu>
-        )}
       </div>
       {gestures.layer}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-1.5">
@@ -233,8 +224,8 @@ export const MissionRail = memo(function MissionRail({
               <Button size="sm" onClick={reads.reload}>{t('missionList.retry')}</Button>
             </div>
           ) : reads.loading ? (
-            <div role="status" aria-label={t('missionRail.listLoading')} className="flex flex-col gap-3 px-2 py-2">
-              {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-12 w-full" />)}
+            <div role="status" aria-label={t('missionRail.listLoading')} className="flex flex-col gap-2 px-2 py-1">
+              {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-9 w-full" />)}
             </div>
           ) : rows.length === 0 && view.groups.length === 0 ? (
             <Empty text={t(display.mineOnly ? 'missionOrigin.noneByHand' : 'missionRail.noMissions')} />
@@ -248,6 +239,53 @@ export const MissionRail = memo(function MissionRail({
     </div>
   );
 });
+
+/** The filters, and the calendar one of them opens in place of the menu. */
+function FilterMenu({ filtered, search, onSearch, children }: {
+  filtered: boolean;
+  search: MissionSearch;
+  onSearch: (next: MissionSearch) => void;
+  children: ReactNode;
+}): ReactElement {
+  const [menu, setMenu] = useState(false);
+  const [calendar, setCalendar] = useState(false);
+  const toCalendar = useRef(false);
+  return (
+    <Dropdown.Root open={menu} onOpenChange={setMenu}>
+      {/* The button opens the menu: the calendar only hangs from it. */}
+      <Popover context open={calendar} onOpenChange={setCalendar} title={t('missionSearch.byDate')}
+        triggerEvents={{ 'aria-haspopup': 'menu', 'aria-expanded': menu, 'aria-controls': undefined }}
+        trigger={(
+          <Dropdown.Trigger asChild>
+            <IconButton size="sm" aria-label={t('missionRail.filter')} icon={(
+              <span className="relative flex">
+                <Filter />
+                {filtered && <span data-filter-dot className="absolute -end-1 -top-1 size-1.5 rounded-full bg-kit-primary" />}
+              </span>
+            )} />
+          </Dropdown.Trigger>
+        )}>
+        <PeriodPicker value={search.period} onChange={(period) => onSearch({ ...search, period })} />
+      </Popover>
+      <Dropdown.Portal>
+        <Dropdown.Content sideOffset={6} align="end" onCloseAutoFocus={(event) => {
+          // Opened once the menu has let go of the focus, which it would take back from the calendar.
+          if (!toCalendar.current) return;
+          toCalendar.current = false;
+          event.preventDefault();
+          setCalendar(true);
+        }} className="z-50 flex max-h-[min(28rem,80vh)] min-w-48 flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-elev-2">
+          <NativeViewCover />
+          <Dropdown.Item data-mission-by-date="" onSelect={() => { toCalendar.current = true; }} className={CHECK_ITEM}>
+            <CalendarDays aria-hidden="true" className="size-3" />
+            {t('missionSearch.byDate')}
+          </Dropdown.Item>
+          {children}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
 
 /** What the menu of a search result needs of the mission it found. */
 function foundMission(result: MissionSearchResult, archivedNow: Readonly<Record<string, boolean>>): ListedMission {
